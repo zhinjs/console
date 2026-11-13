@@ -68,6 +68,26 @@ export function databaseCapabilities(info) {
   })
 }
 
+/** The permission that SQL (read-only queries included) and schema changes need. */
+export const SQL_CONSOLE_PERMISSION = 'ops.database.schema'
+
+/**
+ * Whether the SQL tab is offered: the Host reports the capability block (feature detection) and the
+ * principal holds `ops.database.schema`. Raw SQL — even read-only — is owner-level on the Host: a
+ * text classifier is no security boundary on a database the gateway shares, so other accounts keep
+ * the structured browser (sort, filter, structure) and see why the tab is missing.
+ */
+export function sqlConsoleAccess(capabilities, canSchema, locale = 'zh-CN') {
+  if (!capabilities?.reported) return Object.freeze({ show: false, reason: '' })
+  if (!canSchema) {
+    return Object.freeze({
+      show: false,
+      reason: translate(locale, 'SQL 查询需要 ops.database.schema 权限（内置角色中只有所有者拥有）；可以继续用排序、筛选和「结构」页签浏览数据。'),
+    })
+  }
+  return Object.freeze({ show: true, reason: '' })
+}
+
 /** An RPC the Host does not know (older Host): hide the feature rather than report a failure. */
 export function isUnsupportedRpcError(error) {
   const message = String(error?.message ?? error ?? '')

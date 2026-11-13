@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   clampSplit, readSplitWidth, saveSplitWidth, splitKeyTarget, SPLIT_DEFAULT, SPLIT_MAX, SPLIT_MIN, SPLIT_STORAGE_KEY,
-  databaseCapabilities, isUnsupportedRpcError, nextSort, columnFiltersWhere, columnFilterOperators, isSensitiveColumn,
+  databaseCapabilities, sqlConsoleAccess, SQL_CONSOLE_PERMISSION, isUnsupportedRpcError, nextSort, columnFiltersWhere, columnFilterOperators, isSensitiveColumn,
   readSqlHistory, pushSqlHistory, clearSqlHistory, SQL_HISTORY_KEY, sqlLooksReadOnly, affectedRows, parseDefaultInput, schemaWarningText,
 } from '../console-ui/src/pages/database/database-console-model.mjs'
 
@@ -110,4 +110,25 @@ test('schema form defaults parse by column type; warnings are translated', () =>
   assert.match(schemaWarningText('data_loss'), /删除数据/)
   assert.match(schemaWarningText('data_loss', 'en'), /deletes data/)
   assert.equal(schemaWarningText('future_code'), 'future_code')
+})
+
+test('the SQL tab needs ops.database.schema and says why it is missing', () => {
+  assert.equal(SQL_CONSOLE_PERMISSION, 'ops.database.schema')
+  const reported = databaseCapabilities({ capabilities: { sort: true, filterOperators: [], sql: true, schema: true } })
+  assert.deepEqual(sqlConsoleAccess(reported, true), { show: true, reason: '' })
+  const viewer = sqlConsoleAccess(reported, false)
+  assert.equal(viewer.show, false)
+  assert.match(viewer.reason, /ops\.database\.schema/)
+  assert.match(sqlConsoleAccess(reported, false, 'en').reason, /only the owner/)
+  // An older Host without the capability block: no tab and no explanation (feature detection).
+  assert.deepEqual(sqlConsoleAccess(databaseCapabilities({ dialect: 'sqlite' }), true), { show: false, reason: '' })
+  assert.deepEqual(sqlConsoleAccess(databaseCapabilities({ dialect: 'sqlite' }), false), { show: false, reason: '' })
+})
+
+test('the database page offers the SQL tab only through sqlConsoleAccess', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const page = await readFile(new URL('../console-ui/src/pages/database/database-page.tsx', import.meta.url), 'utf8')
+  assert.match(page, /sqlAccess\.show \? \(\s*<button type="button" data-tool="sql"/)
+  assert.match(page, /data-tool-unavailable="sql"/)
+  assert.match(page, /tool === 'sql' && sqlAccess\.show/)
 })

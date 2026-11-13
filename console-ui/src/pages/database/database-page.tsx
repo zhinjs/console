@@ -2,7 +2,7 @@ import { useI18n } from '../../i18n'
 import { useState, useMemo, useRef, type CSSProperties } from 'react'
 import { useDatabaseConsole, databaseAdmin } from './use-database-console'
 import type { DatabaseType, TableInfo } from '@zhin.js/client'
-import { Database as DatabaseIcon, Table2, Trash2, RefreshCw, Key, ArrowLeft, TerminalSquare, Plus } from 'lucide-react'
+import { Database as DatabaseIcon, Table2, Trash2, RefreshCw, Key, ArrowLeft, TerminalSquare, Plus, Lock } from 'lucide-react'
 import { Card, CardContent } from '../../components/ui/card'
 import { Button } from '../../components/ui/button'
 import { OpsLoadState } from '../ops/load-state'
@@ -21,7 +21,7 @@ import { KvBucketView } from './kv-bucket-view'
 import { SqlConsole } from './sql-console'
 import { SchemaEditor, CreateTableEditor } from './schema-editor'
 import { SplitHandle, useSplitWidth } from './resizable-split'
-import { databaseCapabilities } from './database-console-model.mjs'
+import { databaseCapabilities, sqlConsoleAccess, SQL_CONSOLE_PERMISSION } from './database-console-model.mjs'
 import { hasConsolePermission } from '../../utils/console-access.mjs'
 import { useToast } from '../../components/toast'
 import { withoutDroppedTables, type DroppedTables } from './drop-table-model.mjs'
@@ -32,7 +32,7 @@ type DetailMode = 'data' | 'structure'
 export default function DatabasePage() {
   const i18n = useI18n()
   const readOnly = !hasConsolePermission('ops.database.write')
-  const canSchema = hasConsolePermission('ops.database.schema')
+  const canSchema = hasConsolePermission(SQL_CONSOLE_PERMISSION)
   const {
     info, tables, loaded, loading, error,
     loadInfo, loadTables, dropTable,
@@ -57,6 +57,8 @@ export default function DatabasePage() {
   const objectLabel = dbType === 'related' ? i18n.t("表") : dbType === 'document' ? i18n.t("集合") : i18n.t("桶")
   // The SQL editor and the schema editor appear only on Hosts that report the capability block.
   const showTools = capabilities.reported
+  // SQL (read-only queries included) needs ops.database.schema on the Host; others see why it is missing.
+  const sqlAccess = sqlConsoleAccess(capabilities, canSchema, i18n.locale)
   const detailOpen = !!selectedTable || !!tool
   const unsupportedReason = capabilities.reason || i18n.t('当前数据库（{0}）不支持 SQL 与表结构编辑，只有 SQLite、MySQL、PostgreSQL 支持。', [info?.dialect ?? ''])
 
@@ -108,13 +110,19 @@ export default function DatabasePage() {
                     data-action="create-table" onClick={() => openTool('create')}><Plus className="w-3.5 h-3.5" /></Button>
                 ) : null}
               </div>
-              {showTools ? (
+              {sqlAccess.show ? (
                 <button type="button" data-tool="sql" aria-current={tool === 'sql' ? 'true' : undefined}
                   className={`flex items-center gap-2 px-3 py-1.5 text-sm text-left border-b hover:bg-accent transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset ${tool === 'sql' ? 'bg-accent text-accent-foreground font-medium' : ''}`}
                   onClick={() => openTool('sql')}>
                   <TerminalSquare className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                   <span className="truncate">{i18n.t('SQL 查询')}</span>
                 </button>
+              ) : sqlAccess.reason ? (
+                <div data-tool-unavailable="sql" className="flex items-start gap-2 px-3 py-1.5 text-xs text-muted-foreground border-b"
+                  title={sqlAccess.reason}>
+                  <Lock className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>{sqlAccess.reason}</span>
+                </div>
               ) : null}
               <ScrollArea className="flex-1">
                 <div className="py-1">
@@ -165,7 +173,7 @@ export default function DatabasePage() {
                     <h2 className="text-base sm:text-lg font-semibold truncate min-w-0">{tool === 'sql' ? i18n.t('SQL 查询') : i18n.t('新建表')}</h2>
                   </div>
                   <div className="flex-1 min-h-0 min-w-0 p-3 sm:p-4 overflow-hidden">
-                    {tool === 'sql' ? (
+                    {tool === 'sql' && sqlAccess.show ? (
                       <SqlConsole admin={databaseAdmin} canWrite={canSchema} supported={capabilities.sql} reason={capabilities.sql ? undefined : unsupportedReason}
                         dialect={DIALECT_LABELS[info?.dialect ?? ''] || info?.dialect || ''} />
                     ) : (

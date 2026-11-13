@@ -20,6 +20,9 @@ export interface DatabaseCapabilities {
   readonly reason: string
 }
 export function databaseCapabilities(info: unknown): DatabaseCapabilities
+export const SQL_CONSOLE_PERMISSION: 'ops.database.schema'
+export interface SqlConsoleAccess { readonly show: boolean; readonly reason: string }
+export function sqlConsoleAccess(capabilities: Pick<DatabaseCapabilities, 'reported'> | null | undefined, canSchema: boolean, locale?: string): SqlConsoleAccess
 export function isUnsupportedRpcError(error: unknown): boolean
 export function databaseRefusalCode(error: unknown): string
 

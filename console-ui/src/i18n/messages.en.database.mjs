@@ -90,6 +90,7 @@ export const databaseMessages = Object.freeze({
   "创建…": "Create…",
   // SQL console
   "SQL 查询不可用": "SQL query unavailable",
+  "SQL 查询需要 ops.database.schema 权限（内置角色中只有所有者拥有）；可以继续用排序、筛选和「结构」页签浏览数据。": "SQL queries require the ops.database.schema permission (only the owner has it among the built-in roles); you can still browse data with sorting, filters and the Structure tab.",
   "当前 Host 或数据库不支持 SQL 查询（需要 SQLite、MySQL 或 PostgreSQL，并升级 Host）。": "This Host or database does not support SQL queries (needs SQLite, MySQL or PostgreSQL and an up-to-date Host).",
   "只读语句直接执行；写语句会先预估影响行数并要求确认。": "Read statements run directly; write statements show the affected rows first and ask for confirmation.",
   "只能执行单条只读语句（SELECT / WITH / EXPLAIN 等），最多返回 1000 行。": "Only a single read statement (SELECT / WITH / EXPLAIN …) runs, returning at most 1000 rows.",
