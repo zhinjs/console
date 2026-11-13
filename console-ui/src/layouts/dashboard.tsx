@@ -20,6 +20,7 @@ import { InstanceUnavailableBanner } from "../components/InstanceUnavailableBann
 import { CONSOLE_PATHS } from "../console-routes.mjs"
 import { objectPageOwnsBreadcrumb } from "../scope/scope-tree.mjs"
 import { ConsoleCommandCenter } from "../components/ConsoleCommandCenter"
+import { AttentionBadge } from "../pages/attention/AttentionBadge"
 import "./workspace-navigation.css"
 import { resolveNavigationLocation } from "../navigation-location.mjs"
 import { buildNavigation, routeSectionId, sectionById } from "../navigation-sections.mjs"
@@ -242,6 +243,7 @@ export default function DashboardLayout() {
 
           <div className="console-topnav-actions">
             <ConsoleCommandCenter routes={routes} />
+            <AttentionBadge />
             <span
               className={cn("console-connection-dot", connected ? "is-online" : "is-offline")}
               title={connectionTitle}

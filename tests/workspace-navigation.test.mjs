@@ -76,7 +76,7 @@ function fixture({ routes, path = '/sandbox', mobile = false, locale = 'zh-CN', 
     '../navigation-sections.mjs': sections, '../hooks/use-console-access': { useConsoleAccess: () => access },
     '../utils/console-auth-api': { signOut() {} }, '../utils/console-auth-model.mjs': { principalLabel: () => '' },
     '../hooks/use-console-session': { useConsoleSession: () => ({ me: null }) },
-    '../components/onboarding-banner': { OnboardingBanner: 'onboarding-banner' }, '../components/InstanceUnavailableBanner': { InstanceUnavailableBanner: 'instance-banner' }, '../console-routes.mjs': { CONSOLE_PATHS: { account: '/account' } },
+    '../components/onboarding-banner': { OnboardingBanner: 'onboarding-banner' }, '../components/InstanceUnavailableBanner': { InstanceUnavailableBanner: 'instance-banner' }, '../pages/attention/AttentionBadge': { AttentionBadge: 'attention-badge' }, '../console-routes.mjs': { CONSOLE_PATHS: { account: '/account' } },
     '../scope/scope-tree.mjs': scopeTree,
   }
   mocks['../hooks/useIsMobile'] = compile(mobileHookSource, { react: hooks })
