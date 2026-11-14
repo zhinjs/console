@@ -205,6 +205,8 @@ test('one shared read: refresh every 30 s while visible, on focus and on push ev
       '../../utils/console-access.mjs': { hasConsolePermission: () => true },
       '../../utils/console-rpc': { requestConsole: async request => { requests.push(request); return { items: [], generatedAt: new Date().toISOString() } } },
       '../../utils/instance-availability.mjs': { onInstanceRecovered: fn => { recovered = fn; return () => { recovered = null } } },
+      // Capabilities are covered in host-capabilities.test.mjs; here the Host is not asked.
+      '../../utils/host-capabilities-store': { hostCapabilities: () => undefined },
       '../../utils/read-error.mjs': { readErrorSummary: () => '' },
       '../dashboard-health': { summarizeOptional: () => ({}) },
       '../logs/read-state.mjs': { logPayloadAvailability: () => ({ available: true }) },
@@ -273,6 +275,7 @@ test('while the instance starts the shared read asks /pub/health and reads again
         throw Object.assign(new Error('instance unavailable'), { details: { serverCode: 'instance_unavailable', httpStatus: 503 } })
       } },
       '../../utils/instance-availability.mjs': { onInstanceRecovered: () => () => {} },
+      '../../utils/host-capabilities-store': { hostCapabilities: () => undefined },
       '../../utils/read-error.mjs': { readErrorSummary: () => '' },
       '../dashboard-health': { summarizeOptional: () => ({}) },
       '../logs/read-state.mjs': { logPayloadAvailability: () => ({ available: true }) },

@@ -12,6 +12,7 @@
  */
 import { translate } from '../../i18n/locale.mjs'
 import { isUnsupportedRpcError } from '../../utils/console-auth-model.mjs'
+import { isUnknownRpcError } from '../../utils/host-capabilities.mjs'
 import { CONSOLE_PATHS, endpointHref } from '../../console-routes.mjs'
 import { lastFailureText, readLastFailure } from '../../utils/last-failure.mjs'
 import { statusFromError } from '../../components/status-state-model.mjs'
@@ -93,10 +94,13 @@ export function normalizeAttentionList(raw) {
   }
 }
 
-/** The Host has no `attention.list` (older Host): Unknown RPC, or not in its permission map. */
+/**
+ * The Host has no `attention.list`: `unknown_rpc` (current Hosts), or what older Hosts answer —
+ * Unknown RPC type, or not in its permission map (`unmapped`).
+ */
 export function isAttentionUnsupported(error) {
   const code = error?.details?.serverCode ?? error?.code
-  return code === 'unmapped' || code === 'unsupported' || isUnsupportedRpcError(error)
+  return code === 'unknown_rpc' || code === 'unmapped' || code === 'unsupported' || isUnknownRpcError(error) || isUnsupportedRpcError(error)
 }
 
 // ---------------------------------------------------------------- Hosts without attention.list
@@ -194,29 +198,38 @@ export function isInstanceReady(instance) {
 }
 
 /**
- * Reads the attention list: `attention.list` first. When it is refused as unmapped / unsupported or
+ * Reads the attention list: `attention.list` first — unless `capabilities` says the Host does not
+ * have it (then straight to the fallback). When it is refused as unknown / unmapped / unsupported or
  * the gateway says the instance is not answering, the gateway's `/pub/health` (`readInstanceHealth`)
  * tells which: an instance that is not running and ready yet gives `mode: 'instance-not-ready'`
  * (no items, not an error); a running, ready instance that still lacks the RPC is an older Host and
  * gets the Console's own derivation (`mode: 'fallback'`). When health cannot be read the behaviour
  * is as before (fallback for unsupported, rejection otherwise). Other failures reject (StatusState).
  */
-export async function loadAttention({ request, loadFallback, readInstanceHealth, locale = 'zh-CN', now = Date.now }) {
-  let unsupported = false
-  try {
-    const reply = await request({ type: ATTENTION_RPC, data: { locale } })
-    return { mode: 'host', ...normalizeAttentionList(reply) }
-  } catch (error) {
-    unsupported = isAttentionUnsupported(error)
-    if (!unsupported && !isAttentionInstanceUnavailable(error)) throw error
-    let instance = null
-    if (readInstanceHealth) {
-      try { instance = normalizeInstanceHealth(await readInstanceHealth()) } catch { instance = null }
+export async function loadAttention({ request, loadFallback, readInstanceHealth, capabilities, locale = 'zh-CN', now = Date.now }) {
+  // zhinjs/zhin#1250: a Host that says it has no `attention.list` (capabilities, or an earlier
+  // refusal in this session) is not asked again; the Console's own derivation is shown instead.
+  if (capabilities) {
+    try { await capabilities.ensure() } catch { /* unknown: try the RPC */ }
+  }
+  if (capabilities?.supports(ATTENTION_RPC) !== 'no') {
+    try {
+      const reply = await request({ type: ATTENTION_RPC, data: { locale } })
+      return { mode: 'host', ...normalizeAttentionList(reply) }
+    } catch (error) {
+      const unsupported = isAttentionUnsupported(error)
+      if (!unsupported && !isAttentionInstanceUnavailable(error)) throw error
+      let instance = null
+      if (readInstanceHealth) {
+        try { instance = normalizeInstanceHealth(await readInstanceHealth()) } catch { instance = null }
+      }
+      if (instance && !isInstanceReady(instance)) {
+        return { mode: 'instance-not-ready', instance, items: [], generatedAt: new Date(now()).toISOString(), unavailable: [] }
+      }
+      if (!unsupported) throw error
+      // A running Host without the RPC: stop sending it for this session.
+      capabilities?.markUnsupported(ATTENTION_RPC)
     }
-    if (instance && !isInstanceReady(instance)) {
-      return { mode: 'instance-not-ready', instance, items: [], generatedAt: new Date(now()).toISOString(), unavailable: [] }
-    }
-    if (!unsupported) throw error
   }
   const input = await loadFallback()
   return { mode: 'fallback', items: deriveFallbackAttention(input, locale), generatedAt: new Date(now()).toISOString(), unavailable: [] }

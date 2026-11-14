@@ -106,7 +106,7 @@ export function isPrivilegeRefusal(error) {
 export function isUnsupportedRpcError(error) {
   const message = String(error?.message ?? error ?? '')
   const details = error?.details ?? {}
-  return details.dataCode === 'unsupported' || details.serverCode === 'unmapped' || details.serverCode === 'unsupported'
+  return details.dataCode === 'unsupported' || details.serverCode === 'unknown_rpc' || details.serverCode === 'unmapped' || details.serverCode === 'unsupported'
     || /unknown rpc type|not available on plugin runtime host|not supported by this database host|未登记权限/iu.test(message)
 }
 

@@ -355,6 +355,30 @@ export function actorLabel(actor, usersById, t) {
   return actor
 }
 
+/**
+ * Why the Host refused a request (`detail.reason`, zhinjs/zhin#1250): a localized label, or null
+ * when the entry has none (older Hosts, successful entries). Unknown codes are shown as recorded.
+ */
+export function auditReasonLabel(detail, t) {
+  const reason = isRecord(detail) && typeof detail.reason === 'string' ? detail.reason : ''
+  if (!reason) return null
+  const labels = {
+    not_authenticated: t('未登录或凭据无效'),
+    setup_required: t('尚未完成初始化'),
+    unmapped_permission: t('Host 未给这个请求登记权限'),
+    unmapped_route: t('Host 未给这个地址登记权限'),
+    insufficient_permission: t('缺少所需权限'),
+    scope_denied: t('权限不覆盖这个适配器或账号'),
+    handler_denied: t('处理程序拒绝了这次操作'),
+    no_plugin_handler: t('没有插件处理这个请求'),
+    // Earlier terminal / sign-in reasons.
+    unauthenticated: t('未登录或凭据无效'),
+    forbidden: t('缺少所需权限'),
+    rate_limited: t('尝试过于频繁，已暂时锁定'),
+  }
+  return labels[reason] ?? reason
+}
+
 export function outcomeVariant(outcome) {
   if (outcome === 'ok') return 'success'
   if (outcome === 'denied') return 'warning'

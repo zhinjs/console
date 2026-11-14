@@ -207,6 +207,8 @@ export function statusFromError(error) {
   if (needs.length || serverCode === 'needs_configuration' || serverCode === 'configuration_required') {
     return { ...base, kind: 'needs-configuration', ...(needs.length ? { needsConfiguration: needs } : {}), ...(missingEnv.length ? { missingEnv } : {}) }
   }
+  // zhinjs/zhin#1250: the Host does not have this RPC (not a refusal).
+  if (serverCode === 'unknown_rpc') return { ...base, kind: 'unsupported' }
   if (serverCode === 'forbidden' || serverCode === 'permission_denied' || httpStatus === 401 || httpStatus === 403 || /\bHTTP 40[13]\b|\bforbidden\b|permission denied|not allowed|scope does not allow|没有\s*\S+\s*权限|无权|权限不足/iu.test(message)) {
     return { ...base, kind: 'forbidden' }
   }

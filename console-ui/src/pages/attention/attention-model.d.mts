@@ -1,4 +1,5 @@
 import type { Locale } from '../../i18n/locale.mjs'
+import type { HostCapabilityState } from '../../utils/host-capabilities.mjs'
 
 export type AttentionSeverity = 'danger' | 'warning' | 'info'
 
@@ -91,6 +92,8 @@ export function loadAttention(options: {
   readonly loadFallback: () => Promise<AttentionFallbackInput>
   /** The gateway's `/pub/health` `instance` (null / rejection: unknown). */
   readonly readInstanceHealth?: () => Promise<unknown>
+  /** The Host's capabilities (zhinjs/zhin#1250): skip the RPC when it says `no`, remember a refusal. */
+  readonly capabilities?: Pick<HostCapabilityState, 'ensure' | 'supports' | 'markUnsupported'>
   readonly locale?: Locale
   readonly now?: () => number
 }): Promise<AttentionLoad>

@@ -297,8 +297,11 @@ export function resolveOnboarding(hostState, localState) {
 
 /** An RPC failure meaning the Host has no `onboarding.update` yet (keep the state locally). */
 export function isUnsupportedRpcError(error) {
+  // zhinjs/zhin#1250: current Hosts answer `unknown_rpc` (404) for an RPC they do not have.
+  const code = error?.details?.serverCode ?? error?.serverCode
+  if (code === 'unknown_rpc') return true
   const text = error instanceof Error ? error.message : String(error ?? '')
-  return /unknown rpc type|未登记权限|not registered|unmapped/i.test(text)
+  return /unknown rpc type|未登记权限|not registered|unmapped|unknown_rpc/i.test(text)
 }
 
 export const ONBOARDING_STORAGE_PREFIX = 'zhin.console.onboarding:'

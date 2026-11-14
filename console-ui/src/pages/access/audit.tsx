@@ -12,7 +12,7 @@ import { Skeleton } from '../../components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table'
 import { StatusState } from '../../components/StatusState'
 import {
-  IAM_RPC, actorLabel, auditQuery, outcomeVariant, readAuditPage, type AuditFilter, type IamAuditEntry,
+  IAM_RPC, actorLabel, auditQuery, auditReasonLabel, outcomeVariant, readAuditPage, type AuditFilter, type IamAuditEntry,
 } from './access-model.mjs'
 import { iamErrorKind, type IamErrorKind } from './iam-request.mjs'
 import { FormField, IamLoadError } from './access-components'
@@ -144,7 +144,12 @@ export default function AccessAuditPage() {
                   <TableCell className="hidden md:table-cell"><span title={entry.actor}>{actorLabel(entry.actor, usersById, i18n.t)}</span></TableCell>
                   <TableCell className="min-w-[8rem] font-mono text-xs break-all">{entry.action}</TableCell>
                   <TableCell className="hidden max-w-[16rem] truncate lg:table-cell" title={entry.target ?? undefined}>{entry.target ?? '—'}</TableCell>
-                  <TableCell><Badge variant={outcomeVariant(entry.outcome)} size="sm">{outcomeText(entry.outcome, i18n.t)}</Badge></TableCell>
+                  <TableCell>
+                    <Badge variant={outcomeVariant(entry.outcome)} size="sm">{outcomeText(entry.outcome, i18n.t)}</Badge>
+                    {entry.outcome === 'denied' && auditReasonLabel(entry.detail, i18n.t)
+                      ? <span className="mt-0.5 block text-xs text-muted-foreground">{auditReasonLabel(entry.detail, i18n.t)}</span>
+                      : null}
+                  </TableCell>
                   <TableCell className="hidden font-mono text-xs text-muted-foreground lg:table-cell">{entry.ip ?? '—'}</TableCell>
                   <TableCell className="hidden md:table-cell">
                     {entry.detail === null ? '—' : (

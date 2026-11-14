@@ -13,6 +13,16 @@ export const adminMessages = Object.freeze({
   "网关的数据库正忙，请稍后重试。": "The gateway database is busy. Try again shortly.",
   "Zhin 实例没有响应，这项操作需要实例在线。可以在「运维 → 实例」查看状态与日志。": "The Zhin instance is not answering, and this needs it online. Check its state and logs under Operations → Instance.",
   // Access control
+  // Audit refusal reasons (zhinjs/zhin#1250)
+  "未登录或凭据无效": "Not signed in, or the credential is not valid",
+  "尚未完成初始化": "Setup is not finished yet",
+  "Host 未给这个请求登记权限": "The Host has no permission registered for this request",
+  "Host 未给这个地址登记权限": "The Host has no permission registered for this address",
+  "缺少所需权限": "Missing the required permission",
+  "权限不覆盖这个适配器或账号": "The permission does not cover this adapter or account",
+  "处理程序拒绝了这次操作": "The handler refused this operation",
+  "没有插件处理这个请求": "No plugin handles this request",
+  "尝试过于频繁，已暂时锁定": "Too many attempts; temporarily locked",
   "插件权限：读取级": "Plugin permissions: read level",
   "插件权限：操作级": "Plugin permissions: operate level",
   "插件权限：管理级": "Plugin permissions: manage level",

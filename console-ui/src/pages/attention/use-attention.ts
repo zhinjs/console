@@ -8,6 +8,7 @@ import { useConsoleAccess } from '../../hooks/use-console-access'
 import { useConsoleSession } from '../../hooks/use-console-session'
 import { apiFetch, getApiBase, probeHealth } from '../../utils/auth'
 import { getConsoleTransport } from '../../utils/console-client'
+import { hostCapabilities } from '../../utils/host-capabilities-store'
 import { hasConsolePermission } from '../../utils/console-access.mjs'
 import { requestConsole } from '../../utils/console-rpc'
 import { onInstanceRecovered } from '../../utils/instance-availability.mjs'
@@ -152,6 +153,7 @@ export function refreshAttention(): Promise<void> {
     request: request => requestConsole(request),
     loadFallback: () => loadFallbackInput(currentLocale),
     readInstanceHealth: () => readInstanceHealth(currentLocale),
+    capabilities: hostCapabilities(),
     locale: currentLocale,
   }).then(
     data => {
