@@ -4,7 +4,9 @@ import { readFile, readdir } from 'node:fs/promises'
 import ts from 'typescript'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { DEFAULT_LOCALE, LOCALE_STORAGE_KEY, readLocale, saveLocale, translate, localizeSchemaField } from '../console-ui/src/i18n/locale.mjs'
+import { DEFAULT_LOCALE, LOCALE_STORAGE_KEY, readLocale, saveLocale, translate, localizeSchemaField, localizedDisplayName } from '../console-ui/src/i18n/locale.mjs'
+import { localizePluginEntry } from '../console-ui/src/pages/plugin-list-model.mjs'
+import { featureFieldLabel, localizeFeatureList, readFeatureList, readFeatureMatrix } from '../console-ui/src/pages/features/feature-model.mjs'
 import { englishMessages } from '../console-ui/src/i18n/messages.en.mjs'
 import { taskParameterFields, taskParameterSummary, taskDateTimeLabel, taskMutationBody } from '../console-ui/src/pages/task-center-model.mjs'
 import { renderingLabels } from '../console-ui/src/pages/endpoint-detail/rendering-diagnostics.mjs'
@@ -54,6 +56,45 @@ test('schema localization changes display only and matches enum labels by stable
   const branch={value:'custom',label:'原文','x-i18n':{en:{title:'Custom'}}}
   assert.equal(localizeSchemaField({type:'string',options:[branch]},'en').options[0].label,'Custom')
   assert.equal(localizeSchemaField({type:'string',title:'第三方原文'},'en').title,'第三方原文')
+})
+
+test('field titles and descriptions fall back per text: locale, then the schema itself, then en', () => {
+  const field = {type:'number', key:'teachCooldownMs', description:'原说明', 'x-i18n':{'zh-CN':{title:'教学冷却时间'}, en:{title:'Teach cooldown', description:'Minimum interval'}}}
+  assert.deepEqual([localizeSchemaField(field,'zh-CN').title, localizeSchemaField(field,'zh-CN').description], ['教学冷却时间','原说明'])
+  assert.deepEqual([localizeSchemaField(field,'en').title, localizeSchemaField(field,'en').description], ['Teach cooldown','Minimum interval'])
+  // Only English translations: the Chinese interface keeps the schema's own text and borrows the missing title.
+  const englishOnly = {type:'string', description:'中文说明', 'x-i18n':{en:{title:'Mode', description:'English'}}}
+  assert.deepEqual([localizeSchemaField(englishOnly,'zh-CN').title, localizeSchemaField(englishOnly,'zh-CN').description], ['Mode','中文说明'])
+  // zh-CN enum labels apply in Chinese; English labels never replace the Chinese interface's options.
+  const options = {type:'string', options:[{value:'a',label:'a'}], 'x-i18n':{'zh-CN':{enumLabels:{a:'甲'}}, en:{enumLabels:{a:'Alpha'}}}}
+  assert.equal(localizeSchemaField(options,'zh-CN').options[0].label,'甲')
+  assert.equal(localizeSchemaField({...options,'x-i18n':{en:{enumLabels:{a:'Alpha'}}}},'zh-CN').options[0].label,'a')
+  const untouched = {type:'string', title:'原名'}
+  assert.strictEqual(localizeSchemaField(untouched,'zh-CN'), untouched); assert.strictEqual(localizeSchemaField(untouched,'en'), untouched)
+  assert.equal(featureFieldLabel({name:'teachCooldownMs', schema:{type:'number', 'x-i18n':{'zh-CN':{title:'教学冷却时间'}}}},'zh-CN'),'教学冷却时间')
+  assert.equal(featureFieldLabel({name:'teachCooldownMs', schema:{type:'number'}},'en'),'teachCooldownMs')
+  assert.equal(featureFieldLabel({name:'x', schema:null},'zh-CN'),'x')
+})
+
+test('plugin display names follow the interface language with en, untranslated and key fallbacks', () => {
+  const item = {displayName:'Repeater', displayNameI18n:{'zh-CN':'复读机', en:'Repeater EN'}}
+  assert.equal(localizedDisplayName(item,'zh-CN','repeater'),'复读机')
+  assert.equal(localizedDisplayName(item,'en','repeater'),'Repeater EN')
+  assert.equal(localizedDisplayName({displayName:'Repeater', displayNameI18n:{en:'Repeater EN'}},'zh-CN'),'Repeater EN')
+  assert.equal(localizedDisplayName({displayName:'Repeater', displayNameI18n:{'zh-CN':' '}},'zh-CN'),'Repeater')
+  assert.equal(localizedDisplayName({metadata:{displayNameI18n:{'zh-CN':'复读机'}}, displayName:'Repeater'},'zh-CN'),'复读机')
+  assert.equal(localizedDisplayName({},'zh-CN','repeater'),'repeater')
+  const entry = {name:'repeater', instanceKey:'repeater', displayName:'Repeater', description:'Repeater · 已停用', displayNameI18n:{'zh-CN':'复读机'}}
+  assert.deepEqual(localizePluginEntry(entry,'zh-CN'), {...entry, displayName:'复读机', description:'复读机 · 已停用'})
+  assert.strictEqual(localizePluginEntry(entry,'en'), entry)
+  const list = readFeatureList({revision:'r', features:[{plugin:'repeater', displayName:'Repeater', displayNameI18n:{'zh-CN':'复读机', ja:'x', en:''}, levels:['global']}, {plugin:'rss', levels:['global']}]})
+  assert.deepEqual(list.features[0].displayNameI18n, {'zh-CN':'复读机'})
+  assert.deepEqual(localizeFeatureList(list,'zh-CN').features.map(feature => feature.displayName), ['复读机','rss'])
+  assert.deepEqual(localizeFeatureList(list,'en').features.map(feature => feature.displayName), ['Repeater','rss'])
+  const cell = {enabled:true, overridden:false}
+  const matrix = {adapters:[], rows:[{plugin:'repeater', displayName:'Repeater', displayNameI18n:{'zh-CN':'复读机'}, global:cell, adapters:{}}]}
+  assert.equal(readFeatureMatrix(matrix,'zh-CN').rows[0].displayName,'复读机')
+  assert.equal(readFeatureMatrix(matrix).rows[0].displayName,'Repeater')
 })
 
 test('task schema titles localize while parameters and mutation identity remain exact', () => {

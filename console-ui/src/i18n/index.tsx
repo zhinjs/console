@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { DEFAULT_LOCALE, isLocale, readLocale, saveLocale, translate, type Locale } from './locale.mjs'
-export { localizeSchemaField, type Locale } from './locale.mjs'
+export { localizeSchemaField, localizedDisplayName, type Locale } from './locale.mjs'
 
 function browserStorage(): Storage | undefined {
   try { return typeof window === 'undefined' ? undefined : window.localStorage } catch { return undefined }

@@ -1019,6 +1019,16 @@
     gap: 0.25rem 0.5rem;
   }
 
+  /* The schema key beside a translated field title: secondary, never wraps the title away. */
+  .console-field-key {
+    margin-left: 0.5rem;
+    color: hsl(var(--muted-foreground));
+    font-family: var(--console-font-mono);
+    font-size: var(--console-text-caption);
+    font-weight: 400;
+    overflow-wrap: anywhere;
+  }
+
   .console-field-actions {
     margin-left: auto;
     display: flex;

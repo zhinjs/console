@@ -23,6 +23,8 @@ interface FieldEditorProps {
   reservedKeys?: readonly string[]
   /** Title-row overrides used by union branches, list rows and dictionary entries. */
   label?: string; actions?: ReactNode; inheritActions?: boolean; clearable?: boolean
+  /** Schema key shown beside a translated title (a union branch inherits its parent's). */
+  fieldKey?: string
 }
 
 function jsonText(value: unknown) { return value === undefined ? '' : JSON.stringify(value, null, 2) }
@@ -71,8 +73,8 @@ function ObjectValueEditor(props: FieldEditorProps) {
   if (!object) return <div className="space-y-2">{value !== undefined && <JsonValueEditor {...props} />}<Button type="button" variant="outline" size="sm" onClick={() => onChange(initialSchemaValue(field))}>{i18n.t("添加对象配置")}</Button></div>
   const dynamic = field.type === 'dict' ? field.inner || { type: 'any' } : field.additional
   const extras = Object.keys(object).filter(key => !Object.hasOwn(fields, key))
-  return <div className="space-y-3 border-l pl-3">{Object.entries(fields).map(([key, child]) => <SchemaFieldEditor {...props} key={key} path={`${path}/${JSON.stringify(key)}`} name={key} field={inheritedField(field, child)} value={object[key]} onChange={next => onChange(updateObjectField(object, key, next))} />)}
-    {extras.map(key => <SchemaFieldEditor {...props} key={key} path={`${path}/${JSON.stringify(key)}`} name={key} field={inheritedField(field, dynamic || { type: 'any', reason: i18n.t("Schema 未声明此保存字段；原值保留，最终由 Host 校验。") })} value={object[key]} onChange={next => onChange(updateObjectField(object, key, next))} clearable={false} actions={<Button key="remove" type="button" variant="ghost" size="sm" title={i18n.t("删除键 ") + key} onClick={event => { keepGroupState(event); clearEditorDraftSubtree(`${path}/${JSON.stringify(key)}`, props.drafts, props.onValidityChange); onChange(updateObjectField(object, key, undefined)) }}><Trash2 /><span className="sr-only">{i18n.t("删除键 ")}{key}</span></Button>} />)}
+  return <div className="space-y-3 border-l pl-3">{Object.entries(fields).map(([key, child]) => <SchemaFieldEditor {...props} key={key} path={`${path}/${JSON.stringify(key)}`} name={key} fieldKey={key} field={inheritedField(field, child)} value={object[key]} onChange={next => onChange(updateObjectField(object, key, next))} />)}
+    {extras.map(key => <SchemaFieldEditor {...props} key={key} path={`${path}/${JSON.stringify(key)}`} name={key} fieldKey={key} field={inheritedField(field, dynamic || { type: 'any', reason: i18n.t("Schema 未声明此保存字段；原值保留，最终由 Host 校验。") })} value={object[key]} onChange={next => onChange(updateObjectField(object, key, next))} clearable={false} actions={<Button key="remove" type="button" variant="ghost" size="sm" title={i18n.t("删除键 ") + key} onClick={event => { keepGroupState(event); clearEditorDraftSubtree(`${path}/${JSON.stringify(key)}`, props.drafts, props.onValidityChange); onChange(updateObjectField(object, key, undefined)) }}><Trash2 /><span className="sr-only">{i18n.t("删除键 ")}{key}</span></Button>} />)}
     {!Object.keys(fields).length && !extras.length && <p className="text-xs text-muted-foreground">{dynamic ? i18n.t("当前为空对象，可添加键值。") : i18n.t("此项无需配置字段。")}</p>}
     {dynamic && <div className="flex flex-wrap gap-2"><Input aria-label={i18n.t("新增字典键")} value={keyDraft} onChange={event => { setKeyDraft(event.target.value); setKeyError(false) }} /><Button type="button" variant="outline" size="sm" onClick={() => {
       if (!keyDraft || Object.hasOwn(object, keyDraft) || Object.hasOwn(fields, keyDraft) || props.reservedKeys?.includes(keyDraft) || ['__proto__', 'prototype', 'constructor'].includes(keyDraft)) { setKeyError(true); return }
@@ -119,9 +121,9 @@ function UnionValueEditor(props: FieldEditorProps) {
   if (selected !== undefined && branches[selected]) {
     const branch = inheritedField(field, branches[selected])
     // The branch renders the key's single title row; it must not repeat the key as a second header.
-    return <SchemaFieldEditor {...props} key={selected} path={`${path}/branch:${selected}`} field={{ ...branch, description: branch.description ?? field.description, required: field.required }} label={title} actions={actions} inheritActions />
+    return <SchemaFieldEditor {...props} key={selected} path={`${path}/branch:${selected}`} field={{ ...branch, description: branch.description ?? field.description, required: field.required }} label={title} actions={actions} inheritActions fieldKey={props.fieldKey ?? field.key} />
   }
-  return renderFieldShell({ title, required: field.required, actions: actionList(actions), requiredLabel: i18n.t("必填"), children: <>{field.description ? <p className="text-xs text-muted-foreground">{field.description}</p> : null}<JsonValueEditor {...props} path={`${path}/unselected`} /></> })
+  return renderFieldShell({ title, keyHint: keyHint(title, props.fieldKey ?? field.key), required: field.required, actions: actionList(actions), requiredLabel: i18n.t("必填"), children: <>{field.description ? <p className="text-xs text-muted-foreground">{field.description}</p> : null}<JsonValueEditor {...props} path={`${path}/unselected`} /></> })
 }
 
 /** Normalizes caller-provided title-row controls into one keyed list. */
@@ -130,9 +132,12 @@ function actionList(actions: ReactNode): ReactNode[] { return Array.isArray(acti
 /** Header controls live inside <summary>; their clicks must never toggle the group. */
 function keepGroupState(event?: { preventDefault(): void }) { event?.preventDefault() }
 
+/** The schema key, shown only when a title replaces it (translated or authored), so it can be matched with the configuration file. */
+function keyHint(title: ReactNode, key: string | undefined) { return key && title !== key ? key : undefined }
+
 /** One title row per key: name on the left, compact controls on the right. Called as a function so the rendered tree stays plain elements. */
-function renderFieldShell({ id, title, required, requiredLabel, actions, collapsible, meta, open, children }: { id?: string; title: ReactNode; required?: boolean; requiredLabel: string; actions: ReactNode[]; collapsible?: boolean; meta?: ReactNode; open?: boolean; children: ReactNode }) {
-  const heading = <>{title}{required ? <span className="ml-1 text-destructive">{requiredLabel}</span> : null}</>
+function renderFieldShell({ id, title, keyHint, required, requiredLabel, actions, collapsible, meta, open, children }: { id?: string; title: ReactNode; keyHint?: string; required?: boolean; requiredLabel: string; actions: ReactNode[]; collapsible?: boolean; meta?: ReactNode; open?: boolean; children: ReactNode }) {
+  const heading = <>{title}{required ? <span className="ml-1 text-destructive">{requiredLabel}</span> : null}{keyHint ? <code className="console-field-key" title={keyHint}>{keyHint}</code> : null}</>
   const controls = actions.length ? <span className="console-field-actions" onClick={keepGroupState}>{actions}</span> : null
   if (collapsible) return <details className="console-field-group" open={open || undefined}>
     <summary><span className="text-sm font-medium">{heading}</span>{meta ? <span className="console-field-group-meta">{meta}</span> : null}{controls}</summary>
@@ -182,7 +187,7 @@ function appendedListItem(field: SchemaField, value: unknown) {
 
 const choiceGroupClass = 'flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-x-5 sm:gap-y-2'
 
-export function SchemaFieldEditor({ name, field: sourceField, value: rawValue, onChange, allowEnvironmentReferences = true, useDeclaredDefaults = false, path = '$', drafts, onValidityChange, reservedKeys, label, actions, inheritActions, clearable = true }: FieldEditorProps) {
+export function SchemaFieldEditor({ name, field: sourceField, value: rawValue, onChange, allowEnvironmentReferences = true, useDeclaredDefaults = false, path = '$', drafts, onValidityChange, reservedKeys, label, actions, inheritActions, clearable = true, fieldKey }: FieldEditorProps) {
   const i18n = useI18n()
   const field = localizeSchemaField(sourceField, i18n.locale)
   const hasDefault = Object.hasOwn(field, 'default')
@@ -222,7 +227,7 @@ export function SchemaFieldEditor({ name, field: sourceField, value: rawValue, o
     if (drafts?.originals?.has(path) && !sameValue(rawValue, original)) valueActions.push(<Button key="revert" type="button" variant="ghost" size="sm" title={i18n.t("撤销修改，恢复原值或默认值")} onClick={event => { keepGroupState(event); clearEditorDraftSubtree(path, drafts, onValidityChange); onChange(original === undefined ? undefined : structuredClone(original)) }}><Undo2 /><span className="sr-only sm:not-sr-only">{i18n.t("撤销")}</span></Button>)
     if (clearable && rawValue !== undefined) valueActions.push(<Button key="clear" type="button" variant="ghost" size="sm" title={hasDefault ? i18n.t("清空（使用声明默认值）") : i18n.t("清空（保存时省略此项）")} onClick={event => { keepGroupState(event); clearEditorDraftSubtree(path, drafts, onValidityChange); onChange(undefined) }}><Eraser /><span className="sr-only sm:not-sr-only">{useDeclaredDefaults && hasDefault ? i18n.t("恢复默认") : i18n.t("清空")}</span></Button>)
   }
-  if (field.type === 'union' && !conversationScope && !constUnion) return <UnionValueEditor {...nested} label={title} actions={[...valueActions, ...actionList(actions)]} />
+  if (field.type === 'union' && !conversationScope && !constUnion) return <UnionValueEditor {...nested} label={title} fieldKey={fieldKey ?? field.key} actions={[...valueActions, ...actionList(actions)]} />
   const contentActions: ReactNode[] = []
   if (canAppend) contentActions.push(<Button key="add" type="button" variant="outline" size="sm" title={i18n.t("添加列表项")} onClick={event => { keepGroupState(event); event?.currentTarget?.closest('details')?.setAttribute('open', ''); onChange(appendedListItem(field, value)) }}><Plus /><span className="sr-only sm:not-sr-only">{i18n.t("添加列表项")}</span></Button>)
   const passed = actionList(actions)
@@ -260,7 +265,7 @@ export function SchemaFieldEditor({ name, field: sourceField, value: rawValue, o
     // Open only when something here still needs input; otherwise the summary line is enough to scan.
     const needsInput = field.required && value === undefined
     const meta = <>{field.type === 'list' || field.type === 'tuple' ? i18n.t("{0} 项", [entries]) : declared ? i18n.t("{0} 个字段 · 已设置 {1}", [declared, entries]) : i18n.t("已设置 {0}", [entries])}{value === undefined ? ` · ${i18n.t("尚未设置")}` : ''}</>
-    return renderFieldShell({ title, required: field.required, requiredLabel: i18n.t("必填"), actions: headerActions, collapsible: true, meta, open: needsInput, children: content })
+    return renderFieldShell({ title, keyHint: keyHint(title, fieldKey ?? field.key), required: field.required, requiredLabel: i18n.t("必填"), actions: headerActions, collapsible: true, meta, open: needsInput, children: content })
   }
-  return renderFieldShell({ id, title, required: field.required, requiredLabel: i18n.t("必填"), actions: headerActions, children: content })
+  return renderFieldShell({ id, title, keyHint: keyHint(title, fieldKey ?? field.key), required: field.required, requiredLabel: i18n.t("必填"), actions: headerActions, children: content })
 }

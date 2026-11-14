@@ -105,15 +105,20 @@ const ambientStatus = { enabled: true, mode: 'shadow', groups: 1, judges: ['prev
 const configSource = 'ai:\n  trigger:\n    ambient:\n      mode: shadow\n      conversations:\n        - icqq:30002\n      maxPerHour: 4\n'
 // rss: a plugin form with grouped fields, millisecond fields (shown in seconds) and a list.
 const rssConfigSource = 'rss:\n  interval: 30\n  fetchTimeoutMs: 15000\n  retryDelayMs: 2500\n  maxItems: 10\n  proxy: ${RSS_PROXY}\n'
+// Field labels come from `x-i18n` per interface language (#1250); `proxy` keeps a plain schema title and
+// `retryDelayMs` has none, so the form falls back to the key there.
+const i18n = (zh, en) => ({ 'x-i18n': { 'zh-CN': zh, en } })
 const rssSchema = { type: 'object', object: {
-  interval: { type: 'integer', title: '检查间隔（分钟）', description: '多久检查一次订阅源。', default: 30, min: 1, 'x-group': '抓取' },
-  fetchTimeoutMs: { type: 'integer', title: '请求超时', description: '单个订阅源的请求超时。', default: 15000, min: 1000, 'x-group': '抓取' },
-  retryDelayMs: { type: 'integer', title: '重试间隔', default: 2000, min: 0, 'x-group': '抓取' },
+  interval: { type: 'integer', default: 30, min: 1, 'x-group': '抓取', ...i18n({ title: '检查间隔（分钟）', description: '多久检查一次订阅源。' }, { title: 'Check interval (minutes)', description: 'How often feeds are checked.' }) },
+  fetchTimeoutMs: { type: 'integer', default: 15000, min: 1000, 'x-group': '抓取', ...i18n({ title: '请求超时', description: '单个订阅源的请求超时。' }, { title: 'Request timeout', description: 'Timeout for one feed request.' }) },
+  retryDelayMs: { type: 'integer', default: 2000, min: 0, 'x-group': '抓取' },
   proxy: { type: 'string', title: '代理地址', description: '访问订阅源使用的 HTTP 代理。', 'x-group': '抓取' },
-  maxItems: { type: 'integer', title: '每次最多推送', default: 10, min: 1, max: 50, 'x-group': '推送' },
-  template: { type: 'string', title: '推送模板', component: 'textarea', description: '可用 {title}、{link}。', 'x-group': '推送' },
-  mention: { type: 'boolean', title: '推送时 @全体成员', default: false, 'x-group': '推送' },
-  feeds: { type: 'list', title: '订阅源', inner: { type: 'object', object: { url: { type: 'string', title: '地址', required: true }, name: { type: 'string', title: '名称' } } } },
+  maxItems: { type: 'integer', default: 10, min: 1, max: 50, 'x-group': '推送', ...i18n({ title: '每次最多推送', description: '一次推送最多展示的文章条数，其余只提示数量。' }, { title: 'Items per notification', description: 'Maximum articles listed in one notification; the rest are counted.' }) },
+  template: { type: 'string', component: 'textarea', description: 'Use {title} and {link}.', 'x-group': '推送', ...i18n({ title: '推送模板', description: '可用 {title}、{link}。' }, { title: 'Message template' }) },
+  mention: { type: 'boolean', default: false, 'x-group': '推送', ...i18n({ title: '推送时 @全体成员' }, { title: 'Mention everyone' }) },
+  feeds: { type: 'list', ...i18n({ title: '订阅源' }, { title: 'Feeds' }), inner: { type: 'object', object: {
+    url: { type: 'string', required: true, ...i18n({ title: '地址' }, { title: 'URL' }) },
+    name: { type: 'string', ...i18n({ title: '名称' }, { title: 'Name' }) } } } },
 } }
 const target = { endpoint: { adapter: 'icqq', id: 'preview-community' }, kind: 'group', id: '20001' }
 const taskProviders = { generation: 1, providers: [{ owner: 'root/reminder', packageName: '@zhin.js/plugin-reminder', title: '群提醒', description: '按时间在会话里发一条提醒。', schema: { type: 'object', properties: { text: { type: 'string', title: '提醒内容' }, at: { type: 'string', title: '时间' } }, required: ['text'] },
@@ -141,7 +146,7 @@ const features = [
   { plugin: 'repeater', displayName: '复读机', levels: LEVELS, hasSchema: false, globalEnabled: true, conversationFields: [] },
   // Nested plugin: locked wherever its parent (repeater) is off above, here below the preview-community account.
   { plugin: 'repeater/echo', displayName: '复读机 · 回声', levels: LEVELS, hasSchema: false, globalEnabled: true, conversationFields: [] },
-  { plugin: 'rss', displayName: '订阅推送', levels: ['global', 'adapter', 'endpoint'], hasSchema: true, globalEnabled: false },
+  { plugin: 'rss', displayName: 'RSS', displayNameI18n: { 'zh-CN': '订阅推送', en: 'RSS feeds' }, levels: ['global', 'adapter', 'endpoint'], hasSchema: true, globalEnabled: false },
 ]
 const conversations = [
   { key: 'icqq/preview-community/group:20001', name: '产品试验群', hasOverrides: true, overrides: [{ plugin: 'welcome', fields: ['text'], updatedAt: Date.now() - 3_600_000 }], lastActiveAt: Date.now() - 60_000 },
@@ -169,7 +174,7 @@ const instancePlugins = [
     management: management('welcome', '@zhin.js/plugin-welcome', '1.4.0') },
   { name: 'repeater', description: '复读群里连续出现的消息', status: 'active', instanceKey: 'repeater', packageName: '@zhin.js/plugin-repeater', version: '1.1.4', manageable: true, packageRoot: './node_modules/@zhin.js/plugin-repeater',
     features: [{ name: 'middleware', icon: 'Layers', desc: '中间件', count: 1, items: [{ name: 'repeater' }] }], management: management('repeater', '@zhin.js/plugin-repeater', '1.1.4') },
-  { name: 'rss', description: '订阅 RSS 并推送到会话', status: 'inactive', instanceKey: 'rss', packageName: '@zhin.js/plugin-rss', version: '0.9.2', manageable: true, packageRoot: './node_modules/@zhin.js/plugin-rss',
+  { name: 'rss', displayName: 'RSS', displayNameI18n: { 'zh-CN': '订阅推送', en: 'RSS feeds' }, description: '订阅 RSS 并推送到会话', status: 'inactive', instanceKey: 'rss', packageName: '@zhin.js/plugin-rss', version: '0.9.2', manageable: true, packageRoot: './node_modules/@zhin.js/plugin-rss',
     features: [], management: management('rss', '@zhin.js/plugin-rss', '0.9.2', { status: 'missing-config', published: false, generation: null, readiness: 'unknown', validation: { valid: false, errors: [{ path: '$.feeds', message: '至少需要一个订阅源' }], missingEnv: ['RSS_PROXY'] } }) },
 ]
 const gatewayPackages = { packageManager: 'pnpm@9.0.2', packages: [
@@ -538,7 +543,7 @@ const server = createServer(async (request, response) => {
     if (type === 'feature.matrix') {
       json(envelope({ revision: 'preview-1', adapters: ['icqq', 'telegram'], endpoints: { icqq: ['preview-community', 'preview-archive'], telegram: ['preview-support'] },
         conversationOverrides: { icqq: { 'preview-community': 2 } },
-        rows: features.map(item => ({ plugin: item.plugin, displayName: item.displayName, global: { enabled: item.globalEnabled, overridden: false },
+        rows: features.map(item => ({ plugin: item.plugin, displayName: item.displayName, ...(item.displayNameI18n ? { displayNameI18n: item.displayNameI18n } : {}), global: { enabled: item.globalEnabled, overridden: false },
           adapters: { icqq: { enabled: item.globalEnabled, overridden: item.plugin === 'welcome', ...(item.globalEnabled ? {} : { lockedBy: 'global' }) }, telegram: { enabled: item.globalEnabled, overridden: false, ...(item.globalEnabled ? {} : { lockedBy: 'global' }) } },
           ...(item.plugin === 'rss' ? {} : { conversationOverrides: { icqq: { 'preview-community': 1 } } }) })) }))
       return

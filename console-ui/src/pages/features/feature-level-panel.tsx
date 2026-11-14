@@ -25,7 +25,7 @@ import { statusFromError } from '../../components/status-state-model.mjs'
 import { ObjectSection } from '../../scope/ObjectPageLayout'
 import { SCOPE_LEVEL_LABELS, scopeHref, scopeKey, type Scope } from '../../scope/scope-tree.mjs'
 import {
-  containsEnvironmentReference, featuresAtLevel, jsonSchemaToField, overrideDraftSeed, readFeatureDetail, readFeatureWriteResult, removeOverrideRequest, setEnabledRequest,
+  containsEnvironmentReference, featureFieldLabel, featuresAtLevel, jsonSchemaToField, overrideDraftSeed, readFeatureDetail, readFeatureWriteResult, removeOverrideRequest, setEnabledRequest,
   setOverrideRequest, type FeatureDetail, type FeatureFieldRow, type FeatureLevel, type FeatureOverrideLevel, type FeatureSummary,
 } from './feature-model.mjs'
 import {
@@ -293,16 +293,16 @@ function FeatureRow({ scope, level, levelKey, feature, row, detail, reload, adop
   const saveField = (field: FeatureFieldRow, next: unknown) => {
     if (!value) return
     prepare({ body: setOverrideRequest({ plugin: feature.plugin, level, key: levelKey, field: field.name, value: next, revision: value.revision }), change: { kind: 'set', field: field.name, value: next } }, {
-      title: i18n.t('在{0}覆盖 {1} · {2}', [where, row.displayName, field.name]),
-      changes: [i18n.t('{0}：{1} → {2}', [field.name, featureValueText(field.overridden ? field.stored : field.effective, valueCopy), featureValueText(next, valueCopy)])],
+      title: i18n.t('在{0}覆盖 {1} · {2}', [where, row.displayName, featureFieldLabel(field, i18n.locale)]),
+      changes: [i18n.t('{0}：{1} → {2}', [featureFieldLabel(field, i18n.locale), featureValueText(field.overridden ? field.stored : field.effective, valueCopy), featureValueText(next, valueCopy)])],
       confirmLabel: i18n.t('保存覆盖'),
     })
   }
   const removeField = (field: FeatureFieldRow) => {
     if (!value) return
     prepare({ body: removeOverrideRequest({ plugin: feature.plugin, level, key: levelKey, field: field.name, revision: value.revision }), change: { kind: 'remove', field: field.name } }, {
-      title: i18n.t('移除{0}对 {1} · {2} 的覆盖', [where, row.displayName, field.name]),
-      changes: [i18n.t('{0} 改回继承上级的值', [field.name])],
+      title: i18n.t('移除{0}对 {1} · {2} 的覆盖', [where, row.displayName, featureFieldLabel(field, i18n.locale)]),
+      changes: [i18n.t('{0} 改回继承上级的值', [featureFieldLabel(field, i18n.locale)])],
       danger: true,
       confirmLabel: i18n.t('移除覆盖'),
     })
@@ -313,7 +313,7 @@ function FeatureRow({ scope, level, levelKey, feature, row, detail, reload, adop
       title: i18n.t('移除{0}对 {1} 的全部覆盖', [where, row.displayName]),
       changes: [
         ...(row.switchOverridden ? [i18n.t('启用状态改回继承上级')] : []),
-        ...row.fields.filter(field => field.overridden).map(field => i18n.t('{0} 改回继承上级的值', [field.name])),
+        ...row.fields.filter(field => field.overridden).map(field => i18n.t('{0} 改回继承上级的值', [featureFieldLabel(field, i18n.locale)])),
       ],
       danger: true,
       confirmLabel: i18n.t('全部移除'),
@@ -415,7 +415,7 @@ function FeatureFields({ scope, feature, level, detail, row, editing, setEditing
     <>
       {level === 'conversation' ? (
         <p className="console-feature-note">{feature.conversationFields?.length
-          ? i18n.t('会话层可改：{0}。其余字段只读。', [feature.conversationFields.join('、')])
+          ? i18n.t('会话层可改：{0}。其余字段只读。', [feature.conversationFields.map(name => featureFieldLabel(row.fields.find(field => field.name === name) ?? { name, schema: null }, i18n.locale)).join(i18n.locale === 'en' ? ', ' : '、')])
           : i18n.t('这个功能在会话层只能开关，字段都只读。')}</p>
       ) : null}
       <div className="console-feature-fields" role="table" aria-label={i18n.t('{0} 的字段', [row.displayName])}>
@@ -429,8 +429,7 @@ function FeatureFields({ scope, feature, level, detail, row, editing, setEditing
         </div>
         {row.fields.map(field => {
           const view = featureFieldView(field, parent.value)
-          const schema = jsonSchemaToField(field.schema)
-          const title = schema.title ?? field.name
+          const title = featureFieldLabel(field, i18n.locale)
           return (
             <div key={field.name} role="rowgroup" className="console-feature-field-group">
               <div className={cn('console-feature-field', field.overridden && 'is-overridden')} role="row">
@@ -484,7 +483,7 @@ function FieldEditor({ field, busy, onCancel, onSave, canReferenceEnv, refused }
   const referenceBlocked = !canReferenceEnv && containsEnvironmentReference(draft)
   return (
     <div className="console-feature-editor">
-      <SchemaFieldEditor name={field.name} field={schema} value={draft} onChange={setDraft} path={`$/${field.name}`} drafts={drafts}
+      <SchemaFieldEditor name={field.name} fieldKey={field.name} field={schema} value={draft} onChange={setDraft} path={`$/${field.name}`} drafts={drafts}
         onValidityChange={(path, bad) => setInvalid(previous => {
           if (previous.has(path) === bad) return previous
           const next = new Set(previous); if (bad) next.add(path); else next.delete(path); return next

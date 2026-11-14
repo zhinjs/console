@@ -37,6 +37,7 @@ import { defaultInstanceKey, installedPackage, sourceLabel, type PackageListEntr
 import { pluginPermissionGroups, pluginScopeSummary, type PluginScopeSummary } from './plugin-scope-model.mjs'
 import { classifyUpdateCheck } from './marketplace-view-model.mjs'
 import { validateManagementState, managementLabel, canApplyPlugin, canVerifyPlugin, captureVerificationPlan, verifyApprovedPlugin, verificationSummary, verificationCheckDisplay, verificationResultDisplay, applyRequest, waitForManagementState, verificationIsCurrent, type PluginManagementState, type VerificationPlan, type VerificationResult } from './plugin-management-model.mjs'
+import { localizePluginEntry } from './plugin-list-model.mjs'
 import './plugins.css'
 
 /** Feature 序列化格式（与后端 FeatureJSON 一致） */
@@ -229,7 +230,7 @@ export default function PluginDetailPage() {
         validatePluginDetail(data.data, i18n.locale)
         if (data.data.management) validateManagementState(data.data.management, data.data.instanceKey, i18n.locale)
         if (sequence === detailSequence.current) {
-          setPlugin(data.data)
+          setPlugin(localizePluginEntry(data.data, i18n.locale))
           setError(null)
           setDetailError(null)
           if (actionUnconfirmed && !unconfirmedCheck) {

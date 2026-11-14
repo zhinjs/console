@@ -1,4 +1,4 @@
-import { translate } from '../i18n/locale.mjs'
+import { translate, localizedDisplayName } from '../i18n/locale.mjs'
 import { validateManagementState } from './plugin-management-model.mjs'
 export function validatePluginList(payload, locale = 'zh-CN') {
   if (!payload || payload.success !== true || !Array.isArray(payload.data)) throw new Error(translate(locale, "插件列表格式无效"))
@@ -9,7 +9,23 @@ export function validatePluginList(payload, locale = 'zh-CN') {
       if (!feature || typeof feature.name !== 'string' || !Number.isSafeInteger(feature.count) || feature.count < 0) throw new Error(translate(locale, "插件能力格式无效"))
     }
   }
-  return payload.data
+  return payload.data.map(plugin => localizePluginEntry(plugin, locale))
+}
+
+/**
+ * One `/api/plugins` entry with its display name (and the `description` that starts with it) in the
+ * interface language, from `displayNameI18n` (or `metadata.displayNameI18n`). Identity fields
+ * (`name`, `instanceKey`, `packageName`) never change; entries without translations are returned as is.
+ */
+export function localizePluginEntry(plugin, locale) {
+  if (!plugin || typeof plugin !== 'object') return plugin
+  const original = typeof plugin.displayName === 'string' ? plugin.displayName : typeof plugin.metadata?.displayName === 'string' ? plugin.metadata.displayName : ''
+  const localized = localizedDisplayName({ ...plugin, displayName: original }, locale, original)
+  if (!localized || localized === original) return plugin
+  const description = typeof plugin.description === 'string' && original && plugin.description.startsWith(original)
+    ? localized + plugin.description.slice(original.length)
+    : typeof plugin.description === 'string' && plugin.description ? plugin.description : localized
+  return { ...plugin, displayName: localized, description }
 }
 
 const CATALOG_PLUGINS = new Set(['adapter', 'ai', 'market'])

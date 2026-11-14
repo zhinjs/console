@@ -53,7 +53,7 @@ test('target summaries expose exact parent/thread absence and escape user data, 
 })
 
 test('SchemaFieldEditor wires custom scope before generic lists and suppresses broadening unset',async()=>{
- const implementation=await componentSource('SchemaFieldEditor.tsx',['SchemaFieldEditor','actionList','renderFieldShell','keepGroupState'])
+ const implementation=await componentSource('SchemaFieldEditor.tsx',['SchemaFieldEditor','actionList','keyHint','renderFieldShell','keepGroupState'])
  const module=await load(`import {useId} from ${JSON.stringify(import.meta.resolve('react'))};
  import {isConversationScopeField} from ${JSON.stringify(new URL(base+'conversation-scope-model.mjs',import.meta.url).href)};
  const ConversationScopeEditor=()=> <span>精确会话控件</span>;

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useInstanceRecovery } from '../../hooks/use-instance-recovery'
 import { useI18n } from '../../i18n'
 import { useToast } from '../../components/toast'
@@ -8,7 +8,7 @@ import { ENDPOINT_RPC, FEATURE_RPC } from '../../contracts/zhin-console'
 import { validatePluginList } from '../plugin-list-model.mjs'
 import { readEndpointList } from '../endpoint-list-model.mjs'
 import {
-  appendConversationPage, classifyFeatureRpcError, conversationsRequest, featureLockError, globalFeatureRows, readConversationPage, mergeFeatureMatrix, readFeatureDetail, readFeatureList, readFeatureMatrix,
+  appendConversationPage, classifyFeatureRpcError, conversationsRequest, featureLockError, globalFeatureRows, localizeFeatureList, readConversationPage, mergeFeatureMatrix, readFeatureDetail, readFeatureList, readFeatureMatrix,
   readFeatureWriteResult,
   type ConversationPage, type ConversationQuery, type ConversationOverrideCounts, type FeatureDetail, type FeatureLevel, type FeatureLock, type FeatureList, type FeatureMatrixRow, type FeatureRpcBody,
   type FeatureRpcFailure, type FeatureWriteResult,
@@ -49,7 +49,7 @@ export function useFeatureMatrix(): FeatureMatrixState {
       return globalFeatureRows(validatePluginList(await response.json(), i18n.locale))
     })
     const matrix = requestConsole<unknown>({ type: FEATURE_RPC.MATRIX })
-      .then(payload => ({ matrix: readFeatureMatrix(payload), source: 'rpc' as const }))
+      .then(payload => ({ matrix: readFeatureMatrix(payload, i18n.locale), source: 'rpc' as const }))
       .catch((error: unknown) => ({ matrix: null, source: classifyFeatureRpcError(error) }))
     void Promise.all([plugins, matrix]).then(([globalRows, remote]) => {
       if (request !== sequence.current) return
@@ -131,9 +131,12 @@ function useFeatureRead<T>(request: FeatureRpcBody | null, read: (payload: unkno
   return { ...state, refresh: load }
 }
 
-/** `feature.list`: every feature with its declared levels. */
+/** `feature.list`: every feature with its declared levels; display names follow the interface language. */
 export function useFeatureList() {
-  return useFeatureRead<FeatureList>({ type: FEATURE_RPC.LIST }, readFeatureList)
+  const { locale } = useI18n()
+  const state = useFeatureRead<FeatureList>({ type: FEATURE_RPC.LIST }, readFeatureList)
+  const value = useMemo(() => localizeFeatureList(state.value, locale), [state.value, locale])
+  return { ...state, value }
 }
 
 /** `feature.get` for one plugin at one level (`key`: alias, `<alias>/<endpointId>` or a conversation key). */

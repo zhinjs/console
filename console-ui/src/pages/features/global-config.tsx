@@ -20,6 +20,7 @@ import { buildSettingsCatalog, resolveSettingsSelection, settingsLocationFromPar
 import { WelcomeFlowContext } from '../WelcomeFlowContext'
 import { FEATURE_OVERRIDES_KEY } from '../../components/PluginConfigForm/feature-overrides-guard.mjs'
 import { GlobalFeatureSummary } from './global-feature-summary'
+import { useFeatureList } from './use-feature-data'
 
 /** `/features/global/:plugin`: one plugin's global (Schema form) configuration. */
 export default function GlobalFeatureConfigPage() {
@@ -48,7 +49,10 @@ function GlobalFeatureConfig({ plugin, connectionScope }: { plugin: string; conn
   const { entry } = resolveSettingsSelection(location.selection, catalog)
   const unresolved = loaded && !entry ? unresolvedSettingsLocation(location, catalog, parsedConfig) : null
   const reload = useCallback(() => { if (isInboxCacheScopeActive(connectionScope)) void load().catch(() => {}) }, [connectionScope, load])
-  const title = entry ? i18n.t(entry.title) : plugin
+  // The plugin's own display name (in the interface language) when the Host reports one; else the settings catalog title.
+  const featureList = useFeatureList()
+  const displayName = featureList.value?.features.find(feature => feature.plugin === plugin)?.displayName
+  const title = displayName && displayName !== plugin ? displayName : entry ? i18n.t(entry.title) : plugin
 
   return (
     <PageShell>

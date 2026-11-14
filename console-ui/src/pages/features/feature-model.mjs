@@ -2,6 +2,7 @@
  * Pure helpers for the 功能 section (ADR 0052) on top of today's APIs, with the
  * `feature.*` RPC (ADR 0050 §8) treated as optional: older Hosts do not have it.
  */
+import { localizeSchemaField, localizedDisplayName } from '../../i18n/locale.mjs'
 
 /** How a failed `feature.*` call should be read. */
 export function classifyFeatureRpcError(error) {
@@ -82,7 +83,7 @@ function readCell(value) {
  * `{ revision, adapters: string[], endpoints: { [alias]: string[] }, rows: [{ plugin, displayName, global: Cell, adapters: { [alias]: Cell } }] }`
  * where Cell is `{ enabled, lockedBy?, overridden }`. Throws on anything else.
  */
-export function readFeatureMatrix(payload) {
+export function readFeatureMatrix(payload, locale) {
   if (!payload || !Array.isArray(payload.adapters) || !Array.isArray(payload.rows)) throw new Error('Invalid feature.matrix response')
   const adapters = payload.adapters.filter(item => typeof item === 'string' && item)
   const endpoints = {}
@@ -100,7 +101,8 @@ export function readFeatureMatrix(payload) {
       if (cell) cells[adapter] = cell
     }
     const counts = readConversationCounts(row.conversationOverrides)
-    return { plugin: row.plugin, ...(typeof row.displayName === 'string' && row.displayName ? { displayName: row.displayName } : {}), global, adapters: cells,
+    const displayName = locale ? localizedDisplayName(row, locale) : typeof row.displayName === 'string' ? row.displayName : ''
+    return { plugin: row.plugin, ...(displayName ? { displayName } : {}), global, adapters: cells,
       ...(counts ? { conversationOverrides: counts } : {}) }
   })
   const counts = readConversationCounts(payload.conversationOverrides)
@@ -190,7 +192,10 @@ function readLevels(value) {
   return levels.length ? levels : ['global']
 }
 
-/** Validates `feature.list`: `{ revision, features: [{ plugin, displayName, levels, hasSchema, globalEnabled, adapter? }] }`. */
+/**
+ * Validates `feature.list`: `{ revision, features: [{ plugin, displayName, displayNameI18n?, levels, hasSchema, globalEnabled, adapter? }] }`.
+ * `displayName` stays the untranslated name; {@link localizeFeatureList} picks one for the interface language.
+ */
 export function readFeatureList(payload) {
   if (!isRecord(payload) || !Array.isArray(payload.features)) throw new Error('Invalid feature.list response')
   const features = payload.features.map(item => {
@@ -198,6 +203,7 @@ export function readFeatureList(payload) {
     return {
       plugin: item.plugin,
       displayName: typeof item.displayName === 'string' && item.displayName ? item.displayName : item.plugin,
+      ...(displayNameCatalog(item.displayNameI18n) ? { displayNameI18n: displayNameCatalog(item.displayNameI18n) } : {}),
       levels: readLevels(item.levels),
       hasSchema: item.hasSchema === true,
       globalEnabled: item.globalEnabled !== false,
@@ -206,6 +212,26 @@ export function readFeatureList(payload) {
     }
   })
   return { revision: typeof payload.revision === 'string' ? payload.revision : '', features }
+}
+
+/** `feature.list` with each `displayName` chosen for `locale` (`displayNameI18n` → `en` → untranslated → instance key). */
+export function localizeFeatureList(list, locale) {
+  if (!list) return list
+  return { ...list, features: list.features.map(feature => feature.displayNameI18n
+    ? { ...feature, displayName: localizedDisplayName({ ...feature, displayName: feature.displayName }, locale, feature.plugin) }
+    : feature) }
+}
+
+/** The label of one `feature.get` field row: its schema title for `locale`, else the schema key. */
+export function featureFieldLabel(row, locale) {
+  const title = row?.schema ? localizeSchemaField(jsonSchemaToField(row.schema), locale).title : undefined
+  return typeof title === 'string' && title ? title : row.name
+}
+
+function displayNameCatalog(value) {
+  if (!isRecord(value)) return undefined
+  const catalog = Object.fromEntries(['zh-CN', 'en'].filter(key => typeof value[key] === 'string' && value[key].trim()).map(key => [key, value[key]]))
+  return Object.keys(catalog).length ? catalog : undefined
 }
 
 /**

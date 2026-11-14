@@ -1,6 +1,7 @@
 import type { PluginManagementState } from './plugin-management-model.mjs'
 
 export function validatePluginList(payload: unknown, locale?: 'zh-CN' | 'en'): unknown[]
+export function localizePluginEntry<T>(plugin: T, locale: 'zh-CN' | 'en'): T
 
 export interface InventoryPlugin {
   name: string

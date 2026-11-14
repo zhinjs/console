@@ -36,6 +36,8 @@ export interface AdapterSummary { readonly adapter: string; readonly accounts: n
 export interface FeatureSummary {
   readonly plugin: string
   readonly displayName: string
+  /** Host-provided translations of `displayName` (`zh-CN` / `en`); see `localizeFeatureList`. */
+  readonly displayNameI18n?: Readonly<Partial<Record<'zh-CN' | 'en', string>>>
   readonly levels: readonly FeatureLevel[]
   readonly hasSchema: boolean
   readonly globalEnabled: boolean
@@ -108,11 +110,13 @@ export interface ConversationQuery {
 export function classifyFeatureRpcError(error: unknown): FeatureRpcFailure
 export function featureProbeStatus(outcome: { ok: true } | { ok: false; error: unknown }): FeatureProbeStatus
 export function globalFeatureRows(plugins: readonly unknown[]): GlobalFeatureRow[]
-export function readFeatureMatrix(payload: unknown): FeatureMatrix
+export function readFeatureMatrix(payload: unknown, locale?: import('../../i18n/locale.mjs').Locale): FeatureMatrix
 export function mergeFeatureMatrix(globalRows: readonly GlobalFeatureRow[], matrix: FeatureMatrix | null): MergedFeatureMatrix
 export function summarizeAdapters(endpoints: readonly unknown[]): AdapterSummary[]
 export function endpointsOfAdapter<T>(endpoints: readonly T[], adapter: string): T[]
 export function readFeatureList(payload: unknown): FeatureList
+export function localizeFeatureList<T extends FeatureList | null>(list: T, locale: import('../../i18n/locale.mjs').Locale): T
+export function featureFieldLabel(row: Pick<FeatureFieldRow, 'name' | 'schema'>, locale: import('../../i18n/locale.mjs').Locale): string
 export function featuresAtLevel(features: readonly FeatureSummary[], level: FeatureOverrideLevel): FeatureSummary[]
 export function readFeatureDetail(payload: unknown): FeatureDetail
 export const REDACTED_VALUE: '[redacted]'

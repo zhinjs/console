@@ -894,6 +894,27 @@ test('production schema editor translates labels while preserving selected and e
   assert.equal(field.title,'模式')
 })
 
+test('schema editor titles follow the interface language and keep the schema key as secondary text', () => {
+  const field = { type: 'number', key: 'teachCooldownMs', default: 3000, description: 'Minimum interval between two teach commands.',
+    'x-i18n': { 'zh-CN': { title: '教学冷却时间', description: '同一成员两次教学之间的最短间隔' }, en: { title: 'Teach cooldown' } } }
+  const keyHints = tree => elements(tree).filter(item => item.type === 'code' && item.props.className === 'console-field-key')
+  const zh = fixture()
+  zh.runtime.mount(() => zh.editor.SchemaFieldEditor({ name: 'teachCooldownMs', field, value: undefined, onChange() {} }))
+  assert.ok(elements(zh.runtime.value).some(item => label(item) === '教学冷却时间teachCooldownMs'))
+  assert.ok(elements(zh.runtime.value).some(item => label(item) === '同一成员两次教学之间的最短间隔'))
+  assert.deepEqual(keyHints(zh.runtime.value).map(label), ['teachCooldownMs'])
+  const en = fixture(); en.switchLocale('en')
+  en.runtime.mount(() => en.editor.SchemaFieldEditor({ name: 'teachCooldownMs', field, value: undefined, onChange() {} }))
+  assert.ok(elements(en.runtime.value).some(item => label(item) === 'Teach cooldownteachCooldownMs'))
+  // No English description: the schema's own text is the next fallback.
+  assert.ok(elements(en.runtime.value).some(item => label(item) === 'Minimum interval between two teach commands.'))
+  // Without translations the key is the title and is not repeated.
+  const plain = fixture()
+  plain.runtime.mount(() => plain.editor.SchemaFieldEditor({ name: 'rankSize', field: { type: 'number', key: 'rankSize' }, value: 1, onChange() {} }))
+  assert.deepEqual(keyHints(plain.runtime.value), [])
+  assert.ok(elements(plain.runtime.value).some(item => label(item) === 'rankSize'))
+})
+
 test('a union key has one title row, no fill-mode control, and the branch never repeats the key', () => {
   const f = fixture(), drafts = { json: new Map(), unions: new Map(), originals: new Map() }
   const definition = { type: 'union', title: 'trigger', list: [{ type: 'object', object: { mode: { type: 'string' } } }, { type: 'boolean' }] }
