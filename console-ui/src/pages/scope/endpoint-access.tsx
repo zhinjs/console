@@ -20,6 +20,7 @@ import { ObjectFacts } from './scope-panels'
 import { endpointAccessState, loginTasksFor, platformLabel } from './scope-overview-model.mjs'
 import { type EndpointsAndLogin, type ScopeEndpoint } from './login-tasks'
 import { LoginFlowSection } from './login-flow-card'
+import { lastFailureText, readLastFailure } from '../../utils/last-failure.mjs'
 import './scope-pages.css'
 
 /** `endpoint.test` for one account; the result is announced (status / alert) next to the button. */
@@ -105,6 +106,8 @@ export function EndpointAccessPanel({ scope, data }: { scope: Scope; data: Endpo
   }
   const endpoint = state.endpoint
   const pending = (endpoint.pendingRequestCount ?? 0) + (endpoint.pendingNoticeCount ?? 0)
+  // Why it is offline, when the Host reports it (`lastError`, zhinjs/zhin#1250); nothing is guessed otherwise.
+  const failure = endpoint.connected ? '' : lastFailureText(readLastFailure(endpoint), i18n.locale)
   return (
     <>
       <ObjectSection title={i18n.t('连接')} description={i18n.t('账号与平台之间的连接状态。测试连接只读取状态，不会发送消息。')} actions={refresh}>
@@ -114,6 +117,7 @@ export function EndpointAccessPanel({ scope, data }: { scope: Scope; data: Endpo
           { label: i18n.t('平台'), value: i18n.t(platformLabel(endpoint.adapter)) },
           ...(endpoint.transportState ? [{ label: i18n.t('传输'), value: <code className="text-sm">{endpoint.transportState}</code> }] : []),
           { label: i18n.t('待处理事件'), value: pending },
+          ...(failure ? [{ label: i18n.t('最近失败原因'), value: <span className="break-words">{failure}</span> }] : []),
         ]} />
         <ConnectionTest endpoint={endpoint} />
       </ObjectSection>

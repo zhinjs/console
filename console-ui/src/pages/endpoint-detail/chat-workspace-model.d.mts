@@ -23,3 +23,8 @@ export declare const DELIVERY_STATES: readonly DeliveryState[]
 export declare const DELIVERY_COPY: Readonly<Record<DeliveryState, { label: string; title: string }>>
 export declare function deliveryAfterSend(response: unknown): 'sent' | 'accepted'
 export declare function deliveryAfterError(error: unknown): 'unknown' | 'failed'
+export type SendFailureReason = 'no_live_client' | 'endpoint_offline' | 'endpoint_not_found' | 'target_not_found' | 'policy_rejected'
+  | 'platform_rejected' | 'unsupported' | 'invalid_content' | 'delivery_unknown' | 'failed'
+export declare function sendFailureReason(error: unknown): SendFailureReason | null
+export declare const SEND_FAILURE_COPY: Readonly<Record<SendFailureReason, string>>
+export declare function deliveryFailureText(error: unknown, locale?: 'zh-CN' | 'en'): string

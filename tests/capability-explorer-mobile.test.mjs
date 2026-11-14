@@ -12,6 +12,7 @@ import * as targetPreview from '../console-ui/src/pages/introspection/target-pre
 import * as layoutModel from '../console-ui/src/pages/introspection/capability-layout-model.mjs'
 import * as consoleRoutes from '../console-ui/src/console-routes.mjs'
 import * as featureModel from '../console-ui/src/pages/features/feature-model.mjs'
+import * as lastFailure from '../console-ui/src/utils/last-failure.mjs'
 
 const require = createRequire(import.meta.url)
 const read = path => readFile(new URL(`../console-ui/src/${path}`, import.meta.url), 'utf8')
@@ -115,6 +116,7 @@ function loadExplorer(runtime, media) {
     './target-preview.mjs': targetPreview,
     './capability-layout-model.mjs': layoutModel,
     './component-gallery.css': {},
+    '../../utils/last-failure.mjs': lastFailure,
   }
   const module = { exports: {} }
   new Function('require', 'module', 'exports', compiled)(name => {

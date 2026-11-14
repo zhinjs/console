@@ -198,6 +198,15 @@
 
   .console-kv-list > div:first-child { border-top: 0; padding-top: 0.15rem; }
 
+  /* 进程与资源：网关与实例分开报告时，每个进程一组 */
+  .console-resource-group + .console-resource-group { margin-top: 0.75rem; }
+  .console-resource-group-title {
+    margin-bottom: 0.25rem;
+    color: hsl(var(--muted-foreground));
+    font-size: var(--console-text-body-sm);
+    font-weight: 600;
+  }
+
   .console-kv-list dt {
     color: hsl(var(--muted-foreground));
     font-size: var(--console-text-body-sm);

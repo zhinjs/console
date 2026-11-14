@@ -15,6 +15,8 @@ export interface ChatRoleEntry {
   readonly role: ChatRole
   readonly source: ChatRoleSource
   readonly grantedBy?: string
+  /** Name of the granting Console user, when the Host reports it. */
+  readonly grantedByDisplayName?: string
   readonly grantedAt?: number
   readonly detail?: string
 }
@@ -44,3 +46,6 @@ export function grantableChatRoles(globalManage: boolean): ChatRole[]
 export const CHAT_ROLE_COPY: Readonly<{ unpersisted: string; ownerNeedsGlobal: string; redacted: string }>
 export function chatRoleRefusal(classified: { kind?: string; message?: string; serverCode?: string } | null | undefined): { code: 'unpersisted' } | { code: 'refused'; message: string } | null
 export function chatRoleReadBack(entries: readonly ChatRoleEntry[], scope: unknown, target: { adapter: string; userId: string; role?: ChatRole }, action: 'grant' | 'revoke'): import('../components/apply-outcome-model.mjs').ReadBackMismatch | null
+export const GRANTOR_ID_PREVIEW: number
+export function grantorLabel(entry: Pick<ChatRoleEntry, 'grantedBy' | 'grantedByDisplayName'> | null | undefined, usersById?: ReadonlyMap<string, { username?: string; displayName?: string }> | null): { text: string; title: string } | null
+export function needsGrantorLookup(entries?: readonly Pick<ChatRoleEntry, 'grantedBy' | 'grantedByDisplayName'>[]): boolean

@@ -22,8 +22,8 @@ import {
 import { correlateChatRows, matchesMessageConversation, readMessagePush } from './rendering-diagnostics.mjs'
 import { readMessageHistory, mergeHistoryRows } from './inbox-history-model.mjs'
 import { toRpcChannelParent } from './conversation-labels'
-import { conversationSelectionKey, readComposerDraft, writeComposerDraft } from './composer-draft-model.mjs'
-import { deliveryAfterError, deliveryAfterSend, type DeliveryState } from './chat-workspace-model.mjs'
+import { conversationSelectionKey, hasUnsavedTextDrafts, readComposerDraft, writeComposerDraft } from './composer-draft-model.mjs'
+import { deliveryAfterError, deliveryAfterSend, deliveryFailureText, type DeliveryState } from './chat-workspace-model.mjs'
 import { draftStoreKey, readDraftStore, updateDraftStore, writeDraftStore } from './chat-draft-store.mjs'
 import { useToast } from '../../components/toast'
 import { ENDPOINT_RPC, INBOX_RPC, SIDE_EVENT_PUSH } from '../../contracts/zhin-console'
@@ -335,11 +335,13 @@ export function useMessageHistory(params: {
       options?.onSent?.({ draftKey: sentDraftKey })
     } catch (e) {
       const delivery = deliveryAfterError(e)
+      const failure = deliveryFailureText(e, i18n.locale)
       // An unknown outcome may already be on the platform: take the text out of the box (it is
-      // offered back on the bubble) so Enter cannot send it a second time by accident.
+      // offered back on the bubble) so Enter cannot send it a second time by accident. A failed
+      // send keeps its text in the box for editing; it does not count as an unsaved draft.
       if (delivery === 'unknown') updateDraftStore<Record<string, string>>(sentStoreKey, 'text', clearSentText)
       if (epoch !== endpointEpoch.current) return
-      updateLocal({ delivery, failure: (e as Error).message })
+      updateLocal({ delivery, failure })
       if (delivery === 'unknown') {
         setMsgDrafts(clearSentText)
         options?.onSent?.({ draftKey: sentDraftKey })
@@ -347,7 +349,7 @@ export function useMessageHistory(params: {
       // The receipt is on the bubble; a toast only when the user has moved to another conversation.
       if (visibleKey.current !== sentDraftKey) {
         if (delivery === 'unknown') toastError(i18n.t("发送到 {0} 的结果未知，请先在会话里核对", [targetId]))
-        else toastError((e as Error).message, i18n.t("发送到 {0} 失败", [targetId]))
+        else toastError(failure, i18n.t("发送到 {0} 失败", [targetId]))
       }
     } finally {
       if (epoch === endpointEpoch.current) setSending(false)
@@ -389,8 +391,11 @@ export function useMessageHistory(params: {
     handleSend,
     dismissLocal,
     restoreLocal,
-    /** Some conversation of this account has unsent text. */
-    hasTextDrafts: Object.keys(msgDrafts).length > 0,
+    /**
+     * Some conversation of this account has unsent text. Text left in the box by a failed send is
+     * a receipt on its bubble, not an unsaved draft: leaving the page does not ask for it.
+     */
+    hasTextDrafts: hasUnsavedTextDrafts(msgDrafts, localSent),
     draftStoreKey: storeKey,
   }
 }

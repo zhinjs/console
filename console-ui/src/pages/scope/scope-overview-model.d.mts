@@ -40,3 +40,5 @@ export function conversationHighlights(items?: readonly ConversationItem[], limi
 export const ONBOARDING_PLATFORMS: readonly OnboardingPlatform[]
 export function onboardingTarget(platform: OnboardingPlatform, registeredPaths: ReadonlySet<string>): { to: string; install: boolean }
 export function platformLabel(adapter: string): string
+export function isEndpointNotFoundError(error: unknown): boolean
+export function missingEndpointNotice(input: { configured?: Readonly<Record<string, readonly string[]>> | null; adapter: string; endpoint: string }): { kind: 'configured-only' | 'missing'; title: string; description: string }

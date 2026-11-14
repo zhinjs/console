@@ -1,6 +1,7 @@
 import { translate } from '../../i18n/locale.mjs'
 import type { ChannelParentRef, ChannelParentType, ConversationChannelType } from './types'
 import { ENDPOINT_RPC } from '../../contracts/zhin-console'
+import { isUnsupportedEndpointReply, unsupportedEndpointError } from './endpoint-capability.mjs'
 
 export function pickLabel(...candidates: unknown[]): string | undefined {
   for (const c of candidates) {
@@ -34,14 +35,18 @@ export function displayNameForConversation(
   return resolved || id
 }
 
+/**
+ * Conversation ids are platform strings (`sandbox-user`, `o_abc…`, QQ numbers alike); they are
+ * never converted to numbers, or a non-numeric id would collapse to `0` (`conversation=private:0`).
+ */
 export interface FriendsEntry {
-  user_id: number
+  user_id: string
   nickname: string
   remark: string
 }
 
 export interface GroupsEntry {
-  group_id: number
+  group_id: string
   name: string
 }
 
@@ -79,7 +84,7 @@ export function mergeInboxSessions(
       if (friendIds.has(item.id)) continue
       friendIds.add(item.id)
       outFriends.push({
-        user_id: Number(item.id) || 0,
+        user_id: item.id,
         nickname: item.name,
         remark: '',
       })
@@ -88,7 +93,7 @@ export function mergeInboxSessions(
       if (groupIds.has(item.id)) continue
       groupIds.add(item.id)
       outGroups.push({
-        group_id: Number(item.id) || 0,
+        group_id: item.id,
         name: item.name,
       })
       mergedCount++
@@ -106,15 +111,15 @@ export function mergeInboxSessions(
 }
 
 export function normalizeFriendRecord(raw: Record<string, unknown>): FriendsEntry {
-  const user_id = Number(raw.user_id ?? raw.userId ?? raw.id ?? 0)
+  const user_id = conversationIdOf(raw.user_id ?? raw.userId ?? raw.id)
   const nickname =
-    pickLabel(raw.nickname, raw.name, raw.user_name, raw.userName) ?? String(user_id || '')
+    pickLabel(raw.nickname, raw.name, raw.user_name, raw.userName) ?? user_id
   const remark = pickLabel(raw.remark, raw.card) ?? ''
   return { user_id, nickname, remark }
 }
 
 export function normalizeGroupRecord(raw: Record<string, unknown>): GroupsEntry {
-  const group_id = Number(raw.group_id ?? raw.groupId ?? raw.id ?? 0)
+  const group_id = conversationIdOf(raw.group_id ?? raw.groupId ?? raw.id)
   const name =
     pickLabel(
       raw.group_name,
@@ -124,8 +129,16 @@ export function normalizeGroupRecord(raw: Record<string, unknown>): GroupsEntry 
       raw.title,
       raw.remark,
       raw.card,
-    ) ?? String(group_id || '')
+    ) ?? group_id
   return { group_id, name }
+}
+
+/** A platform conversation id as text; '' when missing (numbers keep their digits, never `0` for "none"). */
+export function conversationIdOf(value: unknown): string {
+  if (typeof value === 'string') return value.trim()
+  if (typeof value === 'number' && Number.isFinite(value)) return value === 0 ? '' : String(value)
+  if (typeof value === 'bigint') return value === 0n ? '' : String(value)
+  return ''
 }
 
 function normalizeChannelParent(raw: unknown): ChannelParentRef | undefined {
@@ -192,6 +205,8 @@ export async function fetchEndpointChannelCatalog(
     type: ENDPOINT_RPC.CHANNELS,
     adapter, endpointKey: endpointId,
   })
+  // An adapter without a channel directory: not a read failure (zhinjs/zhin#1250).
+  if (isUnsupportedEndpointReply(res)) throw unsupportedEndpointError(res)
   return (res.channels ?? [])
     .filter((item): item is Record<string, unknown> => !!item && typeof item === 'object')
     .map(normalizeChannelRecord)

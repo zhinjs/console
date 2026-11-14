@@ -46,6 +46,10 @@ export interface AttentionFallbackInput {
   readonly logReadError?: string | null
   readonly mcpServices?: number | null
   readonly connectedMcp?: number | null
+  /** Offline `endpoint.list` rows (with `lastError` when the Host reports it); null when unread. */
+  readonly offlineEndpoints?: readonly { readonly adapter: string; readonly name: string; readonly [key: string]: unknown }[] | null
+  /** MCP rows that are not connected (with `lastError` / `failure` / `error`); null when unread. */
+  readonly disconnectedMcpServices?: readonly { readonly name: string; readonly [key: string]: unknown }[] | null
 }
 
 export interface AttentionPrefs {
@@ -71,6 +75,8 @@ export function compareAttention(a: AttentionItem, b: AttentionItem): number
 export function sortAttention(items?: readonly AttentionItem[]): AttentionItem[]
 export function normalizeAttentionList(raw: unknown): AttentionList
 export function isAttentionUnsupported(error: unknown): boolean
+export function mcpServiceHref(name: string): string
+export function attentionFallbackNote(locale?: Locale): string
 export function deriveFallbackAttention(input?: AttentionFallbackInput, locale?: Locale): AttentionItem[]
 export function isAttentionInstanceUnavailable(error: unknown): boolean
 export function normalizeInstanceHealth(raw: unknown): AttentionInstanceHealth | null

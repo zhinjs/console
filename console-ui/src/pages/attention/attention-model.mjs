@@ -12,7 +12,8 @@
  */
 import { translate } from '../../i18n/locale.mjs'
 import { isUnsupportedRpcError } from '../../utils/console-auth-model.mjs'
-import { CONSOLE_PATHS } from '../../console-routes.mjs'
+import { CONSOLE_PATHS, endpointHref } from '../../console-routes.mjs'
+import { lastFailureText, readLastFailure } from '../../utils/last-failure.mjs'
 import { statusFromError } from '../../components/status-state-model.mjs'
 import { instanceStateLabel } from '../ops/gateway-model.mjs'
 
@@ -98,22 +99,40 @@ export function isAttentionUnsupported(error) {
   return code === 'unmapped' || code === 'unsupported' || isUnsupportedRpcError(error)
 }
 
-// ---------------------------------------------------------------- older Hosts
+// ---------------------------------------------------------------- Hosts without attention.list
 
-function fallbackItem(kind, severity, title, detail, path, label, state) {
-  const id = `fallback.${kind}`
+/**
+ * Note above the Console's own derivation. A running Host that refuses `attention.list` is not
+ * necessarily older (Host 1.2.0 is current and has no `attention.list`), and the Console cannot read
+ * the Host version, so the note says what is missing, not that the Host is outdated.
+ */
+export function attentionFallbackNote(locale = 'zh-CN') {
+  return translate(locale, 'Host 没有提供「需要你处理」汇总（attention.list），这里只列出 Console 能从运行状态推断的几项；登录验证、插件、配置和审批事项可能不在其中。')
+}
+
+function fallbackItem(kind, severity, title, detail, path, label, state, subject) {
+  const id = subject ? `fallback.${kind}:${subject}` : `fallback.${kind}`
   return Object.freeze({ id, revision: JSON.stringify(state ?? null), kind, severity, title, detail, since: null,
     action: Object.freeze({ label, path }), source: 'console' })
+}
+
+/** Where an MCP service is fixed: the MCP tab filtered to that service. */
+export function mcpServiceHref(name) {
+  return `/introspection?${new URLSearchParams({ tab: 'mcp', filter: name })}`
 }
 
 /**
  * What the Console can tell without `attention.list`, from the dashboard reads: `stats`
  * (`/api/stats`, null when unreadable), `hostError`, log counts (`errorLogs` / `warningLogs`, null
- * when unreadable, with `logReadError`) and MCP totals.
+ * when unreadable, with `logReadError`) and MCP totals. With `offlineEndpoints` (`endpoint.list`
+ * rows that are not connected) and `disconnectedMcpServices` (MCP rows that are not connected)
+ * each one becomes its own item linking to that account / service, with the Host's last failure
+ * reason (`lastError`) when it reports one; without them, one summary item as before.
  */
 export function deriveFallbackAttention(input = {}, locale = 'zh-CN') {
   const t = (message, values) => translate(locale, message, values)
-  const { stats = null, hostError = null, errorLogs = null, warningLogs = null, logReadError = null, mcpServices = null, connectedMcp = null } = input
+  const { stats = null, hostError = null, errorLogs = null, warningLogs = null, logReadError = null, mcpServices = null, connectedMcp = null,
+    offlineEndpoints = null, disconnectedMcpServices = null } = input
   if (!stats && hostError) {
     return [fallbackItem('host.unreachable', 'danger', t('Host 暂时不可达'), t('控制面仍可继续使用；恢复连接后会自动刷新运行状态。'), '/ops/instance', t('查看实例'), null)]
   }
@@ -122,11 +141,25 @@ export function deriveFallbackAttention(input = {}, locale = 'zh-CN') {
   const offline = Math.max(0, total - (stats?.endpoints?.online ?? 0))
   if (stats && total === 0) {
     items.push(fallbackItem('endpoints.none', 'info', t('还没有聊天账号'), t('先用 Sandbox 验证，再接入真实平台。'), '/scope', t('去处理'), null))
+  } else if (Array.isArray(offlineEndpoints) && offlineEndpoints.length > 0) {
+    for (const row of offlineEndpoints) {
+      const reason = lastFailureText(readLastFailure(row), locale)
+      items.push(fallbackItem('endpoint.offline', 'warning', t('{0} / {1} 离线', [row.adapter, row.name]),
+        reason ? t('最近失败原因：{0}', [reason]) : t('检查凭据、网络和适配器日志。'),
+        endpointHref(row.adapter, row.name, 'access'), t('去处理'), { reason }, `${row.adapter}/${row.name}`))
+    }
   } else if (offline > 0) {
     items.push(fallbackItem('endpoints.offline', 'warning', t('{0} 个聊天账号离线', [offline]), t('检查凭据、网络和适配器日志。'), '/scope', t('去处理'), { offline }))
   }
   const disconnected = Math.max(0, (mcpServices ?? 0) - (connectedMcp ?? 0))
-  if (disconnected > 0) {
+  if (Array.isArray(disconnectedMcpServices) && disconnectedMcpServices.length > 0) {
+    for (const row of disconnectedMcpServices) {
+      const reason = lastFailureText(readLastFailure(row), locale)
+      items.push(fallbackItem('mcp.disconnected', 'warning', t('MCP 服务 {0} 未连接', [row.name]),
+        reason ? t('最近失败原因：{0}', [reason]) : t('Agent 暂时无法调用这个服务提供的工具。'),
+        mcpServiceHref(row.name), t('去处理'), { reason }, row.name))
+    }
+  } else if (disconnected > 0) {
     items.push(fallbackItem('mcp.disconnected', 'warning', t('{0} 个 MCP 服务未连接', [disconnected]), t('Agent 暂时无法调用这些服务提供的工具。'), '/introspection?tab=mcp', t('去处理'), { disconnected }))
   }
   if ((errorLogs ?? 0) > 0) {

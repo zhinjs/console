@@ -50,6 +50,7 @@ import type { CapabilityItem, CapabilityRowMap, IntrospectionTab } from './capab
 import { ListItemButton } from '../../components/ui/list-item-button'
 import './component-gallery.css'
 import { conversationHref, endpointHref } from '../../console-routes.mjs'
+import { lastFailureText, readLastFailure } from '../../utils/last-failure.mjs'
 import { CONVERSATION_KINDS, type ConversationKind } from '../features/feature-model.mjs'
 
 interface CapabilityExplorerProps<K extends IntrospectionTab> {
@@ -596,7 +597,7 @@ function McpGrid({ entries, selectedId, onSelect }: CollectionProps<'mcp'>) {
             <span className={cn('console-runtime-health', connected && 'is-online')}>{connected ? <PlugZap /> : <Unplug />}</span>
             <span className="console-runtime-card-main">
               <strong>{text(entry.item.name, i18n.t("未命名 MCP"))}</strong>
-              <small>{connected ? i18n.t("{0} 个可用工具", [text(entry.item.toolCount, '0')]) : text(entry.item.error, i18n.t("连接不可用"))}</small>
+              <small>{connected ? i18n.t("{0} 个可用工具", [text(entry.item.toolCount, '0')]) : (lastFailureText(readLastFailure(entry.item), i18n.locale) || i18n.t("连接不可用"))}</small>
             </span>
             <Badge variant={connected ? 'success' : 'destructive'}>{connected ? i18n.t("已连接") : i18n.t("未连接")}</Badge>
           </SelectableCard>

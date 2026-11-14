@@ -53,7 +53,7 @@ function deferred() { let resolve, reject; const promise = new Promise((ok, fail
 /** useMessageHistory up to its return, with every send held until the test answers it. */
 async function messageHistory(runtime, sends, toasts = []) {
   return lifecycle('pages/endpoint-detail/useMessageHistory.ts', 'useMessageHistory', '  return {\n    receivedMessages',
-    'msgContent, setMsgContent, handleSend, channelMessages, dismissLocal, restoreLocal, sending', {
+    'msgContent, setMsgContent, handleSend, channelMessages, dismissLocal, restoreLocal, sending, msgDrafts, localSent', {
       ...runtime.api, ...draftModel, ...chatModel, ...draftStore, useI18n: () => i18n, useInboxCacheScope: () => 'fixture', isInboxCacheScopeActive: () => true,
       useToast: () => ({ error: (...args) => toasts.push(args) }), toRpcChannelParent: () => undefined, readMessageHistory: () => [], mergeHistoryRows: (a, b) => [...a, ...b],
       INBOX_RPC: { MESSAGES: 'inbox.messages' }, ENDPOINT_RPC: { SEND_MESSAGE: 'endpoint.send' }, SIDE_EVENT_PUSH: { MESSAGE_RECEIVE: 'message.receive' },
@@ -236,6 +236,42 @@ test('a message sent from the Console shows only what its receipt says', async (
   selection = group('B'); runtime.render(); await runtime.settle()
   sends[4].reject(new Error('参数无效')); await runtime.settle()
   assert.equal(toasts.length, 1)
+})
+
+test('a failed send explains why in the viewer language and its text in the box is not an unsaved draft (zhinjs/zhin#1250)', async () => {
+  draftStore.clearDraftStore()
+  const runtime = hooks(); const sends = []; const toasts = []
+  const useMessageHistory = await messageHistory(runtime, sends, toasts)
+  const props = { adapter: 'sandbox', endpointId: 'bot', endpoint: { id: 'bot', adapter: 'sandbox' }, selection: group('A') }
+  runtime.mount(() => useMessageHistory(props)); await runtime.settle()
+  const local = () => runtime.value.channelMessages.filter(row => row.local)
+  const unsaved = () => draftModel.hasUnsavedTextDrafts(runtime.value.msgDrafts, runtime.value.localSent)
+
+  // Older Host: only the generic English text. It is replaced by an honest, localized sentence.
+  runtime.value.setMsgContent('你好'); runtime.render()
+  assert.equal(unsaved(), true, 'typed text is an unsaved draft')
+  void runtime.value.handleSend(); await runtime.settle()
+  sends[0].reject(new Error('Outbound delivery failed.')); await runtime.settle()
+  assert.equal(local()[0].delivery, 'failed')
+  assert.equal(local()[0].failure, '平台没有发出这条消息，Host 没有说明原因。打开消息诊断或运行日志查看详情。')
+  assert.equal(runtime.value.msgContent, '你好', 'the refused text stays in the box for editing')
+  assert.equal(unsaved(), false, 'but it is a receipt on its bubble, so leaving the page does not ask')
+  runtime.value.setMsgContent('你好，再试一次'); runtime.render()
+  assert.equal(unsaved(), true, 'edited text is a draft again')
+
+  // Newer Host: a reason code under the failed reply's data (details.dataReason after capture).
+  void runtime.value.handleSend(); await runtime.settle()
+  sends[1].reject(Object.assign(new Error('发送失败：该会话没有在线的客户端'), { details: { dataReason: 'no_live_client', dataCode: 'sandbox_delivery_unavailable' } })); await runtime.settle()
+  assert.match(local()[1].failure, /没有在线的客户端/)
+  assert.equal(local()[1].delivery, 'failed')
+  assert.equal(unsaved(), false)
+  // A reason that says the platform may have it is an unknown outcome, never "not sent".
+  runtime.value.setMsgContent('第三条'); runtime.render()
+  void runtime.value.handleSend(); await runtime.settle()
+  sends[2].reject(Object.assign(new Error('发送结果未知'), { details: { dataReason: 'delivery_unknown' } })); await runtime.settle()
+  assert.equal(local()[2].delivery, 'unknown')
+  assert.equal(runtime.value.msgContent, '')
+  assert.equal(toasts.length, 0)
 })
 
 test('unsent text survives leaving the chat tab, and a send that finishes meanwhile is not offered again', async () => {

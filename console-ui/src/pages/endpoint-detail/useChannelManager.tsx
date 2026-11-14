@@ -47,6 +47,7 @@ import {
 } from './conversation-labels'
 import { setLastReadAt } from './conversation-read-state'
 import { chatRequestKey } from './chat-workspace-model.mjs'
+import { settleEndpointRead, showConversationSection } from './endpoint-capability.mjs'
 
 interface ChannelEntry {
   id: string
@@ -88,6 +89,8 @@ export function useChannelManager(params: {
   const [friends, setFriends] = useState<FriendsEntry[]>([])
   const [groups, setGroups] = useState<GroupsEntry[]>([])
   const [channelList, setChannelList] = useState<ChannelsEntry[]>([])
+  /** Groups whose list the adapter does not offer (hidden unless they still have entries). */
+  const [unsupportedSections, setUnsupportedSections] = useState<ReadonlySet<ConversationSectionId>>(() => new Set())
   const [listLoading, setListLoading] = useState(false)
   const [listNotice, setListNotice] = useState<ConversationListNotice | null>(null)
   const [metaIndex, setMetaIndex] = useState<ConversationMetaIndex>(new Map())
@@ -243,39 +246,35 @@ export function useChannelManager(params: {
     let usedInboxFallback = false
     let inboxMergedCount = 0
 
+    const unsupported = new Set<ConversationSectionId>()
+
     try {
       const loadFriendsGroups = adapterSupportsPrivateGroups(adapter)
 
       if (loadFriendsGroups) {
-        try {
-          const f = await requestConsole<{ friends: unknown[] }>({
-            type: ENDPOINT_RPC.FRIENDS,
-            adapter, endpointKey: endpointId,
-          })
-          nextFriends = normalizeList(f.friends ?? [], normalizeFriendRecord).filter(
-            (x) => x.user_id > 0,
-          )
-        } catch (e) {
-          errors.push(i18n.t("好友列表：{0}", [(e as Error).message]))
-        }
-        try {
-          const g = await requestConsole<{ groups: unknown[] }>({
-            type: ENDPOINT_RPC.GROUPS,
-            adapter, endpointKey: endpointId,
-          })
-          nextGroups = normalizeList(g.groups ?? [], normalizeGroupRecord).filter(
-            (x) => x.group_id > 0,
-          )
-        } catch (e) {
-          errors.push(i18n.t("群列表：{0}", [(e as Error).message]))
-        }
+        const f = await settleEndpointRead(() => requestConsole<{ friends?: unknown[] }>({
+          type: ENDPOINT_RPC.FRIENDS,
+          adapter, endpointKey: endpointId,
+        }))
+        if (f.status === 'ok') {
+          nextFriends = normalizeList(f.value?.friends ?? [], normalizeFriendRecord).filter((x) => x.user_id !== '')
+        } else if (f.status === 'unsupported') unsupported.add('private')
+        else errors.push(i18n.t("好友列表：{0}", [(f.error as Error).message]))
+        const g = await settleEndpointRead(() => requestConsole<{ groups?: unknown[] }>({
+          type: ENDPOINT_RPC.GROUPS,
+          adapter, endpointKey: endpointId,
+        }))
+        if (g.status === 'ok') {
+          nextGroups = normalizeList(g.value?.groups ?? [], normalizeGroupRecord).filter((x) => x.group_id !== '')
+        } else if (g.status === 'unsupported') unsupported.add('group')
+        else errors.push(i18n.t("群列表：{0}", [(g.error as Error).message]))
       }
 
-      try {
-        nextChannels = await fetchEndpointChannelCatalog(requestConsole, adapter, endpointId)
-      } catch (e) {
-        errors.push(i18n.t("频道列表：{0}", [(e as Error).message]))
-      }
+      // A platform without a channel directory (e.g. Sandbox) is not a failed read: the group is hidden.
+      const c = await settleEndpointRead(() => fetchEndpointChannelCatalog(requestConsole, adapter, endpointId))
+      if (c.status === 'ok') nextChannels = c.value
+      else if (c.status === 'unsupported') unsupported.add('channel')
+      else errors.push(i18n.t("频道列表：{0}", [(c.error as Error).message]))
 
       const rpcEmpty =
         nextFriends.length === 0 && nextGroups.length === 0 && nextChannels.length === 0
@@ -296,6 +295,7 @@ export function useChannelManager(params: {
       setFriends(nextFriends)
       setGroups(nextGroups)
       setChannelList(nextChannels)
+      setUnsupportedSections(unsupported)
       await refreshMetadata()
 
       if (!isInboxCacheScopeActive(cacheScope)) return
@@ -398,9 +398,9 @@ export function useChannelManager(params: {
       channelList.map((c) => buildEntry(c.id, c.name, 'channel', c.parent)),
     ).filter(filterEntry)
 
-    const showPrivate = adapterSupportsPrivateGroups(adapter) || privateEntries.length > 0
-    const showGroup = adapterSupportsPrivateGroups(adapter) || groupEntries.length > 0
-    const showChannel = adapterSupportsChannels(adapter) || channelEntries.length > 0
+    const showPrivate = showConversationSection({ supportedByDefault: adapterSupportsPrivateGroups(adapter), unsupported: unsupportedSections.has('private'), entries: privateEntries.length })
+    const showGroup = showConversationSection({ supportedByDefault: adapterSupportsPrivateGroups(adapter), unsupported: unsupportedSections.has('group'), entries: groupEntries.length })
+    const showChannel = showConversationSection({ supportedByDefault: adapterSupportsChannels(adapter), unsupported: unsupportedSections.has('channel'), entries: channelEntries.length })
 
     const sections: ConversationSection[] = [
       {
@@ -430,7 +430,7 @@ export function useChannelManager(params: {
       return sections.filter((s) => !s.hidden && s.entries.length > 0)
     }
     return sections.filter((s) => !s.hidden)
-  }, [adapter, friends, groups, channelList, listSearch, buildEntry, i18n])
+  }, [adapter, friends, groups, channelList, unsupportedSections, listSearch, buildEntry, i18n])
 
   // A conversation opened from the URL only knows its kind and id. Once the list knows the
   // channel's parent (guild / group) it is added, because sending and history need it.

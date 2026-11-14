@@ -21,10 +21,12 @@ import { ObjectSection } from './ObjectPageLayout'
 import {
   CHAT_ROLE_COPY, CHAT_ROLE_LABELS, CHAT_ROLES,
   chatRoleApplied, chatRoleGrantRequest, chatRoleReadBack, chatRoleNeedsGlobalManage, chatRoleRefusal, chatRoleRevokeRequest, chatRoleRows, chatRolesListRequest,
-  grantableChatRoles, readChatRoleChange, readChatRoles,
+  grantableChatRoles, grantorLabel, needsGrantorLookup, readChatRoleChange, readChatRoles,
   type ChatRole, type ChatRoleEntry, type ChatRoleRow,
 } from './chat-roles-model.mjs'
 import { SCOPE_LEVEL_LABELS, parseScopeKey, scopeHref, scopeKey, type Scope } from './scope-tree.mjs'
+import { IAM_RPC, IAM_VIEW, readUsers } from '../pages/access/access-model.mjs'
+import { iamRequest } from '../pages/access/use-iam'
 import './chat-roles.css'
 
 type ListState = { status: 'loading' | 'ready' | 'failed'; entries: ChatRoleEntry[]; failure: StatusReading | null; error: unknown }
@@ -51,10 +53,37 @@ function useChatRoles(scope: Scope) {
   return { ...state, refresh: load, read }
 }
 
+type GrantorDirectory = ReadonlyMap<string, { username?: string; displayName?: string }> | null
+
+/**
+ * Console users by id, to name grantors the Host reports only as `user:<id>` (older Hosts without
+ * `grantedByDisplayName`). Read once, only when some row needs it and the viewer holds `iam.view`;
+ * otherwise (or when the read fails) null, and the shortened id is shown.
+ */
+function useGrantorDirectory(entries: readonly ChatRoleEntry[]): GrantorDirectory {
+  const i18n = useI18n()
+  const access = useConsoleAccess()
+  const wanted = needsGrantorLookup(entries) && hasConsolePermission(IAM_VIEW, access)
+  const [directory, setDirectory] = useState<GrantorDirectory>(null)
+  const requested = useRef(false)
+  useEffect(() => {
+    if (!wanted || requested.current) return
+    requested.current = true
+    let cancelled = false
+    iamRequest<unknown>(IAM_RPC.USERS_LIST, {}, i18n.t).then(reply => {
+      if (!cancelled) setDirectory(new Map(readUsers(reply).map(user => [user.id, user])))
+    }, () => { requested.current = false })
+    return () => { cancelled = true }
+  }, [wanted, i18n])
+  return directory
+}
+
 const ROLE_BADGE: Record<ChatRole, 'warning' | 'info' | 'outline'> = { owner: 'warning', admin: 'info', trusted: 'outline' }
 
-function RoleTable({ rows, label, busy, globalManage, onRevoke, inheritedFrom }: {
+function RoleTable({ rows, label, busy, globalManage, onRevoke, inheritedFrom, grantors = null }: {
   rows: readonly ChatRoleRow[]
+  /** Console users by id, to name `user:<id>` grantors (null: show the shortened id). */
+  grantors?: GrantorDirectory
   label: string
   busy: boolean
   /** Global `iam.manage`: needed to revoke an owner grant at any level. */
@@ -88,11 +117,15 @@ function RoleTable({ rows, label, busy, globalManage, onRevoke, inheritedFrom }:
                 <UserRound aria-hidden="true" />
                 <span className="min-w-0">
                   <code title={`${row.adapter} / ${row.userId}`}>{row.adapter} / {row.userId}</code>
-                  {row.grantedBy || row.grantedAt ? (
-                    <span className="console-chat-role-sub">
-                      {[row.grantedBy ? i18n.t('由 {0} 授予', [row.grantedBy]) : '', row.grantedAt ? new Date(row.grantedAt).toLocaleDateString(i18n.locale) : ''].filter(Boolean).join(' · ')}
-                    </span>
-                  ) : null}
+                  {row.grantedBy || row.grantedAt ? (() => {
+                    // The grantor by name (Host display name, else the Console user list); the full id on hover.
+                    const grantor = grantorLabel(row, grantors)
+                    return (
+                      <span className="console-chat-role-sub" title={grantor?.title}>
+                        {[grantor ? i18n.t('由 {0} 授予', [grantor.text]) : '', row.grantedAt ? new Date(row.grantedAt).toLocaleDateString(i18n.locale) : ''].filter(Boolean).join(' · ')}
+                      </span>
+                    )
+                  })() : null}
                 </span>
               </span>}
             </TableCell>
@@ -137,6 +170,7 @@ export function ChatRolesPanel({ scope }: { scope: Scope }) {
   const i18n = useI18n()
   const key = scopeKey(scope)
   const roles = useChatRoles(scope)
+  const grantors = useGrantorDirectory(roles.entries)
   const access = useConsoleAccess()
   // Owner grants need a global iam.manage whatever the scope (ADR 0056 §3); a scoped binding is not enough.
   const globalManage = hasConsolePermission('iam.manage', access)
@@ -256,13 +290,13 @@ export function ChatRolesPanel({ scope }: { scope: Scope }) {
             </div>
             <Card className="overflow-hidden p-0">
               <h3 className="console-chat-role-card-title">{i18n.t('在这一层授予')}<span>{direct.length}</span></h3>
-              {direct.length ? <RoleTable rows={direct} label={i18n.t('在这一层授予')} busy={busy} globalManage={globalManage} onRevoke={prepareRevoke} inheritedFrom={inheritedFrom} />
+              {direct.length ? <RoleTable rows={direct} label={i18n.t('在这一层授予')} busy={busy} globalManage={globalManage} onRevoke={prepareRevoke} inheritedFrom={inheritedFrom} grantors={grantors} />
                 : <p className="console-chat-role-empty">{i18n.t('这一层没有直接授予的角色。')}</p>}
             </Card>
             {inherited.length ? (
               <Card className="overflow-hidden p-0">
                 <h3 className="console-chat-role-card-title">{i18n.t('从上级继承')}<span>{inherited.length}</span></h3>
-                <RoleTable rows={inherited} label={i18n.t('从上级继承')} busy={busy} globalManage={globalManage} onRevoke={prepareRevoke} inheritedFrom={inheritedFrom} />
+                <RoleTable rows={inherited} label={i18n.t('从上级继承')} busy={busy} globalManage={globalManage} onRevoke={prepareRevoke} inheritedFrom={inheritedFrom} grantors={grantors} />
               </Card>
             ) : null}
           </>

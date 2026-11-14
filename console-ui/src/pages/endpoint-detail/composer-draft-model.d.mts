@@ -21,3 +21,4 @@ export interface ComposerExtras<A extends { id: string }, R> {
 export const EMPTY_COMPOSER_EXTRAS: ComposerExtras<never, never>
 export function isEmptyComposerExtras<A extends { id: string }, R>(extras: ComposerExtras<A, R>): boolean
 export function clearSentComposerExtras<A extends { id: string }, R>(current: ComposerExtras<A, R>, sent: ComposerExtras<A, R>): ComposerExtras<A, R>
+export function hasUnsavedTextDrafts(drafts: Readonly<Record<string, string>> | null | undefined, localSent?: readonly { delivery?: string; draftKey?: string | null; draftText?: string }[]): boolean

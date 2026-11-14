@@ -8,7 +8,7 @@ import { PageShell } from '../../components/PageShell'
 import { StatusState } from '../../components/StatusState'
 import { Button } from '../../components/ui/button'
 import { Skeleton } from '../../components/ui/skeleton'
-import { attentionInstanceNotice, attentionSeverityLabel, groupAttention } from './attention-model.mjs'
+import { attentionFallbackNote, attentionInstanceNotice, attentionSeverityLabel, groupAttention } from './attention-model.mjs'
 import { AttentionItemRow, AttentionSeverityIcon } from './AttentionItemRow'
 import { useAttention } from './use-attention'
 import './attention.css'
@@ -121,7 +121,9 @@ export default function AttentionPage() {
         <StatusState compact error={state.error} onRetry={attention.refresh} description={i18n.t('刷新失败，下面是上次读取的结果。')} />
       ) : null}
       {data.mode === 'fallback' ? (
-        <p className="console-attention-note">{i18n.t('当前 Host 版本较旧，还不能汇总登录、插件、配置和审批事项；这里只列出 Console 能从运行状态推断的几项。升级 Host 后会显示完整列表。')}</p>
+        // The Host answered, but without `attention.list`. That says nothing about its version (a
+        // current release may simply not ship it yet), so the note stays neutral (zhinjs/zhin#1250).
+        <p className="console-attention-note">{attentionFallbackNote(i18n.locale)}</p>
       ) : null}
       {data.unavailable.length ? (
         <p className="console-attention-note is-warning">

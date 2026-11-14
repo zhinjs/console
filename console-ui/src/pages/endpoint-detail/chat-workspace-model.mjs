@@ -4,6 +4,7 @@
  * message sent from the Console is known to have done. Shared by the components and the tests.
  */
 import { outcomeUnknown, statusFromError } from '../../components/status-state-model.mjs'
+import { translate } from '../../i18n/locale.mjs'
 
 /** `?conversation=<kind>:<id>` on the account page's 聊天 tab. */
 export const CHAT_CONVERSATION_PARAM = 'conversation'
@@ -121,5 +122,78 @@ export function deliveryAfterSend(response) {
 
 /** State after the send RPC failed: `unknown` when it may have been applied (never replay it), else `failed`. */
 export function deliveryAfterError(error) {
+  if (sendFailureReason(error) === 'delivery_unknown') return 'unknown'
   return outcomeUnknown(statusFromError(error)) ? 'unknown' : 'failed'
+}
+
+/**
+ * Why a send failed (zhinjs/zhin#1250). Newer Hosts put a `ConsoleSendFailure` under the failed
+ * reply's `data` (`reason`, `code`, `status`), which `rpc-reply-capture` keeps as
+ * `details.dataReason` / `dataCode` / `dataStatus`; reasons are also accepted with hyphens
+ * (`no-client`, `endpoint-offline`, …). Older Hosts only say "Outbound delivery failed." — then
+ * the reason is unknown (null), never guessed from the English text.
+ */
+const SEND_FAILURE_REASONS = Object.freeze([
+  'no_live_client', 'endpoint_offline', 'endpoint_not_found', 'target_not_found', 'policy_rejected',
+  'platform_rejected', 'unsupported', 'invalid_content', 'delivery_unknown', 'failed',
+])
+const SEND_FAILURE_ALIASES = Object.freeze({
+  no_client: 'no_live_client', no_live_clients: 'no_live_client', client_offline: 'no_live_client',
+  offline: 'endpoint_offline', endpoint_inactive: 'endpoint_offline', not_logged_in: 'endpoint_offline',
+  recipient_not_found: 'target_not_found', invalid_recipient: 'target_not_found',
+  policy_denied: 'policy_rejected', denied: 'policy_rejected', suppressed: 'policy_rejected', reply_blocked: 'policy_rejected',
+  rejected: 'platform_rejected', unknown: 'delivery_unknown', delivery_unconfirmed: 'delivery_unknown',
+  sandbox_delivery_unavailable: 'no_live_client',
+})
+
+const normalizeReason = value => {
+  if (typeof value !== 'string' || !value) return null
+  const key = value.trim().toLowerCase().replace(/-/gu, '_')
+  if (SEND_FAILURE_REASONS.includes(key)) return key
+  return SEND_FAILURE_ALIASES[key] ?? null
+}
+
+export function sendFailureReason(error) {
+  const details = error && typeof error === 'object' && error.details && typeof error.details === 'object' ? error.details : {}
+  const data = error && typeof error === 'object' && error.data && typeof error.data === 'object' ? error.data : {}
+  for (const candidate of [details.dataReason, data.reason, details.reason, details.dataCode, data.code]) {
+    const reason = normalizeReason(candidate)
+    if (reason) return reason
+  }
+  if (details.dataStatus === 'unknown' || data.status === 'unknown') return 'delivery_unknown'
+  return null
+}
+
+/** Authored explanation per reason (displayed through i18n). */
+export const SEND_FAILURE_COPY = Object.freeze({
+  no_live_client: '这个会话现在没有在线的客户端接收消息（例如没有打开对应的 Sandbox 会话）。打开会话后再发送。',
+  endpoint_offline: '账号未连接或未登录，消息没有发出。到「接入」页签检查连接与登录。',
+  endpoint_not_found: 'Host 当前没有运行这个账号，消息没有发出。',
+  target_not_found: '平台找不到这个会话或用户，消息没有发出。确认会话仍然存在。',
+  policy_rejected: '消息被发送策略或出站中间件拦下，没有发出。',
+  platform_rejected: '平台拒绝了这条消息（可能触发了频率限制或内容限制）。',
+  unsupported: '这个账号不能向此类会话发送这类消息。',
+  invalid_content: '消息内容无效或无法渲染，没有发出。',
+  delivery_unknown: '平台可能已经收到这条消息。先在会话里核对，不要直接重发。',
+  failed: '平台没有发出这条消息。',
+})
+
+/** Generic English text of older Hosts; it says nothing the state label does not. */
+const GENERIC_FAILURE = /^outbound delivery failed(?: \([^)]*\))?\.?$/iu
+
+/**
+ * Text shown on a failed bubble and in the toast: the localized reason when the Host gave one
+ * (with its code when the reason is only `failed`), otherwise the Host's own message unless it is
+ * the generic "Outbound delivery failed.", which becomes 「平台没有发出这条消息，Host 没有说明原因。」.
+ */
+export function deliveryFailureText(error, locale = 'zh-CN') {
+  const t = (message, values) => translate(locale, message, values)
+  const reason = sendFailureReason(error)
+  const details = error && typeof error === 'object' && error.details && typeof error.details === 'object' ? error.details : {}
+  const code = typeof details.dataCode === 'string' ? details.dataCode : null
+  if (reason && reason !== 'failed') return t(SEND_FAILURE_COPY[reason])
+  const message = error instanceof Error ? error.message : typeof error === 'string' ? error : ''
+  if (reason === 'failed') return code ? t('平台没有发出这条消息（错误代码 {0}）。', [code]) : t(SEND_FAILURE_COPY.failed)
+  if (!message || GENERIC_FAILURE.test(message.trim())) return t('平台没有发出这条消息，Host 没有说明原因。打开消息诊断或运行日志查看详情。')
+  return message
 }

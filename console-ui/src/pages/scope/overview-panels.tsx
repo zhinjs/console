@@ -21,9 +21,10 @@ import { scopeHref, scopeKey, type Scope } from '../../scope/scope-tree.mjs'
 import { ObjectFacts, type useEndpointInfo } from './scope-panels'
 import {
   ACCOUNT_FILTER_LABELS, ACCOUNT_FILTERS, ONBOARDING_PLATFORMS, accountCounts, onboardingTarget, accountStatus, adapterOverview, conversationHighlights, filterAccounts,
-  loginTasksFor, overviewTotals, platformLabel, type AccountFilter,
+  isEndpointNotFoundError, loginTasksFor, missingEndpointNotice, overviewTotals, platformLabel, type AccountFilter,
 } from './scope-overview-model.mjs'
 import { WaitingLoginBadge, useEndpointsAndLogin, useLoginTaskTypeLabel, type EndpointsAndLogin, type ScopeEndpoint } from './login-tasks'
+import { lastFailureText, readLastFailure } from '../../utils/last-failure.mjs'
 import './scope-pages.css'
 
 function AccountStatusBadge({ endpoint, tasks }: { endpoint: ScopeEndpoint; tasks: EndpointsAndLogin['tasks'] }) {
@@ -282,6 +283,8 @@ export function AdapterOverview({ scope, data, management }: { scope: Scope; dat
           <div className="console-scope-known">
             <span className="text-muted-foreground">{i18n.t('配置中的其他账号（当前未运行）：')}</span>
             {item.configuredOnly.map(id => <Link key={id} to={endpointHref(adapter, id)} className="console-scope-chip"><Bot aria-hidden="true" />{id}</Link>)}
+            {/* No Host RPC imports a configured account yet (zhinjs/zhin#1250): say how to run it instead of a dead end. */}
+            <span className="basis-full text-xs text-muted-foreground">{i18n.t('这些账号只写在配置文件里，Host 没有运行它们。当前 Host 不能直接从配置导入：在下方连接管理里添加并启动。')}</span>
           </div>
         ) : null}
       </ObjectSection>
@@ -310,6 +313,21 @@ function ConversationLinkList({ items, adapter, endpoint }: { items: readonly Co
 }
 
 /**
+ * The Host does not run this account (`endpoint not found`): not a read failure. Says whether the
+ * configuration still lists it (never imported) and links to the adapter's connection management,
+ * where it can be added and started; the Host has no RPC that imports it from the configuration.
+ */
+function MissingEndpointNotice({ adapter, endpoint }: { adapter: string; endpoint: string }) {
+  const i18n = useI18n()
+  const matrix = useFeatureMatrix()
+  const notice = missingEndpointNotice({ configured: matrix.source === 'rpc' ? matrix.endpoints : null, adapter, endpoint })
+  return (
+    <StatusState kind="empty" compact title={i18n.t(notice.title)} description={i18n.t(notice.description)}
+      actions={<Button asChild size="sm" variant="outline"><Link to={adapterHref(adapter)}><Cable />{i18n.t('打开连接管理')}</Link></Button>} />
+  )
+}
+
+/**
  * 概览 of an account: an information card with its key state, and a summary of its conversations
  * (those with overrides and the most recent ones). The full, searchable list is in 聊天.
  */
@@ -328,7 +346,9 @@ export function EndpointOverview({ scope, endpointInfo, onOpenTab }: {
   const pendingNotices = info?.pendingNoticeCount ?? 0
   return (
     <>
-      {loaded && error && !info ? (
+      {loaded && error && !info && isEndpointNotFoundError(error) ? (
+        <MissingEndpointNotice adapter={adapter} endpoint={endpoint} />
+      ) : loaded && error && !info ? (
         <StatusState compact error={error} description={i18n.t('读取账号状态失败。会话与其他页签仍可使用。')} />
       ) : info ? (
         <ObjectFacts items={[
@@ -340,7 +360,10 @@ export function EndpointOverview({ scope, endpointInfo, onOpenTab }: {
         ]} />
       ) : !loaded ? <Skeleton className="h-20" /> : null}
       {info && !info.connected ? (
-        <StatusState kind="disconnected" compact title={i18n.t('账号未连接')} description={i18n.t('在「接入」页签完成登录或测试连接。')}
+        <StatusState kind="disconnected" compact title={i18n.t('账号未连接')}
+          description={lastFailureText(readLastFailure(info), i18n.locale)
+            ? i18n.t('最近失败原因：{0}。在「接入」页签完成登录或测试连接。', [lastFailureText(readLastFailure(info), i18n.locale)])
+            : i18n.t('在「接入」页签完成登录或测试连接。')}
           actions={<Button size="sm" variant="outline" onClick={() => onOpenTab('access')}><KeyRound />{i18n.t('打开接入')}</Button>} />
       ) : null}
       <ObjectSection title={i18n.t('会话')}

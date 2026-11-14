@@ -5,6 +5,7 @@ import { readErrorSummary } from '../utils/read-error.mjs'
 import { logPayloadAvailability } from './logs/read-state.mjs'
 import { summarizeOptional } from './dashboard-health'
 import { cpuMeterWidth, cpuUsagePercent, readCpuSample, type CpuSample } from './dashboard-cpu-model.mjs'
+import { RESOURCE_SOURCE_LABELS, primaryResourceGroup, readResourceGroups, rssBelowHeap, type ResourceGroup, type ResourceSource } from './dashboard-resources.mjs'
 import {
   buildMessageFeed,
   hourlyMessageActivity,
@@ -358,13 +359,55 @@ function MessageFeedRow({ item, kindLabel, t }: {
   )
 }
 
+/**
+ * Memory, CPU and runtime of one process. `labelled`: the only process reported, named in a caption
+ * (the instance unless the Host says otherwise), so its numbers are not read as the gateway's.
+ */
+function ResourceFacts({ group, cpuRate, labelled = false }: { group: ResourceGroup | null; cpuRate: number | null; labelled?: boolean }) {
+  const i18n = useI18n()
+  const memory = group?.memory
+  const heapRate = memory && memory.heapUsed !== undefined && memory.heapTotal !== undefined ? percent(memory.heapUsed, memory.heapTotal) : null
+  const osMemoryRate = group?.osMemory
+    ? percent(group.osMemory.totalMem - group.osMemory.freeMem, group.osMemory.totalMem)
+    : null
+  const bytes = (value: number | undefined) => value === undefined ? '—' : formatMemory(value)
+  return (
+    <dl className="console-kv-list">
+      {labelled && group ? <div><dt>{i18n.t("进程")}</dt><dd>{i18n.t(RESOURCE_SOURCE_LABELS[group.source])}{group.pid !== undefined ? ` · PID ${group.pid}` : ''}</dd></div> : null}
+      <div>
+        <dt>{i18n.t("堆内存")}</dt>
+        <dd>{memory ? `${bytes(memory.heapUsed)} / ${bytes(memory.heapTotal)}` : '—'}</dd>
+        {heapRate !== null ? <span className="console-meter" aria-hidden="true"><span style={{ width: `${heapRate}%` }} /></span> : null}
+      </div>
+      <div>
+        <dt>{i18n.t("RSS 内存")}</dt>
+        <dd title={rssBelowHeap(memory) ? i18n.t("RSS 是进程实际驻留在物理内存里的部分；V8 预留但尚未使用或已换出的堆不计入，所以可能小于堆的已分配量。") : undefined}>{memory ? bytes(memory.rss) : '—'}</dd>
+      </div>
+      <div>
+        <dt>{i18n.t("系统内存")}</dt>
+        <dd>{osMemoryRate !== null ? `${osMemoryRate}%` : '—'}</dd>
+        {osMemoryRate !== null ? <span className="console-meter" aria-hidden="true"><span style={{ width: `${osMemoryRate}%` }} className={osMemoryRate >= 85 ? 'is-warning' : ''} /></span> : null}
+      </div>
+      <div>
+        <dt>{i18n.t("CPU 占用")}</dt>
+        <dd title={i18n.t("进程 CPU 时间占单核的比例，按两次刷新之间的差值计算")}>{cpuRate !== null ? `${cpuRate}%` : '—'}</dd>
+        {cpuRate !== null ? <span className="console-meter" aria-hidden="true"><span style={{ width: `${cpuMeterWidth(cpuRate)}%` }} className={cpuRate >= 85 ? 'is-warning' : ''} /></span> : null}
+      </div>
+      <div><dt>{i18n.t("运行环境")}</dt><dd>{group?.nodeVersion ? `Node ${group.nodeVersion} · ${group.platform ?? ''}` : '—'}</dd></div>
+    </dl>
+  )
+}
+
 export default function HomePage() {
   const i18n = useI18n()
   const navigate = useNavigate()
   const [stats, setStats] = useState<Stats | null>(null)
   const [systemStatus, setSystemStatus] = useState<SystemStatus | null>(null)
-  const [cpuRate, setCpuRate] = useState<number | null>(null)
-  const cpuSampleRef = useRef<CpuSample | null>(null)
+  /** Every process `/api/system/status` reports, each under its own label (instance first). */
+  const [resourceGroups, setResourceGroups] = useState<ResourceGroup[]>([])
+  /** CPU per process, from the deltas between two reads of that process. */
+  const [cpuRates, setCpuRates] = useState<Partial<Record<ResourceSource, number | null>>>({})
+  const cpuSampleRef = useRef<Partial<Record<ResourceSource, CpuSample | null>>>({})
   const [optional, setOptional] = useState<OptionalOverview>(EMPTY_OPTIONAL)
   const [recentEvents, setRecentEvents] = useState<RecentLogEvent[]>([])
   const [loading, setLoading] = useState(true)
@@ -465,10 +508,19 @@ export default function HomePage() {
       if (!statsBody.success || !statusBody.success) throw new Error(i18n.t("Host 返回了无效状态"))
 
       setStats(statsBody.data)
-      setSystemStatus(statusBody.data)
-      const cpuSample = readCpuSample(statusBody.data)
-      setCpuRate(cpuUsagePercent(cpuSampleRef.current, cpuSample))
-      cpuSampleRef.current = cpuSample
+      // The header reads the instance (or the only process reported); the panel shows each process apart.
+      const groups = readResourceGroups(statusBody.data)
+      setResourceGroups(groups)
+      setSystemStatus((primaryResourceGroup(groups) ?? statusBody.data) as SystemStatus)
+      const nextRates: Partial<Record<ResourceSource, number | null>> = {}
+      const nextSamples: Partial<Record<ResourceSource, CpuSample | null>> = {}
+      for (const group of groups) {
+        const cpuSample = readCpuSample(group)
+        nextRates[group.source] = cpuUsagePercent(cpuSampleRef.current[group.source] ?? null, cpuSample)
+        nextSamples[group.source] = cpuSample
+      }
+      setCpuRates(nextRates)
+      cpuSampleRef.current = nextSamples
       setError(null)
       setControlState(control && typeof control === 'object' && control.available ? control : null)
       setRecentEvents(parseRecentLogEvents(recentLogsRaw))
@@ -490,8 +542,9 @@ export default function HomePage() {
       const reason = caught as Error
       setStats(null)
       setSystemStatus(null)
-      setCpuRate(null)
-      cpuSampleRef.current = null
+      setResourceGroups([])
+      setCpuRates({})
+      cpuSampleRef.current = {}
       setOptional(EMPTY_OPTIONAL)
       setControlState(null)
       setError(reason.name === 'TimeoutError' ? i18n.t("Host 响应超时，请检查连接或服务状态") : reason.message)
@@ -622,10 +675,6 @@ export default function HomePage() {
   const inboundReading = countReading(messagesLoaded || records.length ? messageSummary.inbound : null)
   const outboundReading = countReading(messagesLoaded || records.length ? messageSummary.outbound : null)
   const outboundShare = ratioReading(messageSummary.outbound, messageSummary.inbound)
-  const heapRate = systemStatus ? percent(systemStatus.memory.heapUsed, systemStatus.memory.heapTotal) : null
-  const osMemoryRate = systemStatus?.osMemory
-    ? percent(systemStatus.osMemory.totalMem - systemStatus.osMemory.freeMem, systemStatus.osMemory.totalMem)
-    : null
   const errorTone = (optional.errorLogs ?? 0) > 0 ? 'danger' : (optional.warningLogs ?? 0) > 0 ? 'warning' : undefined
   const formatStamp = (timestamp: number) => new Date(timestamp).toLocaleString(i18n.locale, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
   const unrecorded = <span className="console-sample-missing">{i18n.t("未记录")}</span>
@@ -816,25 +865,12 @@ export default function HomePage() {
             <h2 id="resource-title">{i18n.t("进程与资源")}</h2>
             <Button variant="ghost" size="sm" asChild><Link to={instanceSectionHref('status', CONSOLE_PATHS.opsInstance)}>{i18n.t("实例")}<ArrowUpRight /></Link></Button>
           </div>
-          <dl className="console-kv-list">
-            <div>
-              <dt>{i18n.t("堆内存")}</dt>
-              <dd>{systemStatus ? `${formatMemory(systemStatus.memory.heapUsed)} / ${formatMemory(systemStatus.memory.heapTotal)}` : '—'}</dd>
-              {heapRate !== null ? <span className="console-meter" aria-hidden="true"><span style={{ width: `${heapRate}%` }} /></span> : null}
+          {resourceGroups.length > 1 ? resourceGroups.map(group => (
+            <div key={group.source} className="console-resource-group">
+              <h3 className="console-resource-group-title">{i18n.t(RESOURCE_SOURCE_LABELS[group.source])}</h3>
+              <ResourceFacts group={group} cpuRate={cpuRates[group.source] ?? null} />
             </div>
-            <div><dt>{i18n.t("RSS 内存")}</dt><dd>{systemStatus ? formatMemory(systemStatus.memory.rss) : '—'}</dd></div>
-            <div>
-              <dt>{i18n.t("系统内存")}</dt>
-              <dd>{osMemoryRate !== null ? `${osMemoryRate}%` : '—'}</dd>
-              {osMemoryRate !== null ? <span className="console-meter" aria-hidden="true"><span style={{ width: `${osMemoryRate}%` }} className={osMemoryRate >= 85 ? 'is-warning' : ''} /></span> : null}
-            </div>
-            <div>
-              <dt>{i18n.t("CPU 占用")}</dt>
-              <dd title={i18n.t("进程 CPU 时间占单核的比例，按两次刷新之间的差值计算")}>{cpuRate !== null ? `${cpuRate}%` : '—'}</dd>
-              {cpuRate !== null ? <span className="console-meter" aria-hidden="true"><span style={{ width: `${cpuMeterWidth(cpuRate)}%` }} className={cpuRate >= 85 ? 'is-warning' : ''} /></span> : null}
-            </div>
-            <div><dt>{i18n.t("运行环境")}</dt><dd>{systemStatus ? `Node ${systemStatus.nodeVersion} · ${systemStatus.platform}` : '—'}</dd></div>
-          </dl>
+          )) : <ResourceFacts group={resourceGroups[0] ?? null} cpuRate={resourceGroups[0] ? cpuRates[resourceGroups[0].source] ?? null : null} labelled />}
         </section>
       </div>
 

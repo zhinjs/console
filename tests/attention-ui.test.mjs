@@ -127,7 +127,9 @@ test('loading, failure, missing permission and older Hosts use StatusState and s
   const forbidden = (await components('zh-CN', attention({ allowed: false }))).page()
   assert.deepEqual(nodes(forbidden).find(node => node.type === 'status-state').props.permissions, ['status.view'])
   const fallback = (await components('zh-CN', attention({ state: { data: { mode: 'fallback', items: [], generatedAt: null, unavailable: [] } } }))).page()
-  assert.match(text(fallback), /当前 Host 版本较旧/)
+  assert.match(text(fallback), /Host 没有提供「需要你处理」汇总（attention.list）/)
+  // A running Host without attention.list is not called older: the Console cannot read its version (zhinjs/zhin#1250).
+  assert.doesNotMatch(text(fallback), /版本较旧|升级 Host/)
   const partial = (await components('zh-CN', attention({ state: { data: { mode: 'host', items: [], generatedAt: null, unavailable: ['plugins', 'logs'] } } }))).page()
   assert.match(text(partial), /列表可能不完整：插件、日志/)
 })

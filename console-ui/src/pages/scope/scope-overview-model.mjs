@@ -100,6 +100,32 @@ export function endpointAccessState({ loaded = false, error = null, endpoints = 
   return { kind: 'unlisted', siblings: endpoints.filter(item => adapterOf(item) === adapter).length }
 }
 
+/** `endpoint.info` refused because the Host does not run the account (`endpoint not found`). */
+export function isEndpointNotFoundError(error) {
+  if (!error) return false
+  const details = isRecord(error.details) ? error.details : {}
+  if (details.serverCode === 'endpoint_not_found' || details.dataCode === 'endpoint_not_found') return true
+  const message = error instanceof Error ? error.message : typeof error === 'string' ? error : ''
+  return /\bendpoint not found\b/iu.test(message)
+}
+
+/**
+ * What an account page says when the Host does not run the account (zhinjs/zhin#1250):
+ * `configured-only` when the configuration still lists it (`feature.matrix` `endpoints`) — it was
+ * never imported into the running accounts —, else `missing` (removed, renamed or not started).
+ * The Host has no RPC that imports a configured account (reusing its `${ENV}` credential
+ * references), so the page explains and links to the adapter's connection management instead.
+ */
+export function missingEndpointNotice({ configured = null, adapter, endpoint }) {
+  const ids = isRecord(configured) && Array.isArray(configured[adapter]) ? configured[adapter] : null
+  if (ids?.includes(endpoint)) {
+    return { kind: 'configured-only', title: '此账号只存在于配置文件，尚未导入',
+      description: '配置文件里有这个账号，但 Host 没有运行它。当前 Host 没有「从配置导入账号」的接口：到适配器的连接管理里添加并启动这个账号，填写与配置文件相同的凭据。' }
+  }
+  return { kind: 'missing', title: '这个账号当前没有运行',
+    description: 'Host 找不到这个账号：它可能已从配置中移除、改了名，或还没有启动。到适配器的连接管理里查看。' }
+}
+
 /**
  * The few conversations an account's 概览 shows (the full list lives in its 聊天 tab): those with
  * overrides first, then the most recently active ones without, each capped at `limit`.

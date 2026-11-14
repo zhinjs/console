@@ -54,3 +54,16 @@ export function clearSentComposerExtras(current, sent) {
     mediaUrl: '',
   }
 }
+
+/**
+ * Whether any conversation holds text that would be lost by leaving the page. Text that a send
+ * already tried and the Host refused (`delivery: 'failed'`, same conversation and same text) is
+ * shown on its failed bubble as a receipt; it stays in the box for editing but is not an unsaved
+ * draft, so it does not trigger 「离开此网站？」 (zhinjs/zhin#1250). Edited text counts again.
+ */
+export function hasUnsavedTextDrafts(drafts, localSent = []) {
+  return Object.entries(drafts ?? {}).some(([key, text]) => {
+    if (!text) return false
+    return !localSent.some(row => row?.delivery === 'failed' && row.draftKey === key && row.draftText === text)
+  })
+}

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
 import { SIDE_EVENT_PUSH } from '@zhin.js/client'
 import { useI18n } from '../../i18n'
 import { translate, type Locale } from '../../i18n/locale.mjs'
-import { CONSOLE_REST } from '../../contracts/zhin-console'
+import { CONSOLE_REST, ENDPOINT_RPC } from '../../contracts/zhin-console'
 import { startVisiblePolling } from '../../hooks/visible-polling.mjs'
 import { useConsoleAccess } from '../../hooks/use-console-access'
 import { useConsoleSession } from '../../hooks/use-console-session'
@@ -79,10 +79,12 @@ async function readJson(path: string, signal: AbortSignal): Promise<{ ok: boolea
 /** The dashboard reads the older derivation is built from. */
 async function loadFallbackInput(currentLocale: Locale): Promise<AttentionFallbackInput> {
   const signal = AbortSignal.timeout(FALLBACK_TIMEOUT_MS)
-  const [stats, logs, mcp] = await Promise.all([
+  const [stats, logs, mcp, endpointList] = await Promise.all([
     readJson(CONSOLE_REST.STATS, signal).catch(() => null),
     readJson(CONSOLE_REST.LOGS_STATS, signal).catch(() => null),
     readJson(`${CONSOLE_REST.INTROSPECTION}/mcp?page=1&pageSize=100`, signal).catch(() => null),
+    // Which accounts are offline, so each item links to its own account (and its last failure).
+    requestConsole<{ endpoints?: unknown }>({ type: ENDPOINT_RPC.LIST }).catch(() => null),
   ])
   const statsData = stats?.ok && stats.body?.success ? stats.body.data : null
   let logReadError: string | null = null
@@ -97,7 +99,8 @@ async function loadFallbackInput(currentLocale: Locale): Promise<AttentionFallba
   }
   const counts = summarizeOptional(logData, null)
   const mcpData = mcp?.ok && mcp.body?.success !== false ? mcp.body?.data : null
-  const rows = Array.isArray(mcpData?.items) ? mcpData.items as Array<{ connected?: unknown }> : []
+  const rows = Array.isArray(mcpData?.items) ? mcpData.items as Array<{ connected?: unknown; name?: unknown }> : []
+  const endpointRows = Array.isArray(endpointList?.endpoints) ? endpointList.endpoints as Array<Record<string, unknown>> : null
   return {
     stats: statsData,
     hostError: statsData ? null : 'unreachable',
@@ -106,6 +109,14 @@ async function loadFallbackInput(currentLocale: Locale): Promise<AttentionFallba
     logReadError,
     mcpServices: typeof mcpData?.total === 'number' ? mcpData.total : null,
     connectedMcp: rows.filter(row => row.connected === true).length,
+    offlineEndpoints: endpointRows
+      ? endpointRows.filter((row): row is Record<string, unknown> & { adapter: string; name: string } =>
+        !!row && typeof row.adapter === 'string' && !!row.adapter && typeof row.name === 'string' && !!row.name && row.connected !== true)
+      : null,
+    // Per-service items only when the page holds every service; otherwise one summary item.
+    disconnectedMcpServices: typeof mcpData?.total === 'number' && rows.length >= mcpData.total
+      ? rows.filter((row): row is { connected?: unknown; name: string } => row.connected !== true && typeof row.name === 'string' && !!row.name)
+      : null,
   }
 }
 

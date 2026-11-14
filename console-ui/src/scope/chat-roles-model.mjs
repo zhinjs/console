@@ -43,6 +43,7 @@ function readEntry(item) {
   return Object.freeze({
     level, key, adapter, userId, role, source,
     ...(typeof item.grantedBy === 'string' && item.grantedBy ? { grantedBy: item.grantedBy } : {}),
+    ...(typeof item.grantedByDisplayName === 'string' && item.grantedByDisplayName.trim() ? { grantedByDisplayName: item.grantedByDisplayName.trim() } : {}),
     ...(Number.isFinite(item.grantedAt) ? { grantedAt: item.grantedAt } : {}),
     ...(typeof item.detail === 'string' && item.detail ? { detail: item.detail } : {}),
   })
@@ -178,4 +179,33 @@ export function chatRoleRefusal(classified) {
     return { code: 'refused', message: classified.message.trim() }
   }
   return null
+}
+
+/** Characters of an opaque principal id kept when no name is known (`user:ab06cd12…`). */
+export const GRANTOR_ID_PREVIEW = 8
+
+/**
+ * Who granted a role, for display (zhinjs/zhin#1250): `{ text, title }`, where `title` is the full
+ * principal id shown on hover. The Host's `grantedByDisplayName` first; else a Console user found
+ * by the id in `usersById` (from `iam.users.list`, when the viewer may read it); else the id with
+ * its opaque part shortened. Null when the grant records no grantor.
+ */
+export function grantorLabel(entry, usersById = null) {
+  const id = typeof entry?.grantedBy === 'string' ? entry.grantedBy : ''
+  if (!id) return null
+  if (entry.grantedByDisplayName) return { text: entry.grantedByDisplayName, title: id }
+  const match = /^(user|api-token|token):(.+)$/u.exec(id)
+  if (match && match[1] === 'user' && usersById && typeof usersById.get === 'function') {
+    const user = usersById.get(match[2])
+    const name = user?.displayName || user?.username
+    if (name) return { text: name, title: id }
+  }
+  if (match && match[2].length > GRANTOR_ID_PREVIEW + 1) return { text: `${match[1]}:${match[2].slice(0, GRANTOR_ID_PREVIEW)}…`, title: id }
+  if (!match && id.length > GRANTOR_ID_PREVIEW * 2 + 1) return { text: `${id.slice(0, GRANTOR_ID_PREVIEW * 2)}…`, title: id }
+  return { text: id, title: id }
+}
+
+/** Whether some row needs the Console user list to name its grantor (a `user:` id without a display name). */
+export function needsGrantorLookup(entries = []) {
+  return entries.some(entry => !entry?.grantedByDisplayName && typeof entry?.grantedBy === 'string' && entry.grantedBy.startsWith('user:'))
 }

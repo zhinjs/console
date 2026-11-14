@@ -134,4 +134,8 @@ export const insightsMessages = Object.freeze({
   "会话列表暂时读不到，可以在下方手动填写。": "The conversation list is unavailable; you can enter one manually below.",
   "没有匹配的会话，可以换个关键词或手动填写。": "No matching conversations; try another keyword or enter one manually.",
   "这个账号还没有已知的会话，可以手动填写。": "This account has no known conversations yet; you can enter one manually.",
+  "实例进程": "Instance process",
+  "网关进程": "Gateway process",
+  "进程": "Process",
+  "RSS 是进程实际驻留在物理内存里的部分；V8 预留但尚未使用或已换出的堆不计入，所以可能小于堆的已分配量。": "RSS is the part of the process resident in physical memory. Heap that V8 has reserved but not touched, or that was swapped out, is not counted, so RSS can be lower than the allocated heap.",
 })
