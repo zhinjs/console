@@ -121,4 +121,12 @@ export const adminMessages = Object.freeze({
   "账号与令牌由管理网关验证：机器人实例停止时也能登录，查看实例日志并重新启动。": "The management gateway checks accounts and tokens, so you can sign in while the bot instance is stopped, read its logs and start it again.",
   "已从上次的进度继续：数据库已经选定，接下来创建所有者。": "Continuing where you left off: the database is chosen; now create the owner.",
   "Host 没有执行这次修改，内容保持原样。查看技术详情后可以重新准备。": "The Host did not apply this change; nothing was modified. Check the technical details, then prepare it again.",
+  "签发请求已发出，但没有收到可信的答复，令牌可能已经签发。令牌只显示一次，请先核对，不要直接重新签发。": "The issue request was sent but no reliable answer came back, so the token may have been issued. A token is shown only once: check first instead of issuing again.",
+  "创建请求已发出，但没有收到可信的答复，令牌可能已经创建。令牌只显示一次，请先核对，不要直接重新创建。": "The create request was sent but no reliable answer came back, so the token may have been created. A token is shown only once: check first instead of creating it again.",
+  "核对结果：没有找到名为「{0}」的新令牌，签发没有生效，可以重新签发。": "Check result: no new token named \"{0}\" was found. Nothing was issued; you can issue it again.",
+  "核对结果：已有名为「{0}」的令牌，刚才的签发可能已经生效。令牌只显示一次，无法再次查看；请在列表里吊销它，再重新签发。": "Check result: a token named \"{0}\" exists, so the last attempt may have issued it. A token is shown only once and cannot be viewed again: revoke it in the list, then issue a new one.",
+  "核对失败：没有读到令牌列表，请稍后再核对。": "Check failed: the token list could not be read. Check again later.",
+  "核对结果：已有名为「{0}」的令牌，刚才的创建可能已经生效。令牌只显示一次，无法再次查看；请在列表里吊销它，再重新创建。": "Check result: a token named \"{0}\" exists, so the last attempt may have created it. A token is shown only once and cannot be viewed again: revoke it in the list, then create a new one.",
+  "核对结果：没有找到名为「{0}」的新令牌，创建没有生效，可以重新创建。": "Check result: no new token named \"{0}\" was found. Nothing was created; you can create it again.",
+  "核对结果：暂未找到名为「{0}」的令牌，但实例可能仍在处理。请 {1} 秒后再核对。": "Check result: no token named \"{0}\" yet, but the instance may still be working on it. Check again in {1} seconds.",
 })

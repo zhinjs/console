@@ -160,6 +160,11 @@ export async function listOwnTokens(): Promise<AuthResult<readonly ConsoleApiTok
   return result.ok ? { ...result, data: Array.isArray(result.data?.tokens) ? result.data.tokens : [] } : result
 }
 
+/** `GET /auth/tokens` as sent: `data` is the raw reply (a 「核对」 must tell a missing list from an empty one). */
+export function readOwnTokenList(): Promise<AuthResult<unknown>> {
+  return sessionCall<unknown>(R.TOKENS)
+}
+
 export function createOwnToken(input: { name: string; expiresAt: number | null }): Promise<AuthResult<ConsoleApiTokenCreated>> {
   return sessionCall<ConsoleApiTokenCreated>(R.TOKENS, {
     method: 'POST', body: { name: input.name, ...(input.expiresAt ? { expiresAt: input.expiresAt } : {}) },

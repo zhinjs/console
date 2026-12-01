@@ -1,9 +1,11 @@
 export declare class IamRequestError extends Error {
-  constructor(message: string, options?: { status?: number; code?: string; hostMessage?: string; retryAfter?: number })
+  constructor(message: string, options?: { status?: number; code?: string; hostMessage?: string; retryAfter?: number; requestOutcome?: unknown })
   readonly status: number
   readonly code: string
   readonly hostMessage: string
   readonly retryAfter?: number
+  /** Present when the Host said whether an instance-backed write ran. */
+  readonly details?: { readonly requestOutcome: 'unknown' | 'not-dispatched' }
 }
 export type IamErrorKind = 'unsupported' | 'last_owner' | 'forbidden' | 'database_busy' | 'unavailable' | 'failed'
 export function iamErrorKind(error: unknown): IamErrorKind
