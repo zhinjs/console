@@ -7,8 +7,6 @@ import { outcomeUnknown, serverCodeOf, statusFromError } from '../../components/
  * nobody has; so the dialog locks 「签发」 and offers only 「核对」 (a read of the token list).
  */
 
-/** How long before the attempt a listed token may have been created and still be this one (clock skew). */
-export const TOKEN_CREATE_CLOCK_SKEW_MS = 10 * 60 * 1000
 /**
  * After a timeout the instance may still be writing the token: a 「核对」 sooner than this after the
  * attempt that finds nothing does not unlock yet.
@@ -60,12 +58,20 @@ export function tokenListOf(payload) {
   return isRecord(payload) && Array.isArray(payload.tokens) ? payload.tokens : null
 }
 
+/** A reply to a create that succeeded but carried no token (lost or unreadable body): it may have been issued. */
+export function tokenCreateMissingSecret(message) {
+  return Object.assign(new Error(message), { details: { transport: 'invalid-response' } })
+}
+
 /**
- * 「核对」 after an unknown outcome, from a fresh token list. `plan` is `{ name, userId?, since, action? }`
- * (`since`: when the request was sent; `action`: `issue` 签发 or `create` 创建, for the wording).
- * A token with that name (for that user) created around or after the attempt means the token was
- * probably issued: its secret is lost, so the user should revoke it and issue a new one
- * (`issued: true`). None found means nothing was issued, but only once `TOKEN_CREATE_SETTLE_MS` have
+ * 「核对」 after an unknown outcome, from a fresh token list. `plan` is
+ * `{ name, userId?, since, action?, knownIds? }` (`since`: when the request was sent, by the browser's
+ * clock; `action`: `issue` 签发 or `create` 创建, for the wording; `knownIds`: the ids of that user's
+ * tokens listed before the attempt, when the page had them).
+ * A token with that name (for that user) that was not listed before means the token was probably
+ * issued: its secret is lost, so the user should revoke it and issue a new one (`issued: true`).
+ * Without `knownIds` any token of that name counts (the Host's `createdAt` is not compared with the
+ * browser's clock, which may be off). None found means nothing was issued, but only once `TOKEN_CREATE_SETTLE_MS` have
  * passed since the attempt (`settled`); sooner, the instance may still be writing it. The caller
  * unlocks only on `settled && !issued`. A reply without a list decides nothing: it throws.
  */
@@ -73,9 +79,10 @@ export function tokenCreateCheck(tokens, plan, locale = 'zh-CN', now = Date.now(
   if (!Array.isArray(tokens)) throw new TypeError('The token list is not readable')
   const create = plan?.action === 'create'
   const attempted = Number.isFinite(plan?.since) ? plan.since : -Infinity
+  const known = new Set(Array.isArray(plan?.knownIds) ? plan.knownIds : [])
   const found = tokens.filter(token => isRecord(token) && token.name === plan.name
     && (!plan.userId || token.userId === plan.userId)
-    && !(typeof token.createdAt === 'number' && token.createdAt < attempted - TOKEN_CREATE_CLOCK_SKEW_MS))
+    && !known.has(token.id))
   if (found.length) {
     return {
       issued: true, settled: true, ids: found.map(token => token.id),

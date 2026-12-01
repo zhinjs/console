@@ -22,7 +22,7 @@ import {
 import { CONSOLE_PATHS as P } from '../../console-routes.mjs'
 import { builtinRoleLabel, scopeLabel } from '../access/access-model.mjs'
 import { IssuedTokenDialog } from '../access/tokens'
-import { authFailureAsError, tokenCreateCheck, tokenCreateUnknown, tokenListOf } from '../access/token-create-outcome.mjs'
+import { authFailureAsError, tokenCreateCheck, tokenCreateMissingSecret, tokenCreateUnknown, tokenListOf } from '../access/token-create-outcome.mjs'
 import { useToast } from '../../components/toast'
 import type { ConsoleApiTokenView, ConsoleMe } from '../../contracts/console-auth'
 import { MyChatIdentitySection } from '../../scope/ChatIdentityPanels'
@@ -217,7 +217,7 @@ function TokensSection() {
     </Table></Card> : null}
 
     {savedToken.element}
-    <CreateTokenDialog open={creating} onOpenChange={setCreating} onUncertain={() => void load()} onCreated={(name, token) => {
+    <CreateTokenDialog open={creating} onOpenChange={setCreating} onUncertain={() => void load()} knownIds={tokens ? tokens.map(token => token.id) : null} onCreated={(name, token) => {
       setCreated({ name, token }); void load()
       // The token is shown once in the dialog; the read-back only checks that it is listed.
       void savedToken.report(i18n.t('已新建令牌 {0}', [name]), outcomeFromAccessWrite({ secret: true }), async () => {
@@ -230,18 +230,20 @@ function TokensSection() {
   </ObjectSection>
 }
 
-function CreateTokenDialog({ open, onOpenChange, onCreated, onUncertain }: {
+function CreateTokenDialog({ open, onOpenChange, onCreated, onUncertain, knownIds }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   onCreated: (name: string, token: string) => void
   /** Closed after a creation with an unknown outcome: the list may hold a new token. */
   onUncertain: () => void
+  /** Ids of the own tokens listed before (a namesake among them is not the new one); `null` when not loaded. */
+  knownIds: readonly string[] | null
 }) {
   const i18n = useI18n()
   const toast = useToast()
   // A token may have been created (no trustworthy answer): 「创建」 stays locked until 「核对」 finds none.
   // Kept while the dialog is closed (it stays mounted), so reopening it stays locked.
-  const [held, setHeld] = useState<{ name: string; since: number; error: unknown; action: 'create'; text?: string } | null>(null)
+  const [held, setHeld] = useState<{ name: string; since: number; error: unknown; action: 'create'; knownIds: readonly string[] | null; text?: string } | null>(null)
   const [checking, setChecking] = useState(false)
   const [name, setName] = useState('')
   const [days, setDays] = useState(String(TOKEN_EXPIRY_DAYS[1]))
@@ -256,12 +258,17 @@ function CreateTokenDialog({ open, onOpenChange, onCreated, onUncertain }: {
     if (held) return
     setBusy(true)
     const since = Date.now()
+    const before = knownIds
     const result = await createOwnToken({ name: name.trim(), expiresAt: tokenExpiresAt(Number(days)) })
     setBusy(false)
     if (!result.ok) {
       const failure = authFailureAsError(result)
-      if (tokenCreateUnknown(failure)) { setError(''); setHeld({ name: name.trim(), since, error: failure, action: 'create' }); return }
+      if (tokenCreateUnknown(failure)) { setError(''); setHeld({ name: name.trim(), since, error: failure, action: 'create', knownIds: before }); return }
       setError(authErrorMessage(result, i18n.t, 'tokens')); return
+    }
+    // A success without a token (lost or unreadable body): it may have been created.
+    if (typeof result.data?.token !== 'string' || !result.data.token) {
+      setError(''); setHeld({ name: name.trim(), since, error: tokenCreateMissingSecret(i18n.t('Host 没有返回令牌。请在列表里确认后重新签发。')), action: 'create', knownIds: before }); return
     }
     onOpenChange(false)
     onCreated(result.data.record?.name ?? name.trim(), result.data.token)
@@ -275,10 +282,14 @@ function CreateTokenDialog({ open, onOpenChange, onCreated, onUncertain }: {
     const list = await readOwnTokenList()
     setChecking(false)
     const tokens = list.ok ? tokenListOf(list.data) : null
-    if (!tokens) { setHeld({ ...held, text: i18n.t('核对失败：没有读到令牌列表，请稍后再核对。') }); return }
+    // Applies only to the hold this check started from (a newer one is left alone).
+    if (!tokens) { setHeld(current => current === held ? { ...held, text: i18n.t('核对失败：没有读到令牌列表，请稍后再核对。') } : current); return }
     const result = tokenCreateCheck(tokens, held, i18n.locale)
-    if (result.issued || !result.settled) setHeld({ ...held, text: result.text })
-    else { setHeld(null); toast.info(result.text) }
+    if (result.issued || !result.settled) setHeld(current => current === held ? { ...held, text: result.text } : current)
+    else {
+      setHeld(current => current === held ? null : current)
+      toast.info(result.text)
+    }
   }
   const changeOpen = (next: boolean) => {
     if (!next && busy) return

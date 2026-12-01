@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
-import { authFailureAsError, tokenCreateCheck, tokenCreateUnknown, tokenListOf, TOKEN_CREATE_CLOCK_SKEW_MS, TOKEN_CREATE_SETTLE_MS } from '../console-ui/src/pages/access/token-create-outcome.mjs'
+import { authFailureAsError, tokenCreateCheck, tokenCreateMissingSecret, tokenCreateUnknown, tokenListOf, TOKEN_CREATE_SETTLE_MS } from '../console-ui/src/pages/access/token-create-outcome.mjs'
 import { readAuthResponse, unreachableResult } from '../console-ui/src/utils/console-auth-model.mjs'
 import { readIamReply } from '../console-ui/src/pages/access/iam-request.mjs'
 
@@ -35,6 +35,9 @@ test('an iam.tokens.create reply keeps the Host requestOutcome', () => {
   assert.equal(tokenCreateUnknown(replied({ status: 504, json: null })), true)
   assert.equal(tokenCreateUnknown(authFailureAsError(readAuthResponse({ status: 502, body: '<html>Bad Gateway</html>' }))), true)
   assert.equal(tokenCreateUnknown(replied({ status: 500, json: null })), false)
+  // A 2xx whose body was lost or unreadable carries no token: it may have been issued.
+  assert.equal(replied({ status: 200, json: null }), undefined, 'the reader reports success')
+  assert.equal(tokenCreateUnknown(tokenCreateMissingSecret('no token')), true)
 })
 
 test('a failed /auth/tokens call keeps the Host code and requestOutcome for that decision', () => {
@@ -59,10 +62,13 @@ test('「核对」 finds a token of that name created around the attempt; an old
   assert.match(fresh.text, /吊销/)
   assert.match(fresh.text, /只显示一次/)
   assert.doesNotMatch(tokenCreateCheck([{ id: 't1', name: 'deploy', userId: 'u1', createdAt: since }], plan, 'en').text, CJK)
-  // A small clock difference between the browser and the Host still counts.
-  assert.equal(tokenCreateCheck([{ id: 't1', name: 'deploy', userId: 'u1', createdAt: since - 60_000 }], plan).issued, true)
+  // The Host's createdAt is not compared with the browser's clock: a browser 15 minutes fast still finds it.
+  assert.equal(tokenCreateCheck([{ id: 't1', name: 'deploy', userId: 'u1', createdAt: since - 15 * 60_000 }], plan, 'zh-CN', later).issued, true)
+  // A namesake the page listed before the attempt is not the new token.
+  const knownPlan = { ...plan, knownIds: ['old'] }
+  assert.equal(tokenCreateCheck([{ id: 'old', name: 'deploy', userId: 'u1', createdAt: since - 86_400_000 }], knownPlan, 'zh-CN', later).issued, false)
+  assert.equal(tokenCreateCheck([{ id: 'old', name: 'deploy', userId: 'u1' }, { id: 'new', name: 'deploy', userId: 'u1' }], knownPlan, 'zh-CN', later).issued, true)
   const none = tokenCreateCheck([
-    { id: 'old', name: 'deploy', userId: 'u1', createdAt: since - TOKEN_CREATE_CLOCK_SKEW_MS - 1 },
     { id: 'other', name: 'deploy', userId: 'u2', createdAt: since + 1000 },
     { id: 'x', name: 'ci', userId: 'u1', createdAt: since + 1000 },
   ], plan, 'zh-CN', later)
@@ -97,7 +103,10 @@ test('both dialogs lock 「签发」/「创建」 on an unknown outcome and offe
   assert.match(admin, /disabled=\{saving \|\| !userId \|\| held !== null\}>\{saving \? i18n\.t\("处理中\.\.\."\) : i18n\.t\("签发"\)\}/)
   assert.match(admin, /kind="unknown"[^>]*onVerify=/)
   assert.match(admin, /const check = async \(\) => \{[\s\S]*?tokenCreateCheck\(tokenListOf\(await iamRequest<unknown>\(IAM_RPC\.TOKENS_LIST/)
-  assert.match(admin, /if \(result\.issued \|\| !result\.settled\) onHeld/)
+  assert.match(admin, /if \(result\.issued \|\| !result\.settled\) onHeld\(current => current === held/)
+  assert.match(admin, /onHeld\(current => current === held \? null : current\)/, 'a stale check never clears a newer hold')
+  assert.match(admin, /throw tokenCreateMissingSecret\(/)
+  assert.match(admin, /knownIds: before/)
   assert.doesNotMatch(admin.slice(admin.indexOf('const check = async'), admin.indexOf('return (\n    <Dialog open')), /TOKENS_CREATE/, '「核对」 never issues again')
   const own = read('pages/account/index.tsx')
   assert.match(own, /if \(tokenCreateUnknown\(failure\)\) \{[^}]*setHeld\(/)
@@ -105,6 +114,8 @@ test('both dialogs lock 「签发」/「创建」 on an unknown outcome and offe
   assert.match(own, /if \(!next && busy\) return/)
   assert.doesNotMatch(own, /setHeld\(null\); setDays/, 'reopening keeps the hold')
   assert.match(own, /tokenListOf\(list\.data\)/)
+  assert.match(own, /setHeld\(current => current === held \? null : current\)/)
+  assert.match(own, /typeof result\.data\?\.token !== 'string'[\s\S]*?tokenCreateMissingSecret/)
   assert.match(own, /kind="unknown"[^>]*onVerify=/)
   assert.doesNotMatch(own.slice(own.indexOf('const check = async'), own.indexOf('const changeOpen')), /createOwnToken/, '「核对」 never creates again')
 })

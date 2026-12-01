@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { Copy, KeyRound, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { CONSOLE_PATHS } from '../../console-routes.mjs'
@@ -13,7 +13,7 @@ import { useToast } from '../../components/toast'
 import { TOKEN_EXPIRY_DAYS, tokenExpiresAt, tokenNameProblem } from '../../utils/console-auth-model.mjs'
 import { copyText } from '../clipboard-copy.mjs'
 import { IAM_RPC, readTokens, tokenExpired, type IamToken, type IamUser } from './access-model.mjs'
-import { tokenCreateCheck, tokenCreateUnknown, tokenListOf } from './token-create-outcome.mjs'
+import { tokenCreateCheck, tokenCreateMissingSecret, tokenCreateUnknown, tokenListOf } from './token-create-outcome.mjs'
 import { FormField, IamLoadError, ReadOnlyNotice } from './access-components'
 import { iamRequest, useCanManageIam, useIamRead, useIamUsers } from './use-iam'
 import '../admin-pages.css'
@@ -22,7 +22,11 @@ const EMPTY_TOKENS: IamToken[] = []
 const ALL = '*'
 
 /** An issue with an unknown outcome, not yet 核对-ed: kept by the page so reopening the dialog stays locked. */
-interface IssueHold { readonly name: string; readonly userId: string; readonly since: number; readonly error: unknown; readonly text?: string }
+interface IssueHold {
+  readonly name: string; readonly userId: string; readonly since: number; readonly error: unknown; readonly text?: string
+  /** That user's token ids listed before the attempt, when the page had them (a namesake among them is not this one). */
+  readonly knownIds: readonly string[] | null
+}
 
 export default function AccessTokensPage() {
   const i18n = useI18n()
@@ -148,6 +152,7 @@ export default function AccessTokensPage() {
       )}
       {issuing ? (
         <IssueTokenDialog users={users.data} initialUser={userFilter === ALL ? '' : userFilter} held={issueHold} onHeld={setIssueHold}
+          knownIds={owner => tokens.loaded && (userFilter === ALL || userFilter === owner) ? tokens.data.filter(token => token.userId === owner).map(token => token.id) : null}
           onClose={() => { setIssuing(false); if (issueHold) tokens.refresh() }}
           onIssued={value => {
             setIssuing(false); setIssued(value); tokens.refresh()
@@ -165,12 +170,14 @@ export default function AccessTokensPage() {
 }
 
 /** `iam.tokens.create { userId, name, expiresAt? }`: a token carrying all of that user's permissions. */
-function IssueTokenDialog({ users, initialUser, held, onHeld, onClose, onIssued }: {
+function IssueTokenDialog({ users, initialUser, held, onHeld, knownIds, onClose, onIssued }: {
   users: readonly IamUser[]
   initialUser: string
   /** A token may have been issued (no trustworthy answer): 「签发」 stays locked until 「核对」 finds none. */
   held: IssueHold | null
-  onHeld: (hold: IssueHold | null) => void
+  onHeld: Dispatch<SetStateAction<IssueHold | null>>
+  /** Ids of the user's tokens the page has listed, or `null` when its list does not cover that user. */
+  knownIds: (userId: string) => readonly string[] | null
   onClose: () => void
   onIssued: (value: { name: string; token: string; user: string; userId: string; id?: string }) => void
 }) {
@@ -193,14 +200,16 @@ function IssueTokenDialog({ users, initialUser, held, onHeld, onClose, onIssued 
     setSaving(true)
     setError(null)
     const since = Date.now()
+    const before = knownIds(userId)
     try {
       const expiresAt = tokenExpiresAt(Number(days))
       const reply = await iamRequest<{ token?: unknown; record?: { name?: unknown; id?: unknown } }>(IAM_RPC.TOKENS_CREATE, { userId, name: name.trim(), ...(expiresAt ? { expiresAt } : {}) }, i18n.t)
-      if (typeof reply?.token !== 'string' || !reply.token) throw new Error(i18n.t('Host 没有返回令牌。请在列表里确认后重新签发。'))
+      // A success without a token (lost or unreadable body): it may have been issued.
+      if (typeof reply?.token !== 'string' || !reply.token) throw tokenCreateMissingSecret(i18n.t('Host 没有返回令牌。请在列表里确认后重新签发。'))
       onIssued({ name: typeof reply.record?.name === 'string' ? reply.record.name : name.trim(), token: reply.token, user: users.find(user => user.id === userId)?.username ?? userId,
         userId, ...(typeof reply.record?.id === 'string' ? { id: reply.record.id } : {}) })
     } catch (caught) {
-      if (tokenCreateUnknown(caught)) onHeld({ name: name.trim(), userId, since, error: caught })
+      if (tokenCreateUnknown(caught)) onHeld({ name: name.trim(), userId, since, error: caught, knownIds: before })
       else setError(caught)
     } finally {
       setSaving(false)
@@ -213,10 +222,14 @@ function IssueTokenDialog({ users, initialUser, held, onHeld, onClose, onIssued 
     try {
       // A reply without a token list decides nothing (readTokens would read it as empty).
       const result = tokenCreateCheck(tokenListOf(await iamRequest<unknown>(IAM_RPC.TOKENS_LIST, { userId: held.userId }, i18n.t)), held, i18n.locale)
-      if (result.issued || !result.settled) onHeld({ ...held, text: result.text })
-      else { onHeld(null); toast.info(result.text) }
+      // Applies only to the hold this check started from (a newer one is left alone).
+      if (result.issued || !result.settled) onHeld(current => current === held ? { ...held, text: result.text } : current)
+      else {
+        onHeld(current => current === held ? null : current)
+        toast.info(result.text)
+      }
     } catch {
-      onHeld({ ...held, text: i18n.t('核对失败：没有读到令牌列表，请稍后再核对。') })
+      onHeld(current => current === held ? { ...held, text: i18n.t('核对失败：没有读到令牌列表，请稍后再核对。') } : current)
     } finally {
       setChecking(false)
     }
