@@ -5,7 +5,7 @@ import { parseRetryAfterSeconds } from '../../utils/retry-after.mjs'
  */
 
 export class IamRequestError extends Error {
-  constructor(message, { status = 0, code = 'failed', hostMessage = '', retryAfter } = {}) {
+  constructor(message, { status = 0, code = 'failed', hostMessage = '', retryAfter, requestOutcome } = {}) {
     super(message)
     this.name = 'IamRequestError'
     this.status = status
@@ -13,6 +13,8 @@ export class IamRequestError extends Error {
     this.hostMessage = hostMessage
     // Seconds from the gateway's Retry-After (`database_busy`); read by `statusFromError`.
     if (typeof retryAfter === 'number' && retryAfter > 0) this.retryAfter = retryAfter
+    // Whether an instance-backed write ran (`unknown`: it may have); read by `statusFromError`.
+    if (requestOutcome === 'unknown' || requestOutcome === 'not-dispatched') this.details = { requestOutcome }
   }
 }
 
@@ -52,5 +54,5 @@ export function readIamReply(status, json, t, retryAfterHeader) {
     throw new IamRequestError(retryAfter ? t('网关的数据库正忙，请在 {0} 秒后重试。', [retryAfter]) : t('网关的数据库正忙，请稍后重试。'), { status, code, hostMessage, retryAfter })
   }
   const message = hostMessage || t('请求失败（HTTP {0}）', [status])
-  throw new IamRequestError(message, { status, code: code || 'failed', hostMessage, retryAfter })
+  throw new IamRequestError(message, { status, code: code || 'failed', hostMessage, retryAfter, requestOutcome: body.requestOutcome })
 }

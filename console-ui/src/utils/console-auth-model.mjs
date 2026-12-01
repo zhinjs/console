@@ -48,6 +48,8 @@ export function readAuthResponse({ status, body, retryAfter, now }) {
   const message = envelope && typeof body.error === 'string' ? body.error.slice(0, 500) : ''
   return {
     ok: false, status, code, message,
+    // Whether an instance-backed write ran (`instance_timeout` etc.): `unknown` means it may have.
+    ...(envelope && (body.requestOutcome === 'unknown' || body.requestOutcome === 'not-dispatched') ? { requestOutcome: body.requestOutcome } : {}),
     ...(status === 429 || status === 503 ? { retryAfterSec: retryAfterSeconds(retryAfter, body, now) } : {}),
   }
 }

@@ -13,12 +13,16 @@ import { useToast } from '../../components/toast'
 import { TOKEN_EXPIRY_DAYS, tokenExpiresAt, tokenNameProblem } from '../../utils/console-auth-model.mjs'
 import { copyText } from '../clipboard-copy.mjs'
 import { IAM_RPC, readTokens, tokenExpired, type IamToken, type IamUser } from './access-model.mjs'
+import { tokenCreateCheck, tokenCreateUnknown, tokenListOf } from './token-create-outcome.mjs'
 import { FormField, IamLoadError, ReadOnlyNotice } from './access-components'
 import { iamRequest, useCanManageIam, useIamRead, useIamUsers } from './use-iam'
 import '../admin-pages.css'
 
 const EMPTY_TOKENS: IamToken[] = []
 const ALL = '*'
+
+/** An issue with an unknown outcome, not yet 核对-ed: kept by the page so reopening the dialog stays locked. */
+interface IssueHold { readonly name: string; readonly userId: string; readonly since: number; readonly error: unknown; readonly text?: string }
 
 export default function AccessTokensPage() {
   const i18n = useI18n()
@@ -30,6 +34,7 @@ export default function AccessTokensPage() {
   const usersById = useMemo(() => new Map(users.data.map(user => [user.id, user])), [users.data])
   const [issuing, setIssuing] = useState(false)
   const [issued, setIssued] = useState<{ name: string; token: string; user: string } | null>(null)
+  const [issueHold, setIssueHold] = useState<IssueHold | null>(null)
   const now = Date.now()
   const when = (value: number | null) => (value ? i18n.date(value, { dateStyle: 'medium', timeStyle: 'short' }) : '—')
 
@@ -142,7 +147,8 @@ export default function AccessTokensPage() {
         </Card>
       )}
       {issuing ? (
-        <IssueTokenDialog users={users.data} initialUser={userFilter === ALL ? '' : userFilter} onClose={() => setIssuing(false)}
+        <IssueTokenDialog users={users.data} initialUser={userFilter === ALL ? '' : userFilter} held={issueHold} onHeld={setIssueHold}
+          onClose={() => { setIssuing(false); if (issueHold) tokens.refresh() }}
           onIssued={value => {
             setIssuing(false); setIssued(value); tokens.refresh()
             // The secret is shown once in the dialog; the read-back only checks the token is listed.
@@ -159,13 +165,17 @@ export default function AccessTokensPage() {
 }
 
 /** `iam.tokens.create { userId, name, expiresAt? }`: a token carrying all of that user's permissions. */
-function IssueTokenDialog({ users, initialUser, onClose, onIssued }: {
+function IssueTokenDialog({ users, initialUser, held, onHeld, onClose, onIssued }: {
   users: readonly IamUser[]
   initialUser: string
+  /** A token may have been issued (no trustworthy answer): 「签发」 stays locked until 「核对」 finds none. */
+  held: IssueHold | null
+  onHeld: (hold: IssueHold | null) => void
   onClose: () => void
   onIssued: (value: { name: string; token: string; user: string; userId: string; id?: string }) => void
 }) {
   const i18n = useI18n()
+  const toast = useToast()
   const id = useId()
   const enabled = users.filter(user => !user.disabled)
   const [userId, setUserId] = useState(() => enabled.some(user => user.id === initialUser) ? initialUser : enabled[0]?.id ?? '')
@@ -174,13 +184,15 @@ function IssueTokenDialog({ users, initialUser, onClose, onIssued }: {
   const [touched, setTouched] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<unknown>(null)
+  const [checking, setChecking] = useState(false)
   const problem = tokenNameProblem(name)
   const nameError = problem === 'empty' ? i18n.t('请输入令牌名称。') : problem === 'long' ? i18n.t('名称最多 128 个字符。') : null
   const submit = async () => {
     setTouched(true)
-    if (nameError || !userId) return
+    if (nameError || !userId || held) return
     setSaving(true)
     setError(null)
+    const since = Date.now()
     try {
       const expiresAt = tokenExpiresAt(Number(days))
       const reply = await iamRequest<{ token?: unknown; record?: { name?: unknown; id?: unknown } }>(IAM_RPC.TOKENS_CREATE, { userId, name: name.trim(), ...(expiresAt ? { expiresAt } : {}) }, i18n.t)
@@ -188,9 +200,25 @@ function IssueTokenDialog({ users, initialUser, onClose, onIssued }: {
       onIssued({ name: typeof reply.record?.name === 'string' ? reply.record.name : name.trim(), token: reply.token, user: users.find(user => user.id === userId)?.username ?? userId,
         userId, ...(typeof reply.record?.id === 'string' ? { id: reply.record.id } : {}) })
     } catch (caught) {
-      setError(caught)
+      if (tokenCreateUnknown(caught)) onHeld({ name: name.trim(), userId, since, error: caught })
+      else setError(caught)
     } finally {
       setSaving(false)
+    }
+  }
+  // Read-only: lists the user's tokens; never issues again.
+  const check = async () => {
+    if (!held || checking) return
+    setChecking(true)
+    try {
+      // A reply without a token list decides nothing (readTokens would read it as empty).
+      const result = tokenCreateCheck(tokenListOf(await iamRequest<unknown>(IAM_RPC.TOKENS_LIST, { userId: held.userId }, i18n.t)), held, i18n.locale)
+      if (result.issued || !result.settled) onHeld({ ...held, text: result.text })
+      else { onHeld(null); toast.info(result.text) }
+    } catch {
+      onHeld({ ...held, text: i18n.t('核对失败：没有读到令牌列表，请稍后再核对。') })
+    } finally {
+      setChecking(false)
     }
   }
   return (
@@ -212,10 +240,13 @@ function IssueTokenDialog({ users, initialUser, onClose, onIssued }: {
             <SelectField id={`${id}-expiry`} value={days} disabled={saving} onValueChange={setDays}
               options={TOKEN_EXPIRY_DAYS.map(value => ({ value: String(value), label: value > 0 ? i18n.t('{0} 天', [value]) : i18n.t('永不过期') }))} />
           </FormField>
-          {error ? <StatusState compact error={error} /> : null}
+          {held ? (
+            <StatusState compact kind="unknown" error={held.error} onVerify={() => void check()}
+              description={held.text ?? i18n.t('签发请求已发出，但没有收到可信的答复，令牌可能已经签发。令牌只显示一次，请先核对，不要直接重新签发。')} />
+          ) : error ? <StatusState compact error={error} /> : null}
           <DialogFooter>
-            <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={saving}>{i18n.t("取消")}</Button>
-            <Button type="submit" size="sm" disabled={saving || !userId}>{saving ? i18n.t("处理中...") : i18n.t("签发")}</Button>
+            <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={saving}>{held ? i18n.t("关闭") : i18n.t("取消")}</Button>
+            <Button type="submit" size="sm" disabled={saving || !userId || held !== null}>{saving ? i18n.t("处理中...") : i18n.t("签发")}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
