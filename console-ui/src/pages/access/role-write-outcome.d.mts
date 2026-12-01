@@ -8,7 +8,7 @@ export interface RoleWritePlan {
   readonly id?: string
   readonly description?: string
   readonly permissions?: readonly string[]
-  /** When the request was sent (ms, browser clock). */
+  /** When the request failed (ms, browser clock): the settle wait counts from then. */
   readonly since?: number
 }
 
@@ -17,4 +17,4 @@ export declare function roleWriteCheck(
   plan: RoleWritePlan,
   locale?: string,
   now?: number,
-): { applied: boolean; settled: boolean; text: string }
+): { applied: boolean; settled: boolean; gone?: boolean; text: string }

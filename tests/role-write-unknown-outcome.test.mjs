@@ -61,13 +61,18 @@ test('「核对」 an update or a delete', () => {
     assert.doesNotMatch(roleWriteCheck({ roles }, plan, 'en', later).text, CJK)
     assert.doesNotMatch(roleWriteCheck({ roles }, plan, 'en', since + 1000).text, CJK)
   }
+  // An edited role that is gone: settled, and the editor has nothing to save.
+  assert.equal(roleWriteCheck({ roles: [] }, update, 'zh-CN', later).gone, true)
+  // A delete is checked by id alone: a namesake created since is another role.
+  const replaced = roleWriteCheck({ roles: [role('ops', { id: 'id-new' })] }, remove, 'zh-CN', later)
+  assert.deepEqual([replaced.applied, replaced.settled], [true, true])
   // A reply without a role list decides nothing.
   assert.throws(() => roleWriteCheck({}, remove))
   assert.throws(() => roleWriteCheck(null, update))
 })
 
 test('the roles page locks every role write on an unknown outcome and offers a read-only 「核对」', () => {
-  assert.match(source, /if \(roleWriteUnknown\(caught\)\) \{\s*onUnknown\(/)
+  assert.match(source, /if \(roleWriteUnknown\(caught\)\) \{[^}]*?onUnknown\(/)
   assert.match(source, /if \(roleWriteUnknown\(caught\)\) \{ setHold\(\{ action: 'delete'/)
   assert.match(source, /disabled=\{saving \|\| Boolean\(held\)\}/)
   for (const label of ['新建角色', '编辑', '复制', '删除']) {
@@ -79,4 +84,10 @@ test('the roles page locks every role write on an unknown outcome and offers a r
   assert.match(check, /roleWriteCheck\(await iamRequest<unknown>\(IAM_RPC\.ROLES_LIST/)
   assert.doesNotMatch(check, /ROLES_(CREATE|UPDATE|DELETE)/, '「核对」 never writes')
   assert.match(check, /value === current \? null : value/, 'a stale check never clears a newer hold')
+  assert.match(check, /if \(result\.applied \|\| result\.gone\) setPending/)
+  // The settle wait counts from the failure, not from when the request was sent.
+  assert.match(source, /if \(roleWriteUnknown\(caught\)\) \{\s*\/\/[^\n]*\n\s*const since = Date\.now\(\)/)
+  assert.match(source, /since: Date\.now\(\), error: caught/)
+  // The draft cannot change while held (the check compares the snapshot taken at the failure).
+  assert.match(source, /<PermissionChecklist[^>]*disabled=\{saving \|\| Boolean\(held\)\}/)
 })

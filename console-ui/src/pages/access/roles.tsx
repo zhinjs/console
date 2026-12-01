@@ -59,7 +59,8 @@ export default function AccessRolesPage() {
       else {
         setHold(value => value === current ? null : value)
         // Applied: the editor has nothing left to send. Not applied: it keeps the draft for another try.
-        if (result.applied) setPending(value => value?.kind === 'edit' ? null : value)
+        // A role that is gone cannot be saved either.
+        if (result.applied || result.gone) setPending(value => value?.kind === 'edit' ? null : value)
         toast.info(result.text)
         state.refresh()
       }
@@ -170,12 +171,11 @@ export default function AccessRolesPage() {
           confirmLabel={i18n.t("删除")}
           confirmText={pending.role.name}
           onConfirm={async () => {
-            const since = Date.now()
             try {
               await iamRequest(IAM_RPC.ROLES_DELETE, { id: pending.role.id }, i18n.t)
             } catch (caught) {
               // It may have been deleted: close the confirmation and lock role writes until 「核对」.
-              if (roleWriteUnknown(caught)) { setHold({ action: 'delete', id: pending.role.id, name: pending.role.name, since, error: caught }); return }
+              if (roleWriteUnknown(caught)) { setHold({ action: 'delete', id: pending.role.id, name: pending.role.name, since: Date.now(), error: caught }); return }
               throw caught
             }
             done(i18n.t("已删除角色 {0}", [pending.role.name]), pending.role.name, null)
@@ -210,13 +210,14 @@ function RoleEditorDialog({ role, initial, roles, groups, held, onUnknown, onClo
     if (nameError || held) return
     setSaving(true)
     setError(null)
-    const since = Date.now()
     try {
       if (role) await iamRequest(IAM_RPC.ROLES_UPDATE, { id: role.id, description: description.trim(), permissions }, i18n.t)
       else await iamRequest(IAM_RPC.ROLES_CREATE, { name: name.trim(), description: description.trim(), permissions }, i18n.t)
       onSaved(role ? role.name : name.trim(), { description: description.trim(), permissions })
     } catch (caught) {
       if (roleWriteUnknown(caught)) {
+        // The settle wait counts from the failure (the request itself may have taken long).
+        const since = Date.now()
         onUnknown(role
           ? { action: 'update', id: role.id, name: role.name, description: description.trim(), permissions, since }
           : { action: 'create', name: name.trim(), description: description.trim(), permissions, since }, caught)
@@ -235,14 +236,14 @@ function RoleEditorDialog({ role, initial, roles, groups, held, onUnknown, onClo
         <form className="space-y-4" onSubmit={event => { event.preventDefault(); void submit() }}>
           <FormField htmlFor={`${id}-name`} label={i18n.t("角色名")} error={touched ? nameError : null}
             hint={role ? i18n.t("角色名创建后不可修改") : i18n.t("小写字母开头，可含数字、_ 与 -")}>
-            <Input id={`${id}-name`} value={name} disabled={Boolean(role) || saving} autoComplete="off" spellCheck={false} onChange={event => setName(event.target.value)} />
+            <Input id={`${id}-name`} value={name} disabled={Boolean(role) || saving || Boolean(held)} autoComplete="off" spellCheck={false} onChange={event => setName(event.target.value)} />
           </FormField>
           <FormField htmlFor={`${id}-description`} label={i18n.t("说明（可选）")}>
-            <Textarea id={`${id}-description`} value={description} rows={2} maxLength={512} disabled={saving} onChange={event => setDescription(event.target.value)} />
+            <Textarea id={`${id}-description`} value={description} rows={2} maxLength={512} disabled={saving || Boolean(held)} onChange={event => setDescription(event.target.value)} />
           </FormField>
           <section className="space-y-2">
             <h3 className="text-sm font-medium">{i18n.t("权限（已选 {0}）", [permissions.length])}</h3>
-            <PermissionChecklist groups={groups} selected={permissions} onChange={setPermissions} disabled={saving} />
+            <PermissionChecklist groups={groups} selected={permissions} onChange={setPermissions} disabled={saving || Boolean(held)} />
           </section>
           {held ?? (error ? <StatusState compact error={error} /> : null)}
           <DialogFooter>

@@ -31,8 +31,8 @@ const sameContent = (role, plan) => (role.description ?? '') === (plan.descripti
 /**
  * 「核对」 from a fresh `iam.roles.list` reply. `plan` is
  * `{ action: 'create' | 'update' | 'delete', name, id?, description?, permissions?, since }`
- * (`since`: when the request was sent, by the browser's clock; it is only compared with `now`).
- * Returns `{ applied, settled, text }`; the page unlocks once `settled`. `applied` with `settled`
+ * (`since`: when the request failed, by the browser's clock; it is only compared with `now`).
+ * Returns `{ applied, settled, gone?, text }` (`gone`: the role being edited no longer exists); the page unlocks once `settled`. `applied` with `settled`
  * means the write took effect; `!applied` with `settled` means it did not and may be sent again.
  * Not applied sooner than `ROLE_WRITE_SETTLE_MS` after the attempt is not settled (the instance may
  * still be applying it). A reply without a role list decides nothing: it throws.
@@ -41,8 +41,8 @@ export function roleWriteCheck(payload, plan, locale = 'zh-CN', now = Date.now()
   if (!isRecord(payload) || !Array.isArray(payload.roles)) throw new TypeError('The role list is not readable')
   const roles = readRoles(payload)
   const name = plan.name
-  const byId = plan.id ? roles.find(role => role.id === plan.id) : undefined
-  const current = byId ?? roles.find(role => role.name === name)
+  // A known id decides alone: a namesake created since is another role (deleting it would be wrong).
+  const current = plan.id ? roles.find(role => role.id === plan.id) : roles.find(role => role.name === name)
   const wait = Math.ceil(((Number.isFinite(plan.since) ? plan.since : -Infinity) + ROLE_WRITE_SETTLE_MS - now) / 1000)
   const notYet = () => ({ applied: false, settled: false, text: translate(locale, '核对结果：角色「{0}」暂时还是原来的样子，但实例可能仍在处理。请 {1} 秒后再核对。', [name, wait]) })
 
@@ -58,7 +58,7 @@ export function roleWriteCheck(payload, plan, locale = 'zh-CN', now = Date.now()
     if (wait > 0) return { applied: false, settled: false, text: translate(locale, '核对结果：暂未找到角色「{0}」，但实例可能仍在处理。请 {1} 秒后再核对。', [name, wait]) }
     return { applied: false, settled: true, text: translate(locale, '核对结果：角色「{0}」不存在，创建没有生效，可以重新创建。', [name]) }
   }
-  if (!current) return { applied: false, settled: true, text: translate(locale, '核对结果：角色「{0}」已不存在，无法保存修改。', [name]) }
+  if (!current) return { applied: false, settled: true, gone: true, text: translate(locale, '核对结果：角色「{0}」已不存在，无法保存修改。', [name]) }
   if (sameContent(current, plan)) return { applied: true, settled: true, text: translate(locale, '核对结果：角色「{0}」已是要保存的说明和权限，保存已经生效。', [name]) }
   if (wait > 0) return notYet()
   return { applied: false, settled: true, text: translate(locale, '核对结果：角色「{0}」的说明或权限与要保存的不同，保存没有生效，可以重新保存。', [name]) }
