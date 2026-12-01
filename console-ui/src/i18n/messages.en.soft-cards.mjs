@@ -14,7 +14,6 @@ export const softCardMessages = Object.freeze({
   // Onboarding banners
   "还没有所有者": "No owner yet",
   "没有访问令牌也没有所有者，任何能访问的人都有全部权限": "no access token and no owner, so anyone who can reach it has full access",
-  "机器人还没上线": "Bot not live yet",
   // Overview (Main design)
   "待登录": "Sign-in needed",
   "页面导航、配置入口和能力目录保持可用。重新连接后，聊天账号、Agent 与运行状态会在这里恢复。": "Navigation, configuration and the capability catalog stay available. Chat accounts, Agent and runtime status return here after reconnecting.",

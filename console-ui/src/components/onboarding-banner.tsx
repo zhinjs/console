@@ -42,7 +42,7 @@ export function OnboardingBanner() {
     <Banner tone="warn" icon={<Rocket aria-hidden="true" />}
       action={<><Button asChild size="sm" variant="white"><Link to={CONSOLE_PATHS.onboarding}>{i18n.t('继续引导')}</Link></Button>
         <IconButton variant="flat" aria-label={i18n.t('暂时隐藏')} onClick={() => setDismissed(true)}><X aria-hidden="true" /></IconButton></>}>
-      {i18n.t('机器人还没上线')}
+      {i18n.t('接入 AI 和聊天平台，完成首次引导')}
     </Banner>
   </section>
 }
