@@ -81,10 +81,12 @@ test('the roles page locks every role write on an unknown outcome and offers a r
   assert.equal(source.match(/disabled=\{locked\}/g)?.length, 5, '新建 ×2, 编辑, 复制, 删除')
   assert.match(source, /kind="unknown" error=\{hold\.error\} onVerify=/)
   const check = source.slice(source.indexOf('const check = async'), source.indexOf('const holdState'))
-  assert.match(check, /roleWriteCheck\(await iamRequest<unknown>\(IAM_RPC\.ROLES_LIST/)
+  assert.match(check, /const reply = await iamRequest<unknown>\(IAM_RPC\.ROLES_LIST, \{\}, i18n\.t\)\s*const result = roleWriteCheck\(reply/)
   assert.doesNotMatch(check, /ROLES_(CREATE|UPDATE|DELETE)/, '「核对」 never writes')
   assert.match(check, /value === current \? null : value/, 'a stale check never clears a newer hold')
   assert.match(check, /if \(result\.applied \|\| result\.gone\) setPending/)
+  // Not applied with the editor closed: it reopens with the draft that was sent.
+  assert.match(check, /setPending\(value => value \?\? \{ kind: 'edit', role, draft \}\)/)
   // The settle wait counts from the failure, not from when the request was sent.
   assert.match(source, /if \(roleWriteUnknown\(caught\)\) \{\s*\/\/[^\n]*\n\s*const since = Date\.now\(\)/)
   assert.match(source, /since: Date\.now\(\), error: caught/)

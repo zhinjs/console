@@ -54,13 +54,20 @@ export default function AccessRolesPage() {
     if (!current || checking) return
     setChecking(true)
     try {
-      const result = roleWriteCheck(await iamRequest<unknown>(IAM_RPC.ROLES_LIST, {}, i18n.t), current, i18n.locale)
+      const reply = await iamRequest<unknown>(IAM_RPC.ROLES_LIST, {}, i18n.t)
+      const result = roleWriteCheck(reply, current, i18n.locale)
       if (!result.settled) setHold(value => value === current ? { ...current, text: result.text } : value)
       else {
         setHold(value => value === current ? null : value)
         // Applied: the editor has nothing left to send. Not applied: it keeps the draft for another try.
         // A role that is gone cannot be saved either.
         if (result.applied || result.gone) setPending(value => value?.kind === 'edit' ? null : value)
+        else if (current.action !== 'delete') {
+          // Not applied: an open editor keeps its draft; a closed one reopens with the draft that was sent.
+          const draft = { name: current.name, description: current.description ?? '', permissions: [...(current.permissions ?? [])] }
+          const role = current.action === 'update' ? readRoles(reply).find(item => item.id === current.id) ?? null : null
+          if (current.action === 'create' || role) setPending(value => value ?? { kind: 'edit', role, draft })
+        }
         toast.info(result.text)
         state.refresh()
       }
