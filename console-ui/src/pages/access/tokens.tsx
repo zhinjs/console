@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { Copy, KeyRound, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { CONSOLE_PATHS } from '../../console-routes.mjs'
@@ -13,12 +13,20 @@ import { useToast } from '../../components/toast'
 import { TOKEN_EXPIRY_DAYS, tokenExpiresAt, tokenNameProblem } from '../../utils/console-auth-model.mjs'
 import { copyText } from '../clipboard-copy.mjs'
 import { IAM_RPC, readTokens, tokenExpired, type IamToken, type IamUser } from './access-model.mjs'
+import { tokenCreateCheck, tokenCreateMissingSecret, tokenCreateUnknown, tokenListOf } from './token-create-outcome.mjs'
 import { FormField, IamLoadError, ReadOnlyNotice } from './access-components'
 import { iamRequest, useCanManageIam, useIamRead, useIamUsers } from './use-iam'
 import '../admin-pages.css'
 
 const EMPTY_TOKENS: IamToken[] = []
 const ALL = '*'
+
+/** An issue with an unknown outcome, not yet 核对-ed: kept by the page so reopening the dialog stays locked. */
+interface IssueHold {
+  readonly name: string; readonly userId: string; readonly since: number; readonly error: unknown; readonly text?: string
+  /** That user's token ids listed before the attempt, when the page had them (a namesake among them is not this one). */
+  readonly knownIds: readonly string[] | null
+}
 
 export default function AccessTokensPage() {
   const i18n = useI18n()
@@ -30,6 +38,7 @@ export default function AccessTokensPage() {
   const usersById = useMemo(() => new Map(users.data.map(user => [user.id, user])), [users.data])
   const [issuing, setIssuing] = useState(false)
   const [issued, setIssued] = useState<{ name: string; token: string; user: string } | null>(null)
+  const [issueHold, setIssueHold] = useState<IssueHold | null>(null)
   const now = Date.now()
   const when = (value: number | null) => (value ? i18n.date(value, { dateStyle: 'medium', timeStyle: 'short' }) : '—')
 
@@ -142,7 +151,9 @@ export default function AccessTokensPage() {
         </Card>
       )}
       {issuing ? (
-        <IssueTokenDialog users={users.data} initialUser={userFilter === ALL ? '' : userFilter} onClose={() => setIssuing(false)}
+        <IssueTokenDialog users={users.data} initialUser={userFilter === ALL ? '' : userFilter} held={issueHold} onHeld={setIssueHold}
+          knownIds={owner => tokens.loaded && (userFilter === ALL || userFilter === owner) ? tokens.data.filter(token => token.userId === owner).map(token => token.id) : null}
+          onClose={() => { setIssuing(false); if (issueHold) tokens.refresh() }}
           onIssued={value => {
             setIssuing(false); setIssued(value); tokens.refresh()
             // The secret is shown once in the dialog; the read-back only checks the token is listed.
@@ -159,13 +170,19 @@ export default function AccessTokensPage() {
 }
 
 /** `iam.tokens.create { userId, name, expiresAt? }`: a token carrying all of that user's permissions. */
-function IssueTokenDialog({ users, initialUser, onClose, onIssued }: {
+function IssueTokenDialog({ users, initialUser, held, onHeld, knownIds, onClose, onIssued }: {
   users: readonly IamUser[]
   initialUser: string
+  /** A token may have been issued (no trustworthy answer): 「签发」 stays locked until 「核对」 finds none. */
+  held: IssueHold | null
+  onHeld: Dispatch<SetStateAction<IssueHold | null>>
+  /** Ids of the user's tokens the page has listed, or `null` when its list does not cover that user. */
+  knownIds: (userId: string) => readonly string[] | null
   onClose: () => void
   onIssued: (value: { name: string; token: string; user: string; userId: string; id?: string }) => void
 }) {
   const i18n = useI18n()
+  const toast = useToast()
   const id = useId()
   const enabled = users.filter(user => !user.disabled)
   const [userId, setUserId] = useState(() => enabled.some(user => user.id === initialUser) ? initialUser : enabled[0]?.id ?? '')
@@ -174,23 +191,47 @@ function IssueTokenDialog({ users, initialUser, onClose, onIssued }: {
   const [touched, setTouched] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<unknown>(null)
+  const [checking, setChecking] = useState(false)
   const problem = tokenNameProblem(name)
   const nameError = problem === 'empty' ? i18n.t('请输入令牌名称。') : problem === 'long' ? i18n.t('名称最多 128 个字符。') : null
   const submit = async () => {
     setTouched(true)
-    if (nameError || !userId) return
+    if (nameError || !userId || held) return
     setSaving(true)
     setError(null)
+    const since = Date.now()
+    const before = knownIds(userId)
     try {
       const expiresAt = tokenExpiresAt(Number(days))
       const reply = await iamRequest<{ token?: unknown; record?: { name?: unknown; id?: unknown } }>(IAM_RPC.TOKENS_CREATE, { userId, name: name.trim(), ...(expiresAt ? { expiresAt } : {}) }, i18n.t)
-      if (typeof reply?.token !== 'string' || !reply.token) throw new Error(i18n.t('Host 没有返回令牌。请在列表里确认后重新签发。'))
+      // A success without a token (lost or unreadable body): it may have been issued.
+      if (typeof reply?.token !== 'string' || !reply.token) throw tokenCreateMissingSecret(i18n.t('Host 没有返回令牌。请在列表里确认后重新签发。'))
       onIssued({ name: typeof reply.record?.name === 'string' ? reply.record.name : name.trim(), token: reply.token, user: users.find(user => user.id === userId)?.username ?? userId,
         userId, ...(typeof reply.record?.id === 'string' ? { id: reply.record.id } : {}) })
     } catch (caught) {
-      setError(caught)
+      if (tokenCreateUnknown(caught)) onHeld({ name: name.trim(), userId, since, error: caught, knownIds: before })
+      else setError(caught)
     } finally {
       setSaving(false)
+    }
+  }
+  // Read-only: lists the user's tokens; never issues again.
+  const check = async () => {
+    if (!held || checking) return
+    setChecking(true)
+    try {
+      // A reply without a token list decides nothing (readTokens would read it as empty).
+      const result = tokenCreateCheck(tokenListOf(await iamRequest<unknown>(IAM_RPC.TOKENS_LIST, { userId: held.userId }, i18n.t)), held, i18n.locale)
+      // Applies only to the hold this check started from (a newer one is left alone).
+      if (result.issued || !result.settled) onHeld(current => current === held ? { ...held, text: result.text } : current)
+      else {
+        onHeld(current => current === held ? null : current)
+        toast.info(result.text)
+      }
+    } catch {
+      onHeld(current => current === held ? { ...held, text: i18n.t('核对失败：没有读到令牌列表，请稍后再核对。') } : current)
+    } finally {
+      setChecking(false)
     }
   }
   return (
@@ -212,10 +253,13 @@ function IssueTokenDialog({ users, initialUser, onClose, onIssued }: {
             <SelectField id={`${id}-expiry`} value={days} disabled={saving} onValueChange={setDays}
               options={TOKEN_EXPIRY_DAYS.map(value => ({ value: String(value), label: value > 0 ? i18n.t('{0} 天', [value]) : i18n.t('永不过期') }))} />
           </FormField>
-          {error ? <StatusState compact error={error} /> : null}
+          {held ? (
+            <StatusState compact kind="unknown" error={held.error} onVerify={() => void check()}
+              description={held.text ?? i18n.t('签发请求已发出，但没有收到可信的答复，令牌可能已经签发。令牌只显示一次，请先核对，不要直接重新签发。')} />
+          ) : error ? <StatusState compact error={error} /> : null}
           <DialogFooter>
-            <Button type="button" variant="secondary" size="sm" onClick={onClose} disabled={saving}>{i18n.t("取消")}</Button>
-            <Button type="submit" size="sm" disabled={saving || !userId}>{saving ? i18n.t("处理中...") : i18n.t("签发")}</Button>
+            <Button type="button" variant="secondary" size="sm" onClick={onClose} disabled={saving}>{held ? i18n.t("关闭") : i18n.t("取消")}</Button>
+            <Button type="submit" size="sm" disabled={saving || !userId || held !== null}>{saving ? i18n.t("处理中...") : i18n.t("签发")}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

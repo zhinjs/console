@@ -30,6 +30,8 @@ export interface AuthFailure {
   readonly message: string
   /** 429 only; `null` when the Host's Retry-After is not readable. */
   readonly retryAfterSec?: number | null
+  /** Instance-backed writes: whether the request reached the instance (`unknown`: it may have run). */
+  readonly requestOutcome?: 'unknown' | 'not-dispatched'
 }
 export interface AuthSuccess<T> { readonly ok: true; readonly status: number; readonly data: T }
 export type AuthResult<T> = AuthSuccess<T> | AuthFailure
