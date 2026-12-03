@@ -309,6 +309,9 @@ function AmbientSettingsSection({ read, onReload, currentReadEpoch, focusGroup }
     lastSave={lastSave} onSaved={setLastSave} />
 }
 
+/** Permission names as a list in the UI language (「、」 in Chinese, 「, 」 in English). */
+const listText = (items: readonly string[], locale: string) => items.join(locale.startsWith('zh') ? '、' : ', ')
+
 /** 「无权限」 for the settings: which permission reading and saving need (protocol table), not 「只有管理员」. */
 function settingsDeniedText(t: (message: string, values?: readonly unknown[]) => string): string {
   const { read, write } = ambientSettingsPermissions()
@@ -371,7 +374,7 @@ function AmbientSettingsForm({ initial, onReload, currentReadEpoch, focusGroup =
   const modeAccess = canWrite && modePlan.judgeMode ? ambientSettingsWriteAccess(has, { judgeMode: true }) : null
   const modeDeniedText = modeAccess && !modeAccess.allowed
     ? modeAccess.missing.length
-      ? i18n.t("切换「只观察 / 主动参与」需要 {0} 权限。", [modeAccess.missing.join('、')])
+      ? i18n.t("切换「只观察 / 主动参与」需要 {0} 权限。", [listText(modeAccess.missing, i18n.locale)])
       : i18n.t("当前身份不能切换「只观察 / 主动参与」。")
     : null
   const problems = [...validateAmbientSettings(draft, i18n.locale), ...(blockedText ? [blockedText] : []), ...(modeDeniedText ? [modeDeniedText] : [])]
@@ -465,21 +468,20 @@ function AmbientSettingsForm({ initial, onReload, currentReadEpoch, focusGroup =
     </CardHeader>
     <CardContent className="space-y-5">
       {!canWrite ? <p className="text-xs text-muted-foreground" role="note" data-ambient-read-only="">{writeAccess.missing.length
-        ? i18n.t("修改群聊插话设置需要 {0} 权限，当前身份只能查看。", [writeAccess.missing.join('、')])
+        ? i18n.t("修改群聊插话设置需要 {0} 权限，当前身份只能查看。", [listText(writeAccess.missing, i18n.locale)])
         : i18n.t("当前身份只能查看群聊插话设置。")}</p> : null}
-      <fieldset disabled={!canWrite} className="min-w-0 space-y-5">
       {focusGroup ? <div className="flex flex-wrap items-center gap-3 rounded-md border bg-muted/40 p-3 text-sm" role="status">
         <span className="min-w-0 flex-1">
           {focusIncluded
             ? groupScope === 'all' ? i18n.t("群 {0} 已包含在「所有群」里。", [focusGroup]) : i18n.t("群 {0} 已在下面的群列表里。", [focusGroup])
             : behavior === 'off' ? i18n.t("插话目前关闭，群 {0} 不会被接话。", [focusGroup]) : i18n.t("群 {0} 不在插话范围里。", [focusGroup])}
         </span>
-        {!focusIncluded ? <Button size="sm" variant="outline" onClick={includeFocusGroup}>{behavior === 'off' ? i18n.t("开启只观察并加入这个群") : i18n.t("加入这个群")}</Button> : null}
+        {!focusIncluded ? <Button size="sm" variant="outline" disabled={!canWrite} onClick={includeFocusGroup}>{behavior === 'off' ? i18n.t("开启只观察并加入这个群") : i18n.t("加入这个群")}</Button> : null}
         {!focusIncluded ? <span className="basis-full text-xs text-muted-foreground">{i18n.t("只改动草稿，保存后才会生效。")}</span> : null}
       </div> : null}
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium">{i18n.t("机器人要不要自己接话？")}</legend>
-        <RadioGroup aria-label={i18n.t("机器人要不要自己接话？")} name="ambient-behavior" value={behavior} onValueChange={value => setBehavior(value as AmbientBehavior)}>
+        <RadioGroup aria-label={i18n.t("机器人要不要自己接话？")} name="ambient-behavior" disabled={!canWrite} value={behavior} onValueChange={value => setBehavior(value as AmbientBehavior)}>
           {BEHAVIOR_CHOICES.map((choice) => {
             // Review N3: a locked choice is locked as a whole card, not only its dot.
             const locked = !choiceSelectable(choice.value)
@@ -499,7 +501,7 @@ function AmbientSettingsForm({ initial, onReload, currentReadEpoch, focusGroup =
 
       {showsGroupOptions && <fieldset className="space-y-2">
         <legend className="text-sm font-medium">{i18n.t("在哪些群里？")}</legend>
-        <RadioGroup aria-label={i18n.t("在哪些群里？")} name="ambient-group-scope" value={groupScope} onValueChange={value => setGroupScope(value as AmbientSettings['groupScope'])} className="console-segmented flex gap-1">
+        <RadioGroup aria-label={i18n.t("在哪些群里？")} name="ambient-group-scope" disabled={!canWrite} value={groupScope} onValueChange={value => setGroupScope(value as AmbientSettings['groupScope'])} className="console-segmented flex gap-1">
         <label>
           <RadioGroupItem value="all" />
           <span>{i18n.t("所有群")}</span></label>
@@ -507,14 +509,13 @@ function AmbientSettingsForm({ initial, onReload, currentReadEpoch, focusGroup =
           <RadioGroupItem value="some" />
           <span>{i18n.t("只在这些群")}</span></label>
         </RadioGroup>
-        {groupScope === 'some' && <AmbientGroupPicker groups={groups} onChange={setGroups} />}
+        {groupScope === 'some' && <AmbientGroupPicker groups={groups} onChange={setGroups} readOnly={!canWrite} />}
       </fieldset>}
 
       {showsGroupOptions && <label className="block space-y-1 text-sm">
         <span className="font-medium">{i18n.t("每个群每小时最多插话几次")}</span>
-        <Input type="number" min={1} max={60} step={1} value={maxPerHourText} onChange={(event) => setMaxPerHourText(event.target.value)} className="w-32" />
+        <Input type="number" min={1} max={60} step={1} value={maxPerHourText} disabled={!canWrite} onChange={(event) => setMaxPerHourText(event.target.value)} className="w-32" />
       </label>}
-      </fieldset>
 
       {[...problems, ...serverProblems].length > 0 && <ul className="list-disc space-y-1 pl-5 text-sm text-destructive">
         {[...problems, ...serverProblems].map((problem) => <li key={problem}>{problem}</li>)}
