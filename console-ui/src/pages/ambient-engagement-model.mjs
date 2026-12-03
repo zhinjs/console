@@ -2,6 +2,8 @@ import { translate } from '../i18n/locale.mjs'
 import { configurationRuntimeStatus } from '../components/PluginConfigForm/config-live-status.mjs'
 import { outcomeFromConfigSave, readBackMismatch } from '../components/apply-outcome-model.mjs'
 import { statusFromError } from '../components/status-state-model.mjs'
+import { consoleRpcPermission } from '@zhin.js/console-protocol'
+import { httpRouteAccess } from '../utils/http-permission.mjs'
 /**
  * 群聊插话页（zhinjs/zhin#970）的纯逻辑：校验 Host 状态、把设置翻成大白话、生成 config:patch。
  * 页面面向普通用户，这里不输出判官、决策模型、置信度等内部细节。
@@ -422,4 +424,37 @@ export function summarizeRecentByGroup(recent, locale = 'zh-CN') {
 export function ambientGroupLabel(group, names) {
   const name = names?.get(group)
   return name ? { name, id: group } : { name: group, id: null }
+}
+
+/** The RPC that reads the settings and the one that saves them (`config:get-source` / `config:patch`). */
+const SETTINGS_READ_RPC = 'config:get-source'
+const SETTINGS_WRITE_RPC = 'config:patch'
+/** Where 「只观察 / 主动参与」 is written (the judge's mode, ADR 0066): an `/agent/inference` write. */
+const JUDGE_MODE_WRITE = Object.freeze(['POST', '/agent/inference/apply'])
+
+/**
+ * Whether the current identity may save the 群聊插话 settings (`has` checks one permission), per the
+ * protocol table (#64 `ambient-settings-write-gating`): `config:patch` (`agent.configure` in 1.10) and,
+ * with `judgeMode`, the `/agent/inference` write that changes 「只观察」 (also `agent.configure`).
+ * `missing` lists the permissions it lacks; an RPC the table does not map is denied with nothing named.
+ */
+export function ambientSettingsWriteAccess(has, { judgeMode = false } = {}) {
+  const missing = []
+  let allowed = true
+  const patch = consoleRpcPermission(SETTINGS_WRITE_RPC)
+  if (!patch) allowed = false
+  else if (!has(patch)) { allowed = false; missing.push(patch) }
+  if (judgeMode) {
+    const judge = httpRouteAccess(JUDGE_MODE_WRITE[0], JUDGE_MODE_WRITE[1], has)
+    if (!judge.allowed) {
+      allowed = false
+      if (judge.missing && !missing.includes(judge.missing)) missing.push(judge.missing)
+    }
+  }
+  return { allowed, missing }
+}
+
+/** The permissions reading and saving the settings need, for 「无权限」 text (`read` / `write` may be null). */
+export function ambientSettingsPermissions() {
+  return { read: consoleRpcPermission(SETTINGS_READ_RPC) ?? null, write: consoleRpcPermission(SETTINGS_WRITE_RPC) ?? null }
 }
