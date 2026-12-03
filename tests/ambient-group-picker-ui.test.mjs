@@ -154,7 +154,9 @@ test('a settings read failure is a permission problem only for 401/403', async (
   assert.match(alert.props.error, /ECONNREFUSED/)
   alert.props.onRetry(); assert.equal(reloads.length, 1)
   const denied = module.AmbientSettingsSection({ read: { loading: false, loaded: false, error: 'Token scope does not allow this route', data: null }, onReload: async () => null, currentReadEpoch: () => 0 })
-  assert.match(text(denied), /只有管理员账号可以修改/)
+  // #64 ambient-settings-write-gating: names the permissions (protocol table), not 「只有管理员」.
+  assert.match(text(denied), /查看需要 ops\.config\.read 权限，修改需要 agent\.configure 权限/)
+  assert.doesNotMatch(text(denied), /管理员/)
   assert.equal(ofType(denied, 'status-state').length, 0)
 })
 
@@ -208,4 +210,45 @@ test('a whitelisted group missing from the lists says why', async () => {
     assert.ok(text(rows[index + 1]).includes('不在群列表中'))
     assert.ok(text(rows[index + 1]).includes(line), line)
   })
+})
+
+// #64 ambient-settings-write-gating: saving needs config:patch's permission (agent.configure in protocol
+// 1.10). Without it the form was editable and 保存 clickable, and only the Host refused the save.
+test('without the permission config:patch needs, the settings form is read-only and 保存 is off', async () => {
+  const held = new Set(['ops.config.read', 'ambient:read'])
+  let requests = 0
+  const module = compile(`${await read('pages/ambient-engagement.tsx')}\nexport { AmbientSettingsForm }`, {
+    ...ui, react: staticHooks(),
+    '../utils/console-access.mjs': { hasConsolePermission: name => held.has(name) },
+    '../utils/console-rpc': { requestConsole: async () => { requests++; throw new Error('unexpected request') } },
+  })
+  const initial = { revision: 'r1', readEpoch: 1, settings: { behavior: 'off', groupScope: 'all', groups: [], maxPerHour: 3 }, judge: { state: 'legacy' } }
+  const tree = module.AmbientSettingsForm({ initial, onReload: async () => null, currentReadEpoch: () => 1 })
+  const save = ofType(tree, 'button').find(button => text(button) === '保存')
+  assert.equal(save.props.disabled, true)
+  // Each editor is disabled; read-only actions (重新读取, searching the group list) stay usable.
+  assert.deepEqual(ofType(tree, 'radio-group').map(group => group.props.disabled), [true])
+  assert.equal(ofType(tree, 'fieldset').some(node => node.props.disabled), false, 'no blanket disabled fieldset')
+  assert.match(text(tree), /修改群聊插话设置需要 agent\.configure 权限，当前身份只能查看/)
+  // Even a bypassed button sends nothing.
+  await save.props.onClick(); assert.equal(requests, 0)
+
+  held.add('agent.configure')
+  const writable = module.AmbientSettingsForm({ initial, onReload: async () => null, currentReadEpoch: () => 1 })
+  assert.equal(ofType(writable, 'button').find(button => text(button) === '保存').props.disabled, false)
+  assert.deepEqual(ofType(writable, 'radio-group').map(group => group.props.disabled), [false])
+  assert.doesNotMatch(text(writable), /只能查看/)
+})
+
+test('a read-only group picker keeps search and 重新读取 but cannot change the selection', async () => {
+  const module = compile(await read('pages/AmbientGroupPicker.tsx'), { ...ui, react: staticHooks() })
+  let retried = 0
+  const partial = { ...catalog, failures: [{ adapter: 'qq', endpoint: 'side', error: 'timeout' }] }
+  const tree = module.AmbientGroupPickerView({ groups: ['qq:1001'], onChange: () => assert.fail('no change'), read: { loading: false, error: null, catalog: partial, retry: () => { retried++ } }, readOnly: true })
+  assert.equal(ofType(tree, 'checkbox').every(box => box.props.disabled === true), true)
+  assert.equal(ofType(tree, 'button').find(button => button.props['aria-label']?.startsWith('移除')).props.disabled, true)
+  assert.equal(ofType(tree, 'input').find(input => input.props.id === 'ambient-manual-group').props.disabled, true)
+  assert.equal(ofType(tree, 'input').find(input => input.props.type === 'search').props.disabled, false)
+  const reread = ofType(tree, 'button').find(button => text(button) === '重新读取群列表')
+  assert.notEqual(reread.props.disabled, true); reread.props.onClick(); assert.equal(retried, 1)
 })
