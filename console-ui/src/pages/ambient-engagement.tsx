@@ -38,6 +38,8 @@ import {
   describeSaveResult,
   ambientSaveOutcome,
   ambientRestartOutcome,
+  ambientSettingsPermissions,
+  ambientSettingsWriteAccess,
   isReadDenied,
   AMBIENT_STATUS_PERMISSION,
   readAmbientSettings,
@@ -297,7 +299,7 @@ function AmbientSettingsSection({ read, onReload, currentReadEpoch, focusGroup }
       <CardHeader><CardTitle className="text-base">{i18n.t("设置")}</CardTitle></CardHeader>
       <CardContent className="space-y-2 text-sm text-muted-foreground">
         {failure.denied
-          ? <p>{i18n.t("当前账号不能查看或修改群聊插话设置，只有管理员账号可以修改。")}</p>
+          ? <p>{settingsDeniedText(i18n.t)}</p>
           : <StatusState error={read.error} onRetry={() => { void onReload().catch(() => {}) }} />}
       </CardContent>
     </Card>
@@ -307,12 +309,26 @@ function AmbientSettingsSection({ read, onReload, currentReadEpoch, focusGroup }
     lastSave={lastSave} onSaved={setLastSave} />
 }
 
+/** 「无权限」 for the settings: which permission reading and saving need (protocol table), not 「只有管理员」. */
+function settingsDeniedText(t: (message: string, values?: readonly unknown[]) => string): string {
+  const { read, write } = ambientSettingsPermissions()
+  if (read && write && read !== write) return t("当前身份不能查看群聊插话设置：查看需要 {0} 权限，修改需要 {1} 权限。", [read, write])
+  if (read ?? write) return t("当前身份不能查看群聊插话设置：需要 {0} 权限。", [read ?? write])
+  return t("当前身份不能查看群聊插话设置。")
+}
+
 function AmbientSettingsForm({ initial, onReload, currentReadEpoch, focusGroup = null, lastSave = null, onSaved }: {
   initial: SettingsRead; onReload: () => Promise<SettingsRead | null>; currentReadEpoch?: () => number; focusGroup?: string | null
   lastSave?: AmbientSaveFeedback | null; onSaved?: (feedback: AmbientSaveFeedback | null) => void
 }) {
   const scope = useInboxCacheScope()
   const i18n = useI18n()
+  const access = useConsoleAccess()
+  const has = (permission: string) => hasConsolePermission(permission, access)
+  // Saving needs what the Host requires for config:patch (agent.configure in protocol 1.10, #64
+  // ambient-settings-write-gating); without it the form is shown read-only and 保存 is off.
+  const writeAccess = ambientSettingsWriteAccess(has)
+  const canWrite = writeAccess.allowed
   const [behavior, setBehavior] = useState<AmbientBehavior>(initial.settings.behavior)
   const [groupScope, setGroupScope] = useState(initial.settings.groupScope)
   const [groups, setGroups] = useState<string[]>(initial.settings.groups)
@@ -351,7 +367,14 @@ function AmbientSettingsForm({ initial, onReload, currentReadEpoch, focusGroup =
       : modePlan.blocked === 'no-policy'
         ? i18n.t("没有读到插话判断的设置，暂不能修改「只观察 / 主动参与」。只有 Host 管理员可以修改。")
         : null
-  const problems = [...validateAmbientSettings(draft, i18n.locale), ...(blockedText ? [blockedText] : [])]
+  // Changing 「只观察 / 主动参与」 also writes /agent/inference, which has its own permission.
+  const modeAccess = canWrite && modePlan.judgeMode ? ambientSettingsWriteAccess(has, { judgeMode: true }) : null
+  const modeDeniedText = modeAccess && !modeAccess.allowed
+    ? modeAccess.missing.length
+      ? i18n.t("切换「只观察 / 主动参与」需要 {0} 权限。", [modeAccess.missing.join('、')])
+      : i18n.t("当前身份不能切换「只观察 / 主动参与」。")
+    : null
+  const problems = [...validateAmbientSettings(draft, i18n.locale), ...(blockedText ? [blockedText] : []), ...(modeDeniedText ? [modeDeniedText] : [])]
   const choiceSelectable = (value: AmbientBehavior) => value === 'off' || ambientModePlan({ ...draft, behavior: value }, initial.settings, judge).blocked === null
   const showsGroupOptions = behavior !== 'off'
   const focusIncluded = focusGroup ? behavior !== 'off' && (groupScope === 'all' || groups.includes(focusGroup)) : false
@@ -364,7 +387,7 @@ function AmbientSettingsForm({ initial, onReload, currentReadEpoch, focusGroup =
 
   const save = async () => {
     // A blocked mode (or any problem) is never saved, even if the button were bypassed.
-    if (!isInboxCacheScopeActive(scope) || problems.length > 0) return
+    if (!isInboxCacheScopeActive(scope) || !canWrite || problems.length > 0) return
     setSaving(true)
     setFeedback(null)
     setJudgeNote(null)
@@ -441,6 +464,10 @@ function AmbientSettingsForm({ initial, onReload, currentReadEpoch, focusGroup =
       <CardTitle className="text-base">{i18n.t("设置")}</CardTitle>
     </CardHeader>
     <CardContent className="space-y-5">
+      {!canWrite ? <p className="text-xs text-muted-foreground" role="note" data-ambient-read-only="">{writeAccess.missing.length
+        ? i18n.t("修改群聊插话设置需要 {0} 权限，当前身份只能查看。", [writeAccess.missing.join('、')])
+        : i18n.t("当前身份只能查看群聊插话设置。")}</p> : null}
+      <fieldset disabled={!canWrite} className="min-w-0 space-y-5">
       {focusGroup ? <div className="flex flex-wrap items-center gap-3 rounded-md border bg-muted/40 p-3 text-sm" role="status">
         <span className="min-w-0 flex-1">
           {focusIncluded
@@ -487,13 +514,14 @@ function AmbientSettingsForm({ initial, onReload, currentReadEpoch, focusGroup =
         <span className="font-medium">{i18n.t("每个群每小时最多插话几次")}</span>
         <Input type="number" min={1} max={60} step={1} value={maxPerHourText} onChange={(event) => setMaxPerHourText(event.target.value)} className="w-32" />
       </label>}
+      </fieldset>
 
       {[...problems, ...serverProblems].length > 0 && <ul className="list-disc space-y-1 pl-5 text-sm text-destructive">
         {[...problems, ...serverProblems].map((problem) => <li key={problem}>{problem}</li>)}
       </ul>}
 
       <div className="flex flex-wrap items-center gap-3">
-        <Button onClick={() => { void save() }} disabled={saving || problems.length > 0}>{saving ? i18n.t("正在保存…") : i18n.t("保存")}</Button>
+        <Button onClick={() => { void save() }} disabled={saving || !canWrite || problems.length > 0}>{saving ? i18n.t("正在保存…") : i18n.t("保存")}</Button>
         {feedback ? feedback.kind === 'saved'
           ? <ApplyFeedback outcome={feedback.outcome} mismatch={feedback.mismatch} unverified={feedback.unverified}
             onRestarted={async () => ambientRestartOutcome(await onReload().catch(() => null))} />

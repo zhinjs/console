@@ -106,3 +106,9 @@ export function ambientSaveOutcome(result: unknown, submitted: AmbientSettings, 
   unverified: boolean
 }
 export function ambientRestartOutcome(reread: { application?: unknown; revision?: string } | null): import('../components/apply-outcome-model.mjs').ApplyOutcome | null
+
+export declare function ambientSettingsWriteAccess(
+  has: (permission: string) => boolean,
+  options?: { judgeMode?: boolean },
+): { allowed: boolean; missing: string[] }
+export declare function ambientSettingsPermissions(): { read: string | null; write: string | null }
