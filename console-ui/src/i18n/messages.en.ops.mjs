@@ -10,6 +10,7 @@ export const opsMessages = Object.freeze({
   "启动于": "Started at",
   "运行代次": "Generation",
   "上次退出": "Last exit",
+  "实例 ID": "Instance ID",
   "最近一次失败：{0}": "Last failure: {0}",
   "时间 {0} · 退出码 {1}": "At {0} · exit code {1}",
   "失败前的日志": "Logs before the failure",

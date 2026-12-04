@@ -15,7 +15,7 @@ import type {
   GatewayInstanceLogLine, GatewayInstanceStatus, GatewayInstalledPackage, GatewayPackageOperation, GatewayPackagePlan, GatewayPluginConfigurationNeed,
 } from '../../contracts/gateway'
 import {
-  GATEWAY_RPC, failureReasonLabel, formatDuration, instanceActions, instanceLifecycleApplied, instanceStateLabel, instanceStateTone, mergeLogLines,
+  GATEWAY_RPC, failureReasonLabel, formatDuration, instanceActions, instanceLifecycleApplied, instanceStateLabel, instanceStatusDotTone, mergeLogLines,
   operationLabel, parsePackageSpecs, pruneSelection, readInstanceStatus, readLogLines, readPackageList, readPackagePlan, selectionHeaderState,
   selectionLimitProblem, toggleAllSelection, toggleSelection, transactionSummary, uptimeMs,
 } from './gateway-model.mjs'
@@ -163,7 +163,7 @@ function InstanceStatusSection({ status, canControl, locked }: {
           <div className="console-ops-status-grid">
             <Card className="console-ops-status-card">
               <span className="console-ops-status-label">{i18n.t("实例")}</span>
-              <StatusDot tone={statusDotTone(instanceStateTone(data.state))}>{instanceStateLabel(data.state, i18n.t)}</StatusDot>
+              <StatusDot tone={instanceStatusDotTone(data.state)}>{instanceStateLabel(data.state, i18n.t)}</StatusDot>
               <span className="console-ops-status-sub">PID {data.pid ?? '—'} · {uptime === null ? '—' : formatDuration(uptime, i18n.t)}</span>
             </Card>
             <Card className="console-ops-status-card">
@@ -178,7 +178,7 @@ function InstanceStatusSection({ status, canControl, locked }: {
             <Card className="console-ops-status-card">
               <span className="console-ops-status-label">{i18n.t("上次退出")}</span>
               <span className="console-ops-status-value font-mono">{data.lastExitCode ?? data.lastExitSignal ?? '—'}</span>
-              <span className="console-ops-status-sub"><code className="console-access-id" title={data.instanceId}>{data.instanceId}</code></span>
+              <span className="console-ops-status-sub">{i18n.t("实例 ID")} <code className="console-access-id" title={data.instanceId}>{data.instanceId}</code></span>
             </Card>
           </div>
         ) : null}
@@ -215,11 +215,6 @@ function InstanceStatusSection({ status, canControl, locked }: {
       </ObjectSection>
     </div>
   )
-}
-
-/** Badge tone of an instance state → StatusDot tone (the design's glossary: 运行中 is the ok dot, with its word). */
-function statusDotTone(tone: ReturnType<typeof instanceStateTone>): 'ok' | 'warn' | 'danger' | 'neutral' | 'progress' {
-  return tone === 'destructive' ? 'danger' : tone === 'warning' ? 'warn' : tone === 'secondary' ? 'progress' : 'ok'
 }
 
 function InstanceLogsSection() {

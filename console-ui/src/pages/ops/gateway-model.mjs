@@ -177,6 +177,18 @@ export function instanceStateTone(state) {
   return 'secondary'
 }
 
+/**
+ * StatusDot tone for a state (the design's glossary: 运行中 is the ok dot). Only a transition (starting / stopping)
+ * pulses as progress; a stopped instance is a still, neutral dot.
+ */
+export function instanceStatusDotTone(state) {
+  if (state === 'running') return 'ok'
+  if (state === 'crashed') return 'danger'
+  if (state === 'backoff') return 'warn'
+  if (state === 'starting' || state === 'stopping') return 'progress'
+  return 'neutral'
+}
+
 /** Which lifecycle buttons make sense in `state`. The gateway decides in the end. */
 export function instanceActions(state) {
   const busy = state === 'starting' || state === 'stopping'
