@@ -28,17 +28,17 @@ importers:
         specifier: ~1.9.1
         version: 1.9.1(ai@7.0.173(zod@4.6.7))(zod@4.6.7)
       '@zhin.js/client':
-        specifier: ~1.5.1
-        version: 1.5.1(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(stylelint@17.16.0(typescript@6.0.3))
+        specifier: ~1.5.2
+        version: 1.5.2(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(stylelint@17.16.0(typescript@6.0.3))
       '@zhin.js/console-protocol':
         specifier: ~1.10.0
-        version: 1.10.0
+        version: 1.10.1
       '@zhin.js/console-ui':
-        specifier: ~1.2.1
-        version: 1.2.1(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(stylelint@17.16.0(typescript@6.0.3))
+        specifier: ~1.3.0
+        version: 1.3.0(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(stylelint@17.16.0(typescript@6.0.3))
       '@zhin.js/contract':
         specifier: ~1.1.34
-        version: 1.1.34(react@19.2.6)
+        version: 1.1.35(react@19.2.6)
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -1353,18 +1353,18 @@ packages:
       '@ai-sdk/openai-compatible':
         optional: true
 
-  '@zhin.js/client@1.5.1':
-    resolution: {integrity: sha512-QCF5ttZOCqzTz8nzoXdKEjWa4lQ1hvhrdeRgcT8nEX5+qUH5i4/Sy+EaIMUD8LfaHMnfDSLGxAAJ4qCBCc6YRQ==}
+  '@zhin.js/client@1.5.2':
+    resolution: {integrity: sha512-L475sYlw2dwaMYoxpKlDjL1madUdm4Hcz2/4xZGcrlCpqH9agOIjatDbNHJC4WZsVA1XY+W7s19vYPbeICcKdA==}
     engines: {node: '>=22.19.0'}
     peerDependencies:
       react: '>=18'
 
-  '@zhin.js/console-protocol@1.10.0':
-    resolution: {integrity: sha512-9FN5Iw2N6qgsR1NuBPNpSlsjcYOwnm3gCUkWvNF++S63r7Dd/kkOzRoa5NAPTycDEApLwVuGEuNf/lTM4m0ezw==}
+  '@zhin.js/console-protocol@1.10.1':
+    resolution: {integrity: sha512-FWwFyMz9XJ7cfrGvwvJUCljwKSCMve8wTAVZ3QPrO3DmoMh6acjowjBMHqRDjLW/AZSAE6n/UTVQ8r4X8xecyw==}
     engines: {node: '>=22.19.0'}
 
-  '@zhin.js/console-ui@1.2.1':
-    resolution: {integrity: sha512-wV14OHFFmCZiNHGCj0u8Q1Cj9ANGEe3OUCiSEafP1NW2L+uUiyhDdA3NaO4DwQxsjuGRtYHi16m+5VJPztzakA==}
+  '@zhin.js/console-ui@1.3.0':
+    resolution: {integrity: sha512-XzCEzK8LY132nEfYSBjf3Mti29WPlK8NcSLNbDjNM3bsEJBWCJsUj/sFBRvpQBKHsilyNCJCMHRLpz8Wilm7xA==}
     engines: {node: '>=22.19.0'}
     peerDependencies:
       '@playwright/test': '>=1.50'
@@ -1380,8 +1380,8 @@ packages:
       stylelint:
         optional: true
 
-  '@zhin.js/contract@1.1.34':
-    resolution: {integrity: sha512-2ZAV9Ruz/rtA8ybFmB0Ocg0VIrbuJRP1Lze2xOM5z5gv4Q3kVfzVkRhY7ISNS90NLvAeM3W0RRSaVHBqbzrxkA==}
+  '@zhin.js/contract@1.1.35':
+    resolution: {integrity: sha512-OqdrFsgOF0OLyHF08ea0eL+9jI3d/ODRD+/sHiu52tXPBnU3DKTFR/QuhCBj4fTgj3gS150SvP6J8F1Akbe0gQ==}
     engines: {node: '>=22.19.0'}
     peerDependencies:
       react: '>=18'
@@ -4514,11 +4514,11 @@ snapshots:
     transitivePeerDependencies:
       - ioredis
 
-  '@zhin.js/client@1.5.1(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(stylelint@17.16.0(typescript@6.0.3))':
+  '@zhin.js/client@1.5.2(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(stylelint@17.16.0(typescript@6.0.3))':
     dependencies:
-      '@zhin.js/console-protocol': 1.10.0
-      '@zhin.js/console-ui': 1.2.1(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(stylelint@17.16.0(typescript@6.0.3))
-      '@zhin.js/contract': 1.1.34(react@19.2.6)
+      '@zhin.js/console-protocol': 1.10.1
+      '@zhin.js/console-ui': 1.3.0(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(stylelint@17.16.0(typescript@6.0.3))
+      '@zhin.js/contract': 1.1.35(react@19.2.6)
       react: 19.2.6
     transitivePeerDependencies:
       - '@playwright/test'
@@ -4528,9 +4528,9 @@ snapshots:
       - react-dom
       - stylelint
 
-  '@zhin.js/console-protocol@1.10.0': {}
+  '@zhin.js/console-protocol@1.10.1': {}
 
-  '@zhin.js/console-ui@1.2.1(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(stylelint@17.16.0(typescript@6.0.3))':
+  '@zhin.js/console-ui@1.3.0(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(stylelint@17.16.0(typescript@6.0.3))':
     dependencies:
       class-variance-authority: 0.7.1
       clsx: 2.1.1
@@ -4545,9 +4545,9 @@ snapshots:
       - '@types/react'
       - '@types/react-dom'
 
-  '@zhin.js/contract@1.1.34(react@19.2.6)':
+  '@zhin.js/contract@1.1.35(react@19.2.6)':
     dependencies:
-      '@zhin.js/console-protocol': 1.10.0
+      '@zhin.js/console-protocol': 1.10.1
     optionalDependencies:
       react: 19.2.6
 
