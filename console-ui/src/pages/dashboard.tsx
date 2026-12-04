@@ -805,7 +805,7 @@ export default function HomePage() {
         </HeroCard>
 
         {attentionCount !== null ? (
-          <Card className="console-overview-attention" aria-labelledby="attention-title">
+          <Card className="console-overview-attention" role="region" aria-labelledby="attention-title">
             <div className="console-overview-attention-head">
               <h2 id="attention-title">{i18n.t("需处理")}</h2>
               <span className="console-overview-attention-count">{attentionCount}</span>

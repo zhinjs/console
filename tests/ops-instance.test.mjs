@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
   EMPTY_PROGRESS, GATEWAY_RPC, GatewayRequestError, INSTANCE_STATES, MAX_PACKAGE_SPECS, PACKAGE_PHASES, formatDuration, gatewayErrorKind,
-  gatewayRequestBody, instanceActions, instanceStateLabel, instanceStateTone, mergeLogLines, parsePackageSpecs, phaseLabel, readGatewayReply,
+  gatewayRequestBody, instanceActions, instanceStateLabel, instanceStateTone, instanceStatusDotTone, mergeLogLines, parsePackageSpecs, phaseLabel, readGatewayReply,
   readInstanceStatus, readLogLines, readPackageList, readPackagePlan, readTransactionResult, reducePackageProgress, transactionSummary, uptimeMs,
 } from '../console-ui/src/pages/ops/gateway-model.mjs'
 import { ROUTE_PERMISSIONS, buildNavigation, canSeeRoute } from '../console-ui/src/navigation-sections.mjs'
@@ -60,6 +60,13 @@ test('instance status is read defensively; labels, tones and actions follow the 
   }
   assert.equal(instanceStateTone('running'), 'outline')
   assert.equal(instanceStateTone('crashed'), 'destructive')
+  // Only a transition pulses; a stopped instance is a still, neutral dot (not a progress dot that looks like it is starting).
+  assert.equal(instanceStatusDotTone('running'), 'ok')
+  assert.equal(instanceStatusDotTone('crashed'), 'danger')
+  assert.equal(instanceStatusDotTone('backoff'), 'warn')
+  assert.equal(instanceStatusDotTone('starting'), 'progress')
+  assert.equal(instanceStatusDotTone('stopping'), 'progress')
+  assert.equal(instanceStatusDotTone('stopped'), 'neutral')
   assert.deepEqual(instanceActions('running'), { start: false, stop: true, restart: true })
   assert.deepEqual(instanceActions('stopped'), { start: true, stop: false, restart: false })
   assert.deepEqual(instanceActions('starting'), { start: false, stop: false, restart: false })
