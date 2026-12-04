@@ -79,7 +79,7 @@ export function Profiles({ management: m, onCreateAccount, addModelFor, onAddMod
                       label={profile.label ?? profile.model}
                       support={profileSupport(view, profile)}
                     />
-                    {chat ? <span className="inline-flex items-center rounded-full border border-[hsl(var(--primary-action-border))] bg-[hsl(var(--primary-action))] px-2 text-[length:var(--console-text-label)] font-medium leading-5 text-[hsl(var(--primary-action-foreground))]" title={chat.title ?? undefined}>{chat.label}</span> : null}
+                    {chat ? <span className="inline-flex items-center rounded-full bg-tint-3 px-3 text-sm font-medium leading-6 text-ink" title={chat.title ?? undefined}>{chat.label}</span> : null}
                   </p>
                   <p className="text-sm text-muted-foreground break-all">
                     {profile.model} · {account.label ?? account.id}
@@ -378,7 +378,7 @@ function ProfileForm({
                 {manualEntry ? i18n.t("从目录选择") : i18n.t("输入模型 ID")}
               </Button> : null}
               {driver?.discovery === true ? (
-                <Button type="button" variant="outline" size="sm" onClick={() => void discover()}>
+                <Button type="button" variant="secondary" size="sm" onClick={() => void discover()}>
                   <RefreshCw />
                   {i18n.t("从服务读取模型")}
                 </Button>
@@ -415,7 +415,7 @@ function ProfileForm({
             <ErrorAlert error={schemaError} />
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={() => void readSchema()}
             >
               {i18n.t("重新读取参数")}
@@ -495,6 +495,10 @@ function ProfileUsageLine({ usages, onOpen }: { usages: ProfileUsage[] | null; o
   // References that do not take effect (ADR 0066 D7) are listed after, dimmed, with the reason.
   const ignored = usages.filter((usage) => usage.ignored)
   const shown = effective.slice(0, 4)
+  // c111-repeated-help-text: when every name shown is a button, 「（在「用途」页签修改）」 would only repeat
+  // itself. A plain-text name (a usage 用途 cannot focus, an ignored reference) or no usage in effect
+  // leaves nothing to click, so the hint stays (review L1).
+  const allLinked = Boolean(onOpen) && shown.length > 0 && !ignored.length && shown.every((usage) => usagePurposeFocus(usage.key))
   return (
     <p className="mt-1 text-xs text-muted-foreground">
       <span className="font-medium text-foreground">{i18n.t("谁在用：")}</span>
@@ -516,7 +520,7 @@ function ProfileUsageLine({ usages, onOpen }: { usages: ProfileUsage[] | null; o
           {ignored.map((usage) => i18n.t("{0}（未生效：{1}）", [usage.label, ignoredReasonText(usage.reason, i18n.locale)])).join(' · ')}
         </span>
       ) : null}
-      <span className="ml-1">{onOpen ? i18n.t("（点名称到「用途」页签修改）") : i18n.t("（在「用途」页签修改）")}</span>
+      {allLinked ? null : <span className="ml-1">{i18n.t("（在「用途」页签修改）")}</span>}
     </p>
   )
 }

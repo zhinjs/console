@@ -64,6 +64,7 @@ test('ambient same-file refresh replaces an earlier saved application receipt', 
   let initial = { revision: 'r1', readEpoch: epoch, settings: { behavior: 'off', groupScope: 'all', groups: [], maxPerHour: 6 }, application: evidence('op1', 'applied') }
   const Component = await componentFunctions('pages/ambient-engagement.tsx', ['AmbientSettingsForm'], {
     ...runtime.api, ...ambientModel, configurationReceiptForRead, useI18n: () => messages('zh-CN'), useInboxCacheScope: () => 'scope', isInboxCacheScopeActive: () => true,
+    useConsoleAccess: () => ({}), hasConsolePermission: () => true,
     requestConsole: async () => ({ status: 'saved', revision: 'r1', ...evidence('op2', 'applied') }),
     Card: 'Card', CardHeader: 'CardHeader', CardTitle: 'CardTitle', CardContent: 'CardContent', RadioGroup: 'RadioGroup', RadioGroupItem: 'RadioGroupItem',
     Input: 'Input', Textarea: 'Textarea', Button: 'Button', ApplyFeedback: 'ApplyFeedback', ConfigurationLiveStatus: 'ConfigurationLiveStatus',

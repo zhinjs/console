@@ -83,11 +83,12 @@ function outsideReasonText(reason: GroupOutsideReason, t: (message: string) => s
   }
 }
 
-export function AmbientGroupPicker({ groups, onChange }: { groups: string[]; onChange: (groups: string[]) => void }) {
-  return <AmbientGroupPickerView groups={groups} onChange={onChange} read={useAmbientGroupCatalog()} />
+export function AmbientGroupPicker({ groups, onChange, readOnly = false }: { groups: string[]; onChange: (groups: string[]) => void; readOnly?: boolean }) {
+  return <AmbientGroupPickerView groups={groups} onChange={onChange} read={useAmbientGroupCatalog()} readOnly={readOnly} />
 }
 
-export function AmbientGroupPickerView({ groups, onChange, read }: { groups: string[]; onChange: (groups: string[]) => void; read: AmbientGroupCatalogRead }) {
+/** `readOnly`: the selection cannot change (no write permission); searching and re-reading the list still work. */
+export function AmbientGroupPickerView({ groups, onChange, read, readOnly = false }: { groups: string[]; onChange: (groups: string[]) => void; read: AmbientGroupCatalogRead; readOnly?: boolean }) {
   const i18n = useI18n()
   const [query, setQuery] = useState('')
   const [manualText, setManualText] = useState('')
@@ -98,6 +99,7 @@ export function AmbientGroupPickerView({ groups, onChange, read }: { groups: str
   const outside = new Set(read.catalog ? groupsOutsideCatalog(groups, read.catalog) : groups)
   const listUsable = view.kind === 'ready' || view.kind === 'no-match'
   const groupListLabel = i18n.t("群列表")
+  const groupListError = (failure: { text: string; detail: string }) => failure.detail ? i18n.t("{0}读取失败：{1}", [groupListLabel, failure.detail]) : failure.text
 
   const addManual = () => {
     const result = addManualGroups(groups, manualText)
@@ -108,7 +110,7 @@ export function AmbientGroupPickerView({ groups, onChange, read }: { groups: str
   }
 
   return <div className="space-y-3">
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       <p className="text-xs font-medium text-muted-foreground">{i18n.t("已选的群（{0}）", [groups.length])}</p>
       {groups.length === 0
         ? <p className="text-sm text-muted-foreground">{i18n.t("还没有选群。")}</p>
@@ -116,14 +118,14 @@ export function AmbientGroupPickerView({ groups, onChange, read }: { groups: str
           {groups.map((group) => {
             const name = names.get(group)
             const reason = outside.has(group) && read.catalog ? groupOutsideReason(group, read.catalog) : null
-            return <li key={group} className="flex items-center gap-2 px-3 py-1.5">
+            return <li key={group} className="flex items-center gap-2 px-3 py-2">
               <span className="min-w-0 flex-1">
                 <span className="block break-all font-medium">{name ?? group}</span>
                 {name ? <span className="console-table-sub break-all">{group}</span> : null}
                 {reason ? <span className="console-table-sub">{outsideReasonText(reason, i18n.t)}</span> : null}
               </span>
               {outside.has(group) && read.catalog ? <Badge variant="secondary">{i18n.t("不在群列表中")}</Badge> : null}
-              <Button type="button" variant="ghost" size="icon" aria-label={i18n.t("移除 {0}", [name ?? group])} onClick={() => onChange(groups.filter((item) => item !== group))}><X /></Button>
+              <Button type="button" variant="ghost" size="icon" aria-label={i18n.t("移除 {0}", [name ?? group])} disabled={readOnly} onClick={() => onChange(groups.filter((item) => item !== group))}><X /></Button>
             </li>
           })}
         </ul>}
@@ -140,14 +142,15 @@ export function AmbientGroupPickerView({ groups, onChange, read }: { groups: str
       />
       {view.kind === 'loading' ? <StatusState kind="loading" compact title={i18n.t("正在读取群列表…")} onRetry={read.retry} /> : null}
       {view.kind === 'denied' ? <p role="status" className="text-sm text-muted-foreground">{describeReadFailure(view.error, groupListLabel, i18n.locale).text} {i18n.t("可以在下面手动填写群号。")}</p> : null}
-      {view.kind === 'error' ? <ErrorAlert error={describeReadFailure(view.error, groupListLabel, i18n.locale).text} onRetry={read.retry} /> : null}
+      {/* The group picker keeps the reason inline: ErrorAlert has no 技术详情 (#64 ambient-read-error-raw covers status / settings only). */}
+      {view.kind === 'error' ? <ErrorAlert error={groupListError(describeReadFailure(view.error, groupListLabel, i18n.locale))} onRetry={read.retry} /> : null}
       {view.kind === 'empty' ? <p className="text-sm text-muted-foreground">{view.noOnlineAccount ? i18n.t("没有在线的账号，读不到群列表。可以在下面手动填写群号。") : i18n.t("在线账号里没有读到群。可以在下面手动填写群号。")}</p> : null}
       {view.kind === 'no-match' ? <p className="text-sm text-muted-foreground">{i18n.t("没有群名、群号或账号包含「{0}」的群。", [query.trim()])}</p> : null}
       {view.kind === 'ready' ? <div className="max-h-72 space-y-3 overflow-y-auto">
         {view.sections.map((section) => <fieldset key={section.key} className="space-y-1">
           <legend className="text-xs font-medium text-muted-foreground">{section.endpoint} · {section.adapter}</legend>
           {section.groups.map((group) => <label key={group.value} className="flex items-start gap-2 rounded px-1 py-1 text-sm hover:bg-muted/50">
-            <Checkbox className="mt-0.5" checked={groups.includes(group.value)} onCheckedChange={() => onChange(toggleGroupSelection(groups, group.value))} />
+            <Checkbox className="mt-1" checked={groups.includes(group.value)} disabled={readOnly} onCheckedChange={() => onChange(toggleGroupSelection(groups, group.value))} />
             <span className="min-w-0">
               <span className="block break-all">{group.name || group.id}</span>
               <span className="console-table-sub break-all">{group.value}</span>
@@ -157,7 +160,7 @@ export function AmbientGroupPickerView({ groups, onChange, read }: { groups: str
       </div> : null}
       {listUsable && catalog.failures.length > 0 ? <div role="status" className="space-y-1 text-xs text-warning">
         {catalog.failures.map((failure) => <p key={`${failure.adapter}/${failure.endpoint}`} className="break-all">{i18n.t("{0}（{1}）的群列表没读到：{2}", [failure.endpoint, failure.adapter, failure.error])}</p>)}
-        <Button type="button" variant="outline" size="sm" onClick={read.retry}>{i18n.t("重新读取群列表")}</Button>
+        <Button type="button" variant="secondary" size="sm" onClick={read.retry}>{i18n.t("重新读取群列表")}</Button>
       </div> : null}
     </div>
 
@@ -168,10 +171,11 @@ export function AmbientGroupPickerView({ groups, onChange, read }: { groups: str
           id="ambient-manual-group"
           placeholder={i18n.t("平台:群号，例如 qq:123456")}
           value={manualText}
+          disabled={readOnly}
           onChange={(event) => { setManualText(event.target.value); setManualInvalid([]) }}
           onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addManual() } }}
         />
-        <Button type="button" variant="outline" onClick={addManual} disabled={manualText.trim() === ''}>{i18n.t("加入")}</Button>
+        <Button type="button" variant="secondary" onClick={addManual} disabled={readOnly || manualText.trim() === ''}>{i18n.t("加入")}</Button>
       </div>
       {manualInvalid.length > 0 ? <p role="alert" className="text-xs text-destructive">{i18n.t("群的写法是「平台:群号」，例如 qq:123456。这些需要改一下：{0}", [manualInvalid.join('、')])}</p> : null}
     </div>

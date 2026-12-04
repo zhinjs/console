@@ -1,6 +1,9 @@
 import { translate } from '../i18n/locale.mjs'
 import { configurationRuntimeStatus } from '../components/PluginConfigForm/config-live-status.mjs'
 import { outcomeFromConfigSave, readBackMismatch } from '../components/apply-outcome-model.mjs'
+import { statusFromError } from '../components/status-state-model.mjs'
+import { consoleRpcPermission } from '@zhin.js/console-protocol'
+import { httpRouteAccess } from '../utils/http-permission.mjs'
 /**
  * 群聊插话页（zhinjs/zhin#970）的纯逻辑：校验 Host 状态、把设置翻成大白话、生成 config:patch。
  * 页面面向普通用户，这里不输出判官、决策模型、置信度等内部细节。
@@ -378,11 +381,23 @@ export function isPermissionDenied(error) {
   return PERMISSION_DENIED_TEXT.test(text.trim())
 }
 
-/** 读取失败时给用户看的提示：只有权限问题才说权限，其余带上真实原因。 */
+/**
+ * 群聊插话页的「无权限」判断（#64 `ambient-read-error-raw`）：旧 Host 的拒绝文字（`isPermissionDenied`），
+ * 或 `statusFromError` 认出的无权限（Host 的 `forbidden` 码、401/403）。状态、设置和群列表都用它。
+ */
+export function isReadDenied(error) {
+  return isPermissionDenied(error) || statusFromError(error).kind === 'forbidden'
+}
+
+/**
+ * 读取失败时给用户看的提示（#64 `ambient-read-error-raw`）：无权限按 `statusFromError` 判断（Host 的
+ * `forbidden` 码、401/403、拒绝文字），与页面上 StatusState 的判断一致；其余只说哪一部分没读到，
+ * 不把 Host 原文拼进来——原因由 `StatusState error=` 按类型说明，原文只在 `detail`（技术详情）里。
+ */
 export function describeReadFailure(error, resource, locale = 'zh-CN') {
   const reason = (typeof error === 'string' ? error : error instanceof Error ? error.message : String(error ?? '')).trim()
-  if (isPermissionDenied(error)) return { denied: true, text: translate(locale, "当前账号没有读取{0}的权限，请联系管理员开通。", [resource]), detail: reason }
-  return { denied: false, text: reason ? translate(locale, "{0}读取失败：{1}", [resource, reason]) : translate(locale, "{0}读取失败，请稍后重试。", [resource]), detail: reason }
+  if (isReadDenied(error)) return { denied: true, text: translate(locale, "当前账号没有读取{0}的权限，请联系管理员开通。", [resource]), detail: reason }
+  return { denied: false, text: translate(locale, "{0}读取失败，请稍后重试。", [resource]), detail: reason }
 }
 
 const SHORT_OUTCOME_LABELS = Object.freeze({ spoke: '接了话', watched: '想接话', stayed_quiet: '不接话', skipped: '未判断' })
@@ -409,4 +424,37 @@ export function summarizeRecentByGroup(recent, locale = 'zh-CN') {
 export function ambientGroupLabel(group, names) {
   const name = names?.get(group)
   return name ? { name, id: group } : { name: group, id: null }
+}
+
+/** The RPC that reads the settings and the one that saves them (`config:get-source` / `config:patch`). */
+const SETTINGS_READ_RPC = 'config:get-source'
+const SETTINGS_WRITE_RPC = 'config:patch'
+/** Where 「只观察 / 主动参与」 is written (the judge's mode, ADR 0066): an `/agent/inference` write. */
+const JUDGE_MODE_WRITE = Object.freeze(['POST', '/agent/inference/apply'])
+
+/**
+ * Whether the current identity may save the 群聊插话 settings (`has` checks one permission), per the
+ * protocol table (#64 `ambient-settings-write-gating`): `config:patch` (`agent.configure` in 1.10) and,
+ * with `judgeMode`, the `/agent/inference` write that changes 「只观察」 (also `agent.configure`).
+ * `missing` lists the permissions it lacks; an RPC the table does not map is denied with nothing named.
+ */
+export function ambientSettingsWriteAccess(has, { judgeMode = false } = {}) {
+  const missing = []
+  let allowed = true
+  const patch = consoleRpcPermission(SETTINGS_WRITE_RPC)
+  if (!patch) allowed = false
+  else if (!has(patch)) { allowed = false; missing.push(patch) }
+  if (judgeMode) {
+    const judge = httpRouteAccess(JUDGE_MODE_WRITE[0], JUDGE_MODE_WRITE[1], has)
+    if (!judge.allowed) {
+      allowed = false
+      if (judge.missing && !missing.includes(judge.missing)) missing.push(judge.missing)
+    }
+  }
+  return { allowed, missing }
+}
+
+/** The permissions reading and saving the settings need, for 「无权限」 text (`read` / `write` may be null). */
+export function ambientSettingsPermissions() {
+  return { read: consoleRpcPermission(SETTINGS_READ_RPC) ?? null, write: consoleRpcPermission(SETTINGS_WRITE_RPC) ?? null }
 }

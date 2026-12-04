@@ -38,7 +38,9 @@ import {
   describeSaveResult,
   ambientSaveOutcome,
   ambientRestartOutcome,
-  isPermissionDenied,
+  ambientSettingsPermissions,
+  ambientSettingsWriteAccess,
+  isReadDenied,
   AMBIENT_STATUS_PERMISSION,
   readAmbientSettings,
   summarizeRecentByGroup,
@@ -72,7 +74,7 @@ async function readAmbientStatus(locale: 'zh-CN' | 'en' = 'zh-CN'): Promise<Stat
     const status = validateAmbientStatus(data, locale)
     return { denied: false, view: describeAmbientStatus(status, locale), status }
   } catch (error) {
-    if (isPermissionDenied(error)) return { denied: true }
+    if (isReadDenied(error)) return { denied: true }
     throw error
   }
 }
@@ -128,7 +130,7 @@ function AmbientEngagementSession() {
     <PageHeader
       title={i18n.t("群聊插话")}
       description={i18n.t("没人 @ 机器人的时候，它要不要自己在群里接话。")}
-      actions={<Button variant="outline" size="sm" onClick={refreshAll} disabled={loading}><RefreshCw className={loading ? 'animate-spin' : ''} />{i18n.t("刷新")}</Button>}
+      actions={<Button variant="secondary" size="sm" onClick={refreshAll} disabled={loading}><RefreshCw className={loading ? 'animate-spin' : ''} />{i18n.t("刷新")}</Button>}
     />
     <ScopeFilterBar
       filter={scopeFilter}
@@ -152,7 +154,7 @@ function AmbientStatusSection({ read, onRetry }: { read: StatusReadState; onRetr
   const i18n = useI18n()
   if (read.loading && !read.loaded) return <StatusState kind="loading" onRetry={onRetry} placeholder={<Skeleton className="h-40 w-full" />} />
   const failure = read.error ? describeReadFailure(read.error, i18n.t("群聊插话状态"), i18n.locale) : null
-  if (failure && !read.loaded && !failure.denied) return <StatusState error={read.error} description={failure.text} onRetry={onRetry} />
+  if (failure && !read.loaded && !failure.denied) return <StatusState error={read.error} onRetry={onRetry} />
   if (!read.data && !failure?.denied) return null
   if (!read.data || read.data.denied) {
     return <StatusState kind="forbidden" permissions={[AMBIENT_STATUS_PERMISSION]} />
@@ -167,7 +169,7 @@ function AmbientStatusSection({ read, onRetry }: { read: StatusReadState; onRetr
       <CardDescription>{i18n.t("缓冲内观察：最近 24 小时、实例这次启动以来的记录，重启后重新计数。")}</CardDescription>
     </CardHeader>
     <CardContent className="space-y-4">
-      {failure && <p className="text-xs text-destructive">{i18n.t("刷新失败，下面是上次读到的数据。")} {failure.text}</p>}
+      {failure && <StatusState compact error={read.error} onRetry={onRetry} description={i18n.t("刷新失败，下面是上次读到的数据。")} />}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {view.counts.map((count) => <div key={count.key} className="rounded-md border p-3">
           <div className="text-2xl font-semibold">{count.value}</div>
@@ -260,7 +262,7 @@ function AmbientRecentActivity({ recent }: { recent: AmbientStatusView['recent']
             const label = ambientGroupLabel(row.group, names)
             return <TableRow key={row.group}>
               <TableCell><span className="block font-medium">{label.name}</span>{label.id ? <span className="console-table-sub">{label.id}</span> : null}</TableCell>
-              <TableCell><div className="flex flex-wrap gap-1.5">{row.outcomes.map((item) => <span key={item.outcome} className={`console-outcome-chip is-${item.outcome}`}>{item.label} × {item.count}</span>)}</div></TableCell>
+              <TableCell><div className="flex flex-wrap gap-2">{row.outcomes.map((item) => <span key={item.outcome} className={`console-outcome-chip is-${item.outcome}`}>{item.label} × {item.count}</span>)}</div></TableCell>
               <TableCell><span className="block">{row.lastText}</span><span className="console-table-sub">{formatTime(row.lastAt, i18n.locale)}</span></TableCell>
             </TableRow>
           })}
@@ -297,8 +299,8 @@ function AmbientSettingsSection({ read, onReload, currentReadEpoch, focusGroup }
       <CardHeader><CardTitle className="text-base">{i18n.t("设置")}</CardTitle></CardHeader>
       <CardContent className="space-y-2 text-sm text-muted-foreground">
         {failure.denied
-          ? <p>{i18n.t("当前账号不能查看或修改群聊插话设置，只有管理员账号可以修改。")}</p>
-          : <StatusState error={read.error} description={failure.text} onRetry={() => { void onReload().catch(() => {}) }} />}
+          ? <p>{settingsDeniedText(i18n.t)}</p>
+          : <StatusState error={read.error} onRetry={() => { void onReload().catch(() => {}) }} />}
       </CardContent>
     </Card>
   }
@@ -307,12 +309,29 @@ function AmbientSettingsSection({ read, onReload, currentReadEpoch, focusGroup }
     lastSave={lastSave} onSaved={setLastSave} />
 }
 
+/** Permission names as a list in the UI language (「、」 in Chinese, 「, 」 in English). */
+const listText = (items: readonly string[], locale: string) => items.join(locale.startsWith('zh') ? '、' : ', ')
+
+/** 「无权限」 for the settings: which permission reading and saving need (protocol table), not 「只有管理员」. */
+function settingsDeniedText(t: (message: string, values?: readonly unknown[]) => string): string {
+  const { read, write } = ambientSettingsPermissions()
+  if (read && write && read !== write) return t("当前身份不能查看群聊插话设置：查看需要 {0} 权限，修改需要 {1} 权限。", [read, write])
+  if (read ?? write) return t("当前身份不能查看群聊插话设置：需要 {0} 权限。", [read ?? write])
+  return t("当前身份不能查看群聊插话设置。")
+}
+
 function AmbientSettingsForm({ initial, onReload, currentReadEpoch, focusGroup = null, lastSave = null, onSaved }: {
   initial: SettingsRead; onReload: () => Promise<SettingsRead | null>; currentReadEpoch?: () => number; focusGroup?: string | null
   lastSave?: AmbientSaveFeedback | null; onSaved?: (feedback: AmbientSaveFeedback | null) => void
 }) {
   const scope = useInboxCacheScope()
   const i18n = useI18n()
+  const access = useConsoleAccess()
+  const has = (permission: string) => hasConsolePermission(permission, access)
+  // Saving needs what the Host requires for config:patch (agent.configure in protocol 1.10, #64
+  // ambient-settings-write-gating); without it the form is shown read-only and 保存 is off.
+  const writeAccess = ambientSettingsWriteAccess(has)
+  const canWrite = writeAccess.allowed
   const [behavior, setBehavior] = useState<AmbientBehavior>(initial.settings.behavior)
   const [groupScope, setGroupScope] = useState(initial.settings.groupScope)
   const [groups, setGroups] = useState<string[]>(initial.settings.groups)
@@ -351,7 +370,14 @@ function AmbientSettingsForm({ initial, onReload, currentReadEpoch, focusGroup =
       : modePlan.blocked === 'no-policy'
         ? i18n.t("没有读到插话判断的设置，暂不能修改「只观察 / 主动参与」。只有 Host 管理员可以修改。")
         : null
-  const problems = [...validateAmbientSettings(draft, i18n.locale), ...(blockedText ? [blockedText] : [])]
+  // Changing 「只观察 / 主动参与」 also writes /agent/inference, which has its own permission.
+  const modeAccess = canWrite && modePlan.judgeMode ? ambientSettingsWriteAccess(has, { judgeMode: true }) : null
+  const modeDeniedText = modeAccess && !modeAccess.allowed
+    ? modeAccess.missing.length
+      ? i18n.t("切换「只观察 / 主动参与」需要 {0} 权限。", [listText(modeAccess.missing, i18n.locale)])
+      : i18n.t("当前身份不能切换「只观察 / 主动参与」。")
+    : null
+  const problems = [...validateAmbientSettings(draft, i18n.locale), ...(blockedText ? [blockedText] : []), ...(modeDeniedText ? [modeDeniedText] : [])]
   const choiceSelectable = (value: AmbientBehavior) => value === 'off' || ambientModePlan({ ...draft, behavior: value }, initial.settings, judge).blocked === null
   const showsGroupOptions = behavior !== 'off'
   const focusIncluded = focusGroup ? behavior !== 'off' && (groupScope === 'all' || groups.includes(focusGroup)) : false
@@ -364,7 +390,7 @@ function AmbientSettingsForm({ initial, onReload, currentReadEpoch, focusGroup =
 
   const save = async () => {
     // A blocked mode (or any problem) is never saved, even if the button were bypassed.
-    if (!isInboxCacheScopeActive(scope) || problems.length > 0) return
+    if (!isInboxCacheScopeActive(scope) || !canWrite || problems.length > 0) return
     setSaving(true)
     setFeedback(null)
     setJudgeNote(null)
@@ -441,18 +467,21 @@ function AmbientSettingsForm({ initial, onReload, currentReadEpoch, focusGroup =
       <CardTitle className="text-base">{i18n.t("设置")}</CardTitle>
     </CardHeader>
     <CardContent className="space-y-5">
+      {!canWrite ? <p className="text-xs text-muted-foreground" role="note" data-ambient-read-only="">{writeAccess.missing.length
+        ? i18n.t("修改群聊插话设置需要 {0} 权限，当前身份只能查看。", [listText(writeAccess.missing, i18n.locale)])
+        : i18n.t("当前身份只能查看群聊插话设置。")}</p> : null}
       {focusGroup ? <div className="flex flex-wrap items-center gap-3 rounded-md border bg-muted/40 p-3 text-sm" role="status">
         <span className="min-w-0 flex-1">
           {focusIncluded
             ? groupScope === 'all' ? i18n.t("群 {0} 已包含在「所有群」里。", [focusGroup]) : i18n.t("群 {0} 已在下面的群列表里。", [focusGroup])
             : behavior === 'off' ? i18n.t("插话目前关闭，群 {0} 不会被接话。", [focusGroup]) : i18n.t("群 {0} 不在插话范围里。", [focusGroup])}
         </span>
-        {!focusIncluded ? <Button size="sm" variant="outline" onClick={includeFocusGroup}>{behavior === 'off' ? i18n.t("开启只观察并加入这个群") : i18n.t("加入这个群")}</Button> : null}
+        {!focusIncluded ? <Button size="sm" variant="secondary" disabled={!canWrite} onClick={includeFocusGroup}>{behavior === 'off' ? i18n.t("开启只观察并加入这个群") : i18n.t("加入这个群")}</Button> : null}
         {!focusIncluded ? <span className="basis-full text-xs text-muted-foreground">{i18n.t("只改动草稿，保存后才会生效。")}</span> : null}
       </div> : null}
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium">{i18n.t("机器人要不要自己接话？")}</legend>
-        <RadioGroup aria-label={i18n.t("机器人要不要自己接话？")} name="ambient-behavior" value={behavior} onValueChange={value => setBehavior(value as AmbientBehavior)}>
+        <RadioGroup aria-label={i18n.t("机器人要不要自己接话？")} name="ambient-behavior" disabled={!canWrite} value={behavior} onValueChange={value => setBehavior(value as AmbientBehavior)}>
           {BEHAVIOR_CHOICES.map((choice) => {
             // Review N3: a locked choice is locked as a whole card, not only its dot.
             const locked = !choiceSelectable(choice.value)
@@ -466,26 +495,26 @@ function AmbientSettingsForm({ initial, onReload, currentReadEpoch, focusGroup =
         {judge.state === 'merged' && behavior !== 'off' ? <p className="text-xs text-muted-foreground">{i18n.t("「只观察」保存在插话判断里（AI 与模型 → 用途），对所有开启的群生效。")}</p> : null}
         {judge.state === 'unknown' ? <div className="flex flex-wrap items-center gap-2 text-xs text-warning" role="status" data-ambient-mode-unknown="">
           <span>{i18n.t("无法确认实例版本或读取插话判断，暂不能修改只观察，也不能扩大插话范围。上面显示的是配置文件里的值，不一定是实际生效的模式。没有读取群聊插话状态的权限时，旧版本实例也会这样显示。")}</span>
-          <Button type="button" size="sm" variant="outline" onClick={() => { void onReload().catch(() => {}) }}>{i18n.t("重新读取")}</Button>
+          <Button type="button" size="sm" variant="secondary" onClick={() => { void onReload().catch(() => {}) }}>{i18n.t("重新读取")}</Button>
         </div> : null}
       </fieldset>
 
       {showsGroupOptions && <fieldset className="space-y-2">
         <legend className="text-sm font-medium">{i18n.t("在哪些群里？")}</legend>
-        <RadioGroup aria-label={i18n.t("在哪些群里？")} name="ambient-group-scope" value={groupScope} onValueChange={value => setGroupScope(value as AmbientSettings['groupScope'])} className="console-segmented flex gap-1">
-        <label>
+        <RadioGroup aria-label={i18n.t("在哪些群里？")} name="ambient-group-scope" disabled={!canWrite} value={groupScope} onValueChange={value => setGroupScope(value as AmbientSettings['groupScope'])} className="flex flex-wrap gap-4">
+        <label className="flex items-center gap-2">
           <RadioGroupItem value="all" />
           <span>{i18n.t("所有群")}</span></label>
-        <label>
+        <label className="flex items-center gap-2">
           <RadioGroupItem value="some" />
           <span>{i18n.t("只在这些群")}</span></label>
         </RadioGroup>
-        {groupScope === 'some' && <AmbientGroupPicker groups={groups} onChange={setGroups} />}
+        {groupScope === 'some' && <AmbientGroupPicker groups={groups} onChange={setGroups} readOnly={!canWrite} />}
       </fieldset>}
 
       {showsGroupOptions && <label className="block space-y-1 text-sm">
         <span className="font-medium">{i18n.t("每个群每小时最多插话几次")}</span>
-        <Input type="number" min={1} max={60} step={1} value={maxPerHourText} onChange={(event) => setMaxPerHourText(event.target.value)} className="w-32" />
+        <Input type="number" min={1} max={60} step={1} value={maxPerHourText} disabled={!canWrite} onChange={(event) => setMaxPerHourText(event.target.value)} className="w-32" />
       </label>}
 
       {[...problems, ...serverProblems].length > 0 && <ul className="list-disc space-y-1 pl-5 text-sm text-destructive">
@@ -493,7 +522,7 @@ function AmbientSettingsForm({ initial, onReload, currentReadEpoch, focusGroup =
       </ul>}
 
       <div className="flex flex-wrap items-center gap-3">
-        <Button onClick={() => { void save() }} disabled={saving || problems.length > 0}>{saving ? i18n.t("正在保存…") : i18n.t("保存")}</Button>
+        <Button onClick={() => { void save() }} disabled={saving || !canWrite || problems.length > 0}>{saving ? i18n.t("正在保存…") : i18n.t("保存")}</Button>
         {feedback ? feedback.kind === 'saved'
           ? <ApplyFeedback outcome={feedback.outcome} mismatch={feedback.mismatch} unverified={feedback.unverified}
             onRestarted={async () => ambientRestartOutcome(await onReload().catch(() => null))} />

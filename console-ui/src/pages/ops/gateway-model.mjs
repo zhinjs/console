@@ -177,6 +177,18 @@ export function instanceStateTone(state) {
   return 'secondary'
 }
 
+/**
+ * StatusDot tone for a state (the design's glossary: 运行中 is the ok dot). Only a transition (starting / stopping)
+ * pulses as progress; a stopped instance is a still, neutral dot.
+ */
+export function instanceStatusDotTone(state) {
+  if (state === 'running') return 'ok'
+  if (state === 'crashed') return 'danger'
+  if (state === 'backoff') return 'warn'
+  if (state === 'starting' || state === 'stopping') return 'progress'
+  return 'neutral'
+}
+
 /** Which lifecycle buttons make sense in `state`. The gateway decides in the end. */
 export function instanceActions(state) {
   const busy = state === 'starting' || state === 'stopping'
@@ -284,6 +296,8 @@ export function mergeLogLines(existing, incoming, cap = MAX_LOG_LINES) {
   return merged.length > cap ? merged.slice(merged.length - cap) : merged
 }
 
+const PACKAGE_KINDS = new Set(['plugin', 'feature', 'library'])
+
 export function readPackageList(value) {
   if (!isRecord(value)) return { packageManager: '', packages: [] }
   const packages = (Array.isArray(value.packages) ? value.packages : []).filter(item => isRecord(item) && typeof item.name === 'string').map(item => ({
@@ -292,6 +306,10 @@ export function readPackageList(value) {
     dependencyType: ['dependencies', 'optionalDependencies', 'devDependencies'].includes(item.dependencyType) ? item.dependencyType : 'dependencies',
     installedVersion: typeof item.installedVersion === 'string' ? item.installedVersion : null,
     ...(typeof item.catalog === 'string' ? { catalog: item.catalog } : {}),
+    // What the package is to Zhin (#1250, `package.json#zhin.type`); absent on older gateways. A kind
+    // this Console does not know is kept as `other`: the gateway did report one, so the catalog rule of
+    // older gateways must not come back (`isPluginPackage`).
+    ...(typeof item.kind === 'string' ? { kind: PACKAGE_KINDS.has(item.kind) ? item.kind : 'other' } : {}),
   })).sort((a, b) => a.name.localeCompare(b.name))
   return { packageManager: typeof value.packageManager === 'string' ? value.packageManager : '', packages }
 }
