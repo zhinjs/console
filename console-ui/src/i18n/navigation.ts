@@ -4,7 +4,6 @@ import type { ConsoleRouteRecord } from '@zhin.js/client'
 // Plugin titles use only explicit provider metadata; shell-owned path/name pairs use our catalog.
 const builtinNames: Readonly<Record<string, string>> = {
   "/dashboard": "首页",
-  "/attention": "需要你处理",
   "/logs": "运行日志",
   "/agent/workbench": "机器人状态",
   "/agent/replay": "决策回放",
@@ -35,7 +34,6 @@ const builtinNames: Readonly<Record<string, string>> = {
   "/ops/files": "项目文件",
   "/ops/instance": "实例",
   "/ops/terminal": "终端",
-  "/ops/self-check": "连接自检",
   "/onboarding": "开始使用",
   "/account": "个人设置",
   "/access/users": "用户",
