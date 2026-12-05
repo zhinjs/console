@@ -73,4 +73,9 @@ export const chatMessages = Object.freeze({
   "只显示 {0} 的会话": "Only sessions of {0}",
   "显示全部": "Show all",
   "在会话中继续聊天": "Continue in the conversation",
+  // History media whose bytes were never stored (zhinjs/zhin#1250); same wording as the sandbox adapter.
+  "[图片（历史中不可显示）]": "[Image (not available in history)]",
+  "[视频（历史中不可显示）]": "[Video (not available in history)]",
+  "[音频（历史中不可显示）]": "[Audio (not available in history)]",
+  "[文件（历史中不可显示）]": "[File (not available in history)]",
 })

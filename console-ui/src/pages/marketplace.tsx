@@ -4,7 +4,7 @@ import { useToast } from '../components/toast'
 import { applyRegistryVersion, belongsToZhinScope } from './marketplace-version.mjs'
 import {
   marketplaceListView, isCardActivationKey, classifyUpdateCheck, updateCheckFeedback, readInstalledPackages, installedFromPackageList,
-  marketplacePluginStatus, pluginManageUrl, pluginConfigUrl, installFollowUps, type UpdateCheckOutcome, type InstalledPackages,
+  marketplacePluginStatus, releaseCooldownNotice, nextReleaseCooldownExpiry, releaseCooldownTimerDelay, pluginManageUrl, pluginConfigUrl, installFollowUps, type UpdateCheckOutcome, type InstalledPackages,
 } from './marketplace-view-model.mjs'
 import { useEffect, useId, useState, useCallback, useRef } from 'react'
 import { tabPanelProps, tabTriggerProps } from '../utils/tab-panel-link.mjs'
@@ -293,11 +293,25 @@ function MarketplaceSession({ scope }: { scope?: string }) {
     return () => { cancelled = true; detailRequest.current++ }
   }, [welcomeRequested, scope, openDetail])
 
+  // zhinjs/zhin#1250: re-render when the earliest release cooldown ends, so 冷却中 and the disabled
+  // install go away on time (a capped timer re-renders early and schedules the rest).
+  const [cooldownTick, setCooldownTick] = useState(0)
+  const cooldownExpiry = nextReleaseCooldownExpiry(updates)
+  useEffect(() => {
+    if (!cooldownExpiry) return
+    const timer = setTimeout(() => setCooldownTick(tick => tick + 1), releaseCooldownTimerDelay(cooldownExpiry))
+    return () => clearTimeout(timer)
+  }, [cooldownExpiry, cooldownTick])
+
+  const detailStatus = detail ? marketplacePluginStatus(detail.name, installed, updates) : null
+  // An installed package whose latest is still in the release cooldown: pnpm would not install it yet.
+  const detailCooling = detailStatus?.kind === 'update' && detailStatus.releaseCooldown !== null
+
   /** 准备: the gateway plans the install (`gateway.packages.plan`); the receipt shows it before anything runs. */
   const prepareInstall = useCallback(() => {
-    if (readOnly || !isInboxCacheScopeActive(scope) || !detail?.version) return
+    if (readOnly || !isInboxCacheScopeActive(scope) || !detail?.version || detailCooling) return
     void packageAction.prepare('install', { name: detail.name, version: detail.version })
-  }, [readOnly, scope, detail, packageAction])
+  }, [readOnly, scope, detail, detailCooling, packageAction])
 
   const handleCopyInstall = useCallback(async (name: string) => {
     const request = detailRequest.current
@@ -314,7 +328,6 @@ function MarketplaceSession({ scope }: { scope?: string }) {
 
   const hasMore = plugins.length < total
   const listView = marketplaceListView({ loading: loading && page === 1, error, count: plugins.length })
-  const detailStatus = detail ? marketplacePluginStatus(detail.name, installed, updates) : null
   const receiptPhase = packageAction.receipt.state.phase
   const followUps = detail ? installFollowUps({
     phase: declaredKey ? 'succeeded' : receiptPhase, operation: packageAction.operation, packageName: detail.name,
@@ -352,6 +365,9 @@ function MarketplaceSession({ scope }: { scope?: string }) {
                         <InlineCode className="max-w-full truncate text-sm" title={u.name}>
                           {u.name}：{u.current} → latest {u.latest}
                         </InlineCode>
+                        {status.kind === 'update' && status.releaseCooldown && (
+                          <Badge variant="warning" size="sm" title={releaseCooldownNotice(u.latest, status.releaseCooldown, i18n.locale)}>{i18n.t("冷却中")}</Badge>
+                        )}
                         <Button variant="secondary" size="sm" asChild>
                           <Link to={pluginManageUrl(u.name, status.instanceKey)} aria-label={i18n.t("前往 {0} 的插件详情更新", [u.name])}>
                             {i18n.t("去更新")}
@@ -451,7 +467,10 @@ function MarketplaceSession({ scope }: { scope?: string }) {
                   <div className="flex flex-wrap justify-end gap-1 shrink-0">
                     {(() => {
                       const status = marketplacePluginStatus(plugin.name, installed, updates)
-                      if (status.kind === 'update') return <Badge variant="default" size="sm" title={i18n.t("本地 {0}，latest {1}", [status.current, status.latest])}>{i18n.t("有更新")}</Badge>
+                      if (status.kind === 'update') return <>
+                        <Badge variant="default" size="sm" title={i18n.t("本地 {0}，latest {1}", [status.current, status.latest])}>{i18n.t("有更新")}</Badge>
+                        {status.releaseCooldown && <Badge variant="warning" size="sm" title={releaseCooldownNotice(status.latest, status.releaseCooldown, i18n.locale)}>{i18n.t("冷却中")}</Badge>}
+                      </>
                       if (status.kind === 'installed') return <Badge variant="outline" size="sm" title={status.version ? i18n.t("本地版本 {0}", [status.version]) : undefined}>{i18n.t("已安装")}</Badge>
                       return null
                     })()}
@@ -551,6 +570,12 @@ function MarketplaceSession({ scope }: { scope?: string }) {
                           : detailStatus.version ? i18n.t("此 Host 已安装 {0}。", [detailStatus.version]) : i18n.t("此 Host 已安装该插件。")}
                         {detailStatus.instanceCount > 1 && i18n.t("共 {0} 个实例，以下入口打开 {1}。", [detailStatus.instanceCount, detailStatus.instanceKey ?? ''])}
                       </p>
+                      {detailStatus.kind === 'update' && detailStatus.releaseCooldown && (
+                        <p className="flex flex-wrap items-center gap-2">
+                          <Badge variant="warning" size="sm">{i18n.t("冷却中")}</Badge>
+                          <span>{releaseCooldownNotice(detailStatus.latest, detailStatus.releaseCooldown, i18n.locale)}</span>
+                        </p>
+                      )}
                       <div className="flex flex-wrap gap-2">
                         {detailStatus.instanceKey && (
                           <Button size="sm" asChild>
@@ -679,7 +704,7 @@ function MarketplaceSession({ scope }: { scope?: string }) {
                   </a>
                 </Button>
                 {!readOnly && actionIdle && (
-                  <Button size="sm" onClick={prepareInstall} disabled={packageAction.busy}>
+                  <Button size="sm" onClick={prepareInstall} disabled={packageAction.busy || detailCooling}>
                     <Download className="w-3 h-3 mr-1" />{i18n.t("安装")}
                   </Button>
                 )}
