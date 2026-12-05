@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {
   marketplaceListView, isCardActivationKey, classifyUpdateCheck, updateCheckFeedback,
   readInstalledPackages, marketplacePluginStatus, pluginManageUrl, pluginConfigUrl,
-  activeReleaseCooldown, releaseCooldownDuration, releaseCooldownNotice,
+  activeReleaseCooldown, releaseCooldownDuration, releaseCooldownNotice, releaseCooldownTime,
+  nextReleaseCooldownExpiry, releaseCooldownTimerDelay, MAX_TIMER_DELAY_MS,
 } from '../console-ui/src/pages/marketplace-view-model.mjs'
 
 test('the list shows loading first, then an error instead of the empty state, then empty or results', () => {
@@ -125,4 +126,24 @@ test('the cooldown notice names the version, the project minimumReleaseAge and w
     '1.2.0 is still in the release cooldown (pnpm minimumReleaseAge 1 day) and can be installed from about en@2026-12-05T12:00:00.000Z; until then an update cannot install this version.')
   // The default formatter renders a real date, not the raw ISO string.
   assert.doesNotMatch(releaseCooldownNotice('1.2.0', cooldown), /2026-12-05T12/)
+})
+
+test('the cooldown timer targets the earliest active availableAt and never exceeds the setTimeout limit', () => {
+  const now = Date.parse('2026-12-05T00:00:00.000Z')
+  const cooling = availableAt => ({ name: availableAt, current: '1.0.0', latest: '2.0.0', releaseCooldown: { publishedAt: '2026-12-04T00:00:00.000Z', availableAt, minimumReleaseAge: 60 } })
+  const items = [cooling('2026-12-06T00:00:00.000Z'), cooling('2026-12-05T01:00:00.000Z'), cooling('2026-12-04T23:00:00.000Z'), { name: 'plain', current: '1.0.0', latest: '2.0.0' }]
+  assert.equal(nextReleaseCooldownExpiry(items, now), '2026-12-05T01:00:00.000Z')
+  assert.equal(nextReleaseCooldownExpiry([], now), null)
+  assert.equal(nextReleaseCooldownExpiry(null, now), null)
+  assert.equal(releaseCooldownTimerDelay('2026-12-05T01:00:00.000Z', now), 3_600_000)
+  assert.equal(releaseCooldownTimerDelay('2026-12-04T00:00:00.000Z', now), 0)
+  assert.equal(MAX_TIMER_DELAY_MS, 2 ** 31 - 1)
+  assert.equal(releaseCooldownTimerDelay('2027-12-05T00:00:00.000Z', now), MAX_TIMER_DELAY_MS)
+})
+
+test('the installable time names its time zone', () => {
+  const text = releaseCooldownTime('2026-12-05T12:00:00.000Z', 'en')
+  const zone = new Intl.DateTimeFormat('en', { timeZoneName: 'short' }).formatToParts(new Date('2026-12-05T12:00:00.000Z')).find(part => part.type === 'timeZoneName').value
+  assert.ok(text.includes(zone), text)
+  assert.ok(text.includes('2026'), text)
 })

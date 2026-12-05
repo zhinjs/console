@@ -326,7 +326,7 @@ function MessageSegmentView({ seg, index }: { seg: MessageSegment; index: number
   // or empty preview. A segment that still names a source keeps the media views and their own fallbacks.
   const mediaKind = historyMediaKind(seg.type)
   if (mediaKind && isUnsavedHistoryMedia(seg.type, d)) {
-    return <MediaFallback label={unsavedHistoryMediaLabel(mediaKind, message => i18n.t(message))} detail={stringifyValue(d.alt ?? d.name) || undefined} />
+    return <MediaFallback label={unsavedHistoryMediaLabel(mediaKind, message => i18n.t(message))} detail={stringifyValue(d.alt || d.name) || undefined} />
   }
 
   if (seg.type === 'image') return <ImageSegment seg={seg} />
@@ -359,7 +359,7 @@ export function messageContentSummary(content: ReceivedMessage['content'], maxLe
     if (seg.type === 'face' || seg.type === 'emoji') return translate(locale, "[表情]")
     if (seg.type === 'image') return translate(locale, "[图片]")
     if (seg.type === 'video') return translate(locale, "[视频]")
-    if (seg.type === 'audio' || seg.type === 'record') return translate(locale, "[语音]")
+    if (seg.type === 'audio' || seg.type === 'record' || seg.type === 'voice') return translate(locale, "[语音]")
     if (seg.type === 'file') return translate(locale, "[文件] {0}", [stringifyValue(d.name ?? d.filename)])
     if (seg.type === 'quote' || seg.type === 'reply') return translate(locale, "[引用] {0}", [stringifyValue(d.summary ?? d.text)])
     if (seg.type === 'forward' || seg.type === 'node') return translate(locale, "[转发消息]")

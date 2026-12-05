@@ -245,6 +245,23 @@ test('history media that still names a source is not labelled as unsaved: a dead
   f.hooks.unmount()
 })
 
+test('media carried as a Buffer (live chat, component previews) keeps the plain media fallback, never the history notice', async () => {
+  const f = fixture({ realMessageBody: true })
+  const item = message(1, 'buffers')
+  item.message.segments.push({ type: 'image', data: { media: { kind: 'buffer', value: { type: 'Buffer', data: [1, 2] } } } },
+    { type: 'image', data: { file: Buffer.from('png') } })
+  f.answer(0, body([item])); await f.hooks.settle()
+  const html = renderToStaticMarkup(f.hooks.value)
+  assert.doesNotMatch(html, /历史中不可显示/)
+  assert.equal(html.match(/\[图片\]/g)?.length, 2)
+  f.hooks.unmount()
+})
+
+test('message summaries treat voice like other audio segments', () => {
+  assert.equal(bodyModule.exports.messageContentSummary([{ type: 'voice', data: {} }, { type: 'record', data: {} }]), '[语音] [语音]')
+  assert.equal(bodyModule.exports.messageContentSummary([{ type: 'voice', data: {} }], 80, 'en'), '[Audio]')
+})
+
 test('a confirmed bubble with unavailable body is explicit instead of showing an empty or invented message', async () => {
   const f = fixture({ realMessageBody: true })
   const item = message(1, '')

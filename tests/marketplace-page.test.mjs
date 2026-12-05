@@ -204,6 +204,46 @@ test('an update whose latest is still in the release cooldown is marked 冷却�
   assert.deepEqual(badges(banner).map(label), ['冷却中'])
 })
 
+test('details of an installed package whose latest is in the release cooldown cannot be installed from the marketplace', async () => {
+  const releaseCooldown = { publishedAt: '2999-01-01T00:00:00.000Z', availableAt: '2999-01-02T00:00:00.000Z', minimumReleaseAge: 1440 }
+  const f = fixture({
+    search: async () => json({ success: true, data: [plugin('alpha')], total: 1 }),
+    plugins: installedList(['alpha', 'alpha-main', '1.0.0']),
+    updates: async () => json({ success: true, data: [{ name: 'alpha', current: '1.0.0', latest: '1.1.0', releaseCooldown }] }),
+    detail: registryDetail('alpha', '1.1.0'),
+  })
+  let tree = await f.load()
+  await buttonLabelled(tree, '检查更新').props.onClick(); await settle()
+  tree = f.render()
+  cardFor(tree, 'alpha').props.onClick(); await settle()
+  tree = f.render()
+  const install = elements(tree).find(item => item.type === 'button' && label(item) === '安装')
+  assert.ok(install)
+  assert.equal(install.props.disabled, true)
+  assert.ok(label(tree).includes('1.1.0 仍在发布冷却期（pnpm minimumReleaseAge 1 天）'))
+  // prepareInstall refuses as well, even when the click gets through.
+  await install.props.onClick(); await settle()
+  assert.deepEqual(f.prepared, [])
+})
+
+test('without a cooldown the same installed package can still be installed from the marketplace details', async () => {
+  const f = fixture({
+    search: async () => json({ success: true, data: [plugin('alpha')], total: 1 }),
+    plugins: installedList(['alpha', 'alpha-main', '1.0.0']),
+    updates: async () => json({ success: true, data: [{ name: 'alpha', current: '1.0.0', latest: '1.1.0' }] }),
+    detail: registryDetail('alpha', '1.1.0'),
+  })
+  let tree = await f.load()
+  await buttonLabelled(tree, '检查更新').props.onClick(); await settle()
+  tree = f.render()
+  cardFor(tree, 'alpha').props.onClick(); await settle()
+  tree = f.render()
+  const install = elements(tree).find(item => item.type === 'button' && label(item) === '安装')
+  assert.equal(install.props.disabled, false)
+  await install.props.onClick(); await settle()
+  assert.deepEqual(f.prepared, [{ operation: 'install', subject: { name: 'alpha', version: '1.1.0' } }])
+})
+
 test('an unreadable installed list shows no install status instead of guessing', async () => {
   const f = fixture({
     search: async () => json({ success: true, data: [plugin('alpha')], total: 1 }),

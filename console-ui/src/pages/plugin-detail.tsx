@@ -30,7 +30,7 @@ import { PackageActionPanel, usePackageAction } from './PackageAction'
 import { defaultInstanceKey, installedPackage, sourceLabel, type PackageListEntry } from './plugin-package-model.mjs'
 import { pluginPermissionGroups, pluginScopeSummary, pluginSettableLevels, type PluginScopeSummary, type PluginSettableLevels } from './plugin-scope-model.mjs'
 import { SCOPE_LEVEL_LABELS } from '../scope/scope-tree.mjs'
-import { activeReleaseCooldown, classifyUpdateCheck, releaseCooldownNotice, releaseCooldownTime } from './marketplace-view-model.mjs'
+import { activeReleaseCooldown, classifyUpdateCheck, nextReleaseCooldownExpiry, releaseCooldownNotice, releaseCooldownTime, releaseCooldownTimerDelay } from './marketplace-view-model.mjs'
 import { validateManagementState, managementLabel, canApplyPlugin, canVerifyPlugin, captureVerificationPlan, verifyApprovedPlugin, verificationSummary, verificationCheckDisplay, verificationResultDisplay, applyRequest, waitForManagementState, verificationIsCurrent, type PluginManagementState, type VerificationPlan, type VerificationResult } from './plugin-management-model.mjs'
 import { PluginPageTabs } from './plugin-page-tabs'
 import { PLUGIN_OVERVIEW_TAB } from '../plugin-pages.mjs'
@@ -375,6 +375,14 @@ export default function PluginDetailPage({ plugin: pluginName, tab }: PluginDeta
   const update = updates.status === 'ready' ? updates.value.find(item => item.name === packageName) ?? null : null
   // zhinjs/zhin#1250: latest still inside the project's pnpm minimumReleaseAge cannot be installed yet.
   const cooldown = update ? activeReleaseCooldown(update) : null
+  // Re-render when it ends, so 冷却中 goes away and 更新 comes back on time (capped timers re-arm).
+  const [cooldownTick, setCooldownTick] = useState(0)
+  const cooldownExpiry = nextReleaseCooldownExpiry(update ? [update] : [])
+  useEffect(() => {
+    if (!cooldownExpiry) return
+    const timer = setTimeout(() => setCooldownTick(tick => tick + 1), releaseCooldownTimerDelay(cooldownExpiry))
+    return () => clearTimeout(timer)
+  }, [cooldownExpiry, cooldownTick])
   const scopeSummary = matrix.status === 'ready' ? pluginScopeSummary(matrix.value, instanceKey) : null
   const settableLevels = featureList.status === 'ready' ? pluginSettableLevels(featureList.value, instanceKey) : null
   const permissionGroups = permissions.status === 'ready' ? pluginPermissionGroups(permissions.value, [instanceKey, packageName.split('/').pop()?.replace(/^(adapter|plugin|service)-/u, '')]) : []

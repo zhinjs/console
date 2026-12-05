@@ -8,6 +8,9 @@ export interface ActiveReleaseCooldown { publishedAt: string | null; availableAt
 export function activeReleaseCooldown(item: unknown, now?: number): ActiveReleaseCooldown | null
 export function releaseCooldownDuration(minutes: number, locale?: 'zh-CN' | 'en'): string
 export function releaseCooldownTime(iso: string, locale?: 'zh-CN' | 'en'): string
+export const MAX_TIMER_DELAY_MS: number
+export function nextReleaseCooldownExpiry(items: readonly unknown[] | null | undefined, now?: number): string | null
+export function releaseCooldownTimerDelay(availableAt: string, now?: number): number
 export function releaseCooldownNotice(latest: string, cooldown: ActiveReleaseCooldown, locale?: 'zh-CN' | 'en', formatTime?: (iso: string, locale: 'zh-CN' | 'en') => string): string
 export type UpdateCheckOutcome = { error: unknown } | { ok: boolean; status?: number; body: unknown }
 export type UpdateCheckResult =

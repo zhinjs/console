@@ -48,9 +48,31 @@ export function releaseCooldownDuration(minutes, locale = 'zh-CN') {
   return translate(locale, "{0} 分钟", [minutes])
 }
 
-/** `availableAt` in the locale's date and time. */
+/** `availableAt` in the locale's date and time, with the time zone (`dateStyle` cannot carry `timeZoneName`). */
 export function releaseCooldownTime(iso, locale = 'zh-CN') {
-  return new Date(iso).toLocaleString(locale === 'en' ? 'en' : 'zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
+  return new Date(iso).toLocaleString(locale === 'en' ? 'en' : 'zh-CN',
+    { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' })
+}
+
+/** The longest delay `setTimeout` accepts (2^31 − 1 ms); a longer one would fire at once. */
+export const MAX_TIMER_DELAY_MS = 2 ** 31 - 1
+
+/** The earliest `availableAt` among updates still in the release cooldown at `now`, or null. */
+export function nextReleaseCooldownExpiry(items, now = Date.now()) {
+  let next = null
+  for (const item of Array.isArray(items) ? items : []) {
+    const cooldown = activeReleaseCooldown(item, now)
+    if (cooldown && (next === null || Date.parse(cooldown.availableAt) < Date.parse(next))) next = cooldown.availableAt
+  }
+  return next
+}
+
+/**
+ * How long to wait before re-rendering for `availableAt`, capped at {@link MAX_TIMER_DELAY_MS}: a capped
+ * timer re-renders early and the caller schedules the rest.
+ */
+export function releaseCooldownTimerDelay(availableAt, now = Date.now()) {
+  return Math.min(MAX_TIMER_DELAY_MS, Math.max(0, Date.parse(availableAt) - now))
 }
 
 /**

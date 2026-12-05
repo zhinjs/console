@@ -4,7 +4,7 @@ import { useToast } from '../components/toast'
 import { applyRegistryVersion, belongsToZhinScope } from './marketplace-version.mjs'
 import {
   marketplaceListView, isCardActivationKey, classifyUpdateCheck, updateCheckFeedback, readInstalledPackages, installedFromPackageList,
-  marketplacePluginStatus, releaseCooldownNotice, pluginManageUrl, pluginConfigUrl, installFollowUps, type UpdateCheckOutcome, type InstalledPackages,
+  marketplacePluginStatus, releaseCooldownNotice, nextReleaseCooldownExpiry, releaseCooldownTimerDelay, pluginManageUrl, pluginConfigUrl, installFollowUps, type UpdateCheckOutcome, type InstalledPackages,
 } from './marketplace-view-model.mjs'
 import { useEffect, useId, useState, useCallback, useRef } from 'react'
 import { tabPanelProps, tabTriggerProps } from '../utils/tab-panel-link.mjs'
@@ -293,11 +293,25 @@ function MarketplaceSession({ scope }: { scope?: string }) {
     return () => { cancelled = true; detailRequest.current++ }
   }, [welcomeRequested, scope, openDetail])
 
+  // zhinjs/zhin#1250: re-render when the earliest release cooldown ends, so 冷却中 and the disabled
+  // install go away on time (a capped timer re-renders early and schedules the rest).
+  const [cooldownTick, setCooldownTick] = useState(0)
+  const cooldownExpiry = nextReleaseCooldownExpiry(updates)
+  useEffect(() => {
+    if (!cooldownExpiry) return
+    const timer = setTimeout(() => setCooldownTick(tick => tick + 1), releaseCooldownTimerDelay(cooldownExpiry))
+    return () => clearTimeout(timer)
+  }, [cooldownExpiry, cooldownTick])
+
+  const detailStatus = detail ? marketplacePluginStatus(detail.name, installed, updates) : null
+  // An installed package whose latest is still in the release cooldown: pnpm would not install it yet.
+  const detailCooling = detailStatus?.kind === 'update' && detailStatus.releaseCooldown !== null
+
   /** 准备: the gateway plans the install (`gateway.packages.plan`); the receipt shows it before anything runs. */
   const prepareInstall = useCallback(() => {
-    if (readOnly || !isInboxCacheScopeActive(scope) || !detail?.version) return
+    if (readOnly || !isInboxCacheScopeActive(scope) || !detail?.version || detailCooling) return
     void packageAction.prepare('install', { name: detail.name, version: detail.version })
-  }, [readOnly, scope, detail, packageAction])
+  }, [readOnly, scope, detail, detailCooling, packageAction])
 
   const handleCopyInstall = useCallback(async (name: string) => {
     const request = detailRequest.current
@@ -314,7 +328,6 @@ function MarketplaceSession({ scope }: { scope?: string }) {
 
   const hasMore = plugins.length < total
   const listView = marketplaceListView({ loading: loading && page === 1, error, count: plugins.length })
-  const detailStatus = detail ? marketplacePluginStatus(detail.name, installed, updates) : null
   const receiptPhase = packageAction.receipt.state.phase
   const followUps = detail ? installFollowUps({
     phase: declaredKey ? 'succeeded' : receiptPhase, operation: packageAction.operation, packageName: detail.name,
@@ -691,7 +704,7 @@ function MarketplaceSession({ scope }: { scope?: string }) {
                   </a>
                 </Button>
                 {!readOnly && actionIdle && (
-                  <Button size="sm" onClick={prepareInstall} disabled={packageAction.busy}>
+                  <Button size="sm" onClick={prepareInstall} disabled={packageAction.busy || detailCooling}>
                     <Download className="w-3 h-3 mr-1" />{i18n.t("安装")}
                   </Button>
                 )}

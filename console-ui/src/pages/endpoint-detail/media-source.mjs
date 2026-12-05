@@ -14,8 +14,10 @@ export function pickMessageMediaRaw(data, pickLegacy) {
   return pickLegacy(data)
 }
 
-const HISTORY_MEDIA_SOURCE_KEYS = ['url', 'file', 'src', 'href', 'base64', 'path']
-const nonEmpty = value => typeof value === 'string' && value.trim().length > 0
+/** The source keys the sandbox adapter's history view checks (`historyMedia.ts`). */
+const HISTORY_MEDIA_SOURCE_KEYS = ['url', 'file', 'src', 'href', 'base64']
+/** Absent: undefined, null or an empty (blank) string. Anything else, a Buffer included, is a source. */
+const absent = value => value === undefined || value === null || (typeof value === 'string' && value.trim() === '')
 
 /** The media kind of a segment type (`record` / `voice` are audio), or null for non-media segments. */
 export function historyMediaKind(type) {
@@ -26,14 +28,14 @@ export function historyMediaKind(type) {
 /**
  * zhinjs/zhin#1250: conversation history keeps a media segment whose bytes were never stored (inline
  * base64 / local files, HTML-rendered images) as the same type without any media (`{ type: 'image', data: {} }`).
- * Such a segment was not saved in history; one that still names a source (a link that may have expired,
- * a local path) is not.
+ * Only a segment with no `media` and none of the source keys is unsaved; one that still carries any
+ * source (a link that may have expired, a local path, a Buffer from live chat or a component preview)
+ * keeps the regular media views and their own fallbacks.
  */
 export function isUnsavedHistoryMedia(type, data) {
   if (!historyMediaKind(type)) return false
   const record = data && typeof data === 'object' ? data : {}
-  const media = record.media && typeof record.media === 'object' ? record.media : undefined
-  return !nonEmpty(media?.value) && !HISTORY_MEDIA_SOURCE_KEYS.some(key => nonEmpty(record[key]))
+  return absent(record.media) && HISTORY_MEDIA_SOURCE_KEYS.every(key => absent(record[key]))
 }
 
 /** Copy for an unsaved history media segment; same wording as the sandbox adapter's history view. */
