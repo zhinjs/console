@@ -30,7 +30,7 @@ import { PackageActionPanel, usePackageAction } from './PackageAction'
 import { defaultInstanceKey, installedPackage, sourceLabel, type PackageListEntry } from './plugin-package-model.mjs'
 import { pluginPermissionGroups, pluginScopeSummary, pluginSettableLevels, type PluginScopeSummary, type PluginSettableLevels } from './plugin-scope-model.mjs'
 import { SCOPE_LEVEL_LABELS } from '../scope/scope-tree.mjs'
-import { classifyUpdateCheck } from './marketplace-view-model.mjs'
+import { activeReleaseCooldown, classifyUpdateCheck, releaseCooldownNotice, releaseCooldownTime } from './marketplace-view-model.mjs'
 import { validateManagementState, managementLabel, canApplyPlugin, canVerifyPlugin, captureVerificationPlan, verifyApprovedPlugin, verificationSummary, verificationCheckDisplay, verificationResultDisplay, applyRequest, waitForManagementState, verificationIsCurrent, type PluginManagementState, type VerificationPlan, type VerificationResult } from './plugin-management-model.mjs'
 import { PluginPageTabs } from './plugin-page-tabs'
 import { PLUGIN_OVERVIEW_TAB } from '../plugin-pages.mjs'
@@ -373,6 +373,8 @@ export default function PluginDetailPage({ plugin: pluginName, tab }: PluginDeta
   const entry: PackageListEntry | null = packages.status === 'ready' ? installedPackage(packages.value, packageName) : null
   const installedVersion = entry?.installedVersion ?? plugin?.version ?? null
   const update = updates.status === 'ready' ? updates.value.find(item => item.name === packageName) ?? null : null
+  // zhinjs/zhin#1250: latest still inside the project's pnpm minimumReleaseAge cannot be installed yet.
+  const cooldown = update ? activeReleaseCooldown(update) : null
   const scopeSummary = matrix.status === 'ready' ? pluginScopeSummary(matrix.value, instanceKey) : null
   const settableLevels = featureList.status === 'ready' ? pluginSettableLevels(featureList.value, instanceKey) : null
   const permissionGroups = permissions.status === 'ready' ? pluginPermissionGroups(permissions.value, [instanceKey, packageName.split('/').pop()?.replace(/^(adapter|plugin|service)-/u, '')]) : []
@@ -447,6 +449,7 @@ export default function PluginDetailPage({ plugin: pluginName, tab }: PluginDeta
         {instanceKey && instanceKey !== packageName ? <InlineCode title={instanceKey}>{instanceKey}</InlineCode> : null}
         {statusBadge}
         {update ? <Badge variant="default">{i18n.t("有更新 {0}", [update.latest])}</Badge> : null}
+        {update && cooldown ? <Badge variant="warning" title={releaseCooldownNotice(update.latest, cooldown, i18n.locale)}>{i18n.t("冷却中")}</Badge> : null}
       </div>
 
       {detailView.staleError && !tab && (
@@ -465,7 +468,7 @@ export default function PluginDetailPage({ plugin: pluginName, tab }: PluginDeta
       <div className="console-plugin-detail-grid">
         <ObjectSection title={i18n.t("版本与依赖")} description={i18n.t("依赖写在项目 package.json；安装、更新与卸载由管理网关作为事务执行，失败自动回滚。")}
           actions={canManagePackages ? <>
-            <Button size="sm" variant="secondary" disabled={actionBusy || !update || !entry}
+            <Button size="sm" variant="secondary" disabled={actionBusy || !update || !entry || Boolean(cooldown)}
               onClick={() => update && void packageAction.prepare('update', { name: packageName, version: update.latest, from: installedVersion })}>
               <ArrowUpCircle />{i18n.t("更新")}</Button>
             <Button size="sm" variant="destructive-outline" disabled={actionBusy || !entry}
@@ -476,11 +479,18 @@ export default function PluginDetailPage({ plugin: pluginName, tab }: PluginDeta
             <dl className="console-object-facts">
               <div><dt>{i18n.t("已安装版本")}</dt><dd className="font-mono">{installedVersion ?? i18n.t("未知")}</dd></div>
               <div><dt>{i18n.t("注册表 latest")}</dt><dd className="font-mono">{update?.latest ?? (updates.status === 'ready' ? installedVersion ?? '—' : updates.status === 'loading' ? '…' : i18n.t("未知"))}</dd></div>
+              {cooldown ? <div><dt>{i18n.t("可安装时间")}</dt><dd>{releaseCooldownTime(cooldown.availableAt, i18n.locale)}</dd></div> : null}
               <div><dt>{i18n.t("声明范围")}</dt><dd className="font-mono">{entry?.range || '—'}</dd></div>
               <div><dt>{i18n.t("依赖类型")}</dt><dd>{entry ? entry.dependencyType : '—'}</dd></div>
               {entry?.catalog ? <div><dt>{i18n.t("目录")}</dt><dd>{sourceLabel(entry.catalog, i18n.t)}</dd></div> : null}
               {packages.status === 'ready' && packages.value.packageManager ? <div><dt>{i18n.t("包管理器")}</dt><dd>{packages.value.packageManager}</dd></div> : null}
             </dl>
+            {update && cooldown ? (
+              <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" role="note">
+                <Badge variant="warning" size="sm">{i18n.t("冷却中")}</Badge>
+                <span>{releaseCooldownNotice(update.latest, cooldown, i18n.locale)}</span>
+              </p>
+            ) : null}
             {packages.status === 'failed' ? <StatusState compact error={packages.error} description={i18n.t("网关依赖列表读取失败；版本以实例报告为准。")} onRetry={refreshPackages} /> : null}
             {packages.status === 'ready' && !entry ? <p className="text-sm text-muted-foreground">{i18n.t("项目 package.json 里没有 {0}：它可能随其他包一起安装，网关不能单独卸载它。", [packageName])}</p> : null}
             {!canManagePackages ? <p className="text-xs text-muted-foreground">{i18n.t("安装、更新与卸载需要 plugin.manage 权限。")}</p> : null}

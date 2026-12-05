@@ -18,7 +18,7 @@ import {
 import { cn } from '@zhin.js/console-ui'
 import { MarkdownContent, pickMediaRawUrl, resolveMediaSrc } from '@zhin.js/client'
 import type { ReceivedMessage } from './types'
-import { pickMessageMediaRaw } from './media-source.mjs'
+import { historyMediaKind, isUnsavedHistoryMedia, pickMessageMediaRaw, unsavedHistoryMediaLabel } from './media-source.mjs'
 
 type MessageSegment = ReceivedMessage['content'][number]
 
@@ -100,11 +100,12 @@ function TextContent({ text }: { text: string }) {
   )
 }
 
-function MediaFallback({ label }: { label: string }) {
+function MediaFallback({ label, detail }: { label: string; detail?: string }) {
   return (
     <span className="im-media-missing">
       <ImageOff className="h-3.5 w-3.5" />
       {label}
+      {detail ? <span className="truncate">{detail}</span> : null}
     </span>
   )
 }
@@ -321,9 +322,16 @@ function MessageSegmentView({ seg, index }: { seg: MessageSegment; index: number
     )
   }
 
+  // A media segment history kept without its media (#1250) was never stored: say so instead of a broken
+  // or empty preview. A segment that still names a source keeps the media views and their own fallbacks.
+  const mediaKind = historyMediaKind(seg.type)
+  if (mediaKind && isUnsavedHistoryMedia(seg.type, d)) {
+    return <MediaFallback label={unsavedHistoryMediaLabel(mediaKind, message => i18n.t(message))} detail={stringifyValue(d.alt ?? d.name) || undefined} />
+  }
+
   if (seg.type === 'image') return <ImageSegment seg={seg} />
   if (seg.type === 'video') return <VideoSegment seg={seg} />
-  if (seg.type === 'audio' || seg.type === 'record') return <AudioSegment seg={seg} />
+  if (seg.type === 'audio' || seg.type === 'record' || seg.type === 'voice') return <AudioSegment seg={seg} />
   if (seg.type === 'file') return <FileSegment seg={seg} />
   if (seg.type === 'quote' || seg.type === 'reply') return <ReferenceSegment seg={seg} kind="quote" />
   if (seg.type === 'forward' || seg.type === 'node') return <ReferenceSegment seg={seg} kind="forward" />

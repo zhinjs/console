@@ -83,3 +83,23 @@ test('canonical preview MediaRef base64 retains MIME and cannot expose Host loca
   assert.equal(pickMessageMediaRaw({ url: 'https://example.org/inbound.png' }, legacy), 'https://example.org/inbound.png')
   assert.equal(legacyCalls, 1)
 })
+
+test('history media kinds and the unsaved marker follow the sandbox adapter (zhinjs/zhin#1250)', async () => {
+  const { historyMediaKind, isUnsavedHistoryMedia, unsavedHistoryMediaLabel } = await import('../console-ui/src/pages/endpoint-detail/media-source.mjs')
+  const { translate } = await import('../console-ui/src/i18n/locale.mjs')
+  assert.equal(historyMediaKind('record'), 'audio')
+  assert.equal(historyMediaKind('voice'), 'audio')
+  assert.equal(historyMediaKind('text'), null)
+  assert.equal(isUnsavedHistoryMedia('image', {}), true)
+  assert.equal(isUnsavedHistoryMedia('image', undefined), true)
+  assert.equal(isUnsavedHistoryMedia('image', { alt: 'QR', name: 'qr.png' }), true)
+  assert.equal(isUnsavedHistoryMedia('image', { media: { kind: 'url', value: '  ' } }), true)
+  assert.equal(isUnsavedHistoryMedia('image', { media: { kind: 'url', value: 'https://example.org/a.png' } }), false)
+  for (const key of ['url', 'file', 'src', 'href', 'base64', 'path']) assert.equal(isUnsavedHistoryMedia('file', { [key]: 'x' }), false, key)
+  assert.equal(isUnsavedHistoryMedia('text', {}), false)
+  const zh = message => translate('zh-CN', message), en = message => translate('en', message)
+  assert.deepEqual(['image', 'video', 'audio', 'file'].map(kind => unsavedHistoryMediaLabel(kind, zh)),
+    ['[图片（历史中不可显示）]', '[视频（历史中不可显示）]', '[音频（历史中不可显示）]', '[文件（历史中不可显示）]'])
+  assert.deepEqual(['image', 'video', 'audio', 'file'].map(kind => unsavedHistoryMediaLabel(kind, en)),
+    ['[Image (not available in history)]', '[Video (not available in history)]', '[Audio (not available in history)]', '[File (not available in history)]'])
+})

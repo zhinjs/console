@@ -182,4 +182,10 @@ export const pluginsMessages = Object.freeze({
   "{0} 个已连接": "{0} connected",
   "可以对话，但有 MCP 服务连接失败": "Ready to chat, but some MCP servers failed to connect",
   "{0} 个 MCP 服务连接失败，检查服务地址与凭据 →": "{0} MCP servers failed to connect — check their address and credentials →",
+  // Release cooldown (zhinjs/zhin#1250): latest is younger than the project's pnpm minimumReleaseAge.
+  "冷却中": "Cooling down",
+  "{0} 小时": { one: "{0} hour", other: "{0} hours" },
+  "{0} 仍在发布冷却期（pnpm minimumReleaseAge {1}），预计 {2} 之后才能安装；在此之前更新装不上这个版本。": "{0} is still in the release cooldown (pnpm minimumReleaseAge {1}) and can be installed from about {2}; until then an update cannot install this version.",
+  "发现 {0} 个可更新插件，其中 {1} 个仍在发布冷却期、暂时装不上": "Found {0} plugin updates; {1} still in the release cooldown and cannot be installed yet",
+  "可安装时间": "Installable from",
 })

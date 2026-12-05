@@ -9,7 +9,7 @@ import * as model from '../console-ui/src/pages/conversation-history-model.mjs'
 import * as traceModel from '../console-ui/src/pages/conversation-trace-model.mjs'
 import { createDiagnosticRequestGate } from '../console-ui/src/pages/endpoint-detail/message-diagnostics.mjs'
 import { createInboxCacheAuthority } from '../console-ui/src/utils/inbox-cache-scope.mjs'
-import { pickMessageMediaRaw } from '../console-ui/src/pages/endpoint-detail/media-source.mjs'
+import * as mediaSource from '../console-ui/src/pages/endpoint-detail/media-source.mjs'
 
 const require = createRequire(import.meta.url)
 const source = await readFile(new URL('../console-ui/src/pages/ConversationHistory.tsx', import.meta.url), 'utf8')
@@ -22,7 +22,7 @@ const sdkMedia = await import(new URL('mediaSrc.js', import.meta.resolve('@zhin.
 const bodyModule = { exports: {} }
 new Function('require', 'exports', 'module', bodyCode)(name => {
   if (name === '../../i18n' || name === '../../i18n/locale.mjs') return localeModule
-  if (name === './media-source.mjs') return { pickMessageMediaRaw }
+  if (name === './media-source.mjs') return mediaSource
   if (name === '@zhin.js/client') return { ...sdkMedia, MarkdownContent: 'markdown-content' }
   if (name === '@zhin.js/console-ui') return { cn: (...values) => values.filter(Boolean).join(' ') }
   return require(name)
@@ -214,6 +214,34 @@ test('the actual timeline and MessageBody render the entire long message and pub
   assert.ok(html.includes(text))
   assert.match(html, /<img[^>]*src="https:\/\/assets\.example\/full\.png"/)
   assert.doesNotMatch(html, /查看全文|切换到此处|执行分支|line-clamp/)
+  f.hooks.unmount()
+})
+
+test('history media without stored media reads as "not available in history", never a broken or empty preview (zhinjs/zhin#1250)', async () => {
+  const f = fixture({ realMessageBody: true })
+  const item = message(1, 'QR below')
+  item.message.segments.push({ type: 'image', data: { alt: 'QR' } }, { type: 'video', data: {} }, { type: 'record', data: { duration: 3 } }, { type: 'file', data: { name: 'report.pdf' } })
+  f.answer(0, body([item])); await f.hooks.settle()
+  const html = renderToStaticMarkup(f.hooks.value)
+  for (const label of ['[图片（历史中不可显示）]', '[视频（历史中不可显示）]', '[音频（历史中不可显示）]', '[文件（历史中不可显示）]']) assert.ok(html.includes(label), label)
+  assert.match(html, /历史中不可显示）]<span class="truncate">QR<\/span>/)
+  assert.match(html, /report\.pdf/)
+  assert.doesNotMatch(html, /<img|<video|<audio|未识别消息类型/)
+  f.hooks.unmount()
+})
+
+test('history media that still names a source is not labelled as unsaved: a dead link is not "not in history"', async () => {
+  const f = fixture({ realMessageBody: true })
+  const item = message(1, 'links')
+  item.message.segments.push({ type: 'image', data: { media: { kind: 'url', value: 'https://assets.example/gone.png' } } },
+    { type: 'image', data: { media: { kind: 'path', value: '/srv/bot/qr.png' } } }, { type: 'file', data: { name: 'a.zip', url: 'https://assets.example/a.zip' } })
+  f.answer(0, body([item])); await f.hooks.settle()
+  const html = renderToStaticMarkup(f.hooks.value)
+  assert.doesNotMatch(html, /历史中不可显示/)
+  assert.match(html, /<img[^>]*src="https:\/\/assets\.example\/gone\.png"/)
+  // A Host local path cannot be fetched by the browser: the plain media fallback, not the history notice.
+  assert.match(html, /\[图片\]/)
+  assert.match(html, /href="https:\/\/assets\.example\/a\.zip"/)
   f.hooks.unmount()
 })
 
