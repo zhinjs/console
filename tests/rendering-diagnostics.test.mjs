@@ -93,9 +93,16 @@ test('history media kinds and the unsaved marker follow the sandbox adapter (zhi
   assert.equal(isUnsavedHistoryMedia('image', {}), true)
   assert.equal(isUnsavedHistoryMedia('image', undefined), true)
   assert.equal(isUnsavedHistoryMedia('image', { alt: 'QR', name: 'qr.png' }), true)
-  assert.equal(isUnsavedHistoryMedia('image', { media: { kind: 'url', value: '  ' } }), true)
+  assert.equal(isUnsavedHistoryMedia('image', { media: null, url: '', file: '  ' }), true)
   assert.equal(isUnsavedHistoryMedia('image', { media: { kind: 'url', value: 'https://example.org/a.png' } }), false)
-  for (const key of ['url', 'file', 'src', 'href', 'base64', 'path']) assert.equal(isUnsavedHistoryMedia('file', { [key]: 'x' }), false, key)
+  // The same source keys as the sandbox adapter's historyMedia.ts; `path` is not one of them.
+  for (const key of ['url', 'file', 'src', 'href', 'base64']) assert.equal(isUnsavedHistoryMedia('file', { [key]: 'x' }), false, key)
+  assert.equal(isUnsavedHistoryMedia('file', { path: '/srv/a.zip' }), true)
+  // Any media or source that is present but not a string (live chat, component previews) is not "unsaved".
+  for (const data of [{ media: {} }, { media: { kind: 'buffer', value: Buffer.from('x') } }, { media: { kind: 'buffer', value: { type: 'Buffer', data: [] } } },
+    { file: Buffer.from('x') }, { file: { type: 'Buffer', data: [1] } }, { url: 0 }]) {
+    assert.equal(isUnsavedHistoryMedia('image', data), false, JSON.stringify(data))
+  }
   assert.equal(isUnsavedHistoryMedia('text', {}), false)
   const zh = message => translate('zh-CN', message), en = message => translate('en', message)
   assert.deepEqual(['image', 'video', 'audio', 'file'].map(kind => unsavedHistoryMediaLabel(kind, zh)),

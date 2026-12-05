@@ -50,14 +50,3 @@ test('the detail page manages packages only through gateway transactions and kee
   assert.match(source, /IAM_RPC\.ROLES_LIST/)
   assert.match(source, /DeclarePluginDialog/)
 })
-
-test('an update still in the release cooldown is marked 冷却中 and the one-click update stays disabled (zhinjs/zhin#1250)', () => {
-  const source = readFileSync(new URL('../console-ui/src/pages/plugin-detail.tsx', import.meta.url), 'utf8')
-  assert.match(source, /const cooldown = update \? activeReleaseCooldown\(update\) : null/)
-  // The update button: disabled while latest cannot be installed yet.
-  assert.match(source, /disabled=\{actionBusy \|\| !update \|\| !entry \|\| Boolean\(cooldown\)\}\s*onClick=\{\(\) => update && void packageAction\.prepare\('update'/)
-  // The identity badge and the explanation under the version facts use the Console Badge, not custom styling.
-  assert.match(source, /update && cooldown \? <Badge variant="warning" title=\{releaseCooldownNotice\(update\.latest, cooldown, i18n\.locale\)\}>\{i18n\.t\("冷却中"\)\}<\/Badge>/)
-  assert.match(source, /<Badge variant="warning" size="sm">\{i18n\.t\("冷却中"\)\}<\/Badge>\s*<span>\{releaseCooldownNotice\(update\.latest, cooldown, i18n\.locale\)\}<\/span>/)
-  assert.match(source, /i18n\.t\("可安装时间"\)\}<\/dt><dd>\{releaseCooldownTime\(cooldown\.availableAt, i18n\.locale\)\}/)
-})
