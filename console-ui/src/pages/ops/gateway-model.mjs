@@ -4,6 +4,7 @@
  * `contracts/gateway.ts` (constants: `@zhin.js/console-protocol`).
  */
 
+import { translate } from '../../i18n/locale.mjs'
 import { declaredDefaults, initialSchemaValue } from '../../components/PluginConfigForm/schema-model.mjs'
 import { parseRetryAfterSeconds } from '../../utils/retry-after.mjs'
 
@@ -732,4 +733,20 @@ export function versionNotice(report) {
 /** Version of a checked package that the report knows (`zhin.js` → installed). */
 export function reportedVersion(report, name) {
   return report?.packages.find(item => item.name === name)?.installed ?? (name === '@zhin.js/gateway' ? report?.gateway ?? null : null)
+}
+
+/**
+ * What the instance-log box says when it shows no lines (#64 `instance-logs-error-false-empty`), or
+ * `null` when it should say nothing. A failed read with nothing read yet stays quiet (the error above
+ * explains it); a gateway without instance logs says so; lines filtered away by 「只看错误输出」 are
+ * 「没有错误输出」, not 「还没有日志」, which is kept for a read that returned no lines at all.
+ * `{ total, shown, failed, unsupported, stream }`: lines read, lines after the filter, whether the
+ * latest read failed and whether the gateway lacks the RPC; `stream` is `all` or `stderr`.
+ */
+export function instanceLogsPlaceholder({ total, shown, failed = false, unsupported = false, stream = 'all' }, locale = 'zh-CN') {
+  if (shown > 0) return null
+  if (unsupported && total === 0) return translate(locale, '当前网关不提供实例日志。')
+  if (total > 0) return stream === 'stderr' ? translate(locale, '没有错误输出。') : null
+  if (failed) return null
+  return translate(locale, '还没有日志。实例启动后，标准输出与标准错误会出现在这里。')
 }

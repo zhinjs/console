@@ -157,3 +157,8 @@ export function versionStateLabel(state: VersionRowState, t: Translate): string
 export function versionStateTone(state: VersionRowState): 'warning' | 'secondary' | 'outline'
 export function versionNotice(report: GatewayVersionReportView | null | undefined): { kind: 'none' | 'update' | 'migrate'; count: number }
 export function reportedVersion(report: GatewayVersionReportView | null | undefined, name: string): string | null
+
+export function instanceLogsPlaceholder(
+  state: { total: number; shown: number; failed?: boolean; unsupported?: boolean; stream?: 'all' | 'stderr' },
+  locale?: string,
+): string | null

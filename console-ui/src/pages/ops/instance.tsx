@@ -15,7 +15,7 @@ import type {
   GatewayInstanceLogLine, GatewayInstanceStatus, GatewayInstalledPackage, GatewayPackageOperation, GatewayPackagePlan, GatewayPluginConfigurationNeed,
 } from '../../contracts/gateway'
 import {
-  GATEWAY_RPC, failureReasonLabel, formatDuration, instanceActions, instanceLifecycleApplied, instanceStateLabel, instanceStatusDotTone, mergeLogLines,
+  GATEWAY_RPC, failureReasonLabel, formatDuration, instanceActions, instanceLifecycleApplied, instanceLogsPlaceholder, instanceStateLabel, instanceStatusDotTone, mergeLogLines,
   operationLabel, parsePackageSpecs, pruneSelection, readInstanceStatus, readLogLines, readPackageList, readPackagePlan, selectionHeaderState,
   selectionLimitProblem, toggleAllSelection, toggleSelection, transactionSummary, uptimeMs,
 } from './gateway-model.mjs'
@@ -228,6 +228,11 @@ function InstanceLogsSection() {
   })
   const box = useRef<HTMLPreElement>(null)
   const shown = useMemo(() => (stream === 'all' ? logs.data : logs.data.filter(line => line.stream === 'stderr')), [logs.data, stream])
+  // A failed read is not 「还没有日志」; a filter that hides every line is 「没有错误输出」 (#64 instance-logs-error-false-empty).
+  const placeholder = instanceLogsPlaceholder({
+    total: logs.data.length, shown: shown.length, stream,
+    failed: Boolean(logs.error), unsupported: logs.errorKind === 'unsupported',
+  }, i18n.locale)
   useEffect(() => {
     const element = box.current
     if (element && follow) element.scrollTop = element.scrollHeight
@@ -253,7 +258,7 @@ function InstanceLogsSection() {
           ) : null}
         </>}>
         {logs.error && logs.errorKind !== 'unsupported' ? <GatewayLoadError error={logs.error} kind={logs.errorKind} failure={logs.failure} onRetry={logs.refresh} permissions={['status.view']} /> : null}
-        {!logs.loaded && logs.loading ? <StatusState kind="loading" placeholder={<Skeleton className="h-64" />} /> : (
+        {!logs.loaded && logs.loading ? <StatusState kind="loading" placeholder={<Skeleton className="h-64" />} /> : !shown.length && !placeholder ? null : (
           <pre ref={box} onScroll={onScroll} tabIndex={0} aria-label={i18n.t("实例日志")} aria-live="off" className="console-admin-log">
             {shown.length ? shown.map(line => {
               // A line that carries its own clock time keeps only that one; the collection time moves to the tooltip.
@@ -265,7 +270,7 @@ function InstanceLogsSection() {
                   {ownTime || !collected ? null : <span className="console-admin-log-time">{collected} </span>}<AnsiText text={line.line} />
                 </div>
               )
-            }) : <span className="text-muted-foreground">{i18n.t("还没有日志。实例启动后，标准输出与标准错误会出现在这里。")}</span>}
+            }) : placeholder ? <span className="text-muted-foreground">{placeholder}</span> : null}
           </pre>
         )}
       </ObjectSection>
