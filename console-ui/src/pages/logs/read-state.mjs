@@ -31,6 +31,8 @@ export function logManageAccess(has) {
   }
 }
 
+/** Gateway / proxy timeouts: the request may have reached the Host. */
+const GATEWAY_TIMEOUTS = new Set([408, 502, 504, 524])
 const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value)
 
 /**
@@ -59,13 +61,19 @@ export function logWriteFailure(reply, action, locale = 'zh-CN') {
         ...(body && (body.requestOutcome === 'unknown' || body.requestOutcome === 'not-dispatched') ? { requestOutcome: body.requestOutcome } : {}),
       } }
   const reading = statusFromError(error)
-  if (outcomeUnknown(reading) || ((status === 502 || status === 504) && !code)) {
+  // A gateway / proxy timeout without a Host body (502, 504, 408, 524) may have reached the Host;
+  // a reply that says it was not sent (requestOutcome / instance text) is left to statusFromError.
+  const notSent = body?.requestOutcome === 'not-dispatched'
+  const bareTimeout = GATEWAY_TIMEOUTS.has(status) && !code && !notSent && reading.kind !== 'instance-unavailable'
+  if (outcomeUnknown(reading) || bareTimeout) {
     return { unknown: true, detail: reason || null, text: clear
-      ? translate(locale, '清空请求已发出，但没有收到可信的答复，日志可能已经清空。已重新读取日志，请核对后再决定是否重试。')
-      : translate(locale, '清理请求已发出，但没有收到可信的答复，日志可能已经清理。已重新读取日志，请核对后再决定是否重试。') }
+      ? translate(locale, '结果未知：清空请求已发出，但没有收到可信的答复，日志可能已经清空。已重新读取日志，请核对后再决定是否重试。')
+      : translate(locale, '结果未知：清理请求已发出，但没有收到可信的答复，日志可能已经清理。已重新读取日志，请核对后再决定是否重试。') }
   }
-  const text = reading.kind === 'forbidden'
-    ? translate(locale, '当前身份没有清理日志的权限。')
+  const text = status === 401
+    ? translate(locale, '登录已失效，请重新登录。')
+    : reading.kind === 'forbidden'
+    ? clear ? translate(locale, '当前身份没有清空日志的权限。') : translate(locale, '当前身份没有清理日志的权限。')
     : reading.kind === 'instance-unavailable'
       ? translate(locale, '实例暂时不可用，请求没有发出，可以稍后重试。')
       : reading.kind === 'database-busy'
@@ -73,5 +81,6 @@ export function logWriteFailure(reply, action, locale = 'zh-CN') {
         : clear
           ? translate(locale, '日志没有清空，请查看原因后重试。')
           : translate(locale, '日志没有清理，请查看原因后重试。')
-  return { unknown: false, text, detail: reason || (status ? `HTTP ${status}` : null) }
+  // A 2xx that declined without a reason has nothing more to show than the summary.
+  return { unknown: false, text, detail: reason || (status >= 300 ? `HTTP ${status}` : null) }
 }
