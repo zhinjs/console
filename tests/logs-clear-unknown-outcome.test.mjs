@@ -10,12 +10,13 @@ const CJK = /[一-鿿]/u
 const timeout = { status: 504, body: { success: false, code: 'instance_timeout', error: 'The instance did not answer in time', requestOutcome: 'unknown' } }
 
 test('an unknown outcome is not 「失败」: it says the logs may already be gone and were re-read', () => {
-  for (const reply of [timeout, { networkError: true }, { status: 504, body: null }, { status: 502, body: null }, { status: 200, body: null }]) {
+  for (const reply of [timeout, { networkError: true }, { status: 504, body: null }, { status: 502, body: null }, { status: 408, body: null }, { status: 524, body: null }, { status: 200, body: null }]) {
     const clear = logWriteFailure(reply, 'clear')
     assert.equal(clear.unknown, true, JSON.stringify(reply))
     assert.match(clear.text, /日志可能已经清空/)
     assert.match(clear.text, /已重新读取日志/)
     assert.doesNotMatch(clear.text, /失败/)
+    assert.match(clear.text, /^结果未知/, 'matches the banner wording')
     assert.match(logWriteFailure(reply, 'cleanup').text, /日志可能已经清理/)
     assert.doesNotMatch(logWriteFailure(reply, 'clear', 'en').text, CJK)
     assert.doesNotMatch(logWriteFailure(reply, 'cleanup', 'en').text, CJK)
@@ -24,7 +25,12 @@ test('an unknown outcome is not 「失败」: it says the logs may already be go
 
 test('other failures say why and keep the Host reason', () => {
   const refused = logWriteFailure({ status: 403, body: { success: false, code: 'forbidden', error: 'Forbidden' } }, 'clear')
-  assert.deepEqual([refused.unknown, refused.text, refused.detail], [false, '当前身份没有清理日志的权限。', 'Forbidden'])
+  assert.deepEqual([refused.unknown, refused.text, refused.detail], [false, '当前身份没有清空日志的权限。', 'Forbidden'])
+  assert.equal(logWriteFailure({ status: 403, body: { success: false, code: 'forbidden' } }, 'cleanup').text, '当前身份没有清理日志的权限。')
+  // An expired session is not 「没有权限」.
+  assert.equal(logWriteFailure({ status: 401, body: { success: false, code: 'unauthorized' } }, 'clear').text, '登录已失效，请重新登录。')
+  // A 502 whose body says it was not sent stays 「请求没有发出」.
+  assert.equal(logWriteFailure({ status: 502, body: { success: false, error: 'down', requestOutcome: 'not-dispatched' } }, 'clear').unknown, false)
   const notSent = logWriteFailure({ status: 503, body: { success: false, code: 'instance_unavailable', error: 'down', requestOutcome: 'not-dispatched' } }, 'cleanup')
   assert.equal(notSent.unknown, false)
   assert.match(notSent.text, /请求没有发出/)
@@ -33,6 +39,8 @@ test('other failures say why and keep the Host reason', () => {
   // A 200 that says success: false is a refusal with its reason, not an unknown outcome.
   const declined = logWriteFailure({ status: 200, body: { success: false, error: 'busy' } }, 'clear')
   assert.deepEqual([declined.unknown, declined.detail], [false, 'busy'])
+  // Declined without a reason: no 「HTTP 200」 under 「没有清空」.
+  assert.equal(logWriteFailure({ status: 200, body: { success: false } }, 'clear').detail, null)
   assert.equal(logWriteFailure({ status: 500, body: null }, 'clear').detail, 'HTTP 500')
   assert.doesNotMatch(logWriteFailure({ status: 500, body: { error: 'x' } }, 'clear', 'en').text, CJK)
 })
