@@ -144,4 +144,10 @@ export const adminMessages = Object.freeze({
   "核对结果：角色「{0}」已是要保存的说明和权限，保存已经生效。": "Check result: role \"{0}\" already has the description and permissions being saved; the save took effect.",
   "核对结果：角色「{0}」的说明或权限与要保存的不同，保存没有生效，可以重新保存。": "Check result: role \"{0}\" has a different description or permissions than the ones being saved; the save did not take effect. You can save again.",
   "核对结果：暂未找到角色「{0}」，但实例可能仍在处理。请 {1} 秒后再核对。": "Check result: no role \"{0}\" yet, but the instance may still be working on it. Check again in {1} seconds.",
+  "结果未知：清空请求已发出，但没有收到可信的答复，日志可能已经清空。已重新读取日志，请核对后再决定是否重试。": "Result unknown: the clear request was sent but no reliable answer came back, so the logs may already be cleared. The logs were read again; check them before deciding whether to retry.",
+  "结果未知：清理请求已发出，但没有收到可信的答复，日志可能已经清理。已重新读取日志，请核对后再决定是否重试。": "Result unknown: the cleanup request was sent but no reliable answer came back, so the logs may already be cleaned up. The logs were read again; check them before deciding whether to retry.",
+  "当前身份没有清理日志的权限。": "This identity is not allowed to clean up logs.",
+  "日志没有清空，请查看原因后重试。": "The logs were not cleared. Check the reason, then try again.",
+  "日志没有清理，请查看原因后重试。": "The logs were not cleaned up. Check the reason, then try again.",
+  "当前身份没有清空日志的权限。": "This identity is not allowed to clear logs.",
 })
