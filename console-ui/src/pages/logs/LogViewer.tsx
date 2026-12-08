@@ -5,7 +5,7 @@ import { useToast } from '../../components/toast'
 import { ConfirmDialog } from '@zhin.js/console-ui'
 import { CONSOLE_REST } from '../../contracts/zhin-console'
 import { readErrorSummary } from '../../utils/read-error.mjs'
-import { logReadState, logPayloadAvailability, logManageAccess } from './read-state.mjs'
+import { logReadState, logPayloadAvailability, logManageAccess, logWriteFailure } from './read-state.mjs'
 import { hasConsolePermission } from '../../utils/console-access.mjs'
 import { LogWorkbench, type LogEntry, type LogStats, type LogWorkbenchActions, type LogWorkbenchState } from './LogWorkbench'
 import { LogPanelWorkbench } from './LogPanelWorkbench'
@@ -45,7 +45,7 @@ export function LogViewer({ params, onParamsChange, variant = 'page' }: LogViewe
     paramsRef.current = next
     onParamsChangeRef.current(next)
   }
-  const { success, error: toastError } = useToast()
+  const { success, error: toastError, warning } = useToast()
   const [logs, setLogs] = useState<LogEntry[]>([])
   const [stats, setStats] = useState<LogStats | null>(null)
   const [loading, setLoading] = useState(true)
@@ -222,25 +222,40 @@ export function LogViewer({ params, onParamsChange, variant = 'page' }: LogViewe
     setClearConfirmOpen(true)
   }
 
+  /**
+   * Sends one 清空 / 清理 request and reads its reply without throwing: `{ data }` on success, else what
+   * `logWriteFailure` needs (#64 logs-clear-unknown-outcome).
+   */
+  const sendLogWrite = async (path: string, init: RequestInit): Promise<{ data: Record<string, unknown> } | { failure: Parameters<typeof logWriteFailure>[0] }> => {
+    let res: Response
+    try { res = await apiFetch(path, init) } catch { return { failure: { networkError: true } } }
+    let body: unknown = null
+    try { body = await res.json() } catch { body = null }
+    const data = body && typeof body === 'object' ? body as Record<string, unknown> : null
+    return res.ok && data?.success === true ? { data } : { failure: { status: res.status, body } }
+  }
+  // An unknown outcome is not 「失败」: re-read and say so (the logs may already be gone).
+  const reportLogWriteFailure = (reply: Parameters<typeof logWriteFailure>[0], action: 'clear' | 'cleanup') => {
+    const failure = logWriteFailure(reply, action, i18n.locale)
+    if (failure.unknown) {
+      invalidateLogReads()
+      void fetchLogs()
+      void fetchStats()
+      warning(failure.text)
+    } else if (failure.detail) toastError(failure.detail, failure.text)
+    else toastError(failure.text)
+  }
+
   const handleClearAllConfirm = async () => {
     if (!access.canManage) return
     invalidateLogReads()
-    try {
-      const res = await apiFetch(CONSOLE_REST.LOGS, { method: 'DELETE' })
-      if (!res.ok) throw new Error(i18n.t("清空失败"))
-      const data = await res.json()
-      if (data.success) {
-        invalidateLogReads()
-        setLogs([])
-        void fetchLogs()
-        void fetchStats()
-        success(i18n.t("日志已清空"))
-      } else {
-        throw new Error(data.error ?? i18n.t("清空失败"))
-      }
-    } catch (err) {
-      toastError((err as Error).message)
-    }
+    const result = await sendLogWrite(CONSOLE_REST.LOGS, { method: 'DELETE' })
+    if ('failure' in result) { reportLogWriteFailure(result.failure, 'clear'); return }
+    invalidateLogReads()
+    setLogs([])
+    void fetchLogs()
+    void fetchStats()
+    success(i18n.t("日志已清空"))
   }
 
   const handleCleanup = async (days?: number, maxRecords?: number) => {
@@ -253,22 +268,15 @@ export function LogViewer({ params, onParamsChange, variant = 'page' }: LogViewe
     if (!access.canManage) return
     const { days, maxRecords } = cleanupParams
     invalidateLogReads()
-    try {
-      const res = await apiFetch(CONSOLE_REST.LOGS_CLEANUP, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ days, maxRecords })
-      })
-      if (!res.ok) throw new Error(i18n.t("清理失败"))
-      const data = await res.json()
-      if (data.success) {
-        invalidateLogReads()
-        success(i18n.t("成功清理 {0} 条日志", [data.deletedCount]))
-        void fetchLogs()
-        void fetchStats()
-      } else throw new Error(data.error ?? i18n.t("清理失败"))
-    } catch (err) {
-      toastError((err as Error).message)
-    }
+    const result = await sendLogWrite(CONSOLE_REST.LOGS_CLEANUP, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ days, maxRecords })
+    })
+    if ('failure' in result) { reportLogWriteFailure(result.failure, 'cleanup'); return }
+    invalidateLogReads()
+    success(i18n.t("成功清理 {0} 条日志", [result.data.deletedCount]))
+    void fetchLogs()
+    void fetchStats()
   }
 
   const workbenchState: LogWorkbenchState = { logs: loadedKeyRef.current === requestKey ? scopedLogs : [], stats, level: levelFilter, query: textFilter, autoScroll, error: error ?? statsError, readOnly, logsKnown: access.logsKnown, canManage: access.canManage, loading, source: sourceFilter, page, pageSize, total: history?.total ?? null, totalPages: history?.totalPages ?? null, sources: loadedKeyRef.current === requestKey ? history?.sources ?? [] : [] }
