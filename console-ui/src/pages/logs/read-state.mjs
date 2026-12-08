@@ -1,5 +1,6 @@
 import { translate } from '../../i18n/locale.mjs'
 import { httpRouteAccess } from '../../utils/http-permission.mjs'
+import { outcomeUnknown, statusFromError } from '../../components/status-state-model.mjs'
 export function logReadState({ readOnly, loaded, error, statsError, stats }) {
  return {
    logsKnown: loaded && !error,
@@ -28,4 +29,49 @@ export function logManageAccess(has) {
     allowed: results.every(result => result.allowed),
     missing: [...new Set(results.flatMap(result => result.missing ? [result.missing] : []))],
   }
+}
+
+const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value)
+
+/**
+ * A failed 「清空全部日志」 (`action: 'clear'`) or 「清理」 (`'cleanup'`) as the toast says it
+ * (#64 `logs-clear-unknown-outcome`). `reply` is what came back: `{ networkError: true }` when the
+ * request got no answer, else `{ status, body }` (`body` null when it was not JSON).
+ * Returns `{ unknown, text, detail }`:
+ * - `unknown`: the logs may have been cleared anyway (timeout / `requestOutcome: unknown`, a lost
+ *   connection, a bare 502 / 504, an unreadable success reply). The page then re-reads the logs and
+ *   says so; it never says 「失败」.
+ * - otherwise `text` says why in the UI language and `detail` keeps the Host's own reason.
+ */
+export function logWriteFailure(reply, action, locale = 'zh-CN') {
+  const clear = action === 'clear'
+  const body = isRecord(reply?.body) ? reply.body : null
+  const reason = body && typeof body.error === 'string' ? body.error.trim() : ''
+  const code = body && typeof body.code === 'string' && body.code ? body.code : undefined
+  const status = Number(reply?.status) || 0
+  const error = reply?.networkError
+    ? { message: reason || 'network error', details: { transport: 'network' } }
+    : status >= 200 && status < 300 && !body
+      ? { message: 'unreadable reply', details: { transport: 'invalid-response' } }
+      : { message: reason, details: {
+        httpStatus: status,
+        ...(code ? { serverCode: code } : {}),
+        ...(body && (body.requestOutcome === 'unknown' || body.requestOutcome === 'not-dispatched') ? { requestOutcome: body.requestOutcome } : {}),
+      } }
+  const reading = statusFromError(error)
+  if (outcomeUnknown(reading) || ((status === 502 || status === 504) && !code)) {
+    return { unknown: true, detail: reason || null, text: clear
+      ? translate(locale, '清空请求已发出，但没有收到可信的答复，日志可能已经清空。已重新读取日志，请核对后再决定是否重试。')
+      : translate(locale, '清理请求已发出，但没有收到可信的答复，日志可能已经清理。已重新读取日志，请核对后再决定是否重试。') }
+  }
+  const text = reading.kind === 'forbidden'
+    ? translate(locale, '当前身份没有清理日志的权限。')
+    : reading.kind === 'instance-unavailable'
+      ? translate(locale, '实例暂时不可用，请求没有发出，可以稍后重试。')
+      : reading.kind === 'database-busy'
+        ? translate(locale, '数据库正忙，请稍后重试。')
+        : clear
+          ? translate(locale, '日志没有清空，请查看原因后重试。')
+          : translate(locale, '日志没有清理，请查看原因后重试。')
+  return { unknown: false, text, detail: reason || (status ? `HTTP ${status}` : null) }
 }
