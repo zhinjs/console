@@ -1,6 +1,8 @@
 import { LocaleProvider } from '@console/i18n'
 import { useI18n } from '../console-ui/src/i18n'
+import "@zhin.js/console-ui/styles.css";
 import "./style.css";
+import * as ConsoleUi from "@zhin.js/console-ui";
 import * as React from "react";
 import * as ReactJsxDevRuntime from "react/jsx-dev-runtime";
 import * as ReactJsxRuntime from "react/jsx-runtime";
@@ -44,6 +46,7 @@ sharedModules.set("react-dom", ReactDOM);
 sharedModules.set("react-dom/client", ReactDOMClient);
 sharedModules.set("react-router", ReactRouterDOM);
 sharedModules.set("react-router-dom", ReactRouterDOM);
+ConsoleUi.registerConsoleUiSharedModule(ConsoleUi, sharedModules);
 (globalThis as Record<string, unknown>)[CONSOLE_SHARED_MODULES_KEY] = sharedModules;
 
 registerBuiltinConsolePages();

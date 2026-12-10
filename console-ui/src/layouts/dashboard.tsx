@@ -354,7 +354,7 @@ export default function DashboardLayout() {
   )
 
   return (
-    <div className="console-app-shell" data-wide={contentFullWidth ? "true" : undefined}>
+    <div className="console-app-shell flex h-[100dvh] bg-background overflow-hidden" data-wide={contentFullWidth ? "true" : undefined}>
       <a href="#console-main-content" className="console-skip-link">{i18n.t("跳到主要内容")}</a>
 
       {isMobile ? (
