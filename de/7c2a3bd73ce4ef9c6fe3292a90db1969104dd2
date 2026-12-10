@@ -1,0 +1,46 @@
+client/style.css
+  h_b680f75345178a 330-371
+console-ui/src/components/EmptyState.tsx
+  h_b680f75345178a 1-63
+console-ui/src/components/UnderlineTabs.tsx
+  h_b680f75345178a 1-86
+console-ui/src/design-system.css
+  h_b680f75345178a 497
+console-ui/src/pages/agent-sessions.css
+  h_b680f75345178a 24-27,32-34
+console-ui/src/pages/agent-sessions.tsx
+  h_b680f75345178a 304,308-323
+console-ui/src/pages/ai-hub.tsx
+  h_b680f75345178a 3-14,32-46,49-52,55-67,69-75,77-78,81,85-115,118-128,130-132,136,139,142,145-146,148,150-152,155,157-160,162-164,166-167,171,173-235
+console-ui/src/pages/config.tsx
+  h_b680f75345178a 133,207,261,305
+console-ui/src/pages/files/files-page.tsx
+  h_b680f75345178a 240-282
+console-ui/src/pages/introspection/CapabilityExplorer.tsx
+  h_b680f75345178a 611,985
+console-ui/src/pages/introspection/index.tsx
+  h_b680f75345178a 207-211,214-223,227,229,284
+console-ui/src/pages/logs/LogWorkbench.tsx
+  h_b680f75345178a 133-185
+console-ui/src/pages/marketplace.tsx
+  h_b680f75345178a 414-432
+console-ui/src/pages/plugin-detail.tsx
+  h_b680f75345178a 430-442,449,469-470,503
+console-ui/src/pages/plugins.tsx
+  h_b680f75345178a 31,255,267-271,273-278,280,547
+console-ui/src/pages/schedules.tsx
+  h_b680f75345178a 51-52,952,955,957,997-1016,1019-1032,1074-1111,1119-1124,1126,1429-1430
+console-ui/src/shell.css
+  h_b680f75345178a 10-11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "de7c2a3bd73ce4ef9c6fe3292a90db1969104dd2",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
