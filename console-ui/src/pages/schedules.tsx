@@ -48,6 +48,8 @@ import {
 } from '../components/ui/dialog'
 import { useToast } from '../components/toast'
 import { PageHeader } from '../components/PageHeader'
+import { EmptyState } from '../components/EmptyState'
+import { UnderlineTabs } from '../components/UnderlineTabs'
 import { PageShell } from '../components/PageShell'
 import { CONSOLE_REST, CONSOLE_RPC, ENDPOINT_RPC } from '../contracts/zhin-console'
 import { requestConsole } from '../utils/console-rpc'
@@ -947,12 +949,12 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
         }
       />
 
-      {/* 4 KPI Summary Glass Cards */}
+      {/* 4 KPI Summary Cards — hidden when 0 tasks to keep empty state crisp and focused */}
       {loading ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-[88px] rounded-[20px]" />)}
+          {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-[88px] rounded-[14px]" />)}
         </div>
-      ) : !error ? (
+      ) : !error && (persistentCrons.length > 0 || memoryCrons.length > 0) ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label={i18n.t("定时任务概览")}>
           {kpiCards.map((item) => {
             const Icon = item.icon
@@ -992,43 +994,42 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
       ) : null}
 
       <Tabs value={activeTab} onValueChange={setActiveTab} defaultValue="tasks" className="space-y-4">
-        <div className={activeTab === 'tasks' && !loading && !error && (persistentCrons.length > 0 || memoryCrons.length > 0) ? 'console-cron-toolbar' : 'flex items-center'}>
-          <TabsList
-            aria-label={i18n.t('定时任务视图')}
-            className="max-w-full overflow-x-auto [scrollbar-width:none]"
-          >
-            <TabsTrigger value="tasks">{i18n.t('定时任务')}</TabsTrigger>
-            <TabsTrigger value="history">{i18n.t('执行记录')}</TabsTrigger>
-          </TabsList>
-
-          {activeTab === 'tasks' && !loading && !error && (persistentCrons.length > 0 || memoryCrons.length > 0) && (
-            <div className="console-cron-filters">
-              <div className="console-cron-search">
-                <Search aria-hidden="true" />
-                <Input
-                  type="search"
-                  aria-label={i18n.t("搜索定时任务")}
-                  placeholder={i18n.t("搜索任务内容或名称…")}
-                  value={search}
-                  onChange={event => setSearch(event.target.value)}
-                  className="pl-9"
-                />
-              </div>
-              <SelectField
-                aria-label={i18n.t("任务状态")}
-                className="w-full sm:w-auto"
-                value={statusFilter}
-                onValueChange={setStatusFilter}
-                options={[
-                  { value: 'all', label: i18n.t("全部状态") },
-                  { value: 'enabled', label: i18n.t("已启用") },
-                  { value: 'paused', label: i18n.t("已暂停或停止") },
-                  { value: 'error', label: i18n.t("执行失败") },
-                ]}
+        <UnderlineTabs
+          ariaLabel={i18n.t('定时任务视图')}
+          value={activeTab}
+          onChange={setActiveTab}
+          items={[
+            { id: 'tasks', label: i18n.t('定时任务'), count: persistentCrons.length + memoryCrons.length },
+            { id: 'history', label: i18n.t('执行记录') },
+          ]}
+        />
+        {activeTab === 'tasks' && !loading && !error && (persistentCrons.length > 0 || memoryCrons.length > 0) && (
+          <div className="console-cron-filters">
+            <div className="console-cron-search">
+              <Search aria-hidden="true" />
+              <Input
+                type="search"
+                aria-label={i18n.t("搜索定时任务")}
+                placeholder={i18n.t("搜索任务内容或名称…")}
+                value={search}
+                onChange={event => setSearch(event.target.value)}
+                className="pl-9"
               />
             </div>
-          )}
-        </div>
+            <SelectField
+              aria-label={i18n.t("任务状态")}
+              className="w-full sm:w-auto"
+              value={statusFilter}
+              onValueChange={setStatusFilter}
+              options={[
+                { value: 'all', label: i18n.t("全部状态") },
+                { value: 'enabled', label: i18n.t("已启用") },
+                { value: 'paused', label: i18n.t("已暂停或停止") },
+                { value: 'error', label: i18n.t("执行失败") },
+              ]}
+            />
+          </div>
+        )}
 
         <TabsContent value="history" className="space-y-3">
           {historyFilter && (
@@ -1070,6 +1071,44 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                 </Alert>
               )}
 
+              {persistentCrons.length === 0 && memoryCrons.length === 0 ? (
+                <EmptyState
+                  icon={Clock}
+                  title={i18n.t("还没有定时任务")}
+                  description={
+                    readOnly
+                      ? i18n.t("演示模式仅展示实例中已存在的定时任务。")
+                      : persistentAvailable
+                        ? i18n.t("用 Cron 或自然周期创建 AI 定时任务、模板消息推送或工具调用，到点自动执行。")
+                        : i18n.t("启用持久化 AI 调度后可在这里创建并管理定时任务。")
+                  }
+                  action={
+                    !readOnly && persistentAvailable ? (
+                      <Button size="sm" className="gap-1.5" onClick={openAddDialog}>
+                        <Plus className="h-4 w-4" aria-hidden="true" />
+                        <span>{i18n.t("新建定时任务")}</span>
+                      </Button>
+                    ) : undefined
+                  }
+                  footer={
+                    !readOnly && persistentAvailable ? (
+                      <>
+                        <span className="text-xs text-muted-foreground">{i18n.t("常用模板：")}</span>
+                        <Button type="button" variant="outline" size="sm" className="h-7 rounded-md px-2.5 text-xs" onClick={openAddDialog}>
+                          {i18n.t("每日早报 08:30")}
+                        </Button>
+                        <Button type="button" variant="outline" size="sm" className="h-7 rounded-md px-2.5 text-xs" onClick={openAddDialog}>
+                          {i18n.t("群健康巡检 · 每小时")}
+                        </Button>
+                        <Button type="button" variant="outline" size="sm" className="h-7 rounded-md px-2.5 text-xs" onClick={openAddDialog}>
+                          {i18n.t("周五总结 18:00")}
+                        </Button>
+                      </>
+                    ) : undefined
+                  }
+                />
+              ) : (
+              <>
               <section aria-labelledby="persistent-crons-title">
                 <div className="console-resource-section-heading flex items-center gap-2 mb-3">
                   <Timer className="w-4 h-4 text-primary" aria-hidden="true" />
@@ -1077,21 +1116,14 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                   <Badge variant="secondary" className="tabular-nums">{visiblePersistentCrons.length}</Badge>
                 </div>
                 {persistentCrons.length === 0 ? (
-                  <Card className="console-glass-card rounded-[20px]">
-                    <CardContent className="py-10 text-center text-muted-foreground">
-                      <Clock className="w-10 h-10 mx-auto mb-3 opacity-40" aria-hidden="true" />
-                      <p className="text-sm font-medium text-foreground">{i18n.t("暂无持久化定时任务")}</p>
-                      <p className="text-xs mt-1">
-                        {readOnly ? i18n.t("Demo 仅展示实例中已存在的任务") : persistentAvailable ? i18n.t("点击「新建任务」添加一个定时 AI 任务") : i18n.t("启用持久化 AI 调度后可在这里管理任务")}
-                      </p>
-                    </CardContent>
-                  </Card>
+                  <EmptyState
+                    compact
+                    icon={Clock}
+                    title={i18n.t("暂无持久化定时任务")}
+                    description={readOnly ? i18n.t("Demo 仅展示实例中已存在的任务") : persistentAvailable ? i18n.t("点击「新建任务」添加一个定时 AI 任务") : i18n.t("启用持久化 AI 调度后可在这里管理任务")}
+                  />
                 ) : visiblePersistentCrons.length === 0 ? (
-                  <Card className="console-glass-card rounded-[20px]">
-                    <CardContent className="py-10 text-center text-sm text-muted-foreground">
-                      <p>{i18n.t("没有匹配的任务")}</p>
-                    </CardContent>
-                  </Card>
+                  <EmptyState compact icon={Search} title={i18n.t("没有匹配的任务")} />
                 ) : (
                   <div className="console-resource-list console-schedule-list">
                     {visiblePersistentCrons.map((job) => {
@@ -1394,6 +1426,8 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                   </div>
                 )}
               </section>
+              </>
+              )}
             </>
           )}
         </TabsContent>

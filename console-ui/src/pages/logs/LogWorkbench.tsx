@@ -120,36 +120,6 @@ export function LogWorkbench({ state, actions, endRef }: LogWorkbenchProps) {
     : null
 
   return (
-    <>
-    <StatGrid label={i18n.t("日志概况")}>
-      <StatCard
-        icon={Layers}
-        label={i18n.t("总日志")}
-        value={state.stats?.total ?? '—'}
-        sub={state.stats?.oldestTimestamp
-          ? i18n.t("最早 {0}", [new Date(state.stats.oldestTimestamp).toLocaleString(i18n.locale)])
-          : i18n.t("全部历史记录")}
-        onOpen={() => actions.selectLevel('all')}
-        pressed={state.level === 'all'}
-      />
-      {OVERVIEW_LEVELS.map((level) => {
-        const meta = LEVEL_META[level]
-        const share = levelShare(level)
-        const count = levelCount(level)
-        return (
-          <StatCard
-            key={level}
-            icon={meta.icon}
-            label={meta.label}
-            value={state.stats ? levelCount(level) : '—'}
-            sub={share !== null ? i18n.t("占全部 {0}%", [share]) : i18n.t("点击只看此级别")}
-            tone={state.stats && count > 0 ? level === 'error' ? 'danger' : level === 'warn' ? 'warning' : undefined : undefined}
-            onOpen={() => actions.selectLevel(level)}
-            pressed={state.level === level}
-          />
-        )
-      })}
-    </StatGrid>
     <section className="console-log-workbench" aria-label={i18n.t("日志诊断工作台")}>
       {state.stats && state.stats.total > 0 ? (
         <div className="console-severity-strip" aria-hidden="true">
@@ -159,6 +129,59 @@ export function LogWorkbench({ state, actions, endRef }: LogWorkbenchProps) {
           <span style={{ width: `${(levelCount('debug') / state.stats.total) * 100}%`, background: 'hsl(var(--muted-foreground) / 0.3)' }} />
         </div>
       ) : null}
+
+      {/* Compact inline level filter pills — replaces bulky 140px KPI card wall */}
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-border/70 px-3.5 py-2" role="group" aria-label={i18n.t("日志概况")}>
+        <button
+          type="button"
+          onClick={() => actions.selectLevel('all')}
+          aria-pressed={state.level === 'all'}
+          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer tabular-nums ${
+            state.level === 'all'
+              ? 'border-[#0891B2]/40 bg-[#ECFEFF] text-[#0891B2] dark:border-cyan-400/40 dark:bg-cyan-400/15 dark:text-cyan-300'
+              : 'border-border/80 bg-card text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>{i18n.t("总日志")}</span>
+          <strong className="font-semibold">{state.stats?.total ?? '—'}</strong>
+        </button>
+        {OVERVIEW_LEVELS.map((level) => {
+          const meta = LEVEL_META[level]
+          const Icon = meta.icon
+          const count = levelCount(level)
+          const active = state.level === level
+          const toneClass = level === 'error' && count > 0
+            ? active
+              ? 'border-destructive/50 bg-destructive/10 text-destructive'
+              : 'border-destructive/25 bg-card text-destructive hover:bg-destructive/5'
+            : level === 'warn' && count > 0
+              ? active
+                ? 'border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                : 'border-amber-500/25 bg-card text-amber-700 dark:text-amber-300 hover:bg-amber-500/5'
+              : active
+                ? 'border-[#0891B2]/40 bg-[#ECFEFF] text-[#0891B2] dark:border-cyan-400/40 dark:bg-cyan-400/15 dark:text-cyan-300'
+                : 'border-border/80 bg-card text-muted-foreground hover:text-foreground'
+          return (
+            <button
+              key={level}
+              type="button"
+              onClick={() => actions.selectLevel(level)}
+              aria-pressed={active}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer tabular-nums ${toneClass}`}
+            >
+              <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{meta.label}</span>
+              <strong className="font-semibold">{state.stats ? count : '—'}</strong>
+            </button>
+          )
+        })}
+        {state.stats?.oldestTimestamp ? (
+          <span className="ml-auto hidden text-[11px] text-muted-foreground tabular-nums md:inline">
+            {i18n.t("最早 {0}", [new Date(state.stats.oldestTimestamp).toLocaleString(i18n.locale)])}
+          </span>
+        ) : null}
+      </div>
 
       <div className="console-log-toolbar">
         <div className="relative min-w-0 flex-1 sm:max-w-md">
@@ -241,7 +264,6 @@ export function LogWorkbench({ state, actions, endRef }: LogWorkbenchProps) {
         {selected ? <LogInspector key={String(selected.id)} log={selected} offPage={!selectedOnPage} onFilterSource={actions.selectSource} onClose={() => setSelection(null)} /> : null}
       </div>
     </section>
-    </>
   )
 }
 

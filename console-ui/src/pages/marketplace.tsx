@@ -411,12 +411,25 @@ function MarketplaceSession({ scope }: { scope?: string }) {
           />
         </div>
       </div>
-      <div className="console-plugin-catalog-filters console-marketplace-categories" role="group" aria-label={i18n.t("分类")}>
-        {CATEGORIES.map(c => (
-          <button key={c.value || 'all'} type="button" aria-pressed={category === c.value}
-            className={category === c.value ? 'console-plugin-filter-pill is-active' : 'console-plugin-filter-pill'}
-            onClick={() => setCategory(c.value)}>{i18n.t(c.label)}</button>
-        ))}
+      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={i18n.t("分类")}>
+        {CATEGORIES.map(c => {
+          const active = category === c.value
+          return (
+            <button
+              key={c.value || 'all'}
+              type="button"
+              aria-pressed={active}
+              className={`inline-flex h-7 items-center rounded-lg border px-2.5 text-xs font-medium transition-colors cursor-pointer ${
+                active
+                  ? 'border-[#0891B2]/40 bg-[#ECFEFF] text-[#0891B2] dark:border-cyan-400/40 dark:bg-cyan-400/15 dark:text-cyan-300'
+                  : 'border-[#E2EBF0] bg-white text-muted-foreground hover:text-foreground dark:border-white/[0.08] dark:bg-[#111922]'
+              }`}
+              onClick={() => setCategory(c.value)}
+            >
+              {i18n.t(c.label)}
+            </button>
+          )
+        })}
       </div>
 
       {/* Results info */}

@@ -412,11 +412,6 @@ export default function PluginDetailPage() {
   return (
     <PageShell className="mx-auto w-full max-w-[1260px]">
       {/* Header */}
-      <div>
-        <Button variant="ghost" size="sm" onClick={() => navigate(listUrl)}>
-          <ArrowLeft className="w-4 h-4 mr-1" /> {i18n.t(" 返回")}</Button>
-      </div>
-
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
         <div className="flex items-center gap-3 min-w-0">
           <div className="flex items-center justify-center w-12 h-12 rounded-xl bg-secondary shrink-0">
@@ -432,17 +427,26 @@ export default function PluginDetailPage() {
             <p className="text-sm text-muted-foreground break-words">{plugin.description || i18n.t("暂无描述")}</p>
           </div>
         </div>
-        {pluginPages.length === 1 ? (
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {!plugin.readOnly && (
+            <>
+              <Button variant="ghost" size="sm" asChild>
+                <Link to={`/logs?q=${encodeURIComponent(plugin.name)}`}><Activity className="w-4 h-4 mr-1" />{i18n.t("相关日志")}</Link>
+              </Button>
+              <Button variant="outline" size="sm" asChild>
+                <Link to={searchParams.get('useCase') === 'group-welcome' ? welcomeConfigUrl(plugin.instanceKey) : `/config?plugin=${encodeURIComponent(plugin.instanceKey)}`}>
+                  <Settings className="w-4 h-4 mr-1" />{i18n.t("编辑配置")}</Link>
+              </Button>
+            </>
+          )}
+          {pluginPages.length === 1 ? (
             <Button size="sm" asChild>
               <Link to={pluginPages[0].path}>
                 <ArrowUpRight className="w-4 h-4 mr-1" aria-hidden="true" />
                 {i18n.t("打开页面")}
               </Link>
             </Button>
-          </div>
-        ) : pluginPages.length > 1 ? (
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          ) : pluginPages.length > 1 ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button size="sm">
@@ -462,31 +466,9 @@ export default function PluginDetailPage() {
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
-          </div>
-        ) : null}
+          ) : null}
+        </div>
       </div>
-
-      <Card>
-        <CardContent className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4">
-          <div className="space-y-1">
-            <p className="text-sm font-medium">{i18n.t("插件配置")}</p>
-            <p className="text-xs text-muted-foreground">
-              {plugin.readOnly ? i18n.t("当前连接仅允许查看插件信息。") : i18n.t("在配置页编辑插件设置。")}
-            </p>
-          </div>
-          {!plugin.readOnly && (
-            <div className="flex flex-wrap gap-2">
-              <Button variant="ghost" size="sm" asChild>
-                <Link to={`/logs?q=${encodeURIComponent(plugin.name)}`}><Activity />{i18n.t("相关日志")}</Link>
-              </Button>
-              <Button variant="outline" size="sm" asChild>
-                <Link to={searchParams.get('useCase') === 'group-welcome' ? welcomeConfigUrl(plugin.instanceKey) : `/config?plugin=${encodeURIComponent(plugin.instanceKey)}`}>
-                  <Settings className="w-4 h-4 mr-1" />{i18n.t("编辑配置")}</Link>
-              </Button>
-            </div>
-          )}
-        </CardContent>
-      </Card>
 
       {unconfirmedCheck && <Alert variant="destructive"><AlertDescription>
         {i18n.t("检查「")}{unconfirmedCheck}{i18n.t("」的结果仍未知。当前插件状态不代表之前的外部操作未发生。")}<Button variant="outline" size="sm" className="mt-2" onClick={async () => {
@@ -518,7 +500,7 @@ export default function PluginDetailPage() {
                 <Button variant="outline" size="sm" onClick={() => void setEnabled(plugin.management?.disabled ?? (plugin.status !== 'active'))} disabled={actionLoading || actionUnconfirmed || !plugin.management}>
                   <Power className="w-4 h-4 mr-1" />{plugin.management ? plugin.management.disabled ? i18n.t("启用") : i18n.t("停用") : plugin.status === 'active' ? i18n.t("停用") : i18n.t("启用")}
                 </Button>
-                <Button variant="destructive" size="sm" onClick={() => void uninstallPlugin()} disabled={actionLoading || actionUnconfirmed}>
+                <Button variant="outline" size="sm" className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => void uninstallPlugin()} disabled={actionLoading || actionUnconfirmed}>
                   <Trash2 className="w-4 h-4 mr-1" />{i18n.t("卸载")}</Button>
               </div>
             </div>

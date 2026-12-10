@@ -608,6 +608,7 @@ const PROPERTY_LABELS: Record<string, string> = {
   retention: '保留策略', maxChars: '字符上限', profiles: '适用配置',
   platforms: '适用平台', generation: '运行代', contentChars: '内容字符数',
   connected: '已连接', toolCount: '工具数', error: '错误',
+  pluginInstance: '插件实例', pluginPackage: '所属包', pluginName: '所属插件', instanceKey: '实例标识',
 }
 
 const STRUCTURED_KEYS = new Set([
@@ -981,7 +982,7 @@ function CapabilityInspector(props: {
       {extraDetails.length > 0 ? (
         <dl className="console-capability-properties">
           {extraDetails.slice(0, 8).map(([key, value]) => (
-            <div key={key}><dt>{PROPERTY_LABELS[key] ? i18n.t(PROPERTY_LABELS[key]) : key}</dt><dd>{formatValue(value, i18n.locale)}</dd></div>
+            <div key={key}><dt className="shrink-0 whitespace-nowrap">{PROPERTY_LABELS[key] ? i18n.t(PROPERTY_LABELS[key]) : key}</dt><dd>{formatValue(value, i18n.locale)}</dd></div>
           ))}
         </dl>
       ) : null}

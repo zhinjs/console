@@ -327,3 +327,45 @@
   border-color: rgba(251, 191, 36, 0.3) !important;
   background: #111922 !important;
 }
+
+/* Override @zhin.js/console-ui soft buttons, disclosures, and surface pills from warm-beige to crisp cool cyan-slate */
+[data-console-ui] button[data-variant="soft"],
+.zhin-ui-btn-soft,
+[data-console-ui] details > summary,
+[data-console-ui] [data-disclosure-trigger] {
+  background: #f1f6f9 !important;
+  color: #0f172a !important;
+  border-color: #e2ebf0 !important;
+  border-radius: 0.5rem !important;
+  box-shadow: none !important;
+}
+
+.dark [data-console-ui] button[data-variant="soft"],
+.dark .zhin-ui-btn-soft,
+.dark [data-console-ui] details > summary,
+.dark [data-console-ui] [data-disclosure-trigger] {
+  background: #16212c !important;
+  color: #f1f5f9 !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* High-density log stream & anti-word-break inspector labels */
+.console-log-row {
+  padding-top: 0.375rem !important;
+  padding-bottom: 0.375rem !important;
+  min-height: 2.125rem !important;
+  font-size: 0.8125rem !important;
+}
+
+.console-inspector-props dt {
+  min-width: 5.5rem !important;
+  white-space: nowrap !important;
+  overflow-wrap: normal !important;
+  word-break: keep-all !important;
+}
+
+.console-inspector-section code {
+  white-space: pre-wrap !important;
+  word-break: break-word !important;
+  overflow-wrap: anywhere !important;
+}

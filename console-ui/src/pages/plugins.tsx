@@ -28,6 +28,7 @@ import { Input } from '../components/ui/input'
 import { SlideOverDrawer } from '../components/ui/drawer'
 import { PageHeader } from '../components/PageHeader'
 import { PageShell } from '../components/PageShell'
+import { UnderlineTabs } from '../components/UnderlineTabs'
 import { PluginConfigForm } from '../components/PluginConfigForm'
 import { useConsoleRead } from '../hooks/use-console-read'
 import { useConfigSource } from '../hooks/useConfigSource'
@@ -251,7 +252,7 @@ function PluginsPageSession({ connectionScope }: { connectionScope: string }) {
               size="sm"
               disabled={loading}
               onClick={() => void refreshCurrent()}
-              className="console-glass-pill h-9 rounded-full px-3.5 text-xs font-medium text-foreground/85 hover:text-foreground"
+              className="h-9 rounded-lg px-3.5 text-xs font-medium"
             >
               <RefreshCw
                 className={`mr-1.5 h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`}
@@ -263,34 +264,20 @@ function PluginsPageSession({ connectionScope }: { connectionScope: string }) {
         }
       />
 
-      <div
-        role="tablist"
-        aria-label={i18n.t('插件中心视图')}
-        className="console-plugins-tabs console-glass-pill"
-      >
-        {mainTabs.map((tab) => {
+      <UnderlineTabs
+        ariaLabel={i18n.t('插件中心视图')}
+        value={activeTab}
+        onChange={setActiveTab}
+        items={mainTabs.map((tab) => {
           const Icon = tab.icon
-          const selected = activeTab === tab.id
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              id={`plugins-tab-${tab.id}`}
-              aria-selected={selected}
-              aria-controls={`plugins-panel-${tab.id}`}
-              onClick={() => setActiveTab(tab.id)}
-              className={selected ? 'console-plugins-tab is-active' : 'console-plugins-tab'}
-            >
-              <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{tab.label}</span>
-              {tab.count !== undefined ? (
-                <span className="console-plugins-tab-count">{tab.count}</span>
-              ) : null}
-            </button>
-          )
+          return {
+            id: tab.id,
+            label: tab.label,
+            count: tab.count,
+            icon: <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />,
+          }
         })}
-      </div>
+      />
 
       {activeTab === 'installed' ? (
         <div
@@ -557,7 +544,7 @@ function PluginsPageSession({ connectionScope }: { connectionScope: string }) {
           aria-labelledby="plugins-tab-marketplace"
           className="console-plugins-panel"
         >
-          <div className="console-plugins-embedded min-w-0 w-full">
+          <div className="console-plugins-embedded min-w-0 w-full [&_header.console-page-header]:hidden">
             <MarketplacePage />
           </div>
         </div>

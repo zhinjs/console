@@ -130,7 +130,7 @@ function EditableConfigSession({ connectionScope }: { connectionScope: string })
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1260px] space-y-6">
+    <div className="mx-auto w-full max-w-[1280px] space-y-6">
       <PageHeader
         title={i18n.t("系统设置")}
         description={isEnvSection ? i18n.t("管理项目 .env 环境变量文件。") : !activeEntry ? i18n.t(activeGroup.description) : undefined}
@@ -204,7 +204,7 @@ function EditableConfigSession({ connectionScope }: { connectionScope: string })
                   <div className="console-settings-list">
                     {searchMatches.map(({ entry, group }, idx) => {
                       const EntryIcon = getSettingsEntryIcon(entry, group.id)
-                      const tone = ['sky', 'indigo', 'violet', 'emerald', 'amber', 'cyan'][idx % 6]
+                      const tone = ['cyan', 'sky', 'emerald', 'cyan', 'sky', 'emerald'][idx % 6]
                       return (
                         <button
                           key={entry.id}
@@ -258,7 +258,7 @@ function EditableConfigSession({ connectionScope }: { connectionScope: string })
                   <div className="console-settings-list">
                     {listEntries.filter(entry => (entry.section ?? 'general') === section).map((entry, idx) => {
                       const EntryIcon = getSettingsEntryIcon(entry, activeGroup.id)
-                      const tone = ['sky', 'indigo', 'violet', 'emerald', 'amber', 'cyan'][idx % 6]
+                      const tone = ['cyan', 'sky', 'emerald', 'cyan', 'sky', 'emerald'][idx % 6]
                       return <button key={entry.id} type="button"
                         className="console-settings-entry" onClick={() => setActiveSection(entry.id)}>
                         <div className="console-settings-entry-head">
@@ -302,7 +302,7 @@ function EditableConfigSession({ connectionScope }: { connectionScope: string })
             <section
               hidden={!isEnvSection}
               aria-label={i18n.t("环境变量")}
-              className="min-w-0 w-full [&_header.console-page-header_h1]:text-lg [&_header.console-page-header_h1]:font-semibold"
+              className="min-w-0 w-full [&_header.console-page-header]:hidden"
             >
               <EnvManagePage />
             </section>

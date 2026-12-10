@@ -204,16 +204,29 @@ export default function IntrospectionPage() {
         </>}
       />
 
-      <Tabs value={tab} onValueChange={selectTab}>
-        <TabsList className="h-auto w-full justify-start overflow-x-auto p-1" aria-label={i18n.t("运行时能力分类")}>
+      <Tabs value={tab} onValueChange={selectTab} className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[200px_minmax(0,1fr)] lg:items-start">
+        <TabsList
+          className="flex h-auto w-full flex-row justify-start gap-1 overflow-x-auto bg-transparent p-0 lg:sticky lg:top-4 lg:flex-col lg:items-stretch [scrollbar-width:none]"
+          aria-label={i18n.t("运行时能力分类")}
+        >
           {(Object.keys(TAB_CONFIG) as IntrospectionTab[]).map((key) => {
             const Icon = TAB_CONFIG[key].icon
-            return <TabsTrigger key={key} value={key} className="shrink-0 gap-1.5"><Icon className="h-4 w-4" />{i18n.t(TAB_CONFIG[key].label)}</TabsTrigger>
+            return (
+              <TabsTrigger
+                key={key}
+                value={key}
+                className="shrink-0 justify-start gap-2 rounded-lg px-2.5 py-2 text-[13px] font-medium text-muted-foreground data-[state=active]:bg-[#ECFEFF] data-[state=active]:text-[#0891B2] data-[state=active]:shadow-none data-[state=active]:ring-1 data-[state=active]:ring-[#0891B2]/20 dark:data-[state=active]:bg-cyan-400/15 dark:data-[state=active]:text-cyan-300 dark:data-[state=active]:ring-cyan-400/25"
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <span>{i18n.t(TAB_CONFIG[key].label)}</span>
+              </TabsTrigger>
+            )
           })}
         </TabsList>
 
+        <div className="min-w-0">
         {(Object.keys(TAB_CONFIG) as IntrospectionTab[]).map((key) => (
-          <TabsContent key={key} value={key} className="mt-3 space-y-3">
+          <TabsContent key={key} value={key} className="mt-0 space-y-3">
             {key === tab && providers.length ? <ProviderSummary plugins={providers} matrix={matrix} /> : null}
             <section className="console-dashboard-panel overflow-hidden">
               <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -268,6 +281,7 @@ export default function IntrospectionPage() {
             </section>
           </TabsContent>
         ))}
+        </div>
       </Tabs>
     </PageShell>
   )

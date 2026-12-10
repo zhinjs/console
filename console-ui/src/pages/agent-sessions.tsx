@@ -301,43 +301,27 @@ export default function AgentSessionsPage() {
   }, [sessionKeyFromUrl, fetchTree, view])
 
   return (
-    <div className="console-page console-conversations-page mx-auto w-full max-w-[1260px]">
+    <div className="console-page console-conversations-page mx-auto w-full max-w-[1280px]">
       <PageHeader
         title={i18n.t('聊天记录')}
         description={readOnly ? i18n.t('按聊天账号和会话查看机器人和大家聊过什么（只读）。') : i18n.t('按聊天账号和会话查看机器人和大家聊过什么，也可以接着聊。')}
+        actions={
+          !personal && sessionSummary && sessionSummary.sessions > 0 ? (
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-card px-2.5 py-1 tabular-nums">
+                <MessagesSquare className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                {i18n.t('{0} 会话 · {1} 轮', [sessionSummary.sessions, sessionSummary.turns])}
+              </span>
+              {sessionSummary.failed > 0 ? (
+                <span className="inline-flex items-center gap-1 rounded-lg border border-destructive/30 bg-destructive/5 px-2.5 py-1 font-medium text-destructive tabular-nums">
+                  <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                  {i18n.t('{0} 出错', [sessionSummary.failed])}
+                </span>
+              ) : null}
+            </div>
+          ) : undefined
+        }
       />
-
-      {!personal && recentResult ? (
-        <StatGrid label={i18n.t('会话概况')}>
-          <StatCard
-            icon={MessagesSquare}
-            label={i18n.t('Agent 会话')}
-            value={sessionSummary?.sessions ?? '—'}
-            sub={sessionSummary ? i18n.t('近 24 小时活跃 {0} 个', [sessionSummary.active]) : i18n.t('未启用或暂时无法读取')}
-          />
-          <StatCard
-            icon={Repeat2}
-            label={i18n.t('对话轮次')}
-            value={sessionSummary?.turns ?? '—'}
-            sub={sessionSummary && sessionSummary.sessions > 0
-              ? i18n.t('平均每个会话 {0} 轮', [Math.round((sessionSummary.turns / sessionSummary.sessions) * 10) / 10])
-              : i18n.t('Agent 处理过的消息轮次')}
-          />
-          <StatCard
-            icon={Users}
-            label={i18n.t('群聊与频道')}
-            value={sessionSummary?.groups ?? '—'}
-            sub={sessionSummary ? i18n.t('私聊 {0} 个', [sessionSummary.privates]) : i18n.t('按会话类型统计')}
-          />
-          <StatCard
-            icon={AlertTriangle}
-            label={i18n.t('最后一轮出错')}
-            value={sessionSummary?.failed ?? '—'}
-            sub={sessionSummary ? sessionSummary.failed > 0 ? i18n.t('打开会话查看对话追踪') : i18n.t('没有出错的会话') : i18n.t('按会话最后一轮的结果统计')}
-            tone={sessionSummary && sessionSummary.failed > 0 ? 'danger' : undefined}
-          />
-        </StatGrid>
-      ) : null}
 
       <div className="console-session-workspace">
         <aside className={cn('console-session-directory', directoryOpen && 'is-open')}>
