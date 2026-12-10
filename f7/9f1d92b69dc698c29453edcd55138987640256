@@ -1,0 +1,27 @@
+client/main.tsx
+  s_13f14399ea6c10::t_1526504310a021 3,5,49
+console-ui/src/components/UserMenu.tsx
+  s_13f14399ea6c10::t_e430676a48e337 34-42
+console-ui/src/layouts/dashboard.tsx
+  s_13f14399ea6c10::t_53b75a7987024a 357
+package.json
+  s_13f14399ea6c10::t_89f5718e37dec3 19
+pnpm-lock.yaml
+  s_13f14399ea6c10::t_77bc83d8319b92 36-38,1277-1293,4148-4160
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f79f1d92b69dc698c29453edcd55138987640256",
+  "prompts": {},
+  "sessions": {
+    "s_13f14399ea6c10": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24e23-2a63-7d21-937d-5d05aff36cc0",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
