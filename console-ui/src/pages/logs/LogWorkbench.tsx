@@ -1,3 +1,4 @@
+import { StatusState } from '../../components/StatusState'
 import { translate } from '../../i18n/locale.mjs'
 import { useI18n } from '../../i18n'
 import { useState, type RefObject } from 'react'
@@ -7,10 +8,10 @@ import {
   ArrowRight,
   Circle,
   Copy,
-  Download,
   FileText,
   Filter,
   Info,
+  Layers,
   MoreHorizontal,
   X,
   RefreshCw,
@@ -27,8 +28,10 @@ import { Input } from '../../components/ui/input'
 import { SelectField } from '../../components/ui/select'
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from '../../components/ui/dropdown-menu'
 import './disclosure.css'
+import { StatCard, StatGrid } from '../../components/StatCard'
 import { EmptyState } from '../../components/empty-state'
 import { ErrorAlert } from '../../components/error-alert'
+import { ListItemButton } from '../../components/ui/list-item-button'
 
 export interface LogEntry {
   id: string | number
@@ -79,7 +82,7 @@ export interface LogWorkbenchActions {
 interface LogWorkbenchProps {
   state: LogWorkbenchState
   actions: LogWorkbenchActions
-  streamRef: RefObject<HTMLDivElement | null>
+  endRef: RefObject<HTMLDivElement | null>
 }
 
 const LEVEL_META = {
@@ -92,7 +95,7 @@ const LEVEL_META = {
 type KnownLogLevel = keyof typeof LEVEL_META
 const OVERVIEW_LEVELS = ['info', 'warn', 'error'] as const
 
-function getLevelMeta(level: string) {
+export function getLevelMeta(level: string) {
   return LEVEL_META[level as KnownLogLevel] ?? {
     label: level ? level.toUpperCase() : 'UNKNOWN',
     icon: Circle,
@@ -100,7 +103,7 @@ function getLevelMeta(level: string) {
   }
 }
 
-export function LogWorkbench({ state, actions, streamRef }: LogWorkbenchProps) {
+export function LogWorkbench({ state, actions, endRef }: LogWorkbenchProps) {
   const i18n = useI18n()
   const [sourcesOpen, setSourcesOpen] = useState(false)
   const [selection, setSelection] = useState<LogEntry | null>(null)
@@ -111,64 +114,51 @@ export function LogWorkbench({ state, actions, streamRef }: LogWorkbenchProps) {
   const levelCount = (level: KnownLogLevel) => state.stats?.byLevel[level] ?? 0
   const visibleTotal = state.logs.length
 
-  function exportLogs() {
-    if (state.logs.length === 0) return
-    if (typeof document === 'undefined' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return
-    const payload = {
-      exportedAt: new Date().toISOString(),
-      level: state.level,
-      source: state.source || 'all',
-      query: state.query,
-      page: state.page,
-      total: state.total,
-      logs: state.logs,
-    }
-    let url: string | null = null
-    try {
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' })
-      url = URL.createObjectURL(blob)
-      const anchor = document.createElement('a')
-      anchor.href = url
-      anchor.download = `zhin-logs-page-${state.page}.json`
-      anchor.style.display = 'none'
-      document.body?.appendChild(anchor)
-      anchor.click()
-      anchor.remove()
-    } catch {
-      // Ignore download errors in non-DOM or restricted test environments
-    } finally {
-      if (url && typeof URL.revokeObjectURL === 'function') {
-        try {
-          URL.revokeObjectURL(url)
-        } catch {
-          // Ignore revoke errors
-        }
-      }
-    }
-  }
 
+  const levelShare = (level: KnownLogLevel) => state.stats && state.stats.total > 0
+    ? Math.round((levelCount(level) / state.stats.total) * 100)
+    : null
 
   return (
-    <section className="console-log-workbench console-glass-card rounded-[20px] p-4" aria-label={i18n.t("日志诊断工作台")}>
-      <header className="console-log-overview">
-        <button type="button" className={cn('console-log-signal', state.level === 'all' && 'is-selected')} onClick={() => actions.selectLevel('all')} aria-pressed={state.level === 'all'}>
-
-          <strong>{state.stats?.total ?? '—'}</strong>
-          <small>{i18n.t("总日志")}</small>
-        </button>
-        {OVERVIEW_LEVELS.map((level) => {
-          const meta = LEVEL_META[level]
-          const Icon = meta.icon
-          return (
-            <button key={level} type="button" className={cn('console-log-signal', meta.className, state.level === level && 'is-selected')} onClick={() => actions.selectLevel(level)} aria-pressed={state.level === level}>
-              <Icon aria-hidden="true" />
-              <strong>{state.stats ? levelCount(level) : '—'}</strong>
-              <small>{meta.label}</small>
-            </button>
-          )
-        })}
-
-      </header>
+    <>
+    <StatGrid label={i18n.t("日志概况")}>
+      <StatCard
+        icon={Layers}
+        label={i18n.t("总日志")}
+        value={state.stats?.total ?? '—'}
+        sub={state.stats?.oldestTimestamp
+          ? i18n.t("最早 {0}", [new Date(state.stats.oldestTimestamp).toLocaleString(i18n.locale)])
+          : i18n.t("全部历史记录")}
+        onOpen={() => actions.selectLevel('all')}
+        pressed={state.level === 'all'}
+      />
+      {OVERVIEW_LEVELS.map((level) => {
+        const meta = LEVEL_META[level]
+        const share = levelShare(level)
+        const count = levelCount(level)
+        return (
+          <StatCard
+            key={level}
+            icon={meta.icon}
+            label={meta.label}
+            value={state.stats ? levelCount(level) : '—'}
+            sub={share !== null ? i18n.t("占全部 {0}%", [share]) : i18n.t("点击只看此级别")}
+            tone={state.stats && count > 0 ? level === 'error' ? 'danger' : level === 'warn' ? 'warning' : undefined : undefined}
+            onOpen={() => actions.selectLevel(level)}
+            pressed={state.level === level}
+          />
+        )
+      })}
+    </StatGrid>
+    <section className="console-log-workbench" aria-label={i18n.t("日志诊断工作台")}>
+      {state.stats && state.stats.total > 0 ? (
+        <div className="console-severity-strip" aria-hidden="true">
+          <span style={{ width: `${(levelCount('info') / state.stats.total) * 100}%`, background: 'hsl(var(--primary) / 0.72)' }} />
+          <span style={{ width: `${(levelCount('warn') / state.stats.total) * 100}%`, background: 'hsl(var(--status-warning, var(--warning)) / 0.85)' }} />
+          <span style={{ width: `${(levelCount('error') / state.stats.total) * 100}%`, background: 'hsl(var(--destructive) / 0.88)' }} />
+          <span style={{ width: `${(levelCount('debug') / state.stats.total) * 100}%`, background: 'hsl(var(--muted-foreground) / 0.3)' }} />
+        </div>
+      ) : null}
 
       <div className="console-log-toolbar">
         <div className="relative min-w-0 flex-1 sm:max-w-md">
@@ -183,7 +173,6 @@ export function LogWorkbench({ state, actions, streamRef }: LogWorkbenchProps) {
         </label>
         <div className="console-log-toolbar-actions">
           <Button variant="ghost" size="sm" onClick={actions.refresh}><RefreshCw />{i18n.t("刷新")}</Button>
-          <Button variant="outline" size="sm" disabled={state.logs.length === 0} onClick={exportLogs}><Download aria-hidden="true" />{i18n.t("导出日志")}</Button>
           <Button variant="outline" size="sm" aria-expanded={sourcesOpen} aria-controls="log-source-directory" onClick={() => setSourcesOpen(open => !open)}><Filter />{state.source ? i18n.t("来源：{0}", [state.source]) : i18n.t("来源筛选")}</Button>
           {!state.readOnly ? <DropdownMenu>
             <DropdownMenuTrigger asChild><Button variant="ghost" size="sm" disabled={!state.canManage} aria-label={i18n.t("日志维护操作")}><MoreHorizontal />{i18n.t("维护")}</Button></DropdownMenuTrigger>
@@ -201,14 +190,14 @@ export function LogWorkbench({ state, actions, streamRef }: LogWorkbenchProps) {
       <div className={cn("console-log-layout console-log-layout--disclosure", sourcesOpen && "has-sources", selection && "has-inspector")}>
         {sourcesOpen ? <aside id="log-source-directory" className="console-log-sources" aria-label={i18n.t("来源聚合")}>
           <header><span className="console-eyebrow">{i18n.t("全部历史来源（按级别与搜索筛选）")}</span><small>{state.logsKnown ? sourceCounts.length : '—'} sources</small></header>
-          <button type="button" className={!state.source ? 'is-selected' : undefined} onClick={() => actions.selectSource('')}>
+          <ListItemButton type="button" className={!state.source ? 'is-selected' : undefined} onClick={() => actions.selectSource('')}>
             <span>{i18n.t("全部来源")}</span><strong>{state.logsKnown ? sourceCounts.reduce((sum,row)=>sum+row.count,0) : '—'}</strong>
-          </button>
-          {state.source && !sourceCounts.some(row=>row.source === state.source) ? <button type="button" className="is-selected" onClick={()=>actions.selectSource('')}><span>{i18n.t("当前来源：")}{state.source} {i18n.t(" · 清除")}</span></button> : null}
+          </ListItemButton>
+          {state.source && !sourceCounts.some(row=>row.source === state.source) ? <ListItemButton type="button" className="is-selected" onClick={()=>actions.selectSource('')}><span>{i18n.t("当前来源：")}{state.source} {i18n.t(" · 清除")}</span></ListItemButton> : null}
           {sourceCounts.map(({source, count}) => (
-            <button key={source} type="button" disabled={!source} className={state.source === source ? 'is-selected' : undefined} onClick={() => actions.selectSource(source)} title={source}>
+            <ListItemButton key={source} type="button" disabled={!source} className={state.source === source ? 'is-selected' : undefined} onClick={() => actions.selectSource(source)} title={source}>
               <span>{source || i18n.t("未标注来源")}</span><strong>{state.logsKnown ? count : '—'}</strong>
-            </button>
+            </ListItemButton>
           ))}
         </aside> : null}
 
@@ -217,8 +206,9 @@ export function LogWorkbench({ state, actions, streamRef }: LogWorkbenchProps) {
             <div><h2 id="log-stream-title">{i18n.t("历史事件")}</h2></div>
             <Badge variant="outline">{i18n.t("本页 ")}{state.logsKnown ? visibleTotal : '—'} {i18n.t(" 条")}</Badge>
           </header>
-          <div ref={streamRef} className="console-log-stream-body">
-            {state.loading && !state.logsKnown ? <p role="status">{i18n.t("正在读取日志历史…")}</p> : state.error ? (
+          <div className="console-log-stream-body">
+            <div ref={endRef} />
+            {state.loading && !state.logsKnown ? <StatusState kind="loading" compact title={i18n.t("正在读取日志历史…")} /> : state.error ? (
               <ErrorAlert error={state.error} onRetry={actions.retry} />
             ) : state.logs.length === 0 ? (
               <div className="console-log-empty"><FileText /><strong>{i18n.t("当前筛选没有日志")}</strong><p>{i18n.t("日志到达后会自动出现在此处。")}</p></div>
@@ -227,14 +217,14 @@ export function LogWorkbench({ state, actions, streamRef }: LogWorkbenchProps) {
                 const meta = getLevelMeta(log.level)
                 const Icon = meta.icon
                 return (
-                  <button key={id} type="button" className={cn('console-log-event', meta.className, id === String(selected?.id) && 'is-selected')} aria-pressed={id === String(selected?.id)} title={log.message} onClick={() => setSelection(prev => prev && String(prev.id) === id ? null : log)}>
+                  <ListItemButton key={id} type="button" className={cn('console-log-event', meta.className, id === String(selected?.id) && 'is-selected')} aria-pressed={id === String(selected?.id)} onClick={() => setSelection(log)}>
                     <span className="console-log-event-icon"><Icon /></span>
                     <span className="console-log-event-body">
                       <span><time>{formatLogTime(log.timestamp, undefined, i18n.locale)}</time><code>{log.source || 'runtime'}</code></span>
                       <strong>{log.message}</strong>
                     </span>
                     <ArrowRight className="console-log-event-arrow" />
-                  </button>
+                  </ListItemButton>
                 )
               })
             )}
@@ -251,10 +241,11 @@ export function LogWorkbench({ state, actions, streamRef }: LogWorkbenchProps) {
         {selected ? <LogInspector key={String(selected.id)} log={selected} offPage={!selectedOnPage} onFilterSource={actions.selectSource} onClose={() => setSelection(null)} /> : null}
       </div>
     </section>
+    </>
   )
 }
 
-function LogInspector({ log, offPage, onFilterSource, onClose }: { log: LogEntry | null; offPage:boolean; onFilterSource(source: string): void; onClose(): void }) {
+export function LogInspector({ log, offPage, onFilterSource, onClose }: { log: LogEntry | null; offPage:boolean; onFilterSource(source: string): void; onClose(): void }) {
   const i18n = useI18n()
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
   if (!log) {
@@ -305,7 +296,7 @@ function LogInspector({ log, offPage, onFilterSource, onClose }: { log: LogEntry
   )
 }
 
-function formatLogTime(timestamp: string, complete = false, locale: 'zh-CN' | 'en' = 'zh-CN'): string {
+export function formatLogTime(timestamp: string, complete = false, locale: 'zh-CN' | 'en' = 'zh-CN'): string {
   const date = new Date(timestamp)
   if (Number.isNaN(date.getTime())) return timestamp
   return complete ? date.toLocaleString(locale) : date.toLocaleTimeString(locale, { hour12: false })

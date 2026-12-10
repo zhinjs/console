@@ -1,11 +1,14 @@
 import { useI18n } from '../i18n'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, Download, RefreshCw } from 'lucide-react'
 import { pluginRpc } from '../utils/plugin-rpc'
 import { PageHeader } from '../components/PageHeader'
 import { PageShell } from '../components/PageShell'
 import { ErrorAlert } from '../components/error-alert'
+import { StatusState } from '../components/StatusState'
+import { ScopeFilterBar, useScopeFilter } from './insights/ScopeFilterBar'
+import { replayScopeApproximate, replayScopeFilter } from './insights/scope-filter.mjs'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
@@ -20,10 +23,12 @@ import {
   REPLAY_LIST_METHOD,
   REPLAY_OUTCOMES,
   REPLAY_PAGE_SIZE,
+  REPLAY_PERMISSION,
   REPLAY_TURN_METHOD,
   buildReplayFilter,
   collectReplayExport,
   describeReplayRow,
+  foldReplayRows,
   exportFileName,
   exportWindow,
   isPermissionDenied,
@@ -52,8 +57,19 @@ type ListState = { rows: ReplayRow[]; nextBefore: number | null; persistent: boo
 /** 「机器人状态 → 决策回放」：机器人每次回 / 不回的原因（ADR 0036 切片 C）。只读，需要 decisions:read。 */
 export default function BotReplayPage({ embedded = false }: { embedded?: boolean } = {}) {
   const i18n = useI18n()
-  const [draft, setDraft] = useState<ReplayFilterInput>({})
-  const [filter, setFilter] = useState<Record<string, string>>({})
+  // 范围参数（adapter / endpoint / conversation）预填平台与会话；页内筛选仍可改。
+  const scopeFilter = useScopeFilter()
+  const scoped = replayScopeFilter(scopeFilter.scope)
+  const [draft, setDraft] = useState<ReplayFilterInput>(() => scoped)
+  const [filter, setFilter] = useState<Record<string, string>>(() => buildReplayFilter(scoped))
+  const appliedScope = useRef(scopeFilter.identity)
+  useEffect(() => {
+    if (appliedScope.current === scopeFilter.identity) return
+    appliedScope.current = scopeFilter.identity
+    const next = replayScopeFilter(scopeFilter.scope)
+    setDraft(next)
+    setFilter(buildReplayFilter(next))
+  }, [scopeFilter.identity]) // eslint-disable-line react-hooks/exhaustive-deps
   const [list, setList] = useState<ListState | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
@@ -174,7 +190,14 @@ export default function BotReplayPage({ embedded = false }: { embedded?: boolean
         />
       )}
 
-    {denied ? <Card><CardContent className="py-8 text-center text-sm text-muted-foreground">{i18n.t("当前账号没有查看决策回放的权限，请联系管理员开通。")}</CardContent></Card> : <>
+    <ScopeFilterBar
+      filter={scopeFilter}
+      note={replayScopeApproximate(scopeFilter.scope)
+        ? i18n.t("决策记录没有账号字段：账号范围只能按适配器（平台）过滤，会包含同一适配器下其他账号的记录。")
+        : i18n.t("按平台（适配器）与会话（<类型>:<ID>）过滤；可在下方改动筛选条件。")}
+    />
+
+    {denied ? <StatusState kind="forbidden" permissions={[REPLAY_PERMISSION]} /> : <>
       <Card className="console-glass-card rounded-[20px]">
         <CardContent className="flex flex-col gap-2.5 p-3.5 sm:p-4">
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
@@ -216,7 +239,7 @@ export default function BotReplayPage({ embedded = false }: { embedded?: boolean
         <CardContent>
           {turnError ? <ErrorAlert error={turnError} /> : null}
           {turn ? <ol className="space-y-2 border-l pl-4 text-sm">
-            {turn.events.map(row => {
+            {foldReplayRows(turn.events).map(({ row, folded }) => {
               const view = describeReplayRow(row, i18n.locale)
               return <li key={view.id}>
                 <div className="flex flex-wrap items-center gap-2">
@@ -224,8 +247,10 @@ export default function BotReplayPage({ embedded = false }: { embedded?: boolean
                   <span className="font-medium">{view.kind}</span>
                   <Badge variant={outcomeVariant(view.outcomeCode)}>{view.outcome}</Badge>
                   <span>{view.reason}</span>
+                  <FoldedRows rows={folded} />
                 </div>
                 <div className="font-mono text-xs text-muted-foreground">{view.code}{view.detail ? ` · ${view.detail}` : ''}</div>
+                {folded.map(child => <div key={child.id} className="font-mono text-xs text-muted-foreground">{describeReplayRow(child, i18n.locale).code}</div>)}
               </li>
             })}
           </ol> : null}
@@ -233,8 +258,8 @@ export default function BotReplayPage({ embedded = false }: { embedded?: boolean
         </CardContent>
       </Card> : null}
 
-      {loading && !list ? <Skeleton className="h-64 w-full" />
-        : error && !list ? <ErrorAlert error={error} onRetry={() => void refresh(filter)} />
+      {loading && !list ? <StatusState kind="loading" onRetry={() => void refresh(filter)} placeholder={<Skeleton className="h-64 w-full" />} />
+        : error && !list ? <StatusState error={error} onRetry={() => void refresh(filter)} />
           : list ? <Card>
             <CardHeader>
               <CardTitle className="text-base">{i18n.t("最近的决策")}</CardTitle>
@@ -243,7 +268,7 @@ export default function BotReplayPage({ embedded = false }: { embedded?: boolean
             <CardContent className="space-y-3">
               {error ? <p className="text-xs text-destructive">{error}</p> : null}
               {list.rows.length ? <ul className="divide-y rounded-md border text-sm">
-                {list.rows.map(row => {
+                {foldReplayRows(list.rows).map(({ row, folded }) => {
                   const view = describeReplayRow(row, i18n.locale)
                   return <li key={view.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
                     <span className="text-xs text-muted-foreground">{formatTime(view.at, i18n.locale)}</span>
@@ -251,11 +276,13 @@ export default function BotReplayPage({ embedded = false }: { embedded?: boolean
                     <span className="font-medium">{view.kind}</span>
                     <Badge variant={outcomeVariant(view.outcomeCode)}>{view.outcome}</Badge>
                     <span className="text-muted-foreground" title={view.code}>{view.reason}</span>
+                    <FoldedRows rows={folded} />
                     <span className="flex-1" />
                     <Button variant="ghost" size="sm" onClick={() => void openTurn(view.turnId)}>{i18n.t("看这个回合")}</Button>
                   </li>
                 })}
-              </ul> : <p className="text-sm text-muted-foreground">{i18n.t("还没有决策记录。")}</p>}
+              </ul> : <StatusState kind="empty" compact title={i18n.t("还没有决策记录。")} description={Object.keys(filter).length ? i18n.t("当前筛选条件下没有记录，换一个条件或清除范围试试。") : i18n.t("机器人每次判断回不回、调不调模型都会记在这里。")}
+                actions={Object.keys(filter).length ? <Button size="sm" variant="outline" onClick={() => setFilter({})}>{i18n.t("清除筛选")}</Button> : undefined} />}
               {list.nextBefore !== null ? <Button variant="outline" size="sm" onClick={() => void loadMore()} disabled={loadingMore}>{loadingMore ? i18n.t("加载中…") : i18n.t("加载更多")}</Button> : null}
             </CardContent>
           </Card> : null}
@@ -268,4 +295,13 @@ export default function BotReplayPage({ embedded = false }: { embedded?: boolean
   ) : (
     <PageShell className="mx-auto w-full max-w-[1260px]">{content}</PageShell>
   )
+}
+
+/** Rows folded into their parent decision (#1250 `payload.parent`): what followed, e.g. 「没有调用模型」. */
+function FoldedRows({ rows }: { rows: readonly ReplayRow[] }) {
+  const i18n = useI18n()
+  if (!rows.length) return null
+  return <span className="text-xs text-muted-foreground" title={rows.map(row => describeReplayRow(row, i18n.locale).code).join('\n')}>
+    {i18n.t('随后：{0}', [rows.map(row => describeReplayRow(row, i18n.locale).kind).join(i18n.t('、'))])}
+  </span>
 }

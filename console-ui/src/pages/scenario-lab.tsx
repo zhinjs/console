@@ -3,10 +3,12 @@ import { useI18n } from '../i18n'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Download } from 'lucide-react'
 import { PageHeader } from '../components/PageHeader'
+import { PageShell } from '../components/PageShell'
 import { Card } from '../components/ui/card'
 import { Button } from '../components/ui/button'
 import { Checkbox } from '../components/ui/checkbox'
 import { Input } from '../components/ui/input'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table'
 import { Textarea } from '../components/ui/textarea'
 import { SelectField } from '../components/ui/select'
 import { readScenario, readScenarioJson, readScenarioSegments, scenarioPreviewItems, scenarioMarkdownBlocks, scenarioExportIssues, scenarioJson, exportScenarioRegression, SCENARIO_PROFILES, type Scenario, type ScenarioTarget } from './scenario-lab/scenario-model.mjs'
@@ -72,10 +74,11 @@ export default function ScenarioLabPage() {
       setImportError('')
     } catch (error) { setImportError(error instanceof Error ? error.message : i18n.t("导入失败")) }
   }
-  return <div className="mx-auto w-full max-w-[1260px] space-y-5 pb-6">
-    <PageHeader title={i18n.t("消息场景试验台")} description={i18n.t("先预览作者预期消息，再导出可在独立测试项目显式运行的回归。")} />
-    <Card className="space-y-1.5 rounded-2xl border-white/80 bg-white/60 p-3 text-xs backdrop-blur-md sm:space-y-2 sm:p-4 sm:text-sm dark:border-white/10 dark:bg-white/[0.05]"><p className="font-medium">{i18n.t("本地只读预览，不执行插件")}</p><p className="leading-relaxed text-muted-foreground">{i18n.t("不读取当前 Host 配置，不发送或重放消息，不运行组件、业务工具或 Shotium，不注册交互。账号、发送者及角色都是你提供的测试场景；示例身份不代表真实登录。")}</p><p className="text-[11px] text-muted-foreground sm:text-xs">{i18n.t("导出不等于执行通过；合成端点回归、浏览器外观与真实平台投递是不同证据。此页不保存草稿，离开前可导出场景 JSON；请勿填写凭据。")}</p></Card>
-    <details className="rounded-2xl border border-white/80 bg-white/60 p-4 backdrop-blur-md dark:border-white/10 dark:bg-white/[0.05]"><summary className="cursor-pointer text-sm font-medium">{i18n.t("导入已有场景 JSON")}</summary><div className="mt-3 space-y-3"><Textarea aria-label={i18n.t("导入场景 JSON")} className="min-h-32 font-mono text-xs" maxLength={96000} value={importText} onChange={e => setImportText(e.target.value)} /><Button variant="outline" onClick={load}>{i18n.t("读取本地场景")}</Button>{importError && <p role="alert">{importError}</p>}</div></details>
+  return <PageShell className="pb-6">
+    <PageHeader title={i18n.t("消息场景试验台")} description={i18n.t("先预览作者预期消息，再导出可在独立测试项目显式运行的回归。")}
+      actions={<Button variant="outline" size="sm" disabled={!result.scene} onClick={() => result.scene && download('scenario.json', scenarioJson(result.scene, i18n.locale))}><Download className="mr-1 h-4 w-4" />{i18n.t("导出场景 JSON")}</Button>} />
+    <Card className="space-y-2 border-[hsl(var(--info)/0.35)] bg-[hsl(var(--info)/0.06)] p-4 text-sm" role="note"><p className="font-medium">{i18n.t("本地只读预览，不执行插件")}</p><p className="text-muted-foreground">{i18n.t("不读取当前 Host 配置，不发送或重放消息，不运行组件、业务工具或 Shotium，不注册交互。账号、发送者及角色都是你提供的测试场景；示例身份不代表真实登录。")}</p><p className="text-xs text-muted-foreground">{i18n.t("导出不等于执行通过；合成端点回归、浏览器外观与真实平台投递是不同证据。此页不保存草稿，离开前可导出场景 JSON；请勿填写凭据。")}</p></Card>
+    <details className="rounded-md border p-4"><summary className="cursor-pointer text-sm font-medium">{i18n.t("导入已有场景 JSON")}</summary><div className="mt-3 space-y-3"><Textarea aria-label={i18n.t("导入场景 JSON")} className="min-h-32 font-mono text-xs" maxLength={96000} value={importText} onChange={e => setImportText(e.target.value)} /><Button variant="outline" onClick={load}>{i18n.t("读取本地场景")}</Button>{importError && <p role="alert">{importError}</p>}</div></details>
     <div className="grid min-w-0 gap-5 xl:grid-cols-2">
       <div className="min-w-0 space-y-5">
         <Card className="space-y-4 p-4"><h2 className="font-semibold">{i18n.t("来源与输入")}</h2><Field label={i18n.t("场景名称")}><Input aria-label={i18n.t("场景名称")} value={name} maxLength={120} onChange={e => setName(e.target.value)} /></Field>
@@ -99,29 +102,29 @@ export default function ScenarioLabPage() {
           <label className="flex items-start gap-2 text-sm"><Checkbox checked={withAssertions} onCheckedChange={checked => setWithAssertions(checked === true)} />{i18n.t("我单独编写最终派发与投递断言")}</label>
           {withAssertions && <><Field label={i18n.t("预期派发状态")}><SelectField aria-label={i18n.t("预期派发状态")} value={status} onValueChange={setStatus} options={[{ value: '', label: i18n.t("请选择") }, { value: 'executed', label: i18n.t("指令已执行") }, { value: 'invalid', label: i18n.t("参数无效") }, { value: 'denied', label: i18n.t("权限拒绝") }, { value: 'unmatched', label: i18n.t("未匹配指令") }, { value: 'limited', label: i18n.t("准入限制（需支持此状态的 Runtime）") }]} /></Field><Field label={i18n.t("最终 payload 数组 JSON")}><Textarea aria-label={i18n.t("最终 payload 数组 JSON")} className="min-h-32 font-mono text-xs" value={deliveries} maxLength={64000} onChange={e => setDeliveries(e.target.value)} /></Field><p className="text-xs text-muted-foreground">{i18n.t("每项是一条最终 payload（字符串或原生消息段数组）；[] 明确断言没有投递。首版要求全部输出投递到来源会话映射后的合成账号，跨会话主动发送请另写测试。不会把上方浏览器预览自动复制为断言。")}</p></>}
           <p className="text-xs text-muted-foreground">{i18n.t("运行时必须显式指定 ZHIN_SCENARIO_FIXTURE_ROOT 的绝对路径。测试项目内的依赖、插件和 config 由开发者准备；不会自动安装、读取当前生产配置或执行。")}</p>
-          <p className="text-xs text-amber-700">{i18n.t("PluginTestKit 不是安全沙箱：插件 import/setup 可访问文件、网络或启动适配器。只运行可信、无生产凭据的独立测试项目。")}</p>
+          <p className="text-xs text-warning">{i18n.t("PluginTestKit 不是安全沙箱：插件 import/setup 可访问文件、网络或启动适配器。只运行可信、无生产凭据的独立测试项目。")}</p>
           {result.error && <p role="alert" className="break-words text-sm text-destructive">{i18n.t("场景尚不完整：")}{result.error}</p>}{result.issues.length > 0 && <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">{result.issues.map(issue => <li key={issue}>{issue}</li>)}</ul>}
           <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={!result.scene} onClick={() => result.scene && download('scenario.json', scenarioJson(result.scene, i18n.locale))}><Download className="mr-1 h-4 w-4" />{i18n.t("导出场景 JSON")}</Button><Button disabled={!exported} onClick={() => exported && download('scenario.test.mjs', exported.testSource)}>{i18n.t("导出回归文件")}</Button><Button variant="outline" disabled={!exported} onClick={() => exported && download('README.md', exported.readme)}>{i18n.t("导出运行说明")}</Button></div>
         </Card>
-        {result.scene && <details className="rounded-2xl border border-white/80 bg-white/60 p-4 backdrop-blur-md dark:border-white/10 dark:bg-white/[0.05]"><summary className="cursor-pointer text-sm">{i18n.t("完整场景与身份")}</summary><pre className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap break-all text-xs">{scenarioJson(result.scene, i18n.locale)}</pre></details>}
+        {result.scene && <details className="rounded-md border p-4"><summary className="cursor-pointer text-sm">{i18n.t("完整场景与身份")}</summary><pre className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap break-all text-xs">{scenarioJson(result.scene, i18n.locale)}</pre></details>}
       </div>
     </div>
-  </div>
+  </PageShell>
 }
 function Field({ label, children }: { label: string; children: ReactNode }) { return <div className="min-w-0 space-y-1.5"><p className="text-sm font-medium">{label}</p>{children}</div> }
 export function ScenarioPreview({ items, error }: { items: ReturnType<typeof scenarioPreviewItems>; error: string }) {
   const i18n = useI18n()
-  return <Card className="space-y-3 rounded-2xl border-white/80 bg-white/60 p-4 backdrop-blur-md dark:border-white/10 dark:bg-white/[0.05]" role="region" aria-label={i18n.t("作者预期消息预览")}><h2 className="font-semibold">{i18n.t("预期消息外观")}</h2><p className="text-xs text-muted-foreground">{i18n.t("文字直接显示；Markdown 子集可读展示；HTML 源文与媒体占位不等于平台渲染结果。按钮不可操作，不产生网络请求。")}</p>{error ? <p role="alert" className="text-sm text-destructive">{error}</p> : !items.length ? <p className="text-sm text-muted-foreground">{i18n.t("作者预期没有输出。")}</p> : <div className="space-y-3 rounded-xl bg-black/[0.025] p-3 dark:bg-white/[0.03]">{items.map((item, index) => <div key={index} className="min-w-0 space-y-2 rounded-xl border border-white/80 bg-white/75 p-3 backdrop-blur-sm dark:border-white/10 dark:bg-white/[0.06]">{item.label && <p className="text-xs text-muted-foreground">{item.label}</p>}{item.kind === 'buttons' ? <button type="button" disabled className="rounded-md border px-3 py-2 text-sm opacity-60">{item.text}{i18n.t("（已禁用）")}</button> : item.kind === 'markdown' ? <ScenarioMarkdown source={item.text} /> : item.kind === 'source' ? <pre className="overflow-auto whitespace-pre-wrap break-all text-xs">{item.text}</pre> : <p className="whitespace-pre-wrap break-words text-sm">{item.text}</p>}</div>)}</div>}</Card>
+  return <Card className="space-y-3 p-4" role="region" aria-label={i18n.t("作者预期消息预览")}><h2 className="font-semibold">{i18n.t("预期消息外观")}</h2><p className="text-xs text-muted-foreground">{i18n.t("文字直接显示；Markdown 子集可读展示；HTML 源文与媒体占位不等于平台渲染结果。按钮不可操作，不产生网络请求。")}</p>{error ? <p role="alert" className="text-sm text-destructive">{error}</p> : !items.length ? <p className="text-sm text-muted-foreground">{i18n.t("作者预期没有输出。")}</p> : <div className="space-y-3 rounded-lg bg-muted/40 p-3">{items.map((item, index) => <div key={index} className="min-w-0 space-y-2 rounded-md border bg-background p-3">{item.label && <p className="text-xs text-muted-foreground">{item.label}</p>}{item.kind === 'buttons' ? <button type="button" disabled className="rounded-md border px-3 py-2 text-sm opacity-60">{item.text}{i18n.t("（已禁用）")}</button> : item.kind === 'markdown' ? <ScenarioMarkdown source={item.text} /> : item.kind === 'source' ? <pre className="overflow-auto whitespace-pre-wrap break-all text-xs">{item.text}</pre> : <p className="whitespace-pre-wrap break-words text-sm">{item.text}</p>}</div>)}</div>}</Card>
 }
 
 export function ScenarioMarkdown({ source }: { source: string }) {
   const i18n = useI18n()
   return <div className="space-y-3 text-sm" aria-label={i18n.t("Markdown 子集预览")}>{scenarioMarkdownBlocks(source, i18n.locale).map((block, index) => {
-    if (block.kind === 'code') return <div key={index} className="overflow-hidden rounded-md border"><div className="bg-muted px-3 py-1 text-xs text-muted-foreground">{block.language || i18n.t("代码")}</div><pre className="overflow-auto bg-slate-950 p-3 text-xs text-slate-100"><code>{block.text}</code></pre></div>
+    if (block.kind === 'code') return <div key={index} className="overflow-hidden rounded-md border"><div className="bg-muted px-3 py-1 text-xs text-muted-foreground">{block.language || i18n.t("代码")}</div><pre className="overflow-auto bg-muted p-3 text-xs text-foreground"><code>{block.text}</code></pre></div>
     if (block.kind === 'heading') return <p key={index} role="heading" aria-level={block.level} className={block.level === 1 ? 'text-lg font-semibold' : 'font-semibold'}>{block.text}</p>
     if (block.kind === 'list') return block.ordered ? <ol key={index} className="list-decimal space-y-1 pl-5">{block.items?.map((item, i) => <li key={i}>{item}</li>)}</ol> : <ul key={index} className="list-disc space-y-1 pl-5">{block.items?.map((item, i) => <li key={i}>{item}</li>)}</ul>
     if (block.kind === 'quote') return <blockquote key={index} className="whitespace-pre-wrap border-l-2 pl-3 text-muted-foreground">{block.text}</blockquote>
-    if (block.kind === 'table') return <div key={index} className="max-w-full overflow-auto"><table className="w-full border-collapse text-xs"><thead><tr>{block.rows?.[0].map((cell, i) => <th key={i} className="border bg-muted p-2 text-left">{cell}</th>)}</tr></thead><tbody>{block.rows?.slice(1).map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j} className="border p-2">{cell}</td>)}</tr>)}</tbody></table></div>
+    if (block.kind === 'table') return <Table key={index} className="text-xs"><TableHeader><TableRow className="hover:bg-transparent">{block.rows?.[0].map((cell, i) => <TableHead key={i}>{cell}</TableHead>)}</TableRow></TableHeader><TableBody>{block.rows?.slice(1).map((row, i) => <TableRow key={i}>{row.map((cell, j) => <TableCell key={j}>{cell}</TableCell>)}</TableRow>)}</TableBody></Table>
     if (block.kind === 'source') return <div key={index}><p className="text-xs text-muted-foreground">{block.label}</p><pre className="whitespace-pre-wrap break-all text-xs">{block.text}</pre></div>
     return <p key={index} className="whitespace-pre-wrap break-words">{block.text}</p>
   })}</div>

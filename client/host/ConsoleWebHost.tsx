@@ -4,7 +4,7 @@ import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { loadConsoleEntries } from "../bootstrap/loadConsoleEntries";
 import { ConsoleView } from "../console-app/ConsoleView";
 import { useConsoleRouteElements } from "../console-app/ConsoleRoutes";
-import { app } from "@zhin.js/client";
+import { app } from "@console/utils/console-client";
 import { resolveConsoleEntry } from "@console/bootstrap/default-entry.mjs";
 import { CONSOLE_SHELL_PATH, CONSOLE_UI_LEGACY_PREFIX, normalizeShellBase } from "../paths";
 
@@ -39,7 +39,7 @@ function DashboardHome() {
   return (
     <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
       <h1 className="text-2xl font-semibold mb-2 text-foreground">Zhin Console</h1>
-      <p className="text-sm">{i18n.t("从侧栏选择一个页面，或安装注册控制台路由的插件。")}</p>
+      <p className="text-sm">{i18n.t("从顶部导航选择一个页面，或安装注册控制台路由的插件。")}</p>
     </div>
   );
 }
@@ -47,9 +47,7 @@ function DashboardHome() {
 export function ConsoleWebHost() {
   const [ready, setReady] = React.useState(false);
   const registeredRoutes = useConsoleRouteElements();
-  const routes = app._getRoutes();
-  const defaultHomePath = `${shellBase}${resolveConsoleEntry(routes)}`;
-  const hasRegisteredRoot = routes.some((r) => r.path === "/" || r.path === "");
+  const defaultHomePath = `${shellBase}${resolveConsoleEntry(app.getRoutes())}`;
 
   React.useEffect(() => {
     loadConsoleEntries()
@@ -73,7 +71,7 @@ export function ConsoleWebHost() {
         </>
       ) : null}
       <Route path={shellRoutePath} element={<ConsoleView />}>
-        {!hasRegisteredRoot ? <Route index element={<Navigate to={defaultHomePath} replace />} /> : null}
+        <Route index element={<Navigate to={defaultHomePath} replace />} />
         {registeredRoutes}
         <Route path="*" element={<DashboardHome />} />
       </Route>

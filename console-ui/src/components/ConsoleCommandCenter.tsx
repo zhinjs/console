@@ -13,16 +13,24 @@ import {
   DialogTitle,
 } from './ui/dialog'
 import { COMMAND_GROUP_ORDER, NAV_GROUPS, isDeveloperRoute } from '../navigation-taxonomy'
+import { ListItemButton } from '../components/ui/list-item-button'
+import { commandScore, ROUTE_SEARCH_HINTS } from './command-center-model.mjs'
+import { canSeeRoute } from '../navigation-sections.mjs'
+import { useConsoleAccess } from '../hooks/use-console-access'
+import { openLogPanel } from './log-panel/log-panel-store.mjs'
+import { LOG_PANEL_SHORTCUT_LABEL, logPanelAvailable } from './log-panel/log-panel-model.mjs'
 
 const RECENT_KEY = 'zhin.console.command-center.recent'
 const RECENT_LIMIT = 5
 
 const ROUTE_DESCRIPTIONS: Record<string, string> = {
   '/dashboard': '机器人是否正常、有什么要处理',
+  '/attention': '登录、离线账号、插件与配置问题、待审批：需要你动手的事项',
   '/chat': '与 Agent 对话并处理工作',
   '/sandbox': '与 Agent 对话并处理工作',
   '/ai': '管理模型策略、群聊插话、技能助手与 AI 用量',
   '/tasks': '按常见场景快速完成配置向导',
+  '/use-cases/group-welcome': '一步步配置新成员入群欢迎并到真实群验证',
   '/agent/workbench': '看看 AI 机器人是否准备好、最近做了什么',
   '/agent/workrooms': '按 Project 查看 Workroom Run、Task 与 Assignment',
   '/agent/workrooms/catalog': '配置协作空间、Bot Endpoint 与成员 Agent 映射',
@@ -42,17 +50,45 @@ const ROUTE_DESCRIPTIONS: Record<string, string> = {
   '/env': '管理运行环境变量',
   '/files': '浏览和编辑项目文件',
   '/database': '检查数据表、记录与持久化状态',
+  '/terminal': '打开宿主机 Shell 或白名单 SSH 终端',
+  '/account': '修改密码、管理我的 API 令牌',
+  '/access/users': '管理能登录 Console 的用户与角色绑定',
+  '/access/roles': '查看内置角色，创建自定义角色与权限',
+  '/access/tokens': '查看并吊销所有用户的 API 令牌',
+  '/access/audit': '查看登录、权限变更与被拒绝的请求',
 }
+
+const EXCLUDED_COMMAND_PATHS = new Set([
+  '/sandbox',
+  '/cron',
+  '/assistant/jobs',
+  '/endpoints',
+  '/features/global',
+  '/features/ai/models',
+  '/features/adapters',
+  '/ops/config',
+  '/ops/env',
+  '/ops/files',
+  '/ops/database',
+  '/ops/terminal',
+  '/ops/schedules',
+])
 
 interface CommandTarget {
   path: string
   title: string
   group: string
   description: string
+  /** Search-only words; never displayed. */
+  keywords?: readonly string[]
   icon?: React.ReactNode | string
   kind?: 'page' | 'action'
   developerOnly?: boolean
   onExecute?: () => void
+  /** Runs in place instead of navigating (`path` is then only the entry's id). */
+  run?: () => void
+  /** Keyboard shortcut shown next to the entry. */
+  shortcut?: string
 }
 
 export interface ConsoleCommandCenterProps {
@@ -62,6 +98,19 @@ export interface ConsoleCommandCenterProps {
   onToggleDeveloperMode?: () => void
   developerMode?: boolean
   onToggleLocale?: () => void
+}
+
+/** Opens the bottom log panel without leaving the page; listed only for principals who can see /logs. */
+const LOG_PANEL_ACTION: CommandTarget = {
+  path: '#log-panel',
+  title: '打开日志面板',
+  group: '快捷动作',
+  description: '在当前页面底部查看实时日志，不离开页面',
+  keywords: ['日志', '日志面板', '底部', '实时日志', 'log', 'logs', 'panel'],
+  icon: 'FileText',
+  kind: 'action',
+  shortcut: LOG_PANEL_SHORTCUT_LABEL,
+  run: () => { openLogPanel() },
 }
 
 interface CommandGroup {
@@ -106,7 +155,7 @@ const QUICK_ACTIONS: readonly CommandTarget[] = [
     path: '/logs?level=error',
     title: '查看错误日志',
     group: '快捷动作',
-    description: '只显示 error 级别的运行记录',
+    description: '只显示 error 级别的运行日志',
     icon: 'FileText',
     kind: 'action',
     developerOnly: true,
@@ -129,6 +178,15 @@ const QUICK_ACTIONS: readonly CommandTarget[] = [
     kind: 'action',
     developerOnly: true,
   },
+  {
+    path: '/introspection?tab=tools',
+    title: '检查 Agent 工具',
+    group: '快捷动作',
+    description: '查看 Tool Schema、来源与可用性',
+    icon: 'Wrench',
+    kind: 'action',
+    developerOnly: true,
+  },
 ]
 
 function readRecentPaths(): string[] {
@@ -148,26 +206,6 @@ function rememberPath(path: string): string[] {
     // Navigation remains available when storage is disabled or quota-limited.
   }
   return next
-}
-
-function commandScore(target: CommandTarget, rawQuery: string): number {
-  const query = rawQuery.trim().toLocaleLowerCase()
-  if (!query) return 1
-  const title = target.title.toLocaleLowerCase()
-  const path = target.path.toLocaleLowerCase()
-  const group = target.group.toLocaleLowerCase()
-  const description = target.description.toLocaleLowerCase()
-  const terms = query.split(/\s+/u).filter(Boolean)
-  if (!terms.every((term) => `${title} ${path} ${group} ${description}`.includes(term))) return 0
-  return terms.reduce((score, term) => {
-    if (title === term) return score + 120
-    if (title.startsWith(term)) return score + 90
-    if (title.includes(term)) return score + 70
-    if (group.includes(term)) return score + 45
-    if (description.includes(term)) return score + 35
-    if (path.includes(term)) return score + 20
-    return score
-  }, 0)
 }
 
 function groupedTargets(
@@ -226,9 +264,13 @@ export function ConsoleCommandCenter({
   const [selectedIndex, setSelectedIndex] = useState(0)
   const [recentPaths, setRecentPaths] = useState<string[]>(() => readRecentPaths())
   const [shortcut, setShortcut] = useState('Ctrl K')
+  const access = useConsoleAccess()
 
   const targets = useMemo<CommandTarget[]>(() => {
-    const actions = QUICK_ACTIONS.filter(action => routes.some(route => route.path === action.path.split('?')[0]))
+    const actions = [
+      ...(logPanelAvailable(routes, access) ? [LOG_PANEL_ACTION] : []),
+      ...QUICK_ACTIONS.filter(action => routes.some(route => route.path === action.path.split('?')[0])),
+    ]
     const systemActions: CommandTarget[] = []
     if (onToggleTheme) {
       systemActions.push({
@@ -268,21 +310,32 @@ export function ConsoleCommandCenter({
       })
     }
     return [
-      ...actions.map(action => ({ ...action, title: i18n.t(action.title), description: i18n.t(action.description) })),
+      ...actions.map(action => ({
+        ...action,
+        title: i18n.t(action.title),
+        description: i18n.t(action.description),
+        keywords: [action.title, action.description, ...(action.keywords ?? []), ...(ROUTE_SEARCH_HINTS[action.path]?.keywords ?? [])],
+      })),
       ...routes
-        .filter((route) => !route.meta?.hideInMenu && route.path && !actions.some(action => action.path === route.path))
-        .map((route) => ({
-          path: route.path,
-          title: routeLabel(route, i18n.locale),
-          group: route.meta?.group ?? NAV_GROUPS.PLUGINS,
-          description: (ROUTE_DESCRIPTIONS[route.path] ? i18n.t(ROUTE_DESCRIPTIONS[route.path]) : undefined) ?? i18n.t("打开 {0}", [routeLabel(route, i18n.locale)]),
-          icon: route.icon,
-          kind: 'page' as const,
-          developerOnly: isDeveloperRoute(route),
-        })),
+        .filter((route) => !route.meta?.hideInMenu && route.path && !EXCLUDED_COMMAND_PATHS.has(route.path) && !route.path.includes(':') && canSeeRoute(route, access) && !actions.some(action => action.path === route.path))
+        .map((route) => {
+          const title = routeLabel(route, i18n.locale)
+          const hint = ROUTE_SEARCH_HINTS[route.path]
+          const desc = ROUTE_DESCRIPTIONS[route.path] ?? hint?.description
+          return {
+            path: route.path,
+            title,
+            group: route.meta?.group ?? NAV_GROUPS.PLUGINS,
+            description: desc ? i18n.t(desc) : i18n.t("打开 {0}", [title]),
+            keywords: [...(hint?.keywords ?? []), route.name, desc ?? ''].filter(Boolean),
+            icon: route.icon,
+            kind: 'page' as const,
+            developerOnly: isDeveloperRoute(route),
+          }
+        }),
       ...systemActions,
     ]
-  }, [routes, i18n, onToggleTheme, theme, onToggleDeveloperMode, developerMode, onToggleLocale])
+  }, [routes, i18n, access, onToggleTheme, theme, onToggleDeveloperMode, developerMode, onToggleLocale])
   const groups = useMemo(
     () => groupedTargets(targets, query, recentPaths, i18n.locale),
     [query, recentPaths, targets, i18n],
@@ -324,6 +377,8 @@ export function ConsoleCommandCenter({
     }
     setRecentPaths(rememberPath(target.path))
     setOpen(false)
+    // Let the dialog hand focus back first, so the log panel then takes it and later returns it there.
+    if (target.run) { const run = target.run; requestAnimationFrame(() => run()); return }
     if (target.path !== `${location.pathname}${location.search}`) navigate(target.path)
   }
 
@@ -346,12 +401,12 @@ export function ConsoleCommandCenter({
   let runningIndex = 0
   return (
     <>
-      <button type="button" className="console-command-trigger" onClick={() => setOpen(true)} aria-label={i18n.t("打开 Console 快速跳转")}>
+      <ListItemButton type="button" className="console-command-trigger max-md:min-h-0" onClick={() => setOpen(true)} aria-label={i18n.t("打开 Console 快速跳转")} data-tooltip={`${i18n.t("打开 Console 快速跳转")}（${shortcut}）`}>
         <Search aria-hidden="true" />
         <span className="hidden lg:inline">{i18n.t("搜索页面或执行动作")}</span>
         <span className="lg:hidden">{i18n.t("搜索与动作")}</span>
         <kbd>{shortcut}</kbd>
-      </button>
+      </ListItemButton>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="console-command-center gap-0 overflow-hidden p-0">
@@ -389,7 +444,7 @@ export function ConsoleCommandCenter({
                     || location.pathname.startsWith(`${target.path}/`)
                   )
                   return (
-                    <button
+                    <ListItemButton
                       key={target.path}
                       id={`console-command-${itemIndex}`}
                       ref={(node) => {
@@ -412,8 +467,9 @@ export function ConsoleCommandCenter({
                         </span>
                         <span className="console-command-description">{target.description}</span>
                       </span>
+                      {target.shortcut ? <kbd className="console-command-shortcut">{target.shortcut}</kbd> : null}
                       {current ? <span className="console-command-current"><Check />{i18n.t("当前")}</span> : <ArrowRight />}
-                    </button>
+                    </ListItemButton>
                   )
                 })}
               </section>
@@ -430,6 +486,7 @@ export function ConsoleCommandCenter({
             <span><kbd>↑</kbd><kbd>↓</kbd>{i18n.t("选择")}</span>
             <span><kbd><CornerDownLeft /></kbd>{i18n.t("打开")}</span>
             <span><kbd>Esc</kbd>{i18n.t("关闭")}</span>
+            {logPanelAvailable(routes, access) ? <span className="hidden sm:inline-flex"><kbd>{LOG_PANEL_SHORTCUT_LABEL}</kbd>{i18n.t("日志面板")}</span> : null}
             <span className="ml-auto hidden sm:inline">{targets.length} {i18n.t(" 个入口")}</span>
           </footer>
         </DialogContent>

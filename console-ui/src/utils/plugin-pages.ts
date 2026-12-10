@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { app, type ConsoleRouteRecord } from '@zhin.js/client'
+import type { ConsoleRouteRecord } from '@zhin.js/client'
+import { app } from './console-client'
 
 export const PINNED_PLUGIN_PAGES_KEY = 'zhin.console.pinned-plugin-pages'
 const PINNED_EVENT = 'zhin:pinned-plugin-pages-changed'
@@ -86,7 +87,7 @@ export function getPluginRoutesForOwner(
   },
 ): PluginPageLink[] {
   const owners = readPageOwnersMap()
-  const routes = options?.routes ?? (typeof app?._getRoutes === 'function' ? app._getRoutes() : [])
+  const routes = options?.routes ?? (typeof app?.getRoutes === 'function' ? app.getRoutes() : [])
   const seen = new Set<string>()
   const result: PluginPageLink[] = []
 

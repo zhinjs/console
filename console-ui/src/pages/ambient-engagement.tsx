@@ -1,32 +1,43 @@
 import { translate } from '../i18n/locale.mjs'
 import { useI18n } from '../i18n'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { parse as parseConfigSource } from 'yaml'
-import { RefreshCw, RotateCw } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
+import { ApplyFeedback, type ApplyOutcome, type ReadBackMismatch } from '../components/ApplyFeedback'
 import { requestConsole } from '../utils/console-rpc'
+import { useInboxCacheScope } from '../utils/useInboxCacheScope'
+import { isInboxCacheScopeActive } from '../utils/inbox-cache'
+import { ConnectionRequiredState } from '../components/connection-required'
 import { ENDPOINT_RPC } from '../contracts/zhin-console'
 import { normalizeGroupRecord } from './endpoint-detail/conversation-labels'
 import { pluginRpc } from '../utils/plugin-rpc'
-import { readErrorSummary } from '../utils/read-error.mjs'
 import { useConsoleRead } from '../hooks/use-console-read'
 import { PageHeader } from '../components/PageHeader'
 import { PageShell } from '../components/PageShell'
-import { ErrorAlert } from '../components/error-alert'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table'
 import { Input } from '../components/ui/input'
-import { Textarea } from '../components/ui/textarea'
 import { Skeleton } from '../components/ui/skeleton'
 import { RadioGroup, RadioGroupItem } from '../components/ui/radio-group'
+import { AmbientGroupPicker } from './AmbientGroupPicker'
+import { StatusState } from '../components/StatusState'
+import { ScopeFilterBar, useScopeFilter } from './insights/ScopeFilterBar'
+import { ambientGroupKey } from './insights/scope-filter.mjs'
+import { ConfigurationLiveStatus } from '../components/PluginConfigForm/ConfigurationLiveStatus'
+import { configurationReceiptForRead, type ConfigurationApplicationStatus } from '../components/PluginConfigForm/config-live-status.mjs'
 import {
   BEHAVIOR_CHOICES,
   ambientGroupLabel,
   buildAmbientPatches,
   describeAmbientStatus,
+  describeReadFailure,
   describeSaveResult,
+  ambientSaveOutcome,
+  ambientRestartOutcome,
   isPermissionDenied,
-  parseGroupList,
+  AMBIENT_STATUS_PERMISSION,
   readAmbientSettings,
   summarizeRecentByGroup,
   validateAmbientSettings,
@@ -34,14 +45,14 @@ import {
   type AmbientBehavior,
   type AmbientSettings,
   type AmbientStatusView,
-  type SaveFeedback,
 } from './ambient-engagement-model.mjs'
 
-type ConfigSource = { source: string; revision: string }
+type ConfigSource = ConfigurationApplicationStatus & { source: string; revision: string }
 type StatusRead = { denied: true } | { denied: false; view: AmbientStatusView }
-type SettingsRead = { settings: AmbientSettings; revision: string }
-type PatchResult = {
+type SettingsRead = { settings: AmbientSettings; revision: string; application?: ConfigurationApplicationStatus; readEpoch?: number }
+type PatchResult = ConfigurationApplicationStatus & {
   status?: string
+  revision?: string
   errors?: Array<{ path: string; message: string }>
 }
 
@@ -60,7 +71,7 @@ async function readAmbientSettingsFromHost(): Promise<SettingsRead> {
   const configSource = await requestConsole<ConfigSource>({ type: 'config:get-source' })
   const configDocument: unknown = parseConfigSource(configSource.source)
   const settings = readAmbientSettings(configDocument)
-  return { settings, revision: configSource.revision }
+  return { settings, revision: configSource.revision, application: { application: configSource.application, applicationError: configSource.applicationError } }
 }
 
 function formatTime(timestamp: number, locale: 'zh-CN' | 'en' = 'zh-CN'): string {
@@ -69,23 +80,46 @@ function formatTime(timestamp: number, locale: 'zh-CN' | 'en' = 'zh-CN'): string
 
 export default function AmbientEngagementPage() {
   const i18n = useI18n()
-  const statusRead = useConsoleRead<StatusRead | null>(readAmbientStatus, null)
-  const settingsRead = useConsoleRead<SettingsRead | null>(readAmbientSettingsFromHost, null)
+  const scope = useInboxCacheScope()
+  if (!scope || !isInboxCacheScopeActive(scope)) return <ConnectionRequiredState title={i18n.t("群聊插话")} />
+  return <AmbientEngagementSession key={scope} />
+}
+
+function AmbientEngagementSession() {
+  const i18n = useI18n()
+  // Labels are rendered into the view at read time: read in the current interface language.
+  const statusRead = useConsoleRead<StatusRead | null>(() => readAmbientStatus(i18n.locale), null)
+  const configurationReadEpoch = useRef(0)
+  const settingsRead = useConsoleRead<SettingsRead | null>(async () => {
+    const readEpoch = ++configurationReadEpoch.current
+    return { ...await readAmbientSettingsFromHost(), readEpoch }
+  }, null)
   const refreshAll = () => {
     void statusRead.refresh().catch(() => {})
     void settingsRead.refresh().catch(() => {})
   }
   const loading = statusRead.loading || settingsRead.loading
-  return <PageShell className="mx-auto w-full max-w-[1260px]">
+  // 从会话对象页进入时带 adapter / endpoint / conversation：设置区预选这个群。
+  const scopeFilter = useScopeFilter()
+  const focusGroup = ambientGroupKey(scopeFilter.scope)
+  return <PageShell>
     <PageHeader
       title={i18n.t("群聊插话")}
       description={i18n.t("没人 @ 机器人的时候，它要不要自己在群里接话。")}
       actions={<Button variant="outline" size="sm" onClick={refreshAll} disabled={loading}><RefreshCw className={loading ? 'animate-spin' : ''} />{i18n.t("刷新")}</Button>}
     />
+    <ScopeFilterBar
+      filter={scopeFilter}
+      note={focusGroup
+        ? i18n.t("下方设置会预选群 {0}；状态与最近记录仍显示全部群。", [focusGroup])
+        : i18n.t("群聊插话只按群设置，这个范围不是群聊，设置不会预选。")}
+    />
     <AmbientStatusSection read={statusRead} onRetry={() => { void statusRead.refresh().catch(() => {}) }} />
     <AmbientSettingsSection
+      focusGroup={focusGroup}
       read={settingsRead}
       onReload={() => settingsRead.refresh()}
+      currentReadEpoch={() => configurationReadEpoch.current}
     />
   </PageShell>
 }
@@ -94,13 +128,12 @@ type StatusReadState = ReturnType<typeof useConsoleRead<StatusRead | null>>
 
 function AmbientStatusSection({ read, onRetry }: { read: StatusReadState; onRetry: () => void }) {
   const i18n = useI18n()
-  if (read.loading && !read.loaded) return <Skeleton className="h-40 w-full" />
-  if (read.error && !read.loaded) {
-    return <ErrorAlert error={readErrorSummary(read.error, i18n.t("群聊插话状态"), i18n.locale)} onRetry={onRetry} />
-  }
-  if (!read.data) return null
-  if (read.data.denied) {
-    return <Card><CardContent className="py-8 text-center text-sm text-muted-foreground">{i18n.t("当前账号没有查看群聊插话的权限，请联系管理员开通。")}</CardContent></Card>
+  if (read.loading && !read.loaded) return <StatusState kind="loading" onRetry={onRetry} placeholder={<Skeleton className="h-40 w-full" />} />
+  const failure = read.error ? describeReadFailure(read.error, i18n.t("群聊插话状态"), i18n.locale) : null
+  if (failure && !read.loaded && !failure.denied) return <StatusState error={read.error} description={failure.text} onRetry={onRetry} />
+  if (!read.data && !failure?.denied) return null
+  if (!read.data || read.data.denied) {
+    return <StatusState kind="forbidden" permissions={[AMBIENT_STATUS_PERMISSION]} />
   }
   const view = read.data.view
   return <Card>
@@ -109,30 +142,32 @@ function AmbientStatusSection({ read, onRetry }: { read: StatusReadState; onRetr
         {i18n.t("现在：")}<Badge variant={view.behavior === i18n.t('主动参与') ? 'success' : view.behavior === i18n.t('只观察') ? 'info' : 'secondary'}>{view.behavior}</Badge>
         <span className="text-sm font-normal text-muted-foreground">{i18n.t("范围：")}{view.groupScope}</span>
       </CardTitle>
-      <CardDescription>{i18n.t("下面是最近 24 小时的情况。重启机器人后会重新计数。")}</CardDescription>
+      <CardDescription>{i18n.t("缓冲内观察：最近 24 小时、实例这次启动以来的记录，重启后重新计数。")}</CardDescription>
     </CardHeader>
     <CardContent className="space-y-4">
-      {read.error && <p className="text-xs text-destructive">{i18n.t("刷新失败，下面是上次读到的数据。")}</p>}
+      {failure && <p className="text-xs text-destructive">{i18n.t("刷新失败，下面是上次读到的数据。")} {failure.text}</p>}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {view.counts.map((count) => <div key={count.key} className="rounded-2xl border border-foreground/[0.08] bg-background/45 p-3.5 dark:bg-white/[0.03]">
-          <div className="text-2xl font-semibold tracking-tight tabular-nums">{count.value}</div>
-          <div className="mt-0.5 text-xs text-muted-foreground">{count.label}</div>
+        {view.counts.map((count) => <div key={count.key} className="rounded-md border p-3">
+          <div className="text-2xl font-semibold">{count.value}</div>
+          <div className="text-xs text-muted-foreground">{count.label}</div>
         </div>)}
       </div>
       {view.hasActivity
         ? <AmbientRecentActivity recent={view.recent} />
-        : <div className="rounded-2xl border border-foreground/[0.08] bg-background/45 px-4 py-8 text-center text-sm text-muted-foreground dark:bg-white/[0.03]">{i18n.t("最近 24 小时还没有记录。")}</div>}
+        : <StatusState kind="empty" compact title={i18n.t("最近 24 小时还没有记录。")} description={i18n.t("打开插话并有群消息进来后，这里会记录机器人每次接话或不接话。")} />}
     </CardContent>
   </Card>
 }
 
 /** Best-effort group names from connected accounts of the platforms that appear in the records. */
-function useAmbientGroupNames(groups: string[]): Map<string, string> | null {
+function useAmbientGroupNames(groups: string[]): { names: Map<string, string> | null; failed: boolean } {
   const [names, setNames] = useState<Map<string, string> | null>(null)
+  const [failed, setFailed] = useState(false)
   const platforms = [...new Set(groups.map((group) => group.split(':')[0] ?? '').filter(Boolean))].sort().join(',')
   useEffect(() => {
     if (!platforms) return
     let active = true
+    setFailed(false)
     const wanted = new Set(platforms.split(','))
     void (async () => {
       const { endpoints = [] } = await requestConsole<{ endpoints?: Array<{ name: string; adapter: string; connected: boolean }> }>({ type: ENDPOINT_RPC.LIST })
@@ -141,6 +176,7 @@ function useAmbientGroupNames(groups: string[]): Map<string, string> | null {
           .then((result) => ({ adapter: endpoint.adapter, groups: result.groups ?? [] }))
           .catch(() => null)))
       const next = new Map<string, string>()
+      if (active && lists.some((list) => list === null)) setFailed(true)
       for (const list of lists) {
         for (const raw of list?.groups ?? []) {
           if (!raw || typeof raw !== 'object') continue
@@ -149,45 +185,38 @@ function useAmbientGroupNames(groups: string[]): Map<string, string> | null {
         }
       }
       if (active) setNames(next)
-    })().catch(() => {})
+    })().catch(() => { if (active) setFailed(true) })
     return () => { active = false }
   }, [platforms])
-  return names
+  return { names, failed }
 }
 
 function AmbientRecentActivity({ recent }: { recent: AmbientStatusView['recent'] }) {
   const i18n = useI18n()
-  const names = useAmbientGroupNames(recent.map((entry) => entry.group))
+  const { names, failed: namesFailed } = useAmbientGroupNames(recent.map((entry) => entry.group))
   const groups = summarizeRecentByGroup(recent, i18n.locale)
   return <div className="space-y-3">
     <h3 className="text-sm font-medium">{i18n.t("最近的记录")}</h3>
-    <div className="overflow-hidden rounded-[16px] border border-foreground/[0.07]">
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="border-b border-foreground/[0.07] bg-background/55 text-xs text-muted-foreground backdrop-blur-md">
-            <tr>
-              <th scope="col" className="px-3.5 py-2.5 text-left font-medium">{i18n.t("群")}</th>
-              <th scope="col" className="px-3.5 py-2.5 text-left font-medium">{i18n.t("记录")}</th>
-              <th scope="col" className="px-3.5 py-2.5 text-left font-medium">{i18n.t("最近一次")}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-foreground/[0.07]">
-            {groups.map((row) => {
-              const label = ambientGroupLabel(row.group, names)
-              return <tr key={row.group} className="transition-colors hover:bg-foreground/[0.03] dark:hover:bg-white/[0.03]">
-                <td className="px-3.5 py-2.5 align-top"><span className="block font-medium">{label.name}</span>{label.id ? <span className="console-table-sub font-mono tabular-nums">{label.id}</span> : null}</td>
-                <td className="px-3.5 py-2.5 align-top"><div className="flex flex-wrap gap-1.5">{row.outcomes.map((item) => <span key={item.outcome} className={`console-outcome-chip tabular-nums is-${item.outcome}`}>{item.label} × {item.count}</span>)}</div></td>
-                <td className="px-3.5 py-2.5 align-top"><span className="block">{row.lastText}</span><span className="console-table-sub tabular-nums">{formatTime(row.lastAt, i18n.locale)}</span></td>
-              </tr>
-            })}
-          </tbody>
-        </table>
-      </div>
+    {namesFailed ? <p role="status" className="text-xs text-warning">{i18n.t("群名未能读取，暂以群号显示。")}</p> : null}
+    <div className="overflow-hidden rounded-lg border bg-card">
+      <Table>
+        <TableHeader><TableRow className="hover:bg-transparent"><TableHead>{i18n.t("群")}</TableHead><TableHead>{i18n.t("记录")}</TableHead><TableHead>{i18n.t("最近一次")}</TableHead></TableRow></TableHeader>
+        <TableBody>
+          {groups.map((row) => {
+            const label = ambientGroupLabel(row.group, names)
+            return <TableRow key={row.group}>
+              <TableCell><span className="block font-medium">{label.name}</span>{label.id ? <span className="console-table-sub">{label.id}</span> : null}</TableCell>
+              <TableCell><div className="flex flex-wrap gap-1.5">{row.outcomes.map((item) => <span key={item.outcome} className={`console-outcome-chip is-${item.outcome}`}>{item.label} × {item.count}</span>)}</div></TableCell>
+              <TableCell><span className="block">{row.lastText}</span><span className="console-table-sub">{formatTime(row.lastAt, i18n.locale)}</span></TableCell>
+            </TableRow>
+          })}
+        </TableBody>
+      </Table>
     </div>
     <details>
-      <summary className="cursor-pointer text-xs font-medium text-muted-foreground tabular-nums">{i18n.t("逐条记录（{0}）", [recent.length])}</summary>
-      <ul className="mt-2 divide-y divide-foreground/[0.07] overflow-hidden rounded-2xl border border-foreground/[0.08] bg-background/45 text-sm dark:bg-white/[0.03]">
-        {recent.map((entry) => <li key={`${entry.at}-${entry.group}-${entry.outcome}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2.5 transition-colors hover:bg-foreground/[0.03] dark:hover:bg-white/[0.03]">
+      <summary className="text-xs font-medium text-muted-foreground">{i18n.t("逐条记录（{0}）", [recent.length])}</summary>
+      <ul className="mt-2 divide-y rounded-md border text-sm">
+        {recent.map((entry) => <li key={`${entry.at}-${entry.group}-${entry.outcome}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
           <span className="text-xs text-muted-foreground tabular-nums">{formatTime(entry.at, i18n.locale)}</span>
           <span className="break-all">{ambientGroupLabel(entry.group, names).name}</span>
           <span className="text-muted-foreground">{entry.text}</span>
@@ -199,46 +228,71 @@ function AmbientRecentActivity({ recent }: { recent: AmbientStatusView['recent']
 
 type SettingsReadState = ReturnType<typeof useConsoleRead<SettingsRead | null>>
 
-function AmbientSettingsSection({ read, onReload }: { read: SettingsReadState; onReload: () => Promise<SettingsRead | null> }) {
+/** The last save's outcome. Kept above the form: a save re-reads, and the new revision remounts the form. */
+type AmbientSaveFeedback =
+  | { kind: 'saved'; outcome: ApplyOutcome; mismatch: ReadBackMismatch | null; unverified: boolean }
+  | { kind: 'failed'; text: string }
+
+function AmbientSettingsSection({ read, onReload, currentReadEpoch, focusGroup }: { read: SettingsReadState; onReload: () => Promise<SettingsRead | null>; currentReadEpoch: () => number; focusGroup: string | null }) {
   const i18n = useI18n()
-  if (read.loading && !read.loaded) return <Skeleton className="h-56 w-full" />
+  const [lastSave, setLastSave] = useState<AmbientSaveFeedback | null>(null)
+  if (read.loading && !read.loaded) return <StatusState kind="loading" onRetry={() => { void onReload().catch(() => {}) }} placeholder={<Skeleton className="h-56 w-full" />} />
   if (read.error && !read.loaded) {
+    const failure = describeReadFailure(read.error, i18n.t("群聊插话设置"), i18n.locale)
     return <Card>
       <CardHeader><CardTitle className="text-base">{i18n.t("设置")}</CardTitle></CardHeader>
       <CardContent className="space-y-2 text-sm text-muted-foreground">
-        <p>{i18n.t("暂时不能在这里修改设置。只有管理员账号可以修改。")}</p>
-        <details className="text-xs"><summary className="cursor-pointer">{i18n.t("错误详情")}</summary><p className="mt-2 break-all">{read.error}</p></details>
+        {failure.denied
+          ? <p>{i18n.t("当前账号不能查看或修改群聊插话设置，只有管理员账号可以修改。")}</p>
+          : <StatusState error={read.error} description={failure.text} onRetry={() => { void onReload().catch(() => {}) }} />}
       </CardContent>
     </Card>
   }
   if (!read.data) return null
-  return <AmbientSettingsForm key={read.data.revision} initial={read.data} onReload={onReload} />
+  return <AmbientSettingsForm key={read.data.revision} initial={read.data} onReload={onReload} currentReadEpoch={currentReadEpoch} focusGroup={focusGroup}
+    lastSave={lastSave} onSaved={setLastSave} />
 }
 
-function AmbientSettingsForm({ initial, onReload }: { initial: SettingsRead; onReload: () => Promise<SettingsRead | null> }) {
+function AmbientSettingsForm({ initial, onReload, currentReadEpoch, focusGroup = null, lastSave = null, onSaved }: {
+  initial: SettingsRead; onReload: () => Promise<SettingsRead | null>; currentReadEpoch?: () => number; focusGroup?: string | null
+  lastSave?: AmbientSaveFeedback | null; onSaved?: (feedback: AmbientSaveFeedback | null) => void
+}) {
+  const scope = useInboxCacheScope()
   const i18n = useI18n()
   const [behavior, setBehavior] = useState<AmbientBehavior>(initial.settings.behavior)
   const [groupScope, setGroupScope] = useState(initial.settings.groupScope)
-  const [groupText, setGroupText] = useState(initial.settings.groups.join('\n'))
+  const [groups, setGroups] = useState<string[]>(initial.settings.groups)
   const [maxPerHourText, setMaxPerHourText] = useState(String(initial.settings.maxPerHour))
   const [saving, setSaving] = useState(false)
-  const [feedback, setFeedback] = useState<SaveFeedback | null>(null)
+  const [localFeedback, setLocalFeedback] = useState<AmbientSaveFeedback | null>(null)
+  const feedback = lastSave ?? localFeedback
+  const setFeedback = (next: AmbientSaveFeedback | null) => { setLocalFeedback(next); onSaved?.(next) }
+  const [receipt, setReceipt] = useState<{ value: PatchResult; observedReadEpoch: number } | null>(null)
+  const currentReceipt = configurationReceiptForRead(initial, receipt)
   const [serverProblems, setServerProblems] = useState<string[]>([])
 
   useEffect(() => {
     setServerProblems([])
-  }, [behavior, groupScope, groupText, maxPerHourText])
+  }, [behavior, groupScope, groups, maxPerHourText])
 
   const draft: AmbientSettings = {
     behavior,
     groupScope,
-    groups: parseGroupList(groupText),
+    groups,
     maxPerHour: Number(maxPerHourText),
   }
   const problems = validateAmbientSettings(draft, i18n.locale)
   const showsGroupOptions = behavior !== 'off'
+  const focusIncluded = focusGroup ? behavior !== 'off' && (groupScope === 'all' || groups.includes(focusGroup)) : false
+  const includeFocusGroup = () => {
+    if (!focusGroup) return
+    if (behavior === 'off') setBehavior('watch')
+    if (groupScope === 'all') return
+    setGroups(previous => previous.includes(focusGroup) ? previous : [...previous, focusGroup])
+  }
 
   const save = async () => {
+    if (!isInboxCacheScopeActive(scope)) return
     setSaving(true)
     setFeedback(null)
     try {
@@ -247,20 +301,23 @@ function AmbientSettingsForm({ initial, onReload }: { initial: SettingsRead; onR
         expectedRevision: initial.revision,
         patches: buildAmbientPatches(draft),
       })
+      if (!isInboxCacheScopeActive(scope)) return
       const saveFeedback = describeSaveResult(result, i18n.locale)
+      if (result.status === 'saved') setReceipt({ value: result, observedReadEpoch: currentReadEpoch?.() ?? initial.readEpoch ?? 0 })
       if (saveFeedback.kind === 'invalid') {
         const messages = (result.errors ?? []).map((error) => error.message)
         setServerProblems(messages)
       }
-      if (saveFeedback.kind === 'saved' || saveFeedback.kind === 'conflict') {
-        await onReload().catch(() => null)
-      }
-      setFeedback(saveFeedback)
+      // Every saved or conflicting write re-reads; a saved one is then compared with what was submitted.
+      const reread = saveFeedback.kind === 'saved' || saveFeedback.kind === 'conflict' ? await onReload().catch(() => null) : null
+      if (!isInboxCacheScopeActive(scope)) return
+      setFeedback(saveFeedback.kind === 'saved' ? { kind: 'saved', ...ambientSaveOutcome(result, draft, reread) } : { kind: 'failed', text: saveFeedback.text })
     } catch (error) {
+      if (!isInboxCacheScopeActive(scope)) return
       const message = error instanceof Error ? error.message : String(error)
-      setFeedback({ kind: 'error', text: i18n.t("保存失败：{0}", [message]) })
+      setFeedback({ kind: 'failed', text: i18n.t("保存失败：{0}", [message]) })
     } finally {
-      setSaving(false)
+      if (isInboxCacheScopeActive(scope)) setSaving(false)
     }
   }
 
@@ -269,6 +326,15 @@ function AmbientSettingsForm({ initial, onReload }: { initial: SettingsRead; onR
       <CardTitle className="text-base">{i18n.t("设置")}</CardTitle>
     </CardHeader>
     <CardContent className="space-y-5">
+      {focusGroup ? <div className="flex flex-wrap items-center gap-3 rounded-md border bg-muted/40 p-3 text-sm" role="status">
+        <span className="min-w-0 flex-1">
+          {focusIncluded
+            ? groupScope === 'all' ? i18n.t("群 {0} 已包含在「所有群」里。", [focusGroup]) : i18n.t("群 {0} 已在下面的群列表里。", [focusGroup])
+            : behavior === 'off' ? i18n.t("插话目前关闭，群 {0} 不会被接话。", [focusGroup]) : i18n.t("群 {0} 不在插话范围里。", [focusGroup])}
+        </span>
+        {!focusIncluded ? <Button size="sm" variant="outline" onClick={includeFocusGroup}>{behavior === 'off' ? i18n.t("开启只观察并加入这个群") : i18n.t("加入这个群")}</Button> : null}
+        {!focusIncluded ? <span className="basis-full text-xs text-muted-foreground">{i18n.t("只改动草稿，保存后才会生效。")}</span> : null}
+      </div> : null}
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium">{i18n.t("机器人要不要自己接话？")}</legend>
         <RadioGroup aria-label={i18n.t("机器人要不要自己接话？")} name="ambient-behavior" value={behavior} onValueChange={value => setBehavior(value as AmbientBehavior)}>
@@ -290,18 +356,12 @@ function AmbientSettingsForm({ initial, onReload }: { initial: SettingsRead; onR
           <RadioGroupItem value="some" />
           <span>{i18n.t("只在这些群")}</span></label>
         </RadioGroup>
-        {groupScope === 'some' && <Textarea
-          aria-label={i18n.t("群列表")}
-          placeholder={i18n.t("每行一个，写成「平台:群号」，例如\nqq:123456")}
-          value={groupText}
-          onChange={(event) => setGroupText(event.target.value)}
-          rows={4}
-        />}
+        {groupScope === 'some' && <AmbientGroupPicker groups={groups} onChange={setGroups} />}
       </fieldset>}
 
       {showsGroupOptions && <label className="block space-y-1 text-sm">
         <span className="font-medium">{i18n.t("每个群每小时最多插话几次")}</span>
-        <Input type="number" min={1} max={60} step={1} value={maxPerHourText} onChange={(event) => setMaxPerHourText(event.target.value)} className="w-32 tabular-nums" />
+        <Input type="number" min={1} max={60} step={1} value={maxPerHourText} onChange={(event) => setMaxPerHourText(event.target.value)} className="w-32" />
       </label>}
 
       {[...problems, ...serverProblems].length > 0 && <ul className="list-disc space-y-1 pl-5 text-sm text-destructive">
@@ -310,19 +370,13 @@ function AmbientSettingsForm({ initial, onReload }: { initial: SettingsRead; onR
 
       <div className="flex flex-wrap items-center gap-3">
         <Button onClick={() => { void save() }} disabled={saving || problems.length > 0}>{saving ? i18n.t("正在保存…") : i18n.t("保存")}</Button>
-        {feedback && <SaveFeedbackNotice feedback={feedback} />}
+        {feedback ? feedback.kind === 'saved'
+          ? <ApplyFeedback outcome={feedback.outcome} mismatch={feedback.mismatch} unverified={feedback.unverified}
+            onRestarted={async () => ambientRestartOutcome(await onReload().catch(() => null))} />
+          : <ApplyFeedback failure={{ reason: feedback.text }} /> : null}
       </div>
+      <ConfigurationLiveStatus result={currentReceipt ?? initial.application} revision={currentReceipt?.revision ?? initial.revision} />
     </CardContent>
   </Card>
-}
-
-function SaveFeedbackNotice({ feedback }: { feedback: SaveFeedback }) {
-  if (feedback.kind === 'saved') {
-    return <span className="flex items-center gap-1 text-sm">
-      {feedback.restartRequired && <RotateCw className="size-4 text-amber-600 dark:text-amber-400" />}
-      <span className={feedback.restartRequired ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'}>{feedback.text}</span>
-    </span>
-  }
-  return <span className="text-sm text-destructive">{feedback.text}</span>
 }
 

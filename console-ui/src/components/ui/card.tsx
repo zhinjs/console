@@ -2,12 +2,17 @@ import type * as React from "react"
 import { forwardRef } from "react"
 import { cn } from "@zhin.js/client"
 
-const Card = forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
-  ({ className, ...props }, ref) => (
+export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
+  interactive?: boolean
+}
+
+const Card = forwardRef<HTMLDivElement, CardProps>(
+  ({ className, interactive, ...props }, ref) => (
     <div
       ref={ref}
       className={cn(
-        "rounded-[20px] border border-white/85 bg-white/74 text-card-foreground backdrop-blur-xl shadow-[0_10px_28px_-8px_rgba(15,23,42,0.07)] dark:border-white/10 dark:bg-slate-900/65 dark:shadow-[0_14px_34px_-8px_rgba(0,0,0,0.4)]",
+        "console-card text-card-foreground",
+        interactive && "console-card--interactive",
         className,
       )}
       {...props}

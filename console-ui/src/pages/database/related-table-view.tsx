@@ -7,10 +7,19 @@ import { databaseSaveError } from './save-error.mjs'
 import { relatedRowIssues } from './related-row-validation.mjs'
 import { parseRelatedRow } from './related-row-draft.mjs'
 import { useMutation } from './use-mutation'
-import { useState, useEffect, useCallback, useMemo, useRef, useImperativeHandle, type Ref } from 'react'
+import { filterableColumns, filterColumnKind, sortCurrentPageRows } from './record-query.mjs'
+import {
+  cellText, columnFilterOperators, columnFiltersWhere, isSensitiveColumn, MASK, nextSort, operatorLabel, operatorNeedsValue,
+  type ColumnFilter, type ColumnFilterOperator, type SortState,
+} from './database-console-model.mjs'
+import type { DbOrderBy } from './database-types'
+import { useState, useEffect, useCallback, useMemo, useRef, type ChangeEvent, type FormEvent } from 'react'
 import type { TableInfo, SelectResult } from '@zhin.js/client'
-import { Plus, Trash2, Pencil, RefreshCw, Loader2, AlertCircle, CheckCircle, ChevronLeft, ChevronRight, Save, ArrowUp, ArrowDown, Key, Copy, Check, Search, X, Download, FileJson, FileSpreadsheet } from 'lucide-react'
+import { Plus, Trash2, Pencil, RefreshCw, Loader2, AlertCircle, CheckCircle, ChevronLeft, ChevronRight, Save, ArrowUp, ArrowDown, ArrowUpDown, Search, X, Filter, Eye, EyeOff } from 'lucide-react'
 import { Button } from '../../components/ui/button'
+import { Input } from '../../components/ui/input'
+import { SelectField } from '../../components/ui/select'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table'
 import { Alert, AlertDescription } from '../../components/ui/alert'
 import {
   Dialog,
@@ -20,51 +29,11 @@ import {
   DialogFooter,
   DialogClose,
 } from '../../components/ui/dialog'
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-} from '../../components/ui/dropdown-menu'
-import { SlideOverDrawer } from '../../components/ui/drawer'
-import { copyText } from '../clipboard-copy.mjs'
 import { JsonField } from './json-field'
 import { useToast } from '../../components/toast'
 import { ConfirmDialog } from '../../components/confirm-dialog'
 
-export interface DatabaseViewHandle {
-  refresh: () => void
-  openAdd: () => void
-}
-
-export interface DatabaseViewStatus {
-  loading: boolean
-  busy: boolean
-  hasError: boolean
-}
-
-const PAGE_SIZE_OPTIONS = [25, 50, 100] as const
-
-function escapeCsvCell(val: unknown): string {
-  if (val === null || val === undefined) return ''
-  const raw = typeof val === 'object' ? JSON.stringify(val) : String(val)
-  if (/[",\r\n]/.test(raw)) {
-    return `"${raw.replace(/"/g, '""')}"`
-  }
-  return raw
-}
-
-function downloadFile(filename: string, content: string, mimeType: string) {
-  const blob = new Blob([content], { type: mimeType })
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = filename
-  document.body.appendChild(anchor)
-  anchor.click()
-  anchor.remove()
-  URL.revokeObjectURL(url)
-}
+type Row = Record<string, unknown>
 
 export function RelatedTableView({
   tableName,
@@ -74,20 +43,17 @@ export function RelatedTableView({
   update,
   remove,
   readOnly,
-  hideToolbar = false,
-  onStatusChange,
-  ref,
+  serverSort = false,
 }: {
   tableName: string
   tableInfo?: TableInfo
-  select: (table: string, page?: number, pageSize?: number, where?: any) => Promise<SelectResult>
+  select: (table: string, page?: number, pageSize?: number, where?: any, orderBy?: DbOrderBy | null) => Promise<SelectResult>
   insert: (table: string, row: any) => Promise<any>
   update: (table: string, row: any, where: any) => Promise<any>
   remove: (table: string, where: any) => Promise<any>
   readOnly: boolean
-  hideToolbar?: boolean
-  onStatusChange?: (status: DatabaseViewStatus) => void
-  ref?: Ref<DatabaseViewHandle>
+  /** The Host orders `db:select` across the whole table (`capabilities.sort`); otherwise only the loaded page is reordered. */
+  serverSort?: boolean
 }) {
   const i18n = useI18n()
   const { busy, gate, run } = useMutation()
@@ -100,66 +66,123 @@ export function RelatedTableView({
   const [editRow, setEditRow] = useState<any>(null)
   const [addRow, setAddRow] = useState(false)
   const [formData, setFormData] = useState<Record<string, string>>({})
-  const [deleteTarget, setDeleteTarget] = useState<any>(null)
-  const [inspectRow, setInspectRow] = useState<Record<string, unknown> | null>(null)
-  const [copiedCol, setCopiedCol] = useState<string | null>(null)
-  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<{ row: Row; count: number | null } | null>(null)
+  const [pendingUpdate, setPendingUpdate] = useState<{ row: Row; where: Row; count: number | null } | null>(null)
+  // Server-side order (serverSort) or the loaded-page order of an older Host.
+  const [sort, setSort] = useState<SortState | null>(null)
   const [sortCol, setSortCol] = useState<string | null>(null)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
-  const [searchQuery, setSearchQuery] = useState('')
-  const [pageSize, setPageSize] = useState<number>(50)
+  const [filterDraft, setFilterDraft] = useState<{ column: string; operator: ColumnFilterOperator | ''; value: string }>({ column: '', operator: '', value: '' })
+  const [filterError, setFilterError] = useState<string | null>(null)
+  // Conditions Host applies to the whole table (rows and total), one per column.
+  const [filters, setFilters] = useState<ColumnFilter[]>([])
+  const [applied, setApplied] = useState<{ filters: ColumnFilter[]; where: Record<string, unknown> } | null>(null)
+  const [loadedFilter, setLoadedFilter] = useState<typeof applied>(null)
+  const [revealed, setRevealed] = useState<ReadonlySet<string>>(() => new Set())
+  // Rows edited in place since the last load: they stay where they were until the next refresh.
+  const [editedInPlace, setEditedInPlace] = useState(false)
+  const requestSeq = useRef(0)
+  const valueInput = useRef<HTMLInputElement | null>(null)
   const { success, error: toastError } = useToast()
+  const pageSize = 50
+  const orderBy = serverSort ? sort : null
 
   const load = useCallback(async () => {
+    const seq = ++requestSeq.current
     setLoading(true)
     setReadError(null)
     setMsg(null)
     try {
-      const result = await select(tableName, page, pageSize)
+      const result = orderBy
+        ? await select(tableName, page, pageSize, applied?.where, orderBy)
+        : await select(tableName, page, pageSize, applied?.where)
+      if (seq !== requestSeq.current) return true
       const lastPage = Math.max(1, Math.ceil(result.total / pageSize))
       if (page > lastPage) {
         setPage(lastPage)
         return true
       }
       setData(result)
+      setLoadedFilter(applied)
       setSavedAwaitingRefresh(false)
+      setRevealed(new Set())
+      setEditedInPlace(false)
       return true
     } catch (err) {
+      if (seq !== requestSeq.current) return true
       setReadError(err instanceof Error ? err.message : String(err))
       return false
     } finally {
-      setLoading(false)
+      if (seq === requestSeq.current) setLoading(false)
     }
-  }, [tableName, page, pageSize, select])
+  }, [tableName, page, select, applied, orderBy])
 
   useEffect(() => { load() }, [load])
-
-  useEffect(() => {
-    setSearchQuery('')
-  }, [tableName])
-
-  useEffect(() => {
-    setInspectRow(null)
-    setCopiedCol(null)
-  }, [tableName, page])
-
-  useEffect(() => {
-    return () => {
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
-    }
-  }, [])
 
   const columns = useMemo(() => {
     if (tableInfo?.columns) return Object.keys(tableInfo.columns)
     if (data?.rows?.length) return Object.keys(data.rows[0] as Record<string, unknown>)
     return []
   }, [tableInfo, data])
+  const definitions = tableInfo?.columns as Record<string, { type?: string; secret?: unknown }> | undefined
+
+  const sampleRow = data?.rows?.[0] as Record<string, unknown> | undefined
+  // Every column can be filtered: typed columns by value, json / date columns by NULL only.
+  const searchable = useMemo(() => {
+    const typed = new Map(filterableColumns(columns, definitions, sampleRow).map(column => [column.name, column.kind]))
+    return columns.map(name => ({ name, kind: typed.get(name) ?? null }))
+  }, [columns, definitions, sampleRow])
+  const draftColumn = searchable.find(column => column.name === filterDraft.column) ?? searchable.find(column => column.kind) ?? searchable[0]
+  const draftOperators = columnFilterOperators(draftColumn ? filterColumnKind(definitions?.[draftColumn.name], sampleRow?.[draftColumn.name]) : null)
+  const draftOperator = draftOperators.includes(filterDraft.operator as ColumnFilterOperator) ? filterDraft.operator as ColumnFilterOperator : draftOperators[0]
+
+  const applyFilters = (next: ColumnFilter[]) => {
+    const result = columnFiltersWhere(next, definitions, sampleRow, i18n.locale)
+    if (result.error !== undefined) { setFilterError(result.error); return false }
+    setFilterError(null)
+    setFilters(next)
+    setApplied(next.length ? { filters: next, where: result.where } : null)
+    setPage(1)
+    return true
+  }
+
+  const submitFilter = (event?: FormEvent) => {
+    event?.preventDefault()
+    if (!draftColumn || !draftOperator) return
+    const filter: ColumnFilter = { column: draftColumn.name, operator: draftOperator, value: operatorNeedsValue(draftOperator) ? filterDraft.value : '' }
+    applyFilters([...filters.filter(item => item.column !== filter.column), filter])
+  }
+
+  const removeFilter = (column: string) => applyFilters(filters.filter(item => item.column !== column))
+
+  const clearFilter = () => {
+    setFilterDraft(prev => ({ ...prev, value: '' }))
+    setFilterError(null)
+    setFilters([])
+    setApplied(null)
+    setPage(1)
+  }
+
+  /** Header filter button: picks the column in the filter bar and focuses its value. */
+  const focusFilter = (column: string) => {
+    const existing = filters.find(item => item.column === column)
+    setFilterDraft({ column, operator: existing?.operator ?? '', value: existing?.value ?? '' })
+    setFilterError(null)
+    valueInput.current?.focus()
+  }
 
   const primaryKeys = useMemo(() => relatedPrimaryKeys(tableInfo?.columns), [tableInfo])
   const canIdentify = primaryKeys.length > 0
 
   const fieldIssues = useMemo(() => relatedRowIssues(columns, formData, tableInfo?.columns, i18n.locale), [columns, formData, tableInfo, i18n])
   const invalidDraft = Object.keys(fieldIssues).length > 0
+
+  /** Rows a `where` matches, for 「将影响 N 行」; null when the count could not be read. */
+  const countMatching = async (where: Row): Promise<number | null> => {
+    try { return (await select(tableName, 1, 1, where)).total } catch { return null }
+  }
+
+  const closeEditor = () => { setEditRow(null); setAddRow(false); setFormData({}) }
 
   const handleSave = async (isNew: boolean) => {
     if (readOnly || gate.pending || invalidDraft || readError) return
@@ -169,41 +192,67 @@ export function RelatedTableView({
       const row = parseRelatedRow(columns, formData, tableInfo?.columns, isNew ? undefined : editRow)
       if (isNew) {
         await insert(tableName, row)
-      } else {
-        const where = relatedRowIdentity(primaryKeys, editRow, i18n.locale)
-        const result = await update(tableName, row, where)
-        if (result?.affected === 0) {
-          const current = await select(tableName, 1, 2, where)
-          const outcome = relatedUpdateReadback(current.rows, row, tableInfo?.columns)
-          if (outcome !== 'saved') {
-            setMsg({ type: 'error', text: outcome === 'missing' ? i18n.t("记录已不存在或主键已改变。当前输入已保留，请取消后刷新列表。") : i18n.t("未确认更新结果。当前输入已保留，请取消后刷新列表核对。") })
-            return
-          }
-        }
+        setSavedAwaitingRefresh(true)
+        closeEditor()
+        const refreshed = await load()
+        setMsg(refreshed ? { type: 'success', text: i18n.t("添加成功") } : null)
+        return
       }
-      setSavedAwaitingRefresh(true)
-      setEditRow(null)
-      setAddRow(false)
-      setFormData({})
-      const refreshed = await load()
-      setMsg(refreshed ? { type: 'success', text: isNew ? i18n.t("添加成功") : i18n.t("更新成功") } : null)
+      // An update is confirmed with the number of rows its primary key matches.
+      const where = relatedRowIdentity(primaryKeys, editRow, i18n.locale)
+      setPendingUpdate({ row, where, count: await countMatching(where) })
     } catch (err) {
       setMsg(databaseSaveError(err, i18n.locale))
     }
     })
   }
 
-  const handleDelete = async (row: any) => {
+  const confirmUpdate = async () => {
+    if (!pendingUpdate) return
+    const { row, where } = pendingUpdate
+    const index = (data?.rows ?? []).indexOf(editRow)
+    try {
+      const result = await update(tableName, row, where)
+      let current: Row[] | null = null
+      const merged = { ...editRow, ...row }
+      const after = (() => { try { return relatedRowIdentity(primaryKeys, merged, i18n.locale) } catch { return where } })()
+      if (result?.affected === 0) {
+        current = (await select(tableName, 1, 2, after)).rows as Row[]
+        const outcome = relatedUpdateReadback(current, row, tableInfo?.columns)
+        if (outcome !== 'saved') {
+          setPendingUpdate(null)
+          setMsg({ type: 'error', text: outcome === 'missing' ? i18n.t("记录已不存在或主键已改变。当前输入已保留，请取消后刷新列表。") : i18n.t("未确认更新结果。当前输入已保留，请取消后刷新列表核对。") })
+          return
+        }
+      }
+      // Keep the edited row where it was (the order may no longer match the sort): re-read only that row.
+      try { current ??= (await select(tableName, 1, 1, after)).rows as Row[] } catch { current = null }
+      const fresh = current?.[0] ?? merged
+      setData(previous => previous && index >= 0
+        ? { ...previous, rows: previous.rows.map((item, i) => i === index ? fresh : item) }
+        : previous)
+      setEditedInPlace(true)
+      setPendingUpdate(null)
+      closeEditor()
+      setMsg({ type: 'success', text: i18n.t("更新成功") })
+    } catch (err) {
+      setPendingUpdate(null)
+      setMsg(databaseSaveError(err, i18n.locale))
+    }
+  }
+
+  const handleDelete = async (row: Row) => {
     if (gate.pending || readOnly || readError) return
-    setDeleteTarget(row)
+    let count: number | null = null
+    try { count = await countMatching(relatedRowIdentity(primaryKeys, row, i18n.locale)) } catch { count = null }
+    setDeleteTarget({ row, count })
   }
 
   const confirmDelete = async () => {
     if (!deleteTarget || gate.pending || readOnly || readError) return
     await run(async () => {
     try {
-      await remove(tableName, relatedRowIdentity(primaryKeys, deleteTarget, i18n.locale))
-      if (inspectRow === deleteTarget) setInspectRow(null)
+      await remove(tableName, relatedRowIdentity(primaryKeys, deleteTarget.row, i18n.locale))
       success(i18n.t("删除成功"))
       await load()
     } catch (err) {
@@ -225,28 +274,24 @@ export function RelatedTableView({
     setFormData(fd)
   }
 
-  const openAdd = useCallback(() => {
+  const openAdd = () => {
     setMsg(null)
     setEditRow(null)
     setAddRow(true)
     const fd: Record<string, string> = {}
     for (const col of columns) fd[col] = ''
     setFormData(fd)
-  }, [columns])
+  }
 
-  useImperativeHandle(ref, () => ({
-    refresh: () => { void load() },
-    openAdd,
-  }), [load, openAdd])
-
-  useEffect(() => {
-    onStatusChange?.({ loading, busy, hasError: !!readError })
-  }, [loading, busy, readError, onStatusChange])
-
-  const hasCurrentPage = !!data && data.page === page
+  const hasCurrentPage = !!data && data.page === page && loadedFilter === applied
   const totalPages = data ? Math.ceil(data.total / pageSize) : 0
 
   const handleSortClick = (col: string) => {
+    if (serverSort) {
+      setSort(previous => nextSort(previous, col))
+      setPage(1)
+      return
+    }
     if (sortCol === col) {
       setSortDir(prev => prev === 'asc' ? 'desc' : 'asc')
     } else {
@@ -255,449 +300,168 @@ export function RelatedTableView({
     }
   }
 
-  const sortedRows = useMemo(() => {
-    if (!data?.rows?.length || !sortCol) return data?.rows ?? []
-    const sorted = (data.rows as Record<string, unknown>[]).slice().sort((a, b) => {
-      const aVal = a[sortCol]
-      const bVal = b[sortCol]
-      if (aVal == null && bVal == null) return 0
-      if (aVal == null) return 1
-      if (bVal == null) return -1
-      const aStr = typeof aVal === 'object' ? JSON.stringify(aVal) : String(aVal)
-      const bStr = typeof bVal === 'object' ? JSON.stringify(bVal) : String(bVal)
-      const cmp = aStr.localeCompare(bStr, undefined, { numeric: true, sensitivity: 'base' })
-      return sortDir === 'asc' ? cmp : -cmp
-    })
-    return sorted
-  }, [data?.rows, sortCol, sortDir])
-
-  const trimmedQuery = searchQuery.trim()
-  const filteredRows = useMemo(() => {
-    if (!trimmedQuery) return sortedRows
-    const needle = trimmedQuery.toLowerCase()
-    return (sortedRows as Record<string, unknown>[]).filter((row) => {
-      const keys = columns.length ? columns : Object.keys(row)
-      return keys.some((col) => {
-        const val = row[col]
-        if (val === null || val === undefined) return false
-        const text = typeof val === 'object' ? JSON.stringify(val) : String(val)
-        return text.toLowerCase().includes(needle)
-      })
-    })
-  }, [sortedRows, trimmedQuery, columns])
-
-  const handleExportJson = useCallback(() => {
-    if (!filteredRows.length) return
-    const content = JSON.stringify(filteredRows, null, 2)
-    downloadFile(`${tableName}-page-${page}.json`, content, 'application/json;charset=utf-8')
-    success(i18n.t("已导出 {0} 条记录", [filteredRows.length]))
-  }, [filteredRows, tableName, page, success, i18n])
-
-  const handleExportCsv = useCallback(() => {
-    if (!filteredRows.length) return
-    const exportCols = columns.length
-      ? columns
-      : Object.keys((filteredRows[0] as Record<string, unknown>) ?? {})
-    const headerLine = exportCols.map(escapeCsvCell).join(',')
-    const dataLines = (filteredRows as Record<string, unknown>[]).map((row) =>
-      exportCols.map((col) => escapeCsvCell(row[col])).join(',')
-    )
-    const content = '\uFEFF' + [headerLine, ...dataLines].join('\r\n')
-    downloadFile(`${tableName}-page-${page}.csv`, content, 'text/csv;charset=utf-8')
-    success(i18n.t("已导出 {0} 条记录", [filteredRows.length]))
-  }, [filteredRows, columns, tableName, page, success, i18n])
-
-  const primaryKeySet = useMemo(() => new Set(primaryKeys), [primaryKeys])
-
-  const formatInspectValue = (val: unknown): {
-    kind: 'null' | 'boolean' | 'number' | 'json' | 'empty' | 'text'
-    display: string
-    copyValue: string
-  } => {
-    if (val === null || val === undefined) {
-      return { kind: 'null', display: 'null', copyValue: 'null' }
-    }
-    if (typeof val === 'boolean') {
-      const s = String(val)
-      return { kind: 'boolean', display: s, copyValue: s }
-    }
-    if (typeof val === 'number') {
-      const s = String(val)
-      return { kind: 'number', display: s, copyValue: s }
-    }
-    if (typeof val === 'object') {
-      const pretty = JSON.stringify(val, null, 2)
-      return { kind: 'json', display: pretty, copyValue: pretty }
-    }
-    const str = String(val)
-    if (str === '') {
-      return { kind: 'empty', display: '""', copyValue: '' }
-    }
-    const trimmed = str.trim()
-    if ((trimmed.startsWith('{') && trimmed.endsWith('}')) || (trimmed.startsWith('[') && trimmed.endsWith(']'))) {
-      try {
-        const parsed = JSON.parse(trimmed)
-        if (parsed !== null && typeof parsed === 'object') {
-          return { kind: 'json', display: JSON.stringify(parsed, null, 2), copyValue: str }
-        }
-      } catch {
-        // Not valid JSON; render as plain text
-      }
-    }
-    return { kind: 'text', display: str, copyValue: str }
-  }
-
-  const handleCopyField = async (col: string, text: string) => {
-    const ok = await copyText(text, navigator.clipboard, document)
-    if (!ok) {
-      toastError(i18n.t("复制失败"))
-      return
-    }
-    setCopiedCol(col)
-    if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
-    copyTimerRef.current = setTimeout(() => {
-      setCopiedCol((prev) => (prev === col ? null : prev))
-    }, 1800)
-  }
-
-  const inspectPkSummary = useMemo(() => {
-    if (!inspectRow || !primaryKeys.length) return undefined
-    const parts = primaryKeys
-      .filter((key) => inspectRow[key] !== undefined && inspectRow[key] !== null)
-      .map((key) => `${key}: ${typeof inspectRow[key] === 'object' ? JSON.stringify(inspectRow[key]) : String(inspectRow[key])}`)
-    return parts.length ? parts.join(' · ') : undefined
-  }, [inspectRow, primaryKeys])
-
-  const renderCellValue = (val: unknown) => {
-    if (val === null || val === undefined) {
-      return <span className="text-muted-foreground/55 italic">null</span>
-    }
-    if (typeof val === 'number') {
-      return <span className="tabular-nums text-foreground">{String(val)}</span>
-    }
-    if (typeof val === 'boolean') {
-      return (
-        <span className="inline-flex items-center rounded bg-muted/60 px-1.5 py-0.5 text-[11px] font-medium text-foreground/85">
-          {String(val)}
-        </span>
-      )
-    }
-    const text = typeof val === 'object' ? JSON.stringify(val) : String(val)
-    return <span className="block max-w-[300px] truncate tabular-nums">{text}</span>
-  }
+  // An older Host has no ordering parameter for `db:select`: then only the loaded page is reordered.
+  const sortedRows = useMemo(() => serverSort ? (data?.rows as Row[] | undefined) ?? [] : sortCurrentPageRows(data?.rows as Row[] | undefined, sortCol, sortDir), [serverSort, data?.rows, sortCol, sortDir])
+  const activeSort = serverSort ? sort : sortCol ? { column: sortCol, direction: sortDir } : null
+  const filteredColumns = new Set(filters.map(item => item.column))
+  const toggleReveal = (key: string) => setRevealed(previous => { const next = new Set(previous); if (next.has(key)) next.delete(key); else next.add(key); return next })
+  const affectsText = (count: number | null) => count === null ? i18n.t('无法读取影响行数。') : i18n.t('将影响 {0} 行。', [count])
 
   return (
-    <div className="flex flex-col h-full min-h-0">
-      {(msg && !(msg.type === 'error' && (editRow !== null || addRow))) || readError || (!readOnly && !canIdentify) || !hideToolbar ? (
-        <div className="flex flex-col gap-2.5 px-3.5 sm:px-4 pt-3 pb-2 shrink-0">
-          {msg && !(msg.type === 'error' && (editRow !== null || addRow)) && (
-            <Alert variant={msg.type === 'error' ? 'destructive' : 'success'} className="py-2 shrink-0">
-              {msg.type === 'error' ? <AlertCircle className="h-4 w-4" /> : <CheckCircle className="h-4 w-4" />}
-              <AlertDescription>{msg.text}{msg.details ? <details className="mt-2 text-xs"><summary className="cursor-pointer">{i18n.t("技术详情")}</summary><p className="mt-2 whitespace-pre-wrap break-words">{msg.details}</p></details> : null}</AlertDescription>
-            </Alert>
-          )}
-
-          {readError ? <div className="space-y-2 shrink-0">
-            <ErrorAlert error={savedAwaitingRefresh ? i18n.t("记录已保存，但列表刷新失败。请重试读取列表。") : readErrorSummary(readError, i18n.t("表数据"), i18n.locale)} onRetry={() => { void load() }} />
-            {hasCurrentPage ? <p className="text-xs text-muted-foreground">{i18n.t("当前显示上次加载的数据。")}</p> : null}
-            <details className="text-xs text-muted-foreground"><summary className="cursor-pointer">{i18n.t("技术详情")}</summary><p className="mt-2 whitespace-pre-wrap break-words">{readError}</p></details>
-          </div> : null}
-
-          {!hideToolbar && (
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <Button size="sm" variant="outline" onClick={load} disabled={loading || busy}>
-                <RefreshCw className={`w-3.5 h-3.5 mr-1 ${loading ? 'animate-spin' : ''}`} />{i18n.t("刷新")}</Button>
-              {!readOnly && <Button size="sm" disabled={loading || busy || !!readError} onClick={openAdd}><Plus className="w-3.5 h-3.5 mr-1" />{i18n.t("添加")}</Button>}
-            </div>
-          )}
-
-          {!readOnly && !canIdentify ? <p className="text-xs text-muted-foreground">{i18n.t("此表未声明主键，暂不支持编辑或删除记录。")}</p> : null}
-        </div>
-      ) : null}
-
-      {data && (
-        <div className="shrink-0 border-b border-border/50 bg-white/55 dark:bg-slate-900/55 backdrop-blur-md px-3.5 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
-            <div className="relative flex items-center flex-1 min-w-[11rem] max-w-sm">
-              <Search className="w-3.5 h-3.5 text-muted-foreground pointer-events-none absolute left-2.5" aria-hidden="true" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={i18n.t("搜索当前页记录…")}
-                aria-label={i18n.t("搜索当前页记录…")}
-                className="h-7 w-full rounded-lg border border-border/60 bg-white/75 dark:bg-slate-900/75 pl-8 pr-7 text-xs text-foreground placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors"
-              />
-              {searchQuery ? (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  aria-label={i18n.t("清除搜索")}
-                  className="absolute right-1.5 inline-flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors"
-                >
-                  <X className="w-3 h-3" aria-hidden="true" />
-                </button>
-              ) : null}
-            </div>
-            {trimmedQuery ? (
-              <span className="inline-flex items-center rounded-md border border-border/50 bg-muted/50 px-2 py-0.5 text-[11px] font-medium text-muted-foreground tabular-nums">
-                {i18n.t("匹配 {0} / {1} 条", [filteredRows.length, sortedRows.length])}
-              </span>
-            ) : null}
-          </div>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-7 px-2.5 text-xs rounded-lg gap-1.5"
-                disabled={loading || !filteredRows.length}
-              >
-                <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                {i18n.t("导出")}
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-[9rem]">
-              <DropdownMenuItem onSelect={handleExportJson} disabled={!filteredRows.length}>
-                <FileJson className="w-3.5 h-3.5 text-muted-foreground" aria-hidden="true" />
-                {i18n.t("导出 JSON")}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={handleExportCsv} disabled={!filteredRows.length}>
-                <FileSpreadsheet className="w-3.5 h-3.5 text-muted-foreground" aria-hidden="true" />
-                {i18n.t("导出 CSV")}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
+    <div className="flex flex-col h-full min-h-0 gap-3">
+      {msg && !(msg.type === 'error' && (editRow !== null || addRow)) && (
+        <Alert variant={msg.type === 'error' ? 'destructive' : 'success'} className="py-2 shrink-0">
+          {msg.type === 'error' ? <AlertCircle className="h-4 w-4" /> : <CheckCircle className="h-4 w-4" />}
+          <AlertDescription>{msg.text}{msg.details ? <details className="mt-2 text-xs"><summary className="cursor-pointer">{i18n.t("技术详情")}</summary><p className="mt-2 whitespace-pre-wrap break-words">{msg.details}</p></details> : null}</AlertDescription>
+        </Alert>
       )}
 
+      {readError ? <div className="space-y-2 shrink-0">
+        <ErrorAlert error={savedAwaitingRefresh ? i18n.t("记录已保存，但列表刷新失败。请重试读取列表。") : readErrorSummary(readError, i18n.t("表数据"), i18n.locale)} onRetry={() => { void load() }} />
+        {hasCurrentPage ? <p className="text-xs text-muted-foreground">{i18n.t("当前显示上次加载的数据。")}</p> : null}
+        <details className="text-xs text-muted-foreground"><summary className="cursor-pointer">{i18n.t("技术详情")}</summary><p className="mt-2 whitespace-pre-wrap break-words">{readError}</p></details>
+      </div> : null}
+
+      <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <Button size="sm" variant="outline" onClick={load} disabled={loading || busy}>
+          <RefreshCw className={`w-3.5 h-3.5 mr-1 ${loading ? 'animate-spin' : ''}`} />{i18n.t("刷新")}</Button>
+        {!readOnly && <Button size="sm" disabled={loading || busy || !!readError} onClick={openAdd}><Plus className="w-3.5 h-3.5 mr-1" />{i18n.t("添加")}</Button>}
+        <span className="text-xs text-muted-foreground sm:ml-auto basis-full sm:basis-auto">
+          {loading && !hasCurrentPage ? i18n.t("正在加载第 {0} 页…", [page]) : data ? i18n.t("共 {0} 条 · 第 {1}/{2} 页{3}", [data.total, page, totalPages || 1, `${loadedFilter ? i18n.t(" · 已筛选") : ''}${!serverSort && sortCol ? i18n.t(" · 本页排序") : ''}${serverSort && sort ? i18n.t(' · 按 {0} {1}', [sort.column, sort.direction === 'asc' ? i18n.t('升序') : i18n.t('降序')]) : ''}`]) : loading ? i18n.t("加载中…") : i18n.t("未加载")}
+        </span>
+      </div>
+
+      {searchable.length ? <form role="search" aria-label={i18n.t("按列查找记录")} onSubmit={submitFilter} className="flex flex-wrap items-start gap-2 shrink-0">
+        <SelectField className="w-40" aria-label={i18n.t("查找的列")} disabled={loading || busy}
+          value={draftColumn?.name ?? ''}
+          options={searchable.map(column => ({ value: column.name, label: column.name }))}
+          onValueChange={(column: string) => { setFilterDraft(prev => ({ ...prev, column })); setFilterError(null) }} />
+        <SelectField className="w-28" aria-label={i18n.t("查找方式")} disabled={loading || busy || draftOperators.length < 2}
+          value={draftOperator ?? ''}
+          options={draftOperators.map(operator => ({ value: operator, label: operatorLabel(operator, i18n.locale) }))}
+          onValueChange={(operator: string) => { setFilterDraft(prev => ({ ...prev, operator: operator as ColumnFilterOperator })); setFilterError(null) }} />
+        <div className="min-w-[10rem] flex-1 space-y-1">
+          <Input ref={valueInput} aria-label={i18n.t("查找的值")} disabled={loading || busy || !operatorNeedsValue(draftOperator)} value={operatorNeedsValue(draftOperator) ? filterDraft.value : ''}
+            aria-invalid={filterError ? true : undefined}
+            placeholder={!operatorNeedsValue(draftOperator) ? i18n.t("不需要输入值") : draftColumn?.kind === 'boolean' ? 'true / false' : draftColumn?.kind === 'text' ? i18n.t("输入文本") : i18n.t("输入数字")}
+            onChange={(event: ChangeEvent<HTMLInputElement>) => { const value = event.target.value; setFilterDraft(prev => ({ ...prev, value })); setFilterError(null) }} />
+          {filterError ? <p role="alert" className="text-xs text-destructive">{filterError}</p> : null}
+        </div>
+        <Button type="submit" size="sm" variant="outline" disabled={loading || busy}><Search className="w-3.5 h-3.5 mr-1" />{i18n.t("查找")}</Button>
+      </form> : null}
+      {applied ? <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground shrink-0" data-filter-summary>
+        {applied.filters.map(filter => (
+          <span key={filter.column} className="inline-flex items-center gap-1 rounded-full border bg-muted/40 px-2 py-0.5" data-filter-chip={filter.column}>
+            {operatorNeedsValue(filter.operator)
+              ? i18n.t("全表查找：{0} {1} “{2}”", [filter.column, operatorLabel(filter.operator, i18n.locale), filter.value])
+              : i18n.t("全表查找：{0} {1}", [filter.column, operatorLabel(filter.operator, i18n.locale)])}
+            {filter.operator === 'contains' ? i18n.t("（% 与 _ 按通配符处理）") : ''}
+            <button type="button" className="rounded-full hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" disabled={busy}
+              aria-label={i18n.t("移除 {0} 的条件", [filter.column])} onClick={() => removeFilter(filter.column)}><X className="w-3 h-3" /></button>
+          </span>
+        ))}
+        <Button type="button" size="sm" variant="ghost" className="h-auto px-1 py-0 text-xs" data-action="clear-filter" disabled={busy} onClick={clearFilter}><X className="w-3 h-3 mr-1" />{i18n.t("清除条件")}</Button>
+      </div> : null}
+      {!serverSort && sortCol && totalPages > 1 ? <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground shrink-0" data-sort-scope>
+        {i18n.t("排序只作用于当前页已加载的 {0} 条记录，Host 暂不支持全表排序。", [data?.rows?.length ?? 0])}
+        <Button type="button" size="sm" variant="ghost" className="h-auto px-1 py-0 text-xs" onClick={() => setSortCol(null)}>{i18n.t("取消排序")}</Button>
+      </p> : null}
+      {editedInPlace ? <p className="text-xs text-muted-foreground shrink-0" data-edited-in-place>{i18n.t("已在原位置显示修改后的记录；刷新后按当前排序重新排列。")}</p> : null}
+
+      {!readOnly && !canIdentify ? <p className="text-xs text-muted-foreground">{i18n.t("此表未声明主键，暂不支持编辑或删除记录。")}</p> : null}
+
       <div
-        className="flex-1 min-h-[14rem] min-w-0 overflow-auto overscroll-contain scroll-smooth touch-pan-x touch-pan-y"
+        className="flex-1 min-h-[16rem] min-w-0 border rounded-md overflow-auto overscroll-contain scroll-smooth touch-pan-x touch-pan-y bg-card"
         role="region"
         aria-label={i18n.t("数据表，宽表可在此区域内左右滑动")}
       >
-        <table className="text-sm border-collapse min-w-full w-max">
-          <thead className="sticky top-0 z-10 backdrop-blur-md bg-white/85 dark:bg-slate-900/85">
-            <tr className="border-b border-border/60">
-              {columns.map((col: string) => (
-                <th
-                  key={col}
-                  aria-sort={sortCol === col ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
-                  className="px-3.5 py-2.5 text-left text-xs font-medium text-muted-foreground whitespace-nowrap border-b border-border/60"
-                >
-                  <button type="button" disabled={loading || busy}
-                    aria-label={i18n.t("按 {0} {1}排列（当前页）", [col, sortCol === col && sortDir === 'asc' ? i18n.t("降序") : i18n.t("升序")])}
-                    title={i18n.t("排序当前页")}
-                    onClick={() => handleSortClick(col)}
-                    className="inline-flex items-center gap-1 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring hover:text-foreground disabled:opacity-50 font-mono">
-                    {primaryKeySet.has(col) ? <Key className="w-3 h-3 text-primary/80 shrink-0" aria-hidden="true" /> : null}
-                    {col}
-                    {sortCol === col && (
-                      sortDir === 'asc'
-                        ? <ArrowUp className="w-3 h-3 text-primary" />
-                        : <ArrowDown className="w-3 h-3 text-primary" />
-                    )}
-                  </button>
-                </th>
-              ))}
-              {!readOnly && <th className="px-3.5 py-2.5 text-right text-xs font-medium text-muted-foreground whitespace-nowrap border-b border-border/60 w-24 min-w-[5.5rem]">
-                {i18n.t("操作")}</th>}
-            </tr>
-          </thead>
-          <tbody>
+        <Table containerClassName="overflow-visible" className="min-w-full w-max">
+          <TableHeader sticky>
+            <TableRow className="hover:bg-transparent">
+              {columns.map((col: string) => {
+                const direction = activeSort?.column === col ? activeSort.direction : null
+                return (
+                  <TableHead
+                    key={col}
+                    aria-sort={direction === 'asc' ? 'ascending' : direction === 'desc' ? 'descending' : 'none'}
+                  >
+                    <span className="inline-flex items-center gap-0.5">
+                      <button type="button" disabled={loading || busy}
+                        aria-label={serverSort
+                          ? i18n.t("按 {0} 排序：{1}", [col, direction === 'asc' ? i18n.t("降序") : direction === 'desc' ? i18n.t("取消排序") : i18n.t("升序")])
+                          : i18n.t("按 {0} {1}排列（当前页）", [col, sortCol === col && sortDir === 'asc' ? i18n.t("降序") : i18n.t("升序")])}
+                        title={serverSort ? i18n.t("点击切换：升序 → 降序 → 不排序") : i18n.t("排序当前页")}
+                        data-sort-column={col}
+                        onClick={() => handleSortClick(col)}
+                        className="inline-flex items-center gap-1 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring hover:text-foreground disabled:opacity-50">
+                        {col}
+                        {direction === 'asc' ? <ArrowUp className="w-3 h-3" /> : direction === 'desc' ? <ArrowDown className="w-3 h-3" /> : serverSort ? <ArrowUpDown className="w-3 h-3 opacity-30" /> : null}
+                      </button>
+                      <button type="button" disabled={loading || busy}
+                        aria-label={i18n.t("筛选 {0}", [col])} aria-pressed={filteredColumns.has(col)}
+                        data-filter-column={col}
+                        onClick={() => focusFilter(col)}
+                        className={`inline-flex h-5 w-5 items-center justify-center rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring hover:text-foreground disabled:opacity-50 ${filteredColumns.has(col) ? 'text-primary' : 'opacity-40 hover:opacity-100'}`}>
+                        <Filter className="w-3 h-3" />
+                      </button>
+                    </span>
+                  </TableHead>
+                )
+              })}
+              {!readOnly && <TableHead numeric className="w-24 min-w-[5.5rem]">
+                {i18n.t("操作")}</TableHead>}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {loading && !hasCurrentPage ? (
-              <tr><td colSpan={Math.max(1, columns.length + (readOnly ? 0 : 1))} className="text-center py-10"><span role="status" aria-label={i18n.t("正在加载表数据")}><Loader2 className="w-4 h-4 animate-spin inline-block text-muted-foreground" /></span></td></tr>
+              <TableRow><TableCell colSpan={columns.length + (readOnly ? 0 : 1)} className="py-8 text-center"><span role="status" aria-label={i18n.t("正在加载表数据")}><Loader2 className="w-4 h-4 animate-spin inline-block" /></span></TableCell></TableRow>
             ) : readError && !hasCurrentPage ? (
-              <tr><td colSpan={Math.max(1, columns.length + (readOnly ? 0 : 1))} className="text-center py-10 text-sm text-muted-foreground">{i18n.t("数据未加载")}</td></tr>
+              <TableRow><TableCell colSpan={columns.length + (readOnly ? 0 : 1)} className="py-8 text-center text-muted-foreground">{i18n.t("数据未加载")}</TableCell></TableRow>
             ) : !data?.rows?.length ? (
-              <tr><td colSpan={Math.max(1, columns.length + (readOnly ? 0 : 1))} className="text-center py-10 text-sm text-muted-foreground">{i18n.t("暂无数据")}</td></tr>
-            ) : !filteredRows.length ? (
-              <tr><td colSpan={Math.max(1, columns.length + (readOnly ? 0 : 1))} className="text-center py-10 text-sm text-muted-foreground">{i18n.t("无匹配记录")}</td></tr>
-            ) : filteredRows.map((row: any, i: number) => (
-              <tr
-                key={i}
-                tabIndex={0}
-                onClick={(e) => {
-                  if ((e.target as HTMLElement).closest('button, a, input, [role="button"]')) return
-                  if (window.getSelection()?.toString()) return
-                  setInspectRow(row)
-                }}
-                onKeyDown={(e) => {
-                  if (e.target !== e.currentTarget) return
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault()
-                    setInspectRow(row)
-                  }
-                }}
-                className={`group cursor-pointer border-b border-border/45 hover:bg-primary/[0.04] dark:hover:bg-primary/[0.08] focus-visible:outline-none focus-visible:bg-primary/[0.06] dark:focus-visible:bg-primary/[0.12] transition-colors ${inspectRow === row ? 'bg-primary/[0.06] dark:bg-primary/[0.12]' : ''}`}
-              >
+              <TableRow><TableCell colSpan={columns.length + (readOnly ? 0 : 1)} className="py-8 text-center text-muted-foreground">{loadedFilter ? i18n.t("没有符合条件的记录") : i18n.t("暂无数据")}</TableCell></TableRow>
+            ) : sortedRows.map((row: any, i: number) => (
+              <TableRow key={i}>
                 {columns.map((col: string) => {
-                  const raw = row[col]
-                  const titleText = raw === null || raw === undefined ? 'null' : typeof raw === 'object' ? JSON.stringify(raw) : String(raw)
+                  const value = row[col]
+                  const sensitive = isSensitiveColumn(col, definitions?.[col]) && value !== null && value !== undefined && value !== ''
+                  const key = `${i}:${col}`
+                  const shown = !sensitive || revealed.has(key)
                   return (
-                    <td
+                    <TableCell
                       key={col}
-                      className="px-3.5 py-2 font-mono text-xs whitespace-nowrap align-middle"
-                      title={titleText}
+                      className="whitespace-nowrap py-1.5 align-top font-mono text-xs"
+                      title={shown ? cellText(value) : undefined}
                     >
-                      {renderCellValue(raw)}
-                    </td>
+                      {sensitive ? (
+                        <button type="button" data-masked={shown ? undefined : 'true'}
+                          className="inline-flex items-center gap-1 rounded-sm hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          aria-label={shown ? i18n.t("隐藏 {0} 的值", [col]) : i18n.t("显示 {0} 的值", [col])}
+                          onClick={() => toggleReveal(key)}>
+                          {shown ? <><EyeOff className="w-3 h-3" />{cellText(value)}</> : <><Eye className="w-3 h-3" />{MASK}</>}
+                        </button>
+                      ) : cellText(value)}
+                    </TableCell>
                   )
                 })}
-                {!readOnly && <td className="px-3.5 py-1.5 text-right space-x-1 whitespace-nowrap w-24 min-w-[5.5rem] align-middle">
-                  <Button size="sm" variant="ghost" disabled={loading || busy || !!readError || !canIdentify} aria-label={i18n.t("编辑记录")} className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground" onClick={(e) => { e.stopPropagation(); openEdit(row) }}><Pencil className="w-3 h-3" /></Button>
-                  <Button size="sm" variant="ghost" disabled={loading || busy || !!readError || !canIdentify} aria-label={i18n.t("删除记录")} className="h-6 w-6 p-0 text-muted-foreground hover:text-destructive" onClick={(e) => { e.stopPropagation(); handleDelete(row) }}><Trash2 className="w-3 h-3" /></Button>
-                </td>}
-              </tr>
+                {!readOnly && <TableCell numeric className="w-24 min-w-[5.5rem] space-x-1 whitespace-nowrap py-1.5">
+                  <Button size="icon" variant="ghost" disabled={loading || busy || !!readError || !canIdentify} aria-label={i18n.t("编辑记录")} onClick={() => openEdit(row)}><Pencil /></Button>
+                  <Button size="icon" variant="ghost" disabled={loading || busy || !!readError || !canIdentify} aria-label={i18n.t("删除记录")} className="text-destructive" onClick={() => { void handleDelete(row) }}><Trash2 /></Button>
+                </TableCell>}
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
 
-      <div className="shrink-0 border-t border-border/50 bg-white/55 dark:bg-slate-900/55 backdrop-blur-md px-3.5 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs text-muted-foreground tabular-nums">
-          {loading && !hasCurrentPage ? i18n.t("正在加载第 {0} 页…", [page]) : data ? i18n.t("共 {0} 条 · 第 {1}/{2} 页{3}", [data.total, page, totalPages || 1, sortCol ? i18n.t(" · 本页排序") : '']) : loading ? i18n.t("加载中…") : i18n.t("未加载")}
-        </span>
-        <div className="flex flex-wrap items-center gap-2">
-          {data && (
-            <select
-              aria-label={i18n.t("每页条数")}
-              disabled={loading || busy}
-              value={pageSize}
-              onChange={(e) => {
-                const next = Number(e.target.value)
-                if (!Number.isFinite(next) || next <= 0) return
-                setPageSize(next)
-                setPage(1)
-              }}
-              className="h-7 rounded-lg border border-border/60 bg-white/75 dark:bg-slate-900/75 backdrop-blur-md px-2 text-xs font-medium text-foreground tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 transition-colors cursor-pointer"
-            >
-              {PAGE_SIZE_OPTIONS.map((size) => (
-                <option key={size} value={size}>{i18n.t("{0} 条/页", [size])}</option>
-              ))}
-            </select>
-          )}
-          {totalPages > 1 && (
-            <div className="flex items-center gap-1.5">
-              <Button size="sm" variant="outline" className="h-7 w-7 p-0 rounded-lg" aria-label={i18n.t("上一页")} disabled={loading || busy || page <= 1} onClick={() => setPage((p: number) => p - 1)}><ChevronLeft className="w-3.5 h-3.5" /></Button>
-              <span className="text-xs font-medium text-foreground/80 tabular-nums px-1.5">{page} / {totalPages}</span>
-              <Button size="sm" variant="outline" className="h-7 w-7 p-0 rounded-lg" aria-label={i18n.t("下一页")} disabled={loading || busy || page >= totalPages} onClick={() => setPage((p: number) => p + 1)}><ChevronRight className="w-3.5 h-3.5" /></Button>
-            </div>
-          )}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-center gap-2 shrink-0">
+          <Button size="sm" variant="outline" aria-label={i18n.t("上一页")} disabled={loading || busy || page <= 1} onClick={() => setPage((p: number) => p - 1)}><ChevronLeft className="w-4 h-4" /></Button>
+          <span className="text-xs text-muted-foreground">{page} / {totalPages}</span>
+          <Button size="sm" variant="outline" aria-label={i18n.t("下一页")} disabled={loading || busy || page >= totalPages} onClick={() => setPage((p: number) => p + 1)}><ChevronRight className="w-4 h-4" /></Button>
         </div>
-      </div>
+      )}
 
-      <SlideOverDrawer
-        open={inspectRow !== null}
-        onOpenChange={(open) => {
-          if (!open) {
-            setInspectRow(null)
-            setCopiedCol(null)
-          }
-        }}
-        title={i18n.t("{0} · 记录详情", [tableName])}
-        description={inspectPkSummary ?? i18n.t("共 {0} 个字段", [columns.length])}
-        widthClassName="sm:max-w-xl"
-        footer={
-          <>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                setInspectRow(null)
-                setCopiedCol(null)
-              }}
-            >
-              {i18n.t("关闭")}
-            </Button>
-            {!readOnly && canIdentify && inspectRow ? (
-              <Button
-                size="sm"
-                disabled={loading || busy || !!readError}
-                onClick={() => {
-                  const target = inspectRow
-                  setInspectRow(null)
-                  setCopiedCol(null)
-                  openEdit(target)
-                }}
-              >
-                <Pencil className="w-3.5 h-3.5 mr-1" />
-                {i18n.t("编辑此记录")}
-              </Button>
-            ) : null}
-          </>
-        }
-      >
-        {inspectRow ? (
-          <dl className="divide-y divide-border/50">
-            {columns.map((col: string) => {
-              const colDef = tableInfo?.columns?.[col]
-              const isPk = primaryKeySet.has(col)
-              const formatted = formatInspectValue(inspectRow[col])
-              const isCopied = copiedCol === col
-              return (
-                <div key={col} className="py-3.5 first:pt-0 last:pb-0 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <dt className="flex flex-wrap items-center gap-1.5 min-w-0">
-                      <span className="font-mono text-xs font-medium text-foreground break-all">{col}</span>
-                      {isPk ? (
-                        <span className="inline-flex items-center gap-0.5 rounded-md bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-primary">
-                          <Key className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
-                          PK
-                        </span>
-                      ) : null}
-                      {colDef?.type ? (
-                        <span className="inline-flex items-center rounded-md bg-muted/75 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                          {colDef.type}
-                        </span>
-                      ) : null}
-                    </dt>
-                    <button
-                      type="button"
-                      onClick={() => { void handleCopyField(col, formatted.copyValue) }}
-                      aria-label={i18n.t("复制 {0}", [col])}
-                      className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground hover:bg-muted/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors"
-                    >
-                      {isCopied ? (
-                        <>
-                          <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                          <span className="text-emerald-600 dark:text-emerald-400">{i18n.t("已复制")}</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3 h-3" aria-hidden="true" />
-                          <span>{i18n.t("复制")}</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                  <dd className="min-w-0">
-                    {formatted.kind === 'null' || formatted.kind === 'empty' ? (
-                      <span className="font-mono text-xs italic text-muted-foreground/65">{formatted.display}</span>
-                    ) : formatted.kind === 'boolean' ? (
-                      <span className="inline-flex items-center rounded-md bg-muted/70 px-2 py-0.5 font-mono text-xs font-medium text-foreground">
-                        {formatted.display}
-                      </span>
-                    ) : formatted.kind === 'number' ? (
-                      <span className="font-mono text-xs tabular-nums text-foreground">{formatted.display}</span>
-                    ) : formatted.kind === 'json' ? (
-                      <pre className="max-h-72 overflow-auto rounded-lg border border-border/50 bg-muted/35 p-3 font-mono text-xs leading-relaxed text-foreground whitespace-pre-wrap break-words">
-                        {formatted.display}
-                      </pre>
-                    ) : (
-                      <div className="rounded-lg border border-border/45 bg-muted/20 px-3 py-2 font-mono text-xs leading-relaxed text-foreground whitespace-pre-wrap break-words">
-                        {formatted.display}
-                      </div>
-                    )}
-                  </dd>
-                </div>
-              )
-            })}
-          </dl>
-        ) : null}
-      </SlideOverDrawer>
-
-      {!readOnly && <Dialog open={editRow !== null || addRow} onOpenChange={(open) => { if (!open && !gate.pending) { setEditRow(null); setAddRow(false); setFormData({}); setMsg(null) } }}>
+      {!readOnly && <Dialog open={editRow !== null || addRow} onOpenChange={(open) => { if (!open && !gate.pending) { closeEditor(); setMsg(null) } }}>
         <DialogContent className="max-w-md max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{addRow ? i18n.t("添加记录") : i18n.t("编辑记录")}</DialogTitle>
@@ -722,10 +486,18 @@ export function RelatedTableView({
         </DialogContent>
       </Dialog>}
       {!readOnly && <ConfirmDialog
+        open={!!pendingUpdate}
+        onOpenChange={(open) => { if (!open) setPendingUpdate(null) }}
+        title={i18n.t("保存修改")}
+        description={pendingUpdate ? `${i18n.t("将更新 {0} 中 {1} 的记录。", [tableName, Object.entries(pendingUpdate.where).map(([key, value]) => `${key}=${String(value)}`).join('、')])} ${affectsText(pendingUpdate.count)}` : undefined}
+        confirmLabel={i18n.t("保存")}
+        onConfirm={confirmUpdate}
+      />}
+      {!readOnly && <ConfirmDialog
         open={!!deleteTarget}
         onOpenChange={(open) => { if (!open && !gate.pending) setDeleteTarget(null) }}
         title={i18n.t("删除记录")}
-        description={deleteTarget ? i18n.t("将删除 {0} 中 {1} 的记录。此操作无法撤销。", [tableName, primaryKeys.map(key => `${key}=${String(deleteTarget[key])}`).join('、')]) : undefined}
+        description={deleteTarget ? `${i18n.t("将删除 {0} 中 {1} 的记录。此操作无法撤销。", [tableName, primaryKeys.map(key => `${key}=${String(deleteTarget.row[key])}`).join('、')])} ${affectsText(deleteTarget.count)}` : undefined}
         variant="destructive"
         confirmLabel={i18n.t("删除")}
         onConfirm={confirmDelete}

@@ -5,6 +5,12 @@ declare global {
 }
 
 const SHELL_ROUTE_NAMES = new Set([
+  "agent",
+  "assistant",
+  "introspection",
+  "permissions",
+  "scenario-lab",
+  "use-cases",
   "dashboard",
   "endpoints",
   "logs",
@@ -18,6 +24,8 @@ const SHELL_ROUTE_NAMES = new Set([
   "env",
   "files",
   "database",
+  "features",
+  "ops",
 ]);
 
 /** GitHub project site: https://zhinjs.github.io/zhin/dashboard → /zhin */

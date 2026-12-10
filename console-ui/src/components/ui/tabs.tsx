@@ -14,7 +14,7 @@ const TabsList = forwardRef<
   <TabsPrimitive.List
     ref={ref}
     className={cn(
-      "inline-flex h-10 items-center justify-center gap-0.5 rounded-full border border-white/75 bg-white/60 p-1 text-muted-foreground backdrop-blur-md shadow-[0_2px_10px_-4px_rgba(15,23,42,0.06)] dark:border-white/10 dark:bg-white/[0.06]",
+      "inline-flex h-[var(--console-control-height-lg)] items-center justify-center gap-0.5 rounded-[var(--console-radius-lg)] bg-[hsl(var(--foreground)/0.055)] p-1 text-muted-foreground",
       className
     )}
     {...props}
@@ -30,7 +30,7 @@ const TabsTrigger = forwardRef<
     ref={ref}
     value={value}
     className={cn(
-      "inline-flex items-center justify-center whitespace-nowrap rounded-full px-3.5 py-1.5 text-[length:var(--console-text-body)] font-medium ring-offset-background transition-all duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-white data-[state=active]:text-foreground data-[state=active]:shadow-[0_2px_8px_-2px_rgba(15,23,42,0.12)] dark:data-[state=active]:bg-slate-800/95 dark:data-[state=active]:text-white dark:data-[state=active]:shadow-[0_2px_10px_-2px_rgba(0,0,0,0.4)]",
+      "inline-flex items-center justify-center whitespace-nowrap rounded-[var(--console-radius-md)] h-full px-3 py-1 text-[length:var(--console-text-body)] font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 hover:text-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-[var(--console-shadow-sm)]",
       className
     )}
     {...props}

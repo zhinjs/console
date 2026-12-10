@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { validatePluginDetail, requirePluginUpdate, pluginDiagnosticSummary } from '../console-ui/src/pages/plugin-detail-model.mjs';
+import { validatePluginDetail, pluginDiagnosticSummary, pluginDetailView } from '../console-ui/src/pages/plugin-detail-model.mjs';
 const plugin=JSON.parse(readFileSync(new URL('./fixtures/plugin-detail.json',import.meta.url))).data;
 test('formal detail preserves commands and middleware without legacy contexts',()=>{
  assert.equal(plugin.contexts,undefined);validatePluginDetail(plugin);
@@ -10,15 +10,6 @@ test('formal detail preserves commands and middleware without legacy contexts',(
 test('missing or invalid capabilities are errors rather than silent empty groups',()=>{
  assert.throws(()=>validatePluginDetail({...plugin,features:undefined}));
  assert.throws(()=>validatePluginDetail({...plugin,features:[{...plugin.features[0],count:0}]}));
-});
-
-test('a failed or incomplete version check never means the installed plugin is latest', () => {
- assert.throws(() => requirePluginUpdate({success:false,error:'unavailable'}, '@zhin.js/repeater'));
- assert.throws(() => requirePluginUpdate({success:true,data:{}}, '@zhin.js/repeater'));
- assert.throws(() => requirePluginUpdate({success:true,data:[]}, '@zhin.js/repeater'));
- assert.throws(() => requirePluginUpdate({success:true,data:[{name:'@zhin.js/repeater'}]}, '@zhin.js/repeater'));
- const update = {name:'@zhin.js/repeater',current:'1.0.0',latest:'1.0.1'};
- assert.deepEqual(requirePluginUpdate({success:true,data:[update]}, update.name), update);
 });
 
 test('diagnostic summary never hides missing environment variables behind schema validity', () => {
@@ -36,3 +27,26 @@ test('unknown status and malformed management eligibility cannot establish plugi
  assert.throws(() => validatePluginDetail({...plugin,readOnly:'false'}), /插件详情响应格式/);
  validatePluginDetail({...plugin,status:'inactive',manageable:true,readOnly:false});
 });
+
+test('plugin detail keeps shown content while refreshing and turns refresh errors into an inline notice', () => {
+  const plugin = { name: 'qq' }
+  assert.deepEqual(pluginDetailView({ loading: true, plugin: null, error: null }), { view: 'skeleton', staleError: null })
+  assert.deepEqual(pluginDetailView({ loading: false, plugin: null, error: 'HTTP 500' }), { view: 'error', staleError: null })
+  assert.deepEqual(pluginDetailView({ loading: false, plugin: null, error: null }), { view: 'error', staleError: null })
+  assert.deepEqual(pluginDetailView({ loading: true, plugin, error: null }), { view: 'content', staleError: null })
+  assert.deepEqual(pluginDetailView({ loading: false, plugin, error: 'HTTP 500' }), { view: 'content', staleError: 'HTTP 500' })
+  assert.deepEqual(pluginDetailView({ loading: true, plugin, error: 'HTTP 500' }), { view: 'content', staleError: 'HTTP 500' })
+})
+
+test('the detail page manages packages only through gateway transactions and keeps the switches in the object tree', async () => {
+  const source = readFileSync(new URL('../console-ui/src/pages/plugin-detail.tsx', import.meta.url), 'utf8')
+  for (const removed of ['plugin:install', 'plugin:update', 'plugin:uninstall', 'plugin:plan-update', 'plugin:plan-uninstall', 'plugin:set-enabled']) {
+    assert.equal(source.includes(`'${removed}'`), false, removed)
+  }
+  assert.match(source, /packageAction\.prepare\('update'/)
+  assert.match(source, /packageAction\.prepare\('uninstall'/)
+  assert.match(source, /FEATURE_RPC\.MATRIX/)
+  assert.match(source, /pluginScopeSummary\(/)
+  assert.match(source, /IAM_RPC\.ROLES_LIST/)
+  assert.match(source, /DeclarePluginDialog/)
+})

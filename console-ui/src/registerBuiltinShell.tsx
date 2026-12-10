@@ -1,10 +1,13 @@
 import { Navigate, useLocation, useParams } from 'react-router-dom'
-import { app, type AddRouteInput } from '@zhin.js/client'
+import { type AddRouteInput } from '@zhin.js/client'
+import { app } from './utils/console-client'
 import HomePage from './pages/dashboard'
+import AttentionPage from './pages/attention'
 import AiHubPage from './pages/ai-hub'
 import PluginsPage from './pages/plugins'
 import PluginDetailPage from './pages/plugin-detail'
 import EndpointDetailPage from './pages/endpoint-detail'
+import ScopeObjectRoute from './pages/scope'
 import LogsPage from './pages/logs'
 import ConfigPage from './pages/config'
 import EnvManagePage from './pages/env'
@@ -29,6 +32,20 @@ import SkillsAssistantPage from './pages/skills-assistant'
 import { SKILLS_STATUS_PERMISSION } from './pages/skills-assistant-model.mjs'
 import WorkroomsPage from './pages/workrooms'
 import WorkroomCatalogPage from './pages/workroom-catalog'
+import FeatureMatrixPage from './pages/features/feature-matrix'
+import GlobalFeatureConfigPage from './pages/features/global-config'
+import OnboardingPage from './pages/onboarding'
+import AccountPage from './pages/account'
+import OpsInstancePage from './pages/ops/instance'
+import SelfCheckPage from './pages/ops/self-check'
+import OpsTerminalPage from './pages/ops/terminal'
+import AccessUsersPage from './pages/access/users'
+import AccessRolesPage from './pages/access/roles'
+import AccessTokensPage from './pages/access/tokens'
+import AccessAuditPage from './pages/access/audit'
+import ChatMembersPage from './pages/chat-members'
+import { LegacyRedirect } from './components/legacy-redirect'
+import { CONSOLE_PATHS as P, LEGACY_ROUTE_REDIRECTS } from './console-routes.mjs'
 import { NAV_GROUPS } from './navigation-taxonomy'
 
 let builtinPagesRegistered = false
@@ -57,6 +74,15 @@ export function registerBuiltinConsolePages() {
     icon: 'LayoutDashboard',
     element: <HomePage />,
     meta: { group: NAV_GROUPS.OVERVIEW, order: 0, fullWidth: true },
+  })
+
+  app.addRoute({
+    path: P.attention,
+    name: '需要你处理',
+    parent: '/dashboard',
+    icon: 'Bell',
+    element: <AttentionPage />,
+    meta: { group: NAV_GROUPS.OVERVIEW, order: 0.5, hideInMenu: true },
   })
 
   app.addRoute({
@@ -133,6 +159,44 @@ export function registerBuiltinConsolePages() {
     icon: 'Package',
     element: <PluginsPage />,
     meta: { group: NAV_GROUPS.AI, order: 1, fullWidth: true },
+  })
+
+  // --- IAM Access Control (ADR 0049, shown when permitted) ---
+
+  app.addRoute({
+    path: P.accessUsers,
+    name: '用户',
+    parent: null,
+    icon: 'Users',
+    element: <AccessUsersPage />,
+    meta: { group: NAV_GROUPS.ACCESS, order: 0 },
+  })
+
+  app.addRoute({
+    path: P.accessRoles,
+    name: 'Console 角色',
+    parent: null,
+    icon: 'Shield',
+    element: <AccessRolesPage />,
+    meta: { group: NAV_GROUPS.ACCESS, order: 1 },
+  })
+
+  app.addRoute({
+    path: P.accessTokens,
+    name: 'API 令牌',
+    parent: null,
+    icon: 'KeyRound',
+    element: <AccessTokensPage />,
+    meta: { group: NAV_GROUPS.ACCESS, order: 2 },
+  })
+
+  app.addRoute({
+    path: P.accessAudit,
+    name: '审计日志',
+    parent: null,
+    icon: 'Activity',
+    element: <AccessAuditPage />,
+    meta: { group: NAV_GROUPS.ACCESS, order: 3 },
   })
 
   // --- Footer entry (always visible) ---
@@ -232,7 +296,133 @@ export function registerBuiltinConsolePages() {
     meta: { group: NAV_GROUPS.PLUGINS, hideInMenu: true },
   })
 
-  // --- Developer Mode routes (hidden in Standard Mode, revealed when Developer Mode is ON) ---
+  // --- ADR 0052 / 0053 / 0060 deep-linkable routes (from origin/main) ---
+
+  app.addRoute({
+    path: P.scope,
+    name: '账号与会话',
+    parent: '/dashboard',
+    icon: 'Bot',
+    element: <ScopeObjectRoute />,
+    meta: { group: NAV_GROUPS.WORK, hideInMenu: true },
+  })
+
+  app.addRoute({
+    path: P.scopeAdapter,
+    name: '适配器详情',
+    parent: P.scope,
+    element: <ScopeObjectRoute />,
+    meta: { group: NAV_GROUPS.WORK, hideInMenu: true },
+  })
+
+  app.addRoute({
+    path: P.scopeEndpoint,
+    name: '聊天账号详情',
+    parent: P.scopeAdapter,
+    element: <ScopeObjectRoute />,
+    meta: { group: NAV_GROUPS.WORK, hideInMenu: true, fullWidth: true },
+  })
+
+  app.addRoute({
+    path: P.scopeConversation,
+    name: '会话详情',
+    parent: P.scopeEndpoint,
+    element: <ScopeObjectRoute />,
+    meta: { group: NAV_GROUPS.WORK, hideInMenu: true, fullWidth: true },
+  })
+
+  app.addRoute({
+    path: P.chatMembers,
+    name: '聊天成员',
+    parent: '/dashboard',
+    icon: 'UserRound',
+    element: <ChatMembersPage />,
+    meta: { group: NAV_GROUPS.WORK, hideInMenu: true },
+  })
+
+  app.addRoute({
+    path: P.features,
+    name: '功能矩阵',
+    parent: '/plugins',
+    icon: 'ToggleLeft',
+    element: <FeatureMatrixPage />,
+    meta: { group: NAV_GROUPS.FEATURES, hideInMenu: true },
+  })
+
+  app.addRoute({
+    path: P.featureGlobal,
+    name: '全局配置',
+    parent: P.features,
+    element: <GlobalFeatureConfigPage />,
+    meta: { group: NAV_GROUPS.FEATURES, hideInMenu: true },
+  })
+
+  app.addRoute({
+    path: P.ai,
+    name: 'AI 与模型',
+    parent: '/ai',
+    icon: 'KeyRound',
+    element: <PersonalModelsPage />,
+    meta: { group: NAV_GROUPS.AI, hideInMenu: true },
+  })
+
+  app.addRoute({
+    path: P.aiSkills,
+    name: '技能助手',
+    parent: '/ai',
+    icon: 'Sparkles',
+    element: <SkillsAssistantPage />,
+    requiredPermissions: [SKILLS_STATUS_PERMISSION],
+    meta: { group: NAV_GROUPS.AI, hideInMenu: true },
+  })
+
+  app.addRoute({
+    path: P.aiAmbient,
+    name: '群聊插话',
+    parent: '/ai',
+    icon: 'MessagesSquare',
+    element: <AmbientEngagementPage />,
+    requiredPermissions: [AMBIENT_STATUS_PERMISSION],
+    meta: { group: NAV_GROUPS.AI, hideInMenu: true },
+  })
+
+  app.addRoute({
+    path: P.aiWorkrooms,
+    name: 'Workroom',
+    parent: '/ai',
+    icon: 'Workflow',
+    element: <WorkroomsPage />,
+    meta: developerMeta({ group: NAV_GROUPS.AI, fullWidth: true, hideInMenu: true }),
+  })
+
+  app.addRoute({
+    path: P.aiWorkroomCatalog,
+    name: 'Workroom 配置',
+    parent: P.aiWorkrooms,
+    icon: 'Network',
+    element: <WorkroomCatalogPage />,
+    meta: developerMeta({ group: NAV_GROUPS.AI, fullWidth: true, hideInMenu: true }),
+  })
+
+  app.addRoute({
+    path: P.onboarding,
+    name: '开始使用',
+    parent: null,
+    icon: 'Rocket',
+    element: <OnboardingPage />,
+    meta: { group: NAV_GROUPS.OVERVIEW, hideInMenu: true },
+  })
+
+  app.addRoute({
+    path: P.account,
+    name: '个人设置',
+    parent: null,
+    icon: 'UserRound',
+    element: <AccountPage />,
+    meta: { group: NAV_GROUPS.OVERVIEW, hideInMenu: true },
+  })
+
+  // --- Developer Mode routes (5 visible sidebar items: /logs, /introspection, /files, /database, /terminal) ---
 
   app.addRoute({
     path: '/logs',
@@ -253,12 +443,41 @@ export function registerBuiltinConsolePages() {
   })
 
   app.addRoute({
+    path: '/files',
+    name: '项目文件',
+    parent: null,
+    icon: 'FolderOpen',
+    element: <FileManagePage />,
+    meta: developerMeta({ group: NAV_GROUPS.OPERATIONS, order: 2, fullWidth: true }),
+  })
+
+  app.addRoute({
+    path: '/database',
+    name: '数据库',
+    parent: null,
+    icon: 'Database',
+    element: <DatabasePage />,
+    meta: developerMeta({ group: NAV_GROUPS.OPERATIONS, order: 3, fullWidth: true }),
+  })
+
+  app.addRoute({
+    path: '/terminal',
+    name: '终端',
+    parent: null,
+    icon: 'Terminal',
+    element: <OpsTerminalPage />,
+    meta: developerMeta({ group: NAV_GROUPS.OPERATIONS, order: 4, fullWidth: true }),
+  })
+
+  // Hidden developer / ops deep links
+
+  app.addRoute({
     path: '/permissions',
     name: '命令权限说明',
     parent: '/introspection',
     icon: 'Shield',
     element: <CommandPermissionsPage />,
-    meta: developerMeta({ group: NAV_GROUPS.OPERATIONS, order: 1, hideInMenu: true }),
+    meta: developerMeta({ group: NAV_GROUPS.OPERATIONS, hideInMenu: true }),
   })
 
   app.addRoute({
@@ -308,22 +527,83 @@ export function registerBuiltinConsolePages() {
   })
 
   app.addRoute({
-    path: '/files',
-    name: '项目文件',
-    parent: null,
-    icon: 'FolderOpen',
-    element: <FileManagePage />,
-    meta: developerMeta({ group: NAV_GROUPS.OPERATIONS, order: 2, fullWidth: true }),
+    path: P.opsInstance,
+    name: '实例',
+    parent: '/config',
+    icon: 'Server',
+    element: <OpsInstancePage />,
+    meta: developerMeta({ group: NAV_GROUPS.OPERATIONS, hideInMenu: true }),
   })
 
   app.addRoute({
-    path: '/database',
+    path: P.opsSelfCheck,
+    name: '连接自检',
+    parent: '/config',
+    icon: 'Stethoscope',
+    element: <SelfCheckPage />,
+    meta: { group: NAV_GROUPS.OPERATIONS, hideInMenu: true },
+  })
+
+  app.addRoute({
+    path: P.opsTerminal,
+    name: '终端',
+    parent: '/terminal',
+    icon: 'Terminal',
+    element: <OpsTerminalPage />,
+    meta: developerMeta({ group: NAV_GROUPS.OPERATIONS, fullWidth: true, hideInMenu: true }),
+  })
+
+  app.addRoute({
+    path: P.opsDatabase,
     name: '数据库',
-    parent: null,
+    parent: '/database',
     icon: 'Database',
     element: <DatabasePage />,
-    meta: developerMeta({ group: NAV_GROUPS.OPERATIONS, order: 3, fullWidth: true }),
+    meta: developerMeta({ group: NAV_GROUPS.OPERATIONS, fullWidth: true, hideInMenu: true }),
   })
+
+  app.addRoute({
+    path: P.opsConfig,
+    name: '配置文件',
+    parent: '/config',
+    icon: 'Settings',
+    element: <ConfigPage />,
+    meta: { group: NAV_GROUPS.SETTINGS, hideInMenu: true },
+  })
+
+  app.addRoute({
+    path: P.opsEnv,
+    name: '环境变量',
+    parent: '/config',
+    icon: 'KeyRound',
+    element: <EnvManagePage />,
+    meta: developerMeta({ group: NAV_GROUPS.SETTINGS, fullWidth: true, hideInMenu: true }),
+  })
+
+  app.addRoute({
+    path: P.opsSchedules,
+    name: '定时任务',
+    parent: '/schedules',
+    icon: 'ClipboardList',
+    element: <SchedulesPage />,
+    meta: { group: NAV_GROUPS.WORK, hideInMenu: true },
+  })
+
+  app.addRoute({
+    path: P.opsFiles,
+    name: '项目文件',
+    parent: '/files',
+    icon: 'FolderOpen',
+    element: <FileManagePage />,
+    meta: developerMeta({ group: NAV_GROUPS.OPERATIONS, fullWidth: true, hideInMenu: true }),
+  })
+
+  // Keep remaining ADR 0052 legacy redirects that do not collide with primary routes above.
+  const registeredPaths = new Set(app.getRoutes().map((r) => r.path))
+  for (const [path, rule] of Object.entries(LEGACY_ROUTE_REDIRECTS)) {
+    if (registeredPaths.has(path)) continue
+    app.addRoute({ path, name: path, parent: rule.to, element: <LegacyRedirect />, meta: { hideInMenu: true } })
+  }
 
   // --- Adapter account conversation detail (registered last so static routes always take precedence) ---
 

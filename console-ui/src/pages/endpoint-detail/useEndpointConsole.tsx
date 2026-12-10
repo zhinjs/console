@@ -1,10 +1,11 @@
+import { useConsoleConnected } from '../../hooks/use-console-connected'
+import { startVisiblePolling } from '../../hooks/visible-polling.mjs'
 import { useI18n } from '../../i18n'
 import { readRequestHistory, readNoticeHistory, mergeHistoryRows } from './inbox-history-model.mjs'
 import { readPendingRequests, pendingRequestKey } from './pending-request-model.mjs'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import {
-  useWebSocket,
   type ConsoleInboxNoticesQuery,
   type ConsoleInboxNoticesResult,
 } from '@zhin.js/client'
@@ -31,33 +32,51 @@ import { readEndpointList } from '../endpoint-list-model.mjs'
 import { readEndpointIdentity, endpointAddress, requestApproval, consumedRows } from './endpoint-request.mjs'
 import { requestConsole } from '../../utils/console-rpc'
 
-export function useEndpointConsole() {
+/** The account (and optionally the conversation) an embedded workspace shows, instead of route parameters. */
+export interface EndpointWorkspaceTarget {
+  readonly adapter: string
+  readonly endpointId: string
+  readonly channelType?: 'private' | 'group' | 'channel'
+  readonly channelId?: string
+  /** 请求 / 通知 (account chat only). */
+  readonly view?: 'requests' | 'notices'
+}
+
+function decodeParam(value: string | undefined): string {
+  if (!value) return ''
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
+  }
+}
+
+export function useEndpointConsole(target?: EndpointWorkspaceTarget) {
   const i18n = useI18n()
   const { adapter: adapterParam, endpointId: endpointIdParam } = useParams<{
     adapter: string
     endpointId: string
   }>()
-  const adapter = adapterParam ? decodeURIComponent(adapterParam) : ''
-  const endpointId = endpointIdParam ? decodeURIComponent(endpointIdParam) : ''
+  // Object pages pass the decoded identity; the router's parameters are already decoded too.
+  const adapter = target ? target.adapter : decodeParam(adapterParam)
+  const endpointId = target ? target.endpointId : decodeParam(endpointIdParam)
   const endpointIdentity = `${adapter}\u0000${endpointId}`
   const endpointIdentityRef = useRef(endpointIdentity)
   endpointIdentityRef.current = endpointIdentity
   const valid = Boolean(adapter && endpointId)
   const cacheScope = useInboxCacheScope()
   const [searchParams] = useSearchParams()
-  const requestedChannelType = searchParams.get('channelType')
+  const requestedChannelType = target ? target.channelType ?? null : searchParams.get('channelType')
   const initialChannelType = requestedChannelType === 'private'
     || requestedChannelType === 'group'
     || requestedChannelType === 'channel'
     ? requestedChannelType
     : undefined
-  const initialChannelId = searchParams.get('channelId')?.trim() || undefined
+  const initialChannelId = (target ? target.channelId : searchParams.get('channelId'))?.trim() || undefined
 
-  const { connected } = useWebSocket()
+  const connected = useConsoleConnected()
   const [info, setInfo] = useState<EndpointInfo | null>(null)
-  const [loadErr, setLoadErr] = useState<string | null>(null)
-  const [testLoading, setTestLoading] = useState(false)
-  const [testMessage, setTestMessage] = useState<string | null>(null)
+  const [loadErr, setLoadErr] = useState<unknown>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
   // --- Endpoint info ---
@@ -74,33 +93,16 @@ export function useEndpointConsole() {
       setInfo({ ...readEndpointList({ endpoints: [data] }, i18n.locale)[0], endpoint: readEndpointIdentity(data.endpoint, i18n.locale) })
       setLoadErr(null)
     } catch (e) {
-      if (sequence === infoSequence.current && isInboxCacheScopeActive(cacheScope)) setLoadErr((e as Error).message)
+      if (sequence === infoSequence.current && isInboxCacheScopeActive(cacheScope)) setLoadErr(e ?? new Error(String(e)))
     }
   }, [adapter, endpointId, cacheScope, i18n])
 
   useEffect(() => {
     setInfo(null)
     void loadInfo()
-    const t = setInterval(loadInfo, 8000)
-    return () => { clearInterval(t); infoSequence.current++ }
+    const stopPolling = startVisiblePolling(() => void loadInfo(), 8000)
+    return () => { stopPolling(); infoSequence.current++ }
   }, [loadInfo])
-
-  const testEndpoint = useCallback(async () => {
-    if (!adapter || !endpointId) return
-    setTestLoading(true)
-    try {
-      const result = await requestConsole<{ reachable: boolean; message: string; latencyMs: number }>({
-        type: 'endpoint.test',
-        adapter,
-        endpointKey: endpointId,
-      })
-      setTestMessage(`${result.message} · ${result.latencyMs}ms`)
-    } catch (error) {
-      setTestMessage(i18n.t("测试失败：{0}", [(error as Error).message]))
-    } finally {
-      setTestLoading(false)
-    }
-  }, [adapter, endpointId, cacheScope, i18n])
 
   // --- Channel manager ---
   const channelMgr = useChannelManager({
@@ -109,6 +111,7 @@ export function useEndpointConsole() {
     info,
     initialChannelType,
     initialChannelId,
+    initialView: target?.view,
   })
 
   // --- Message history ---
@@ -148,8 +151,8 @@ export function useEndpointConsole() {
   const [noticesLoading, setNoticesLoading] = useState(true)
   const [noticesError, setNoticesError] = useState<string | null>(null)
   const [noticesAvailable, setNoticesAvailable] = useState<boolean | null>(null)
-  const [inboxRequestsError, setInboxRequestsError] = useState<string | null>(null)
-  const [inboxNoticesError, setInboxNoticesError] = useState<string | null>(null)
+  const [inboxRequestsError, setInboxRequestsError] = useState<unknown>(null)
+  const [inboxNoticesError, setInboxNoticesError] = useState<unknown>(null)
 
   useEffect(() => {
     setRequests(new Map()); setNotices(new Map()); setInboxRequests([]); setInboxNotices([])
@@ -221,7 +224,8 @@ export function useEndpointConsole() {
       } catch (caught) {
         // 一次性网络错误不改变 enabled 状态；仅服务端明确 inboxEnabled===false 才置 false
         if (seq !== inboxRequestsSeqRef.current || !isInboxCacheScopeActive(cacheScope)) return
-        setInboxRequestsError(caught instanceof Error ? caught.message : String(caught))
+        // Keep the failure itself: the page classifies it (旧 Host / 无权限 / 实例不可用 …) via StatusState.
+        setInboxRequestsError(caught ?? new Error(String(caught)))
       } finally {
         if (seq === inboxRequestsSeqRef.current && isInboxCacheScopeActive(cacheScope)) setInboxRequestsLoading(false)
       }
@@ -259,7 +263,7 @@ export function useEndpointConsole() {
       } catch (caught) {
         // 一次性网络错误不改变 enabled 状态；仅服务端明确 inboxEnabled===false 才置 false
         if (seq !== inboxNoticesSeqRef.current || !isInboxCacheScopeActive(cacheScope)) return
-        setInboxNoticesError(caught instanceof Error ? caught.message : String(caught))
+        setInboxNoticesError(caught ?? new Error(String(caught)))
       } finally {
         if (seq === inboxNoticesSeqRef.current && isInboxCacheScopeActive(cacheScope)) setInboxNoticesLoading(false)
       }
@@ -570,9 +574,7 @@ export function useEndpointConsole() {
     connected,
     info,
     loadErr,
-    testLoading,
-    testMessage,
-    testEndpoint,
+    reloadInfo: loadInfo,
     actionError,
     // message sending
     msgContent: msgHistory.msgContent,
@@ -583,8 +585,6 @@ export function useEndpointConsole() {
     listNotice: channelMgr.listNotice,
     selection: channelMgr.selection,
     setSelection: channelMgr.setSelection,
-    showChannelList: channelMgr.showChannelList,
-    setShowChannelList: channelMgr.setShowChannelList,
     listSearch: channelMgr.listSearch,
     setListSearch: channelMgr.setListSearch,
     channels: channelMgr.channels,
@@ -607,9 +607,15 @@ export function useEndpointConsole() {
     loadInboxMessages: msgHistory.loadInboxMessages,
     inboxMessages: msgHistory.inboxMessages,
     handleSend: msgHistory.handleSend,
+    dismissLocal: msgHistory.dismissLocal,
+    restoreLocal: msgHistory.restoreLocal,
+    hasTextDrafts: msgHistory.hasTextDrafts,
+    draftStoreKey: msgHistory.draftStoreKey,
     // group actions
     members: groupAct.members,
     membersLoading: groupAct.membersLoading,
+    membersGroupKey: groupAct.membersGroupKey,
+    membersFailed: groupAct.membersFailed,
     loadMembers: groupAct.loadMembers,
     groupAction: groupAct.groupAction,
     // requests & notices

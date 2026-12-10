@@ -499,7 +499,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
       setJobStates(new Map())
       setError(null)
       // Run status lives in the schedule status API; without it the list simply shows no enrichment.
-      void apiFetch(CONSOLE_REST.SCHEDULES, { signal: controller.signal, cache: 'no-store' })
+      void apiFetch((CONSOLE_REST as Record<string, string>).SCHEDULES ?? '/api/schedules', { signal: controller.signal, cache: 'no-store' })
         .then(async (res) => (res.ok ? validateAssistantJobs(await res.json(), i18n.locale).jobs : []))
         .catch(() => [] as AssistantJob[])
         .then((jobs) => { if (current()) setJobStates(new Map(jobs.map((job) => [job.id, job.state]))) })
@@ -567,7 +567,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
     const expression = form.cronExpression.trim()
     const timer = setTimeout(() => {
       if (!active || !isInboxCacheScopeActive(connectionScope)) return
-      void requestConsole<{ valid: boolean; error?: string }>({ type: CONSOLE_RPC.SCHEDULE_VALIDATE, cronExpression: expression })
+      void requestConsole<{ valid: boolean; error?: string }>({ type: 'schedule:validate', cronExpression: expression })
         .then((result) => { if (active && isInboxCacheScopeActive(connectionScope)) setCronValidation({ expression, ...result }) })
         .catch(() => { if (active && isInboxCacheScopeActive(connectionScope)) setCronValidation({ expression, valid: false, error: i18n.t("无法校验表达式，请检查连接后重试。") }) })
     }, 250)
@@ -745,7 +745,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
       }
 
       const payload: { type: string } & Record<string, unknown> = {
-        type: editingJob ? CONSOLE_RPC.SCHEDULE_UPDATE : CONSOLE_RPC.SCHEDULE_ADD,
+        type: editingJob ? 'schedule:update' : 'schedule:add',
         ...(editingJob ? { id: editingJob.id } : {}),
         cronExpression: form.cronExpression.trim(),
         ...modePayload,
@@ -775,7 +775,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
     if (!isInboxCacheScopeActive(connectionScope) || !persistentAvailable || readOnly || runningId !== null) return
     setRunningId(job.id)
     try {
-      await requestConsole({ type: CONSOLE_RPC.SCHEDULE_RUN, id: job.id })
+      await requestConsole({ type: 'schedule:run', id: job.id })
       if (!isInboxCacheScopeActive(connectionScope)) return
       toastSuccess?.(i18n.t("已触发立即执行"))
       await fetchCrons()
@@ -792,7 +792,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
     if (!isInboxCacheScopeActive(connectionScope) || !deleteTarget || !persistentAvailable || readOnly || submitting) return
     setSubmitting(true)
     try {
-      await requestConsole({ type: CONSOLE_RPC.SCHEDULE_REMOVE, id: deleteTarget.id })
+      await requestConsole({ type: 'schedule:remove', id: deleteTarget.id })
       if (!isInboxCacheScopeActive(connectionScope)) return
       setDeleteTarget(null)
       await fetchCrons()
@@ -808,9 +808,9 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
     setTogglePending(job.id)
     try {
       if (job.enabled) {
-        await requestConsole({ type: CONSOLE_RPC.SCHEDULE_PAUSE, id: job.id })
+        await requestConsole({ type: 'schedule:pause', id: job.id })
       } else {
-        await requestConsole({ type: CONSOLE_RPC.SCHEDULE_RESUME, id: job.id })
+        await requestConsole({ type: 'schedule:resume', id: job.id })
       }
       if (!isInboxCacheScopeActive(connectionScope)) return
       await fetchCrons()

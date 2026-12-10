@@ -856,7 +856,7 @@ export function AgentSessionPicker({
             {actionLabel ?? i18n.t('打开会话')}
           </Button>
         </div>
-        {invalid ? <p id="session-key-error" className="mt-2 text-xs text-destructive">{i18n.t("请输入完整标识：平台:渠道:private|group|channel:会话。")}</p> : null}
+        {invalid ? <p id="session-key-error" className="mt-2 text-xs text-destructive">{i18n.t("请输入完整标识：平台:账号:private|group|channel:会话。")}</p> : null}
       </details>
 
       <SessionCascadeDialog

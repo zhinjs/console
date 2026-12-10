@@ -1,3 +1,4 @@
+import { StatusState } from '../components/StatusState'
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { useI18n } from '../i18n'
 import { Button } from '../components/ui/button'
@@ -54,7 +55,7 @@ export function ConversationHistory({ sessionKey, connectionScope, connectionId,
       if (!active()) return
       let body: unknown
       try { body = await response.json() }
-      catch { if (response.ok) throw new Error('聊天记录响应格式不正确。') }
+      catch { if (response.ok) throw new Error(i18n.t("聊天记录响应格式不正确。")) }
       if (!active()) return
       if (!response.ok) {
         const failure = conversationHistoryFailure(response.status, body)
@@ -67,7 +68,7 @@ export function ConversationHistory({ sessionKey, connectionScope, connectionId,
       setState({ sessionKey, connectionScope, connectionId, page: mode === 'earlier' ? prependConversationHistory(previous.page, page) : page, loading: false, error: null })
     } catch (cause) {
       if (active()) {
-        const message = cause instanceof Error ? cause.message : '聊天记录读取失败。'
+        const message = cause instanceof Error ? cause.message : i18n.t("聊天记录读取失败。")
         reportConversation.current?.(undefined, message, () => void load('latest'))
         setState({ ...previous, loading: false, error: { kind: 'other', message, mode } })
       }
@@ -94,7 +95,7 @@ export function ConversationHistory({ sessionKey, connectionScope, connectionId,
     <div className="conversation-history-navigation">
       <Button variant="ghost" size="sm" disabled={state.loading} onClick={() => { void load('latest'); onRefresh?.() }}>{i18n.t('刷新')}</Button>
       {page?.hasMore ? <Button variant="ghost" size="sm" disabled={state.loading} onClick={() => void load('earlier')}>{state.loading ? i18n.t('加载中…') : i18n.t('加载更早记录')}</Button>
-        : state.loading ? <p role="status">{i18n.t('加载中…')}</p> : null}
+        : state.loading ? <StatusState kind="loading" compact title={i18n.t('加载中…')} /> : null}
     </div>
     {state.error ? <ErrorAlert kind={state.error.kind} error={i18n.t(state.error.message)} onRetry={() => void load(state.error!.mode)} /> : null}
     {page && !items.length ? <p className="conversation-history-empty" role="status">{i18n.t('当前记录中没有聊天消息。')}</p> : null}

@@ -5,7 +5,7 @@ import { createRequire } from 'node:module'
 import { renderToStaticMarkup } from 'react-dom/server'
 import ts from 'typescript'
 import { localeModule, isLocaleImport } from './locale-fixture.mjs'
-import * as personalModels from '../console-ui/src/pages/personal-models-model.mjs'
+import * as personalModels from '../console-ui/src/pages/personal-session-model.mjs'
 import * as model from '../console-ui/src/pages/conversation-trace-model.mjs'
 import { createDiagnosticRequestGate, diagnosticConversationKey } from '../console-ui/src/pages/endpoint-detail/message-diagnostics.mjs'
 import { createInboxCacheAuthority } from '../console-ui/src/utils/inbox-cache-scope.mjs'
@@ -15,7 +15,7 @@ const sources = Object.fromEntries(await Promise.all(['ConversationTrace', 'Conv
 const compile = (name, mocks) => {
   const module = { exports: {} }
   const code = ts.transpileModule(sources[name], { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText
-  new Function('require','exports','module',code)(key => isLocaleImport(key) ? localeModule : key === './personal-models-model.mjs' ? personalModels : mocks[key] ?? require(key), module.exports, module)
+  new Function('require','exports','module',code)(key => isLocaleImport(key) ? localeModule : key === './personal-session-model.mjs' ? personalModels : mocks[key] ?? require(key), module.exports, module)
   return module.exports
 }
 const conversation = { endpoint: { adapter: 'root/icqq', id: 'canonical-bot' }, kind: 'group', id: 'group-a' }
@@ -43,13 +43,13 @@ function fixture(kind='list') {
   const authority=createInboxCacheAuthority(()=>connection,()=>`scope-${++scopeId}`)
   const hooks=runtime(),calls=[]
   const props={connectionScope:authority.current(),sessionKey:session,turnId:'turn-a',requestId:'request-a',conversation,turn}
-  const mocks={ './personal-models-model.mjs':personalModels,
+  const mocks={ './personal-session-model.mjs':personalModels,
     react:{...require('react'),...hooks.hooks},
     '../utils/auth':{apiFetch:(url,options)=>new Promise((resolve,reject)=>calls.push({url,...options,resolve,reject}))},
     '../utils/inbox-cache':{getInboxCacheScope:()=>authority.current(),isInboxCacheScopeActive:scope=>authority.active(scope)},
     './endpoint-detail/message-diagnostics.mjs':{createDiagnosticRequestGate,diagnosticConversationKey},
     './conversation-trace-model.mjs':model,
-    '../components/ui/button':{Button:'button'}, '../components/error-alert':{ErrorAlert:'error-alert'},
+    '../components/ui/button':{Button:'button'}, '../components/StatusState':{StatusState:'status-state'}, '../components/error-alert':{ErrorAlert:'error-alert'},
     '../components/ui/accordion':Object.fromEntries(['Accordion','AccordionContent','AccordionItem','AccordionTrigger'].map(key=>[key,key])),
     './ConversationUsage':{UsageSummary:'usage-summary',ContextUsage:'context-usage'},
   }
@@ -119,7 +119,7 @@ test('prompt sections render complete escaped text and ordered message roles, wi
   const simple=({children})=>require('react').createElement('section',null,children)
   const module=compile('ConversationTrace',{
     '../utils/auth':{},'../utils/inbox-cache':{},'./conversation-trace-model.mjs':model,
-    '../components/ui/button':{Button:simple},'../components/error-alert':{ErrorAlert:simple},'./ConversationUsage':{UsageSummary:simple,ContextUsage:simple},
+    '../components/ui/button':{Button:simple},'../components/StatusState':{StatusState:simple},'../components/error-alert':{ErrorAlert:simple},'./ConversationUsage':{UsageSummary:simple,ContextUsage:simple},
     '../components/ui/accordion':Object.fromEntries(['Accordion','AccordionContent','AccordionItem','AccordionTrigger'].map(key=>[key,simple])),
   })
   const long='  <script>danger()</script>\n'+'complete '.repeat(2000)+'END\n'
@@ -132,7 +132,7 @@ test('usage summary distinguishes total, cached and non-cached input without inv
   const simple = ({ children }) => children
   const { UsageSummary } = compile('ConversationUsage', {
     './conversation-trace-model.mjs': model,
-    '../components/ui/button': { Button: simple },
+    '../components/ui/button': { Button: simple }, '../components/StatusState': { StatusState: simple },
     '../components/ui/popover': { Popover: simple, PopoverContent: simple, PopoverTrigger: simple },
   })
   const render = calls => renderToStaticMarkup(require('react').createElement(UsageSummary, { turns: [{ usage_calls: calls }] }))

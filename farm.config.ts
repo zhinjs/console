@@ -33,6 +33,9 @@ const consoleDevProxy = {
   "/entries": consoleApiProxy,
   "/@dev": consoleApiProxy,
   "/@assets": consoleApiProxy,
+  "/assets/client": consoleApiProxy,
+  "/esm": consoleApiProxy,
+  "/console/api": consoleApiProxy,
   "/api": consoleApiProxy,
   "/pub": consoleApiProxy,
   "/zhin": consoleApiProxy,
@@ -41,10 +44,7 @@ const consoleDevProxy = {
 const pagesBase = (process.env.CONSOLE_PAGES_BASE ?? "").replace(/\/$/, "");
 const assetPublicPath = pagesBase ? `${pagesBase}/` : "/";
 
-const demoBuildEnv = {
-  "import.meta.env.VITE_DEMO_MODE": JSON.stringify(process.env.VITE_DEMO_MODE ?? ""),
-  "import.meta.env.VITE_API_BASE": JSON.stringify(process.env.VITE_API_BASE ?? ""),
-  "import.meta.env.VITE_API_TOKEN": JSON.stringify(process.env.VITE_API_TOKEN ?? ""),
+const buildEnv = {
   "import.meta.env.VITE_CONSOLE_SHELL_PATH": JSON.stringify(
     process.env.VITE_CONSOLE_SHELL_PATH ?? "",
   ),
@@ -56,10 +56,11 @@ export default defineConfig({
   compilation: {
     presetEnv: false,
     lazyCompilation: false,
-    // module cache 读取 .codegraph/daemon.sock（unix socket）会 panic，
-    // watch 排除无法覆盖该路径，先关闭 persistentCache
-    persistentCache: false,
-    define: demoBuildEnv,
+    // Cache lives in node_modules/.farm. It was once switched off because a local tool's
+    // .codegraph/daemon.sock made the module cache panic; that directory is git-ignored now and
+    // builds (cold and warm) and `farm start` pass with the socket present.
+    persistentCache: true,
+    define: buildEnv,
     partialBundling: {
       enforceResources: [
         { name: "lucide-react", test: ["[\\\\/]lucide-react[\\\\/]", "lucide-react"] },
@@ -80,10 +81,6 @@ export default defineConfig({
         react: path.resolve(siteRoot, "node_modules/react"),
         "react-dom": path.resolve(siteRoot, "node_modules/react-dom"),
         "react-router-dom": path.resolve(siteRoot, "node_modules/react-router-dom"),
-        "react-router": path.resolve(
-          siteRoot,
-          "node_modules/react-router-dom/node_modules/react-router",
-        ),
         "react-refresh": path.resolve(siteRoot, "node_modules/react-refresh"),
         "lucide-react": path.resolve(siteRoot, "node_modules/lucide-react"),
         "radix-ui": path.resolve(siteRoot, "node_modules/radix-ui"),
@@ -91,7 +88,7 @@ export default defineConfig({
         clsx: path.resolve(siteRoot, "node_modules/clsx"),
         "tailwind-merge": path.resolve(siteRoot, "node_modules/tailwind-merge"),
         yaml: path.resolve(siteRoot, "node_modules/yaml"),
-        // npm 发布的 @zhin.js/ai 不含 src/，其 exports development 条件悬空；
+        // @zhin.js/contract re-exports these two; npm 发布的 @zhin.js/ai 不含 src/，其 exports development 条件悬空；
         // dev 模式 farm 强制 development 条件，子路径解析必挂，这里指到 lib 产物
         "@zhin.js/ai/agent-stream": path.resolve(
           siteRoot, "node_modules/@zhin.js/ai/lib/agent-stream.js",

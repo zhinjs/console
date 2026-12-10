@@ -22,7 +22,7 @@ export interface AmbientStatusView {
 export type AmbientBehavior = 'off' | 'watch' | 'join'
 export interface AmbientSettings { behavior: AmbientBehavior; groupScope: 'all' | 'some'; groups: string[]; maxPerHour: number }
 export type AmbientPatch = { op: 'set'; path: string[]; value: unknown }
-export interface SaveFeedback { kind: 'saved' | 'conflict' | 'invalid' | 'error'; text: string; restartRequired?: boolean }
+export interface SaveFeedback { kind: 'saved' | 'conflict' | 'invalid' | 'error'; text: string; restartRequired?: boolean; applicationKind?: import('../components/PluginConfigForm/config-live-status.mjs').ConfigurationRuntimeStatus['kind'] }
 export const AMBIENT_STATUS_PERMISSION: 'ambient:read'
 export const AMBIENT_CONFIG_PATH: readonly string[]
 export const DEFAULT_MAX_PER_HOUR: number
@@ -36,6 +36,14 @@ export function validateAmbientSettings(settings: AmbientSettings, locale?: 'zh-
 export function buildAmbientPatches(settings: AmbientSettings): AmbientPatch[]
 export function describeSaveResult(result: unknown, locale?: 'zh-CN' | 'en'): SaveFeedback
 export function isPermissionDenied(error: unknown): boolean
+export function describeReadFailure(error: unknown, resource: string, locale?: 'zh-CN' | 'en'): { denied: boolean; text: string; detail: string }
 export interface AmbientGroupSummary { group: string; count: number; lastAt: number; lastText: string; outcomes: Array<{ outcome: AmbientOutcome; label: string; count: number }> }
 export function summarizeRecentByGroup(recent: AmbientStatusView['recent'], locale?: 'zh-CN' | 'en'): AmbientGroupSummary[]
 export function ambientGroupLabel(group: string, names: ReadonlyMap<string, string> | null | undefined): { name: string; id: string | null }
+export function ambientWrittenValues(settings: AmbientSettings): Record<string, unknown>
+export function ambientSaveOutcome(result: unknown, submitted: AmbientSettings, reread: { settings: AmbientSettings } | null): {
+  outcome: import('../components/apply-outcome-model.mjs').ApplyOutcome
+  mismatch: import('../components/apply-outcome-model.mjs').ReadBackMismatch | null
+  unverified: boolean
+}
+export function ambientRestartOutcome(reread: { application?: unknown; revision?: string } | null): import('../components/apply-outcome-model.mjs').ApplyOutcome | null

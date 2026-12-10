@@ -4,6 +4,7 @@ import { KeyRound } from 'lucide-react'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { managementLabel, type PluginManagementState } from './plugin-management-model.mjs'
+import { featureGlobalHref } from '../console-routes.mjs'
 
 export function PluginManagementSummary({ state, error, readOnly = false, showNavigation = true }: { readOnly?: boolean; showNavigation?: boolean; state?: PluginManagementState | null; error?: string | null }) {
   const i18n = useI18n()
@@ -15,7 +16,7 @@ export function PluginManagementSummary({ state, error, readOnly = false, showNa
     {state.validation?.schemaAvailable === false && <p className="text-xs text-muted-foreground">{i18n.t("尚无可读取 schema，仅已检查环境引用；完整校验需 Runtime 预检。")}</p>}
     {!!state.validation?.missingEnv.length && (
       <div className="flex flex-wrap items-center gap-2">
-        <p className="text-amber-700 dark:text-amber-300">{i18n.t("缺少环境变量：")}{state.validation.missingEnv.join('、')}</p>
+        <p className="text-warning">{i18n.t("缺少环境变量：")}{state.validation.missingEnv.join('、')}</p>
         <Link
           to="/env"
           className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 transition-colors hover:bg-amber-500/15 dark:text-amber-300"
@@ -27,6 +28,6 @@ export function PluginManagementSummary({ state, error, readOnly = false, showNa
     )}
     {failures.length > 0 && <ul className="list-disc pl-5 text-destructive">{failures.map((issue,index) => <li key={index}>{issue}</li>)}</ul>}
     <p className="text-xs text-muted-foreground">{i18n.t("安装、应用与平台就绪不代表业务功能已经验证。")}</p>
-    {state.declared && showNavigation && <div className="flex gap-2"><Button variant="outline" size="sm" asChild><Link to={`/plugins/${encodeURIComponent(state.instanceKey)}`}>{i18n.t("插件详情")}</Link></Button><Button variant="outline" size="sm" asChild><Link to={`/config?plugin=${encodeURIComponent(state.instanceKey)}`}>{readOnly ? i18n.t("查看配置") : i18n.t("配置此实例")}</Link></Button></div>}
+    {state.declared && showNavigation && <div className="flex gap-2"><Button variant="outline" size="sm" asChild><Link to={`/plugins/${encodeURIComponent(state.instanceKey)}`}>{i18n.t("插件详情")}</Link></Button><Button variant="outline" size="sm" asChild><Link to={featureGlobalHref(state.instanceKey)}>{readOnly ? i18n.t("查看配置") : i18n.t("配置此实例")}</Link></Button></div>}
   </section>
 }

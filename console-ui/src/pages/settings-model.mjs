@@ -26,9 +26,9 @@ const AI_CAPABILITIES = [
   { id: 'ai:services', title: '外部服务', description: '管理 Agent 使用的 MCP 和 GitHub 服务。', fieldNames: ['mcpServers', 'githubMcp'] },
   { id: 'ai:responses', title: '回复与访问', description: '设置机器人何时回复，以及谁可以使用 AI。', fieldNames: ['trigger', 'access'] },
   { id: 'ai:usage', title: '用量与审计', description: '管理 AI 用量限制和审计记录。', fieldNames: ['usage', 'audit'] },
-  { id: 'ai:collaboration', title: '协作与决策', description: '设置 Workroom 协作和决策能力。', fieldNames: ['workroom', 'decisions'] },
+  { id: 'ai:collaboration', title: '协作', description: '设置 Workroom 协作能力。', fieldNames: ['workroom'] },
 ]
-const NAMED_AI_FIELDS = ['providers', 'modelCatalog', 'modelPolicy', 'agents', ...AI_CAPABILITIES.flatMap(entry => entry.fieldNames)]
+const NAMED_AI_FIELDS = ['providers', 'modelCatalog', 'modelPolicy', 'decisions', 'agents', ...AI_CAPABILITIES.flatMap(entry => entry.fieldNames)]
 const SECTIONS = {
   general: ['基础运行', 'general'],
   builtin: ['内置能力', 'builtin'],
@@ -61,7 +61,6 @@ function configEntry(key, group, section, definition, writable) {
 export function buildSettingsCatalog(config, configKeys, configPaths) {
   const groups = [
     { id: 'general', title: '通用设置', description: '管理机器人的基础运行设置。', entries: [] },
-    { id: 'models', title: '模型', description: '连接模型服务并管理可用模型。', entries: [] },
     { id: 'presets', title: 'Agent 预设', description: '组合模型、角色和能力，设置不同助手的工作方式。', entries: [] },
     { id: 'plugins', title: '插件配置', description: '按能力查看插件，需要调整时再打开具体设置。', entries: [] },
   ]
@@ -82,12 +81,10 @@ export function buildSettingsCatalog(config, configKeys, configPaths) {
     } else if (hostOwned && Object.hasOwn(BUILTIN, key)) {
       const entry = configEntry(key, 'plugins', 'builtin', BUILTIN[key], writable)
       if (key === 'ai') {
-        byGroup.models.entries.push({ ...entry, id: 'ai:providers', group: 'models', title: '部署模型目录',
-          description: '管理部署模型目录和初始聊天模型。', fieldNames: ['modelCatalog'] })
-        byGroup.models.entries.push({ ...entry, id: 'ai:model-policy', group: 'models', title: '运行时模型策略',
-          description: '按用途和作用域选择预设，下一轮生效。', editor: 'runtime-model-policy', fieldNames: ['modelPolicy'] })
+        // Model management (Services, Accounts, Profiles, purposes) has its own page, /agent/models;
+        // old `?section=models` links redirect there (see inference/models-entry.mjs).
         byGroup.presets.entries.push({ ...entry, id: 'ai:agents', group: 'presets', title: 'Agent 预设',
-          description: '为已有 Agent 配置模型、名称与可用服务。', fieldNames: ['agents'] })
+          description: '为已有 Agent 配置名称与可用服务。', fieldNames: ['agents'] })
         byGroup.plugins.entries.push(...AI_CAPABILITIES.map(capability => ({ ...entry, ...capability,
           fieldNames: [...capability.fieldNames] })), { ...entry, id: 'ai:other', title: '其他 AI 设置',
           description: '查看当前 Host 提供的其他 AI 配置字段。', excludedFieldNames: [...NAMED_AI_FIELDS] })
@@ -108,12 +105,16 @@ export function buildSettingsCatalog(config, configKeys, configPaths) {
   return groups
 }
 
-/** Search labels and stable identities only; never inspect saved configuration values. */
-export function filterSettingsCatalog(catalog, query) {
+/**
+ * Search labels and stable identities of every group; never inspect saved configuration values.
+ * `translate` lets the visible (localized) labels match as well as the authored ones.
+ */
+export function filterSettingsCatalog(catalog, query, translate) {
   const search = query.trim().toLocaleLowerCase()
   if (!search) return catalog
+  const labels = value => translate ? [value, translate(value)] : [value]
   return catalog.map(group => ({ ...group, entries: group.entries.filter(entry =>
-    [group.title, entry.title, entry.description, entry.configKey, entry.sectionTitle]
+    [group.title, entry.title, entry.description, entry.sectionTitle].flatMap(labels).concat(entry.configKey)
       .some(value => value.toLocaleLowerCase().includes(search))) }))
 }
 
@@ -124,7 +125,56 @@ export function resolveSettingsSelection(selection, catalog) {
     const entry = group.entries.find(candidate => candidate.id === entryId)
     if (entry) return { group: group.id, entry }
     if (group.id === selection) return { group: group.id,
-      ...((group.id === 'models' || group.id === 'presets') && group.entries.length === 1 ? { entry: group.entries[0] } : {}) }
+      ...(group.id === 'presets' && group.entries.length === 1 ? { entry: group.entries[0] } : {}) }
   }
   return { group: 'general' }
+}
+
+const LOCATION_KEYS = ['plugin', 'section', 'q']
+
+/**
+ * Read the settings location from the URL. `?plugin=<configKey>` is the link other pages build
+ * (marketplace, plugin list and detail); `?section=` holds a group or presentation entry id and
+ * `?q=` the cross-group search. A package name declared by exactly one instance selects that instance.
+ */
+export function settingsLocationFromParams(params, config) {
+  const plugin = params.get('plugin')?.trim() ?? ''
+  const section = params.get('section')?.trim() ?? ''
+  const query = params.get('q') ?? ''
+  if (plugin) {
+    const declarations = config?.plugins && typeof config.plugins === 'object' && !Array.isArray(config.plugins) ? config.plugins : {}
+    const instances = Object.hasOwn(declarations, plugin) || Object.hasOwn(config ?? {}, plugin) ? []
+      : Object.keys(declarations).filter(key => declarations[key] === plugin)
+    return { selection: `plugin:${instances.length === 1 ? instances[0] : plugin}`, requested: plugin, query }
+  }
+  return { selection: section || 'general', requested: section, query }
+}
+
+/** The URL for a settings location; unrelated parameters survive, and a flow context only while its plugin stays selected. */
+export function settingsLocationParams(current, selection, query = '') {
+  const next = new URLSearchParams()
+  const plugin = selection.startsWith('plugin:') ? selection.slice(7)
+    : selection.startsWith('config:') ? decodeURIComponent(selection.slice(7)) : ''
+  if (plugin) next.set('plugin', plugin)
+  else if (selection && selection !== 'general') next.set('section', selection)
+  if (query.trim()) next.set('q', query)
+  for (const [key, value] of current) {
+    if (LOCATION_KEYS.includes(key) || (key === 'useCase' && plugin !== current.get('plugin'))) continue
+    next.append(key, value)
+  }
+  return next
+}
+
+/** A requested location that resolves to nothing, so the page can say so instead of silently showing general settings. */
+export function unresolvedSettingsLocation(location, catalog, config) {
+  if (!location.requested) return null
+  const { selection } = location
+  const resolved = resolveSettingsSelection(selection, catalog)
+  if (resolved.entry || resolved.group === selection) return null
+  if (selection.startsWith('plugin:')) {
+    const key = selection.slice(7)
+    const declarations = config?.plugins && typeof config.plugins === 'object' && !Array.isArray(config.plugins) ? config.plugins : {}
+    return { kind: Object.hasOwn(declarations, key) ? 'plugin-without-settings' : 'unknown-plugin', value: location.requested }
+  }
+  return { kind: 'unknown-section', value: location.requested }
 }

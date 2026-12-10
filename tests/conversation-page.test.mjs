@@ -4,8 +4,11 @@ import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import ts from 'typescript'
 import { localeModule, isLocaleImport } from './locale-fixture.mjs'
-import * as personalModels from '../console-ui/src/pages/personal-models-model.mjs'
-import { readRecentSessions } from '../console-ui/src/pages/agent-session-recent.mjs'
+import * as personalModels from '../console-ui/src/pages/personal-session-model.mjs'
+import { readRecentSessions, summarizeRecentSessions } from '../console-ui/src/pages/agent-session-recent.mjs'
+import * as recordsModel from '../console-ui/src/pages/scope/records-model.mjs'
+import * as scopeTree from '../console-ui/src/scope/scope-tree.mjs'
+import * as scopeFilter from '../console-ui/src/pages/insights/scope-filter.mjs'
 
 const require = createRequire(import.meta.url)
 const options = { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX }
@@ -15,7 +18,7 @@ function compile(source, mocks = {}) {
   return module.exports
 }
 const source = await readFile(new URL('../console-ui/src/pages/agent-sessions.tsx', import.meta.url), 'utf8')
-const sessions = compile(await readFile(new URL('../console-ui/src/utils/agent-session.ts', import.meta.url), 'utf8'), { '../pages/personal-models-model.mjs': personalModels })
+const sessions = compile(await readFile(new URL('../console-ui/src/utils/agent-session.ts', import.meta.url), 'utf8'), { '../pages/personal-session-model.mjs': personalModels })
 const elements = node => node && typeof node === 'object' ? [node, ...[node.props?.children].flat(Infinity).flatMap(elements)] : []
 // Radix Dialog does not mount its content while closed.
 const text = node => typeof node === 'string' ? node : node && typeof node === 'object' ? node.type === 'Dialog' && !node.props.open ? '' : [node.props?.children].flat(Infinity).map(text).join('') : ''
@@ -32,9 +35,10 @@ function fixture(initialKey = 'icqq:bot:group:room') {
   const ui = Object.fromEntries(['Dialog','DialogContent','DialogHeader','DialogFooter','DialogTitle','DialogDescription','DialogClose'].map(name=>[name,name]))
   const module = compile(source, {
     react: hooks,
-    './personal-models-model.mjs': personalModels,
+    './personal-session-model.mjs': personalModels,
     './PersonalSessionPanel': { PersonalSessionPanel: 'personal-session-panel' },
-    'react-router-dom': { useSearchParams: () => [params, next=>{params=next}] },
+    'react-router-dom': { Link: 'a', useSearchParams: () => [params, next=>{params=typeof next==='function'?next(params):next}] },
+    './scope/records-model.mjs': recordsModel, '../scope/scope-tree.mjs': scopeTree, './insights/scope-filter.mjs': scopeFilter,
     '../utils/agent-session': sessions,
     '../utils/agent-session-history': {loadAgentSessionHistory:()=>[],pushAgentSessionHistory:key=>[key]},
     '../utils/useInboxCacheScope':{useInboxCacheScope:()=>scope},
@@ -48,7 +52,7 @@ function fixture(initialKey = 'icqq:bot:group:room') {
     './SessionMessageDetails':{SessionMessageDetails:'message-details'}, './ConversationHistory':{ConversationHistory:'conversation-history'},
     './ConversationTrace':{ConversationTrace:'conversation-trace'}, './useConversationTraces':{useConversationTraces:(...args)=>{ traceReads.push(args); return {turns:[],loading:false,error:null,refresh(){}} }},
     '@zhin.js/client':{cn:(...parts)=>parts.filter(Boolean).join(' ')}, '../contracts/zhin-console':{CONSOLE_REST:{AGENT_SESSIONS:'/api/agent/sessions'}},
-    '../utils/demo-mode':{isDemoMode:()=>false}, './agent-session-recent.mjs':{readRecentSessions},
+    '../utils/console-access.mjs':{hasConsolePermission:()=>true}, './agent-session-recent.mjs':{readRecentSessions,summarizeRecentSessions}, '../components/StatCard':{StatCard:'stat-card',StatGrid:'stat-grid'},
   })
   const f = {calls,traceReads,render(){cursor=0;tree=module.default(); const run=effects;effects=[];run.forEach(fn=>fn());return tree},get tree(){return tree},setScope(value){scope=value},navigate(key){params=new URLSearchParams({sessionKey:key})},close(){slots.forEach(slot=>slot?.cleanup?.())}}
   f.render();return f
@@ -201,5 +205,36 @@ test('already-authorized recent personal sessions stay visible without querying 
   assert.equal(f.calls.filter(call => call.url.endsWith('/trace-archive/sessions')).length, 1)
   f.setScope('scope-b'); f.render()
   assert.equal(find(f, 'session-picker').props.recent, null)
+  f.close()
+})
+
+
+test('personal sessions open on the trace tab and explain, without an error, that chat history is not kept', () => {
+  const key = `personal-session:v1:${'e'.repeat(64)}`
+  const f = fixture(key); f.render()
+  assert.equal(find(f, 'tabs').props.value, 'trace')
+  assert.ok(find(f, 'conversation-trace'))
+  const panel = elements(f.tree).find(node => node.type === 'tabs-content' && node.props.value === 'conversation')
+  assert.equal(elements(panel).find(node => node.type === 'error-alert'), undefined)
+  assert.ok(!text(f.tree).includes('聊天记录暂不可用'))
+  const notice = elements(panel).find(node => node.type === 'empty-state')
+  assert.ok(notice, 'the conversation tab carries a neutral notice')
+  assert.match(notice.props.description, /个人会话不保存聊天记录/)
+  assert.match(notice.props.description, /轨迹/)
+  const toTrace = elements(panel).find(node => node.type === 'button' && text(node) === '查看轨迹')
+  find(f, 'tabs').props.onValueChange('conversation'); f.render()
+  assert.equal(find(f, 'tabs').props.value, 'conversation')
+  toTrace.props.onClick(); f.render()
+  assert.equal(find(f, 'tabs').props.value, 'trace')
+  f.close()
+})
+
+test('a tab chosen for a group conversation does not carry the conversation tab into a personal session', () => {
+  const f = fixture(); assert.equal(find(f, 'tabs').props.value, 'conversation')
+  find(f, 'tabs').props.onValueChange('conversation'); f.render()
+  f.navigate(`personal-session:v1:${'f'.repeat(64)}`); f.render()
+  assert.equal(find(f, 'tabs').props.value, 'trace')
+  f.navigate('icqq:bot:group:room'); f.render()
+  assert.equal(find(f, 'tabs').props.value, 'conversation')
   f.close()
 })

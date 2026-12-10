@@ -1,4 +1,6 @@
 import { translate } from '../i18n/locale.mjs'
+import { configurationRuntimeStatus } from '../components/PluginConfigForm/config-live-status.mjs'
+import { outcomeFromConfigSave, readBackMismatch } from '../components/apply-outcome-model.mjs'
 /**
  * 群聊插话页（zhinjs/zhin#970）的纯逻辑：校验 Host 状态、把设置翻成大白话、生成 config:patch。
  * 页面面向普通用户，这里不输出判官、决策模型、置信度等内部细节。
@@ -194,6 +196,28 @@ export function buildAmbientPatches(settings) {
   ]
 }
 
+/** The keys a save writes (`ai.trigger.ambient.*` → value), for comparing a read-back with the draft. */
+export function ambientWrittenValues(settings) {
+  return Object.fromEntries(buildAmbientPatches(settings).map(patch => [patch.path.join('.'), patch.value]))
+}
+
+/**
+ * What a saved `config:patch` did: the outcome the Host reported (apply-outcome-model) and whether
+ * the settings read back after the save are the ones submitted. `reread` null = the read failed.
+ */
+export function ambientSaveOutcome(result, submitted, reread) {
+  return {
+    outcome: outcomeFromConfigSave(result, result?.revision),
+    mismatch: reread ? readBackMismatch(ambientWrittenValues(submitted), ambientWrittenValues(reread.settings)) : null,
+    unverified: !reread,
+  }
+}
+
+/** After a restart: the application status the re-read settings carry (null = nothing to say). */
+export function ambientRestartOutcome(reread) {
+  return reread?.application ? outcomeFromConfigSave(reread.application, reread.revision) : null
+}
+
 const RESTART_REQUIRED_TEXT = '已保存。需要重启机器人才会生效。'
 const NO_RESTART_TEXT = '已保存，马上生效，不用重启。'
 
@@ -201,6 +225,11 @@ const NO_RESTART_TEXT = '已保存，马上生效，不用重启。'
 export function describeSaveResult(result, locale = 'zh-CN') {
   if (!isPlainObject(result)) return { kind: 'error', text: translate(locale, "保存结果格式不正确，请刷新后再看一下设置是否已保存。") }
   if (result.status === 'saved') {
+    if (Object.hasOwn(result, 'application') || result.applicationError !== undefined) {
+      const state = configurationRuntimeStatus(result, result.revision, locale)
+      return { kind: 'saved', restartRequired: result.restartRequired === true, applicationKind: state.kind,
+        text: `${translate(locale, '配置已保存。')} ${state.summary}` }
+    }
     const restartRequired = result.restartRequired !== false
     return { kind: 'saved', restartRequired, text: translate(locale, restartRequired ? RESTART_REQUIRED_TEXT : NO_RESTART_TEXT) }
   }
@@ -213,9 +242,25 @@ export function describeSaveResult(result, locale = 'zh-CN') {
   return { kind: 'error', text: translate(locale, "保存失败，请稍后再试。") }
 }
 
-/** 调用者没有 ambient:read 或未登录时，Host 返回 401/403。 */
+/**
+ * Host 用 401/403 表示没登录或没权限（例如调用者没有 ambient:read）。
+ * Console RPC 的传输层只留下错误文字，所以也认 Host 401/403 响应的固定文字；
+ * 其他失败（超时、Host 500、适配器不支持、格式不对……）都不是权限问题。
+ */
+const PERMISSION_DENIED_TEXT = /\bHTTP 40[13]\b|Token scope does not allow this route|Invalid or missing token|^Demo scope: RPC .* is forbidden$/i
+
 export function isPermissionDenied(error) {
-  return Boolean(error) && (error.status === 401 || error.status === 403)
+  if (!error) return false
+  if (typeof error === 'object' && typeof error.status === 'number') return error.status === 401 || error.status === 403
+  const text = typeof error === 'string' ? error : error instanceof Error ? error.message : ''
+  return PERMISSION_DENIED_TEXT.test(text.trim())
+}
+
+/** 读取失败时给用户看的提示：只有权限问题才说权限，其余带上真实原因。 */
+export function describeReadFailure(error, resource, locale = 'zh-CN') {
+  const reason = (typeof error === 'string' ? error : error instanceof Error ? error.message : String(error ?? '')).trim()
+  if (isPermissionDenied(error)) return { denied: true, text: translate(locale, "当前账号没有读取{0}的权限，请联系管理员开通。", [resource]), detail: reason }
+  return { denied: false, text: reason ? translate(locale, "{0}读取失败：{1}", [resource, reason]) : translate(locale, "{0}读取失败，请稍后重试。", [resource]), detail: reason }
 }
 
 const SHORT_OUTCOME_LABELS = Object.freeze({ spoke: '接了话', watched: '想接话', stayed_quiet: '不接话', skipped: '未判断' })

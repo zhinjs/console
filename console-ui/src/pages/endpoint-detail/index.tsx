@@ -1,9 +1,14 @@
+import { StatusState } from '../../components/StatusState'
 import { translate } from '../../i18n/locale.mjs'
 import { useI18n } from '../../i18n'
 import type * as React from 'react'
-import { Fragment, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import type { SetStateAction } from 'react'
+import type { ElementType, ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { ComposerAttachmentMenu } from './ComposerAttachmentMenu'
 import {
+  ArrowLeft,
   Bell,
   Check,
   Code2,
@@ -11,11 +16,9 @@ import {
   FileText,
   Forward,
   Image,
-  Link2,
   Loader2,
   MessageSquare,
   Music,
-  Paperclip,
   Quote,
   Search,
   Send,
@@ -26,7 +29,7 @@ import {
   UserPlus,
   Video,
   X,
-  GitBranch,
+  SquareArrowOutUpRight,
 } from 'lucide-react'
 import { agentSessionsPath, buildSessionKey } from '../../utils/agent-session'
 import { cn } from '@zhin.js/client'
@@ -38,10 +41,31 @@ import { Badge } from '../../components/ui/badge'
 import { Alert, AlertDescription } from '../../components/ui/alert'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/tabs'
 import { ConversationSidebar } from './ConversationSidebar'
+import { GroupMembersDrawer } from './GroupMembersDrawer'
+import { useMediaQuery } from '../../hooks/useMediaQuery'
+import { useIsMobile } from '../../hooks/useIsMobile'
+import { scopeHref } from '../../scope/scope-tree.mjs'
+import {
+  COMPOSER_NOTICE_COPY,
+  chatPane,
+  composerAvailability,
+  continuationFlags,
+} from './chat-workspace-model.mjs'
+import { readDraftStore, updateDraftStore, writeDraftStore } from './chat-draft-store.mjs'
+import type { SidebarSelection } from './types'
+import {
+  GROUP_PANEL_DRAWER_QUERY,
+  memberDrawerAvailable,
+  memberDrawerOpen,
+  nextMemberDrawerTarget,
+  shouldResetMemberDrawer,
+} from './group-panel-model.mjs'
 import { ChatMessageRow, type MessageDraftReference } from './ChatMessageRow'
+import { textReferenceSendOptions } from './message-reference-model.mjs'
+import { ChatScrollArea } from './ChatScrollArea'
 import { MessageDiagnosticsAction, MessageDiagnosticsProvider } from './MessageDiagnostics'
 import { canShowReadEmpty } from './endpoint-request.mjs'
-import { useEndpointConsole } from './useEndpointConsole'
+import { useEndpointConsole, type EndpointWorkspaceTarget } from './useEndpointConsole'
 import {
   hasRenderableComposerSegments,
   parseComposerToSegments,
@@ -49,8 +73,18 @@ import {
 } from '../../utils/parseComposerContent'
 import { dayKey, dayLabel } from './date-utils'
 import { ENDPOINT_RPC } from '../../contracts/zhin-console'
-import { isDemoMode } from '../../utils/demo-mode'
+import { hasConsolePermission } from '../../utils/console-access.mjs'
 import type { GroupAction } from './useGroupActions'
+import {
+  EMPTY_COMPOSER_EXTRAS,
+  clearSentComposerExtras,
+  conversationSelectionKey,
+  isEmptyComposerExtras,
+  readComposerDraft,
+  shouldSubmitOnEnter,
+  writeComposerDraft,
+  type ComposerExtras,
+} from './composer-draft-model.mjs'
 
 type ComposerMode = 'plain' | 'markdown'
 
@@ -61,6 +95,8 @@ type ComposerAttachment = {
   name: string
   source: 'local' | 'url'
 }
+
+type Extras = ComposerExtras<ComposerAttachment, MessageDraftReference>
 
 function createAttachmentId(type: ComposerAttachment['type']) {
   return `${type}-${Date.now()}-${Math.random().toString(36).slice(2)}`
@@ -83,10 +119,54 @@ function memberInitials(name: string): string {
   return chars.slice(0, 2).join('').toUpperCase()
 }
 
-export default function EndpointDetailPage() {
+const DEFAULT_MUTE_MINUTES = 10
+const MAX_MUTE_MINUTES = 43200
+
+/** Minutes input rendered inside the mute confirmation; the value is read back through `valueRef`. */
+function MuteDurationField({ valueRef }: { valueRef: { current: string } }) {
   const i18n = useI18n()
-  const ctx = useEndpointConsole()
-  const readOnly = isDemoMode()
+  const [value, setValue] = useState(valueRef.current)
+  return <label className="block space-y-1.5 text-sm">
+    <span className="font-medium">{i18n.t("禁言时长（分钟）")}</span>
+    <Input type="number" min={1} max={MAX_MUTE_MINUTES} inputMode="numeric" value={value}
+      onChange={(event) => { setValue(event.target.value); valueRef.current = event.target.value }} />
+    <small className="text-muted-foreground">{i18n.t("1 分钟到 30 天（43200 分钟）。")}</small>
+  </label>
+}
+
+export type ChatWorkspaceMode = 'account' | 'conversation'
+
+export interface EndpointWorkspaceProps {
+  readonly target?: EndpointWorkspaceTarget
+  /**
+   * `account`: the account's 聊天 tab — the conversation list beside the chat; the URL decides the
+   * selected conversation (`target` follows it) and every pick is reported through
+   * `onSelectionChange`. `conversation`: one conversation's own chat, no list.
+   */
+  readonly mode?: ChatWorkspaceMode
+  readonly onSelectionChange?: (selection: SidebarSelection | null) => void
+  /** Phone only: back from the chat pane to the list pane. */
+  readonly onBack?: () => void
+}
+
+/**
+ * The chat of an object page's 聊天 tab. The account workspace stays mounted while the URL moves
+ * between its conversations (drafts, scroll and history caches stay); a conversation page mounts
+ * one per conversation.
+ */
+export function EndpointWorkspaceView({ target, mode = 'account', onSelectionChange, onBack }: EndpointWorkspaceProps & { target: EndpointWorkspaceTarget }) {
+  const key = mode === 'conversation'
+    ? `${target.adapter}\u0000${target.endpointId}\u0000${target.channelType ?? ''}\u0000${target.channelId ?? ''}`
+    : `${target.adapter}\u0000${target.endpointId}`
+  return <EndpointWorkspace key={key} target={target} mode={mode} onSelectionChange={onSelectionChange} onBack={onBack} />
+}
+
+function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack }: EndpointWorkspaceProps = {}) {
+  const i18n = useI18n()
+  const ctx = useEndpointConsole(target)
+  // Sending names the account (adapter + endpointKey), so an account- or adapter-scoped binding counts.
+  const readOnly = !hasConsolePermission('endpoint.operate', undefined, target?.adapter && target.endpointId
+    ? { kind: 'endpoint', adapter: target.adapter, endpoint: target.endpointId } : undefined)
 
   if (!ctx.valid) {
     return (
@@ -103,10 +183,8 @@ export default function EndpointDetailPage() {
     endpointId,
     info,
     loadErr,
+    reloadInfo,
     actionError,
-    testLoading,
-    testMessage,
-    testEndpoint,
     msgContent,
     setMsgContent,
     sending,
@@ -114,8 +192,7 @@ export default function EndpointDetailPage() {
     listNotice,
     selection,
     setSelection,
-    showChannelList,
-    setShowChannelList,
+    channels,
     listSearch,
     setListSearch,
     conversationSections,
@@ -125,6 +202,8 @@ export default function EndpointDetailPage() {
     toggleSystemSection,
     members,
     membersLoading,
+    membersGroupKey,
+    membersFailed,
     channelMessages,
     inboxMessagesLoading,
     inboxMessagesError,
@@ -158,6 +237,10 @@ export default function EndpointDetailPage() {
     loadInboxNotices,
     deleteFriend,
     handleSend,
+    dismissLocal,
+    restoreLocal,
+    hasTextDrafts,
+    draftStoreKey,
     approve,
     dismissRequest,
     dismissNotice,
@@ -170,15 +253,38 @@ export default function EndpointDetailPage() {
     showRightPanel,
   } = ctx
 
-  const [mediaPanel, setMediaPanel] = useState<null | 'image' | 'video' | 'audio'>(null)
-  const [mediaUrl, setMediaUrl] = useState('')
   const [composerMode, setComposerMode] = useState<ComposerMode>('plain')
-  const [composerAttachments, setComposerAttachments] = useState<ComposerAttachment[]>([])
-  const [quoteDraft, setQuoteDraft] = useState<MessageDraftReference | null>(null)
-  const [forwardDraft, setForwardDraft] = useState<MessageDraftReference | null>(null)
+  // Attachments, quote/forward and the half-typed media URL are kept per conversation, like the
+  // message text: another chat never shows (or sends) this chat's draft.
+  const draftKey = conversationSelectionKey(selection)
+  // Kept in memory per account (chat-draft-store) so leaving the tab does not lose them.
+  const [extrasDrafts, setExtrasDrafts] = useState<Record<string, Extras>>(() => (draftStoreKey ? readDraftStore<Record<string, Extras>>(draftStoreKey, 'extras') : undefined) ?? {})
+  const composerExtras = readComposerDraft<Extras>(extrasDrafts, draftKey, EMPTY_COMPOSER_EXTRAS)
+  const updateComposerExtras = <K extends keyof Extras>(field: K, next: SetStateAction<Extras[K]>) => {
+    setExtrasDrafts((prev) => {
+      const current = readComposerDraft<Extras>(prev, draftKey, EMPTY_COMPOSER_EXTRAS)
+      const value = typeof next === 'function' ? (next as (previous: Extras[K]) => Extras[K])(current[field]) : next
+      return writeComposerDraft<Extras>(prev, draftKey, { ...current, [field]: value }, isEmptyComposerExtras)
+    })
+  }
+  const { mediaPanel, mediaUrl, attachments: composerAttachments, quote: quoteDraft, forward: forwardDraft } = composerExtras
+  const setMediaPanel = (next: SetStateAction<Extras['mediaPanel']>) => updateComposerExtras('mediaPanel', next)
+  const setMediaUrl = (next: SetStateAction<string>) => updateComposerExtras('mediaUrl', next)
+  const setComposerAttachments = (next: SetStateAction<readonly ComposerAttachment[]>) => updateComposerExtras('attachments', next)
+  const setQuoteDraft = (next: SetStateAction<MessageDraftReference | null>) => updateComposerExtras('quote', next)
+  const setForwardDraft = (next: SetStateAction<MessageDraftReference | null>) => updateComposerExtras('forward', next)
   const [memberSearch, setMemberSearch] = useState('')
   const [memberRoleFilter, setMemberRoleFilter] = useState<'all' | 'owner' | 'admin' | 'member'>('all')
+  // Below 900px the member column is hidden (im-workspace.css); the header offers it as a drawer.
+  const narrowWorkspace = useMediaQuery(GROUP_PANEL_DRAWER_QUERY)
+  const [memberDrawerFor, setMemberDrawerFor] = useState<string | null>(null)
+  const showMemberDrawer = memberDrawerAvailable({ showRightPanel, narrow: narrowWorkspace })
+  const memberDrawerIsOpen = memberDrawerOpen(memberDrawerFor, membersGroupKey, showMemberDrawer)
+  // Switching conversation or widening the window closes the drawer (adjust-state-during-render).
+  if (shouldResetMemberDrawer(memberDrawerFor, membersGroupKey, showMemberDrawer)) setMemberDrawerFor(null)
+  const setMemberDrawerIsOpen = (open: boolean) => setMemberDrawerFor(nextMemberDrawerTarget(open, membersGroupKey))
   const { confirm, ConfirmDialog: ConfirmDialogHost } = useConfirm()
+  const muteMinutesRef = useRef(String(DEFAULT_MUTE_MINUTES))
   const imageFileRef = useRef<HTMLInputElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -190,8 +296,26 @@ export default function EndpointDetailPage() {
       confirmLabel: i18n.t("删除"),
       variant: 'destructive',
     })
-    if (ok) await deleteFriend()
+    if (ok && await deleteFriend()) onSelectionChange?.(null)
   }
+
+  /** Every pick in the list goes to the URL too, so refresh and back restore it. */
+  const select = (next: SidebarSelection | null) => {
+    setSelection(next)
+    onSelectionChange?.(next)
+  }
+
+  const isMobile = useIsMobile()
+  const pane = chatPane(mode, selection)
+  useEffect(() => { if (draftStoreKey) writeDraftStore(draftStoreKey, 'extras', extrasDrafts) }, [draftStoreKey, extrasDrafts])
+  // Unsent text or attachments: ask before a refresh or closing the window drops them.
+  const unsent = hasTextDrafts || Object.keys(extrasDrafts).length > 0
+  useEffect(() => {
+    if (!unsent) return
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = '' }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [unsent])
 
   const handleGroupAction = async (
     type: GroupAction,
@@ -199,29 +323,44 @@ export default function EndpointDetailPage() {
     memberName: string,
     extra?: { enable?: boolean },
   ) => {
-    const prompts: Record<typeof type, { title: string; description: string; destructive?: boolean }> = {
+    // The member was picked from this group's list; the action is refused if the group changes meanwhile.
+    const targetGroupKey = membersGroupKey
+    muteMinutesRef.current = String(DEFAULT_MUTE_MINUTES)
+    const revoke = type === ENDPOINT_RPC.GROUP_ADMIN && extra?.enable === false
+    const prompts: Record<typeof type, { title: string; description: string; confirmLabel: string; destructive?: boolean; children?: ReactNode }> = {
       [ENDPOINT_RPC.GROUP_KICK]: {
         title: i18n.t("踢出群成员"),
         description: i18n.t("确定将「{0}」踢出群聊？", [memberName]),
+        confirmLabel: i18n.t("踢出"),
         destructive: true,
       },
       [ENDPOINT_RPC.GROUP_MUTE]: {
         title: i18n.t("禁言成员"),
         description: i18n.t("确定禁言「{0}」？", [memberName]),
+        confirmLabel: i18n.t("禁言"),
+        children: <MuteDurationField valueRef={muteMinutesRef} />,
       },
       [ENDPOINT_RPC.GROUP_ADMIN]: {
-        title: i18n.t("设为管理员"),
-        description: i18n.t("确定将「{0}」设为群管理员？", [memberName]),
+        title: revoke ? i18n.t("取消管理员") : i18n.t("设为管理员"),
+        description: revoke ? i18n.t("确定取消「{0}」的群管理员身份？", [memberName]) : i18n.t("确定将「{0}」设为群管理员？", [memberName]),
+        confirmLabel: revoke ? i18n.t("取消管理员") : i18n.t("设为管理员"),
       },
     }
     const prompt = prompts[type]
     const ok = await confirm({
       title: prompt.title,
       description: prompt.description,
-      confirmLabel: i18n.t("确定"),
+      children: prompt.children,
+      confirmLabel: prompt.confirmLabel,
       variant: prompt.destructive ? 'destructive' : 'default',
     })
-    if (ok) await groupAction(type, userId, extra)
+    if (!ok) return
+    if (type === ENDPOINT_RPC.GROUP_MUTE) {
+      const minutes = Math.min(MAX_MUTE_MINUTES, Math.max(1, Math.round(Number(muteMinutesRef.current)) || DEFAULT_MUTE_MINUTES))
+      await groupAction(type, userId, { ...extra, duration: minutes * 60 }, targetGroupKey)
+      return
+    }
+    await groupAction(type, userId, extra, targetGroupKey)
   }
 
   const appendComposerToken = (token: string) => {
@@ -328,47 +467,21 @@ export default function EndpointDetailPage() {
 
   const handleSendWithDrafts = () => {
     const overrideSegments = buildComposerSegments()
-    const displayPrefixSegments =
-      quoteDraft != null
-        ? [
-            {
-              type: 'quote',
-              data: {
-                id: quoteDraft.id,
-                senderName: quoteDraft.senderName,
-                summary: quoteDraft.summary,
-              },
-            },
-          ]
-        : forwardDraft != null
-          ? [
-              {
-                type: 'forward',
-                data: {
-                  id: forwardDraft.id,
-                  senderName: forwardDraft.senderName,
-                  summary: forwardDraft.summary,
-                },
-              },
-            ]
-          : undefined
+    const { textPrefix, displayPrefixSegments } = textReferenceSendOptions({ quote: quoteDraft, forward: forwardDraft }, i18n.t)
 
-    const textPrefix =
-      quoteDraft != null
-        ? i18n.t("引用 {0}: {1}", [quoteDraft.senderName, quoteDraft.summary])
-        : forwardDraft != null
-          ? i18n.t("转发 {0}: {1}", [forwardDraft.senderName, forwardDraft.summary])
-          : undefined
-
+    const sentExtras = composerExtras
+    const sentStoreKey = draftStoreKey
     void handleSend({
       overrideSegments,
       displayPrefixSegments,
       textPrefix,
-      onSent: () => {
-        clearMessageDrafts()
-        setComposerAttachments([])
-        setMediaPanel(null)
-        setMediaUrl('')
+      // Clear what was sent from the conversation it was sent to, even if the user switched away
+      // (or left the tab: the store is cleared as well, so nothing is offered for a second send).
+      onSent: ({ draftKey: sentKey }) => {
+        const clear = (prev: Record<string, Extras>) => writeComposerDraft<Extras>(prev, sentKey,
+          clearSentComposerExtras(readComposerDraft<Extras>(prev, sentKey, EMPTY_COMPOSER_EXTRAS), sentExtras), isEmptyComposerExtras)
+        if (sentStoreKey) updateDraftStore<Record<string, Extras>>(sentStoreKey, 'extras', clear)
+        setExtrasDrafts(clear)
       },
     })
   }
@@ -406,94 +519,207 @@ export default function EndpointDetailPage() {
     { total: 0, owner: 0, admin: 0, member: 0 },
   )
 
+  /** Member list and moderation, shown as the right column on wide screens and in a drawer below 900px. */
+  const renderMemberPanel = (Title: ElementType, Description: ElementType) => (
+    <>
+      <div className="im-right-header p-3 border-b border-border/60">
+        <div className="im-member-panel-title">
+          <div>
+            <Title className="text-sm font-semibold">{i18n.t("群成员与管理")}</Title>
+            <Description className="text-xs text-muted-foreground mt-0.5">{i18n.t("仅 ICQQ 群聊")}</Description>
+          </div>
+          <Badge variant="secondary" className="im-member-total">
+            {memberCounts.total}
+          </Badge>
+        </div>
+      </div>
+      <div className="im-right-actions p-2 border-b border-border/60">
+        <Button
+          size="sm"
+          variant="outline"
+          className="im-secondary-action w-full"
+          onClick={() => void loadMembers()}
+          disabled={membersLoading}
+        >
+          {membersLoading ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
+          {i18n.t("加载成员")}</Button>
+        <div className="im-member-search">
+          <Search className="h-3.5 w-3.5" />
+          <Input
+            value={memberSearch}
+            onChange={(e) => setMemberSearch(e.target.value)}
+            aria-label={i18n.t("搜索成员")}
+            placeholder={i18n.t("搜索成员昵称、ID 或角色")}
+            className="h-8 border-0 bg-transparent px-0 text-xs shadow-none focus-visible:ring-0"
+          />
+        </div>
+        <div className="im-member-role-tabs">
+          {[
+            ['all', i18n.t("全部 {0}", [memberCounts.total])],
+            ['owner', i18n.t("群主 {0}", [memberCounts.owner])],
+            ['admin', i18n.t("管理 {0}", [memberCounts.admin])],
+            ['member', i18n.t("成员 {0}", [memberCounts.member])],
+          ].map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              className={cn(memberRoleFilter === value && 'active')}
+              onClick={() => setMemberRoleFilter(value as typeof memberRoleFilter)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="im-member-list flex-1 overflow-y-auto p-2 space-y-2 min-h-0">
+        {filteredMembers.length === 0 && (
+          <div className="im-member-empty">
+            <User className="h-8 w-8 opacity-30" />
+            <span>{membersLoading ? i18n.t("正在加载成员") : membersFailed ? i18n.t("成员加载失败，请点击「加载成员」重试") : i18n.t("暂无匹配成员")}</span>
+          </div>
+        )}
+        {filteredMembers.map((item) => {
+          const uid = item.uid
+          const roleKind = roleFilterValue(item.role)
+          return (
+            <div
+              key={`${uid}-${item.index}`}
+              className={cn('im-member-card flex flex-col gap-1.5 text-xs p-2 border border-border/70 rounded-md bg-background/60', `im-member-card--${roleKind}`)}
+            >
+              <div className="im-member-card-main">
+                <span className="im-member-avatar">
+                  {memberInitials(item.name)}
+                </span>
+                <span className="im-member-identity">
+                  <span className="im-member-name">{item.name}</span>
+                  <span className="im-member-id">{uid}</span>
+                </span>
+                <span className="im-member-role">
+                  {roleKind === 'owner' ? (
+                    <Crown className="h-3.5 w-3.5" />
+                  ) : roleKind === 'admin' ? (
+                    <Shield className="h-3.5 w-3.5" />
+                  ) : (
+                    <User className="h-3.5 w-3.5" />
+                  )}
+                  <Badge variant="outline">
+                    {memberRoleLabel(item.role, i18n.locale)}
+                  </Badge>
+                </span>
+              </div>
+              {/* The group owner cannot be kicked, muted or demoted by the bot. */}
+              {!readOnly && roleKind !== 'owner' && <div className="im-member-actions">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="im-member-danger text-destructive hover:text-destructive"
+                  onClick={() =>
+                    void handleGroupAction(ENDPOINT_RPC.GROUP_KICK, uid, item.name)
+                  }
+                >
+                  {i18n.t("踢")}</Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    void handleGroupAction(ENDPOINT_RPC.GROUP_MUTE, uid, item.name)
+                  }
+                >
+                  {i18n.t("禁言")}</Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    void handleGroupAction(ENDPOINT_RPC.GROUP_ADMIN, uid, item.name, { enable: roleKind !== 'admin' })
+                  }
+                >
+                  {roleKind === 'admin' ? i18n.t("取消管理") : i18n.t("设为管理")}</Button>
+              </div>}
+            </div>
+          )
+        })}
+      </div>
+    </>
+  )
+
   let lastDay = ''
+  const continued = continuationFlags(channelMessages)
+  const availability = composerAvailability({ canOperate: !readOnly, connected: info?.connected })
+  const selectedName = selection?.type === 'channel'
+    ? channels.find((entry) => entry.channelType === selection.channelType && entry.id === selection.id)?.name ?? selection.name
+    : ''
 
   return (
     <MessageDiagnosticsProvider>
-    <div className="sandbox-container im-layout">
-      <button
-        type="button"
-        className={cn(
-          'mobile-channel-toggle fixed bottom-5 left-5 z-30 h-11 px-4 rounded-full hover:-translate-y-0.5 active:scale-95 lg:hidden',
-          showChannelList && 'is-hidden',
-        )}
-        onClick={() => setShowChannelList(true)}
-        aria-expanded={showChannelList}
-        aria-controls="im-conversation-sidebar"
-      >
-        <MessageSquare className="h-4 w-4 shrink-0" aria-hidden />
-        <span>{i18n.t("会话列表")}</span>
-      </button>
-
-      <ConversationSidebar
-        adapter={adapter}
-        endpointId={endpointId}
-        info={info}
-        loadErr={loadErr}
-        testLoading={testLoading}
-        testMessage={testMessage}
-        onTest={() => void testEndpoint()}
-        listLoading={listLoading}
-        listNotice={listNotice}
-        listSearch={listSearch}
-        onListSearchChange={setListSearch}
-        conversationSections={conversationSections}
-        sectionCollapsed={sectionCollapsed}
-        systemSectionCollapsed={systemSectionCollapsed}
-        onToggleSection={toggleSection}
-        onToggleSystemSection={toggleSystemSection}
-        selection={selection}
-        onSelectChannel={(entry) =>
-          setSelection({
-            type: 'channel',
-            id: entry.id,
-            name: entry.name,
-            channelType: entry.channelType,
-            ...(entry.parent ? { parent: entry.parent } : {}),
-          })
-        }
-        onSelectRequests={() => setSelection({ type: 'requests' })}
-        onSelectNotices={() => setSelection({ type: 'notices' })}
-        requestCount={requestList.length}
-        noticeCount={noticeList.length}
-        onRefresh={() => void loadLists()}
-        showChannelList={showChannelList}
-        onCloseMobileList={() => setShowChannelList(false)}
-      />
-
-      {showChannelList && (
-        <div
-          className="channel-overlay lg:hidden"
-          onClick={() => setShowChannelList(false)}
-          aria-hidden
+    <div className={cn('sandbox-container im-layout', `im-layout--${mode}`, `is-${pane}-pane`)}>
+      {mode === 'account' ? (
+        <ConversationSidebar
+          adapter={adapter}
+          loadErr={loadErr}
+          onRetryInfo={() => void reloadInfo()}
+          listLoading={listLoading}
+          listNotice={listNotice}
+          listSearch={listSearch}
+          onListSearchChange={setListSearch}
+          conversationSections={conversationSections}
+          sectionCollapsed={sectionCollapsed}
+          systemSectionCollapsed={systemSectionCollapsed}
+          onToggleSection={toggleSection}
+          onToggleSystemSection={toggleSystemSection}
+          selection={selection}
+          onSelectChannel={(entry) =>
+            select({
+              type: 'channel',
+              id: entry.id,
+              name: entry.name,
+              channelType: entry.channelType,
+              ...(entry.parent ? { parent: entry.parent } : {}),
+            })
+          }
+          onSelectRequests={() => select({ type: 'requests' })}
+          onSelectNotices={() => select({ type: 'notices' })}
+          requestCount={requestList.length}
+          noticeCount={noticeList.length}
+          onRefresh={() => void loadLists()}
         />
-      )}
+      ) : null}
 
       <div className="im-main-split">
         <div className="im-center">
           {selection?.type === 'channel' && (
             <>
-              <header className="im-chat-header im-chat-header--channel px-3 py-2.5 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="im-chat-avatar shrink-0">
-                    {getChannelIcon(selection.channelType)}
-                  </div>
-                  <div className="min-w-0">
-                    <h2 className="text-[15px] font-semibold truncate leading-tight">{selection.name}</h2>
-                    <p className="text-[11px] text-muted-foreground truncate mt-0.5">
-                      {selection.channelType === 'private'
-                        ? i18n.t("私聊")
-                        : selection.channelType === 'group'
-                          ? i18n.t("群聊")
-                          : i18n.t("频道")}
-                      {selection.channelType === 'channel' && selection.parent?.name
-                        ? ` · ${selection.parent.name}`
-                        : ''}{' '}
-                      · {selection.id}
-                    </p>
-                  </div>
+              <header className="im-chat-header im-chat-header--channel">
+                {mode === 'account' && onBack ? (
+                  <Button variant="ghost" size="icon" className="im-chat-back im-header-icon-button h-9 w-9" onClick={onBack} aria-label={i18n.t("返回会话列表")} title={i18n.t("返回会话列表")}>
+                    <ArrowLeft className="h-4 w-4" />
+                  </Button>
+                ) : null}
+                <div className="im-chat-avatar shrink-0" aria-hidden>
+                  {getChannelIcon(selection.channelType)}
                 </div>
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="im-chat-title">
+                  <h2 title={selectedName}>{selectedName}</h2>
+                  <p>
+                    <span>{selection.channelType === 'private'
+                      ? i18n.t("私聊")
+                      : selection.channelType === 'group'
+                        ? i18n.t("群聊")
+                        : i18n.t("频道")}</span>
+                    {selection.channelType === 'channel' && selection.parent?.name ? <span>{selection.parent.name}</span> : null}
+                    <code title={selection.id}>{selection.id}</code>
+                  </p>
+                </div>
+                <div className="im-chat-header-actions">
+                  {showMemberDrawer && (
+                    <GroupMembersDrawer
+                      open={memberDrawerIsOpen}
+                      onOpenChange={setMemberDrawerIsOpen}
+                      memberCount={memberCounts.total}
+                      side={isMobile ? 'bottom' : 'right'}
+                    >
+                      {({ Title, Description }) => renderMemberPanel(Title, Description)}
+                    </GroupMembersDrawer>
+                  )}
                   <MessageDiagnosticsAction endpoint={info?.endpoint} selection={selection} />
                   <Button
                     variant="ghost"
@@ -511,12 +737,20 @@ export default function EndpointDetailPage() {
                       <MessageSquare className="h-4 w-4" />
                     </Link>
                   </Button>
+                  {mode === 'account' ? (
+                    <Button variant="ghost" size="icon" className="im-header-icon-button h-8 w-8" title={i18n.t("打开会话页")} aria-label={i18n.t("打开会话页")} asChild>
+                      <Link to={scopeHref({ adapter, endpoint: endpointId, kind: selection.channelType, id: selection.id })}>
+                        <SquareArrowOutUpRight className="h-4 w-4" />
+                      </Link>
+                    </Button>
+                  ) : null}
                   {!readOnly && selection.channelType === 'private' && (
                     <Button
                       variant="ghost"
                       size="icon"
                       className="im-header-icon-button h-8 w-8 text-destructive hover:text-destructive"
                       title={i18n.t("删除好友")}
+                      aria-label={i18n.t("删除好友")}
                       onClick={() => void handleDeleteFriend()}
                     >
                       <UserMinus className="h-4 w-4" />
@@ -525,23 +759,16 @@ export default function EndpointDetailPage() {
                 </div>
               </header>
 
-              <div className="im-message-list flex-1 overflow-y-auto px-3 py-2 min-h-0 flex flex-col">
-                {inboxMessagesEnabled && inboxMessagesHasMore && (
-                  <div className="flex-shrink-0 py-2 flex justify-center">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="text-xs"
-                      disabled={inboxMessagesLoading}
-                      onClick={() => {
-                        const oldest = Math.min(...inboxMessages.map((m) => m.timestamp))
-                        void loadInboxMessages(oldest)
-                      }}
-                    >
-                      {inboxMessagesLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : i18n.t("加载更早消息")}
-                    </Button>
-                  </div>
-                )}
+              <ChatScrollArea
+                conversationKey={draftKey}
+                rows={channelMessages}
+                hasMore={inboxMessagesEnabled && inboxMessagesHasMore}
+                loadingOlder={inboxMessagesLoading}
+                onLoadOlder={() => {
+                  const oldest = Math.min(...inboxMessages.map((m) => m.timestamp))
+                  void loadInboxMessages(oldest)
+                }}
+              >
                 {inboxMessagesError ? <Alert variant="destructive"><AlertDescription>{i18n.t("消息历史读取失败：")}{inboxMessagesError}</AlertDescription></Alert> : null}
                 {channelMessages.length === 0 && canShowReadEmpty(inboxMessagesLoading, inboxMessagesError) ? (
                   <div className="im-empty-state flex flex-col items-center justify-center flex-1 gap-2 text-muted-foreground text-sm py-12">
@@ -551,17 +778,19 @@ export default function EndpointDetailPage() {
                     </span>
                   </div>
                 ) : (
-                  <div className="im-message-stack flex flex-col gap-1 pb-2">
-                    {channelMessages.map((m) => {
+                  <div className="im-message-stack">
+                    {channelMessages.map((m, index) => {
                       const dk = dayKey(m.timestamp)
                       const showDate = dk !== lastDay
                       if (showDate) lastDay = dk
-                      const out = m.outgoing === true
                       return (
                         <Fragment key={m.id}>
                           {showDate && <div className="im-date-pill">{dayLabel(m.timestamp, i18n.locale)}</div>}
                           <ChatMessageRow
                             message={m}
+                            continued={continued[index] && !showDate}
+                            onDismiss={dismissLocal}
+                            onRestore={restoreLocal}
                             onQuote={(ref) => {
                               setQuoteDraft(ref)
                               setForwardDraft(null)
@@ -576,11 +805,11 @@ export default function EndpointDetailPage() {
                     })}
                   </div>
                 )}
-              </div>
+              </ChatScrollArea>
 
-              {readOnly ? (
-                <div className="im-composer shrink-0 border-t px-4 py-3 text-xs text-muted-foreground">
-                  {i18n.t("Demo 仅读消息记录，不提供消息编辑器。")}</div>
+              {availability.mode === 'notice' ? (
+                <div className="im-composer im-composer--notice" role="note">
+                  {i18n.t(COMPOSER_NOTICE_COPY[availability.reason])}</div>
               ) : (
               <div className="im-composer p-3 shrink-0 space-y-2">
                 <input
@@ -603,13 +832,16 @@ export default function EndpointDetailPage() {
                     </span>
                     <span className="im-draft-reference-main">
                       <span className="im-draft-reference-title">
-                        {quoteDraft ? i18n.t("引用 {0}", [quoteDraft.senderName]) : i18n.t("转发 {0}", [forwardDraft?.senderName])}
+                        {quoteDraft ? i18n.t("引用文本 · {0}", [quoteDraft.senderName]) : i18n.t("以文本转发 · {0}", [forwardDraft?.senderName])}
                       </span>
                       <span className="im-draft-reference-summary">
                         {quoteDraft?.summary ?? forwardDraft?.summary}
                       </span>
+                      <span className="im-draft-reference-hint">
+                        {i18n.t("将作为纯文本摘要发送，不关联原消息")}
+                      </span>
                     </span>
-                    <button type="button" className="im-draft-reference-close" onClick={clearMessageDrafts} aria-label={i18n.t("取消")}>
+                    <button type="button" className="im-draft-reference-close" onClick={clearMessageDrafts} aria-label={quoteDraft ? i18n.t("取消引用文本") : i18n.t("取消以文本转发")}>
                       <X className="h-3.5 w-3.5" />
                     </button>
                   </div>
@@ -639,67 +871,12 @@ export default function EndpointDetailPage() {
                   >
                     <Smile className="w-3.5 h-3.5 mr-1" />
                     <span className="im-tool-label">{i18n.t("表情")}</span></Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="im-tool-button h-8 px-2 text-xs"
-                    title={i18n.t("选择本地图片（插入为 data URL）")}
-                    aria-label={i18n.t("图片文件")}
-                    onClick={() => imageFileRef.current?.click()}
-                  >
-                    <Image className="w-3.5 h-3.5 mr-1" />
-                    <span className="im-tool-label">{i18n.t("图片文件")}</span></Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="im-tool-button h-8 px-2 text-xs"
-                    title={i18n.t("选择本地文件（插入为 data URL 文件段）")}
-                    aria-label={i18n.t("文件")}
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    <Paperclip className="w-3.5 h-3.5 mr-1" />
-                    <span className="im-tool-label">{i18n.t("文件")}</span></Button>
-                  <Button
-                    type="button"
-                    variant={mediaPanel === 'image' ? 'secondary' : 'outline'}
-                    aria-label={i18n.t('图片链接')}
-                    aria-pressed={mediaPanel === 'image'}
-                    size="sm"
-                    className="im-tool-button h-8 px-2 text-xs"
-                    onClick={() => {
-                      setMediaPanel((p) => (p === 'image' ? null : 'image'))
-                    }}
-                  >
-                    <Link2 className="w-3.5 h-3.5 mr-1" />
-                    <span className="im-tool-label">{i18n.t("图片链接")}</span></Button>
-                  <Button
-                    type="button"
-                    variant={mediaPanel === 'video' ? 'secondary' : 'outline'}
-                    aria-label={i18n.t('视频')}
-                    aria-pressed={mediaPanel === 'video'}
-                    size="sm"
-                    className="im-tool-button h-8 px-2 text-xs"
-                    onClick={() => {
-                      setMediaPanel((p) => (p === 'video' ? null : 'video'))
-                    }}
-                  >
-                    <Video className="w-3.5 h-3.5 mr-1" />
-                    <span className="im-tool-label">{i18n.t("视频")}</span></Button>
-                  <Button
-                    type="button"
-                    variant={mediaPanel === 'audio' ? 'secondary' : 'outline'}
-                    aria-label={i18n.t('音频')}
-                    aria-pressed={mediaPanel === 'audio'}
-                    size="sm"
-                    className="im-tool-button h-8 px-2 text-xs"
-                    onClick={() => {
-                      setMediaPanel((p) => (p === 'audio' ? null : 'audio'))
-                    }}
-                  >
-                    <Music className="w-3.5 h-3.5 mr-1" />
-                    <span className="im-tool-label">{i18n.t("音频")}</span></Button>
+                  <ComposerAttachmentMenu
+                    disabled={sending}
+                    onImage={() => imageFileRef.current?.click()}
+                    onFile={() => fileInputRef.current?.click()}
+                    onMedia={(type) => setMediaPanel(type)}
+                  />
                 </div>
                 {mediaPanel && (
                   <div className="im-media-panel flex flex-wrap items-end gap-2 p-2">
@@ -715,13 +892,13 @@ export default function EndpointDetailPage() {
                       }
                       className="im-media-input flex-1 min-w-0 sm:min-w-[12rem] h-9 text-sm"
                       onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
+                        if (shouldSubmitOnEnter(e, { allowShift: true })) {
                           e.preventDefault()
                           commitMediaUrl()
                         }
                       }}
                     />
-                    <Button type="button" size="sm" className="im-insert-button h-9" onClick={commitMediaUrl} disabled={!mediaUrl.trim()}>
+                    <Button type="button" size="sm" className="im-insert-button" onClick={commitMediaUrl} disabled={!mediaUrl.trim()}>
                       <Check className="w-3.5 h-3.5 mr-1" />
                       {i18n.t("插入")}</Button>
                   </div>
@@ -765,7 +942,8 @@ export default function EndpointDetailPage() {
                     value={msgContent}
                     onChange={(e) => setMsgContent(e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter' && !e.shiftKey) {
+                      // Enter that confirms an IME candidate (pinyin etc.) must not send the message.
+                      if (shouldSubmitOnEnter(e)) {
                         e.preventDefault()
                         handleSendWithDrafts()
                       }
@@ -784,7 +962,7 @@ export default function EndpointDetailPage() {
                     {i18n.t('发送')}
                   </Button>
                 </div>
-                <p className="im-composer-hint text-[10px] text-muted-foreground">
+                <p className="im-composer-hint text-xs text-muted-foreground">
                   {i18n.t('Enter 发送 · Shift+Enter 换行')}{composerMode === 'markdown' && <span> · Markdown</span>}
                 </p>
               </div>
@@ -822,12 +1000,12 @@ export default function EndpointDetailPage() {
                 </TabsList>
                 <TabsContent value="pending" className="im-system-content flex-1 overflow-y-auto p-4 space-y-3 mt-0">
                   {actionError ? <Alert variant="destructive"><AlertDescription>{i18n.t("操作失败：")}{actionError}</AlertDescription></Alert> : null}
-                  {requestsLoading ? <p role="status">{i18n.t("正在读取待处理请求…")}</p> : null}
+                  {requestsLoading ? <StatusState kind="loading" compact title={i18n.t("正在读取待处理请求…")} /> : null}
                   {requestsError ? <Alert variant="destructive"><AlertDescription>{i18n.t("请求读取失败：")}{requestsError}</AlertDescription></Alert> : null}
                   {requestList.length === 0 && canShowReadEmpty(requestsLoading, requestsError) && (
                     <div className="im-empty-state flex flex-col items-center justify-center py-16 gap-2 text-muted-foreground text-sm">
                       <UserPlus size={40} className="opacity-25" />
-                      <span>{requestsAvailable === false ? i18n.t("此渠道未提供请求管理，且未启用请求收件箱") : i18n.t("暂无未处理请求")}</span>
+                      <span>{requestsAvailable === false ? i18n.t("此账号未提供请求管理，且未启用请求收件箱") : i18n.t("暂无未处理请求")}</span>
                     </div>
                   )}
                   {requestList.map((r) => (
@@ -856,16 +1034,14 @@ export default function EndpointDetailPage() {
                   ))}
                 </TabsContent>
                 <TabsContent value="history" className="im-system-content flex-1 overflow-y-auto p-4 space-y-3 mt-0 min-h-0">
-                  {inboxRequestsError ? <Alert variant="destructive"><AlertDescription>{inboxRequestsError}</AlertDescription></Alert> : null}
+                  {inboxRequestsError ? <StatusState error={inboxRequestsError} compact onRetry={() => void loadInboxRequests(false)} /> : null}
                   {!inboxRequestsEnabled && canShowReadEmpty(inboxRequestsLoading, inboxRequestsError) && (
                     <div className="im-empty-state flex flex-col items-center justify-center py-12 gap-2 text-muted-foreground text-sm">
                       <span>{i18n.t("未启用统一收件箱，无历史记录")}</span>
                     </div>
                   )}
                   {inboxRequestsLoading && inboxRequests.length === 0 && (
-                    <div className="flex justify-center py-8">
-                      <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                    </div>
+                    <StatusState kind="loading" compact onRetry={() => void loadInboxRequests(false)} />
                   )}
                   {inboxRequestsEnabled && inboxRequests.length === 0 && canShowReadEmpty(inboxRequestsLoading, inboxRequestsError) && (
                     <div className="im-empty-state flex flex-col items-center justify-center py-12 gap-2 text-muted-foreground text-sm">
@@ -933,7 +1109,7 @@ export default function EndpointDetailPage() {
                 </TabsList>
                 <TabsContent value="unread" className="im-system-content flex-1 overflow-y-auto p-4 space-y-3 mt-0">
                   {actionError ? <Alert variant="destructive"><AlertDescription>{i18n.t("操作失败：")}{actionError}</AlertDescription></Alert> : null}
-                  {noticesLoading ? <p role="status">{i18n.t("正在读取通知…")}</p> : null}
+                  {noticesLoading ? <StatusState kind="loading" compact title={i18n.t("正在读取通知…")} /> : null}
                   {noticesError ? <Alert variant="destructive"><AlertDescription>{i18n.t("通知读取失败：")}{noticesError}</AlertDescription></Alert> : null}
                   {noticeList.length === 0 && canShowReadEmpty(noticesLoading, noticesError) && (
                     <div className="im-empty-state flex flex-col items-center justify-center py-16 gap-2 text-muted-foreground text-sm">
@@ -963,16 +1139,14 @@ export default function EndpointDetailPage() {
                   ))}
                 </TabsContent>
                 <TabsContent value="history" className="im-system-content flex-1 overflow-y-auto p-4 space-y-3 mt-0 min-h-0">
-                  {inboxNoticesError ? <Alert variant="destructive"><AlertDescription>{inboxNoticesError}</AlertDescription></Alert> : null}
+                  {inboxNoticesError ? <StatusState error={inboxNoticesError} compact onRetry={() => void loadInboxNotices(false)} /> : null}
                   {!inboxNoticesEnabled && canShowReadEmpty(inboxNoticesLoading, inboxNoticesError) && (
                     <div className="im-empty-state flex flex-col items-center justify-center py-12 gap-2 text-muted-foreground text-sm">
                       <span>{i18n.t("未启用统一收件箱，无历史记录")}</span>
                     </div>
                   )}
                   {inboxNoticesLoading && inboxNotices.length === 0 && (
-                    <div className="flex justify-center py-8">
-                      <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                    </div>
+                    <StatusState kind="loading" compact onRetry={() => void loadInboxNotices(false)} />
                   )}
                   {inboxNoticesEnabled && inboxNotices.length === 0 && canShowReadEmpty(inboxNoticesLoading, inboxNoticesError) && (
                     <div className="im-empty-state flex flex-col items-center justify-center py-12 gap-2 text-muted-foreground text-sm">
@@ -1021,131 +1195,28 @@ export default function EndpointDetailPage() {
           )}
         </div>
 
-        {showRightPanel && (
+        {showRightPanel && !narrowWorkspace && (
           <aside className={cn('im-right-panel im-right-visible')}>
-            <div className="im-right-header p-3 border-b border-border/60">
-              <div className="im-member-panel-title">
-                <div>
-                  <h3 className="text-sm font-semibold">{i18n.t("群成员与管理")}</h3>
-                  <p className="text-[11px] text-muted-foreground mt-0.5">{i18n.t("仅 ICQQ 群聊")}</p>
-                </div>
-                <Badge variant="secondary" className="im-member-total">
-                  {memberCounts.total}
-                </Badge>
-              </div>
-            </div>
-            <div className="im-right-actions p-2 border-b border-border/60">
-              <Button
-                size="sm"
-                variant="outline"
-                className="im-secondary-action w-full"
-                onClick={() => void loadMembers()}
-                disabled={membersLoading}
-              >
-                {membersLoading ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
-                {i18n.t("加载成员")}</Button>
-              <div className="im-member-search">
-                <Search className="h-3.5 w-3.5" />
-                <Input
-                  value={memberSearch}
-                  onChange={(e) => setMemberSearch(e.target.value)}
-                  aria-label={i18n.t("搜索成员")}
-                  placeholder={i18n.t("搜索成员昵称、ID 或角色")}
-                  className="h-8 border-0 bg-transparent px-0 text-xs shadow-none focus-visible:ring-0"
-                />
-              </div>
-              <div className="im-member-role-tabs">
-                {[
-                  ['all', i18n.t("全部 {0}", [memberCounts.total])],
-                  ['owner', i18n.t("群主 {0}", [memberCounts.owner])],
-                  ['admin', i18n.t("管理 {0}", [memberCounts.admin])],
-                  ['member', i18n.t("成员 {0}", [memberCounts.member])],
-                ].map(([value, label]) => (
-                  <button
-                    key={value}
-                    type="button"
-                    className={cn(memberRoleFilter === value && 'active')}
-                    onClick={() => setMemberRoleFilter(value as typeof memberRoleFilter)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="im-member-list flex-1 overflow-y-auto p-2 space-y-2 min-h-0">
-              {filteredMembers.length === 0 && (
-                <div className="im-member-empty">
-                  <User className="h-8 w-8 opacity-30" />
-                  <span>{membersLoading ? i18n.t("正在加载成员") : i18n.t("暂无匹配成员")}</span>
-                </div>
-              )}
-              {filteredMembers.map((item) => {
-                const uid = item.uid
-                const roleKind = roleFilterValue(item.role)
-                return (
-                  <div
-                    key={`${uid}-${item.index}`}
-                    className={cn('im-member-card flex flex-col gap-1.5 text-xs p-2 border border-border/70 rounded-md bg-background/60', `im-member-card--${roleKind}`)}
-                  >
-                    <div className="im-member-card-main">
-                      <span className="im-member-avatar">
-                        {memberInitials(item.name)}
-                      </span>
-                      <span className="im-member-identity">
-                        <span className="im-member-name">{item.name}</span>
-                        <span className="im-member-id">{uid}</span>
-                      </span>
-                      <span className="im-member-role">
-                        {roleKind === 'owner' ? (
-                          <Crown className="h-3.5 w-3.5" />
-                        ) : roleKind === 'admin' ? (
-                          <Shield className="h-3.5 w-3.5" />
-                        ) : (
-                          <User className="h-3.5 w-3.5" />
-                        )}
-                        <Badge variant="outline" className="text-[10px]">
-                          {memberRoleLabel(item.role, i18n.locale)}
-                        </Badge>
-                      </span>
-                    </div>
-                    {!readOnly && <div className="im-member-actions">
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        className="im-member-danger h-7 text-[10px] px-2"
-                        onClick={() =>
-                          void handleGroupAction(ENDPOINT_RPC.GROUP_KICK, uid, item.name)
-                        }
-                      >
-                        {i18n.t("踢")}</Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-7 text-[10px] px-2"
-                        onClick={() =>
-                          void handleGroupAction(ENDPOINT_RPC.GROUP_MUTE, uid, item.name)
-                        }
-                      >
-                        {i18n.t("禁言")}</Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-7 text-[10px] px-2"
-                        onClick={() =>
-                          void handleGroupAction(ENDPOINT_RPC.GROUP_ADMIN, uid, item.name, { enable: true })
-                        }
-                      >
-                        {i18n.t("管理")}</Button>
-                    </div>}
-                  </div>
-                )
-              })}
-            </div>
+            {renderMemberPanel('h3', 'p')}
           </aside>
         )}
       </div>
       {ConfirmDialogHost}
     </div>
     </MessageDiagnosticsProvider>
+  )
+}
+
+export default function EndpointDetailPage() {
+  const { adapter = '', endpointId = '' } = useParams<{ adapter?: string; endpointId?: string }>()
+  const navigate = useNavigate()
+  return (
+    <EndpointWorkspaceView
+      target={{
+        adapter: decodeURIComponent(adapter),
+        endpointId: decodeURIComponent(endpointId),
+      }}
+      onBack={() => navigate(`/${encodeURIComponent(decodeURIComponent(adapter))}`)}
+    />
   )
 }

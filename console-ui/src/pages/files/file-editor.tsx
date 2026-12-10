@@ -1,6 +1,7 @@
+import { StatusState } from '../../components/StatusState'
 import { useI18n } from '../../i18n'
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { Save, Loader2, AlertCircle, CheckCircle, X } from 'lucide-react'
+import { Save, Loader2, AlertCircle, CheckCircle, X, RefreshCw } from 'lucide-react'
 import { Badge } from '../../components/ui/badge'
 import { Button } from '../../components/ui/button'
 import { ConfirmDialog } from '../../components/confirm-dialog'
@@ -116,13 +117,12 @@ export function FileEditor({
   }, [dirty, saving, handleSave, readOnly])
 
   const fileName = filePath.split('/').pop() || filePath
+  // A failed read has no content to edit: show the error with retry, never an empty buffer.
+  const readFailed = !loaded && message?.type === 'error'
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-full">
-        <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
-        <span className="ml-2 text-sm text-muted-foreground">{i18n.t("加载中...")}</span>
-      </div>
+      <StatusState kind="loading" compact className="m-4" title={i18n.t("加载中...")} />
     )
   }
 
@@ -132,7 +132,7 @@ export function FileEditor({
         <div className="flex items-center gap-2 min-w-0">
           {getFileIcon(fileName)}
           <span className="text-sm font-medium truncate" title={filePath}>{filePath}</span>
-          {dirty && <Badge variant="secondary" className="text-[10px] px-1.5 py-0 shrink-0">{i18n.t("未保存")}</Badge>}
+          {dirty && <Badge variant="secondary" size="sm" className="shrink-0">{i18n.t("未保存")}</Badge>}
         </div>
         <div className="flex items-center gap-1 shrink-0">
           <Button className="file-control" size="sm" variant="ghost" disabled={saving} onClick={onClose} title={i18n.t("关闭")} aria-label={i18n.t("关闭文件")}>
@@ -141,6 +141,20 @@ export function FileEditor({
         </div>
       </div>
 
+      {readFailed && message ? (
+        <div className="flex-1 min-h-0 overflow-auto p-4">
+          <Alert variant="destructive">
+            <AlertCircle className="h-4 w-4" />
+            <AlertDescription className="space-y-2">
+              <p>{message.text}</p>
+              {message.details ? <details><summary className="cursor-pointer">{i18n.t("技术详情")}</summary><pre className="mt-2 whitespace-pre-wrap break-words text-xs">{message.details}</pre></details> : null}
+              <Button className="file-control" variant="outline" size="sm" onClick={() => loadContent()}>
+                <RefreshCw className="w-4 h-4 mr-1" />
+                {i18n.t("重试")}</Button>
+            </AlertDescription>
+          </Alert>
+        </div>
+      ) : <>
       {draft && dirty && <p className="px-4 pt-2 text-xs text-muted-foreground">{i18n.t("已恢复本标签页内的未保存修改。刷新或关闭标签页前请保存。")}</p>}
       {message && (
         <Alert variant={message.type === 'error' ? 'destructive' : 'success'} className="mx-4 mt-2 py-2">
@@ -171,7 +185,7 @@ export function FileEditor({
             {i18n.t("撤销更改")}</Button>
         )}
         <span className="text-xs text-muted-foreground sm:ml-auto basis-full sm:basis-auto">
-          {readOnly ? i18n.t("Demo 只读 · {0} 行", [content.split('\n').length]) : i18n.t("{0} 行 · Ctrl+S 保存", [content.split('\n').length])}
+          {readOnly ? i18n.t("只读 · {0} 行", [content.split('\n').length]) : i18n.t("{0} 行 · Ctrl+S 保存", [content.split('\n').length])}
         </span>
       </div>
       <ConfirmDialog
@@ -184,6 +198,7 @@ export function FileEditor({
         variant="destructive"
         onConfirm={() => { setContent(originalContent); setMessage(null) }}
       />
+      </>}
     </div>
   )
 }

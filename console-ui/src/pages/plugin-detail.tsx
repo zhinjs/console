@@ -20,13 +20,13 @@ import { PageShell } from '../components/PageShell'
 import { requestConsole } from '../utils/console-rpc'
 import { getPluginRoutesForOwner } from '../utils/plugin-pages'
 import { useConfirm } from '../components/confirm-dialog'
-import { validatePluginDetail, requirePluginUpdate, pluginDiagnosticSummary } from './plugin-detail-model.mjs'
+import { validatePluginDetail, pluginDiagnosticSummary } from './plugin-detail-model.mjs'
 import { JsonViewer } from './introspection/JsonViewer'
 import { PluginManagementSummary } from './PluginManagementSummary'
 import { isDemoMode } from '../utils/demo-mode'
 import { WelcomeFlowContext } from './WelcomeFlowContext'
 import { welcomeConfigUrl } from './welcome-use-case-model.mjs'
-import { validateManagementState, managementLabel, canApplyPlugin, canVerifyPlugin, captureVerificationPlan, verifyApprovedPlugin, verificationSummary, verificationCheckDisplay, verificationResultDisplay, mutationRequest, applyRequest, waitForManagementState, waitForEnabledManagementState, verificationIsCurrent, type PluginManagementState, type VerificationPlan, type VerificationResult, type MutationPlan } from './plugin-management-model.mjs'
+import { validateManagementState, managementLabel, canApplyPlugin, canVerifyPlugin, captureVerificationPlan, verifyApprovedPlugin, verificationSummary, verificationCheckDisplay, verificationResultDisplay, applyRequest, waitForManagementState, verificationIsCurrent, type PluginManagementState, type VerificationPlan, type VerificationResult, type MutationPlan } from './plugin-management-model.mjs'
 
 
 /** Feature 序列化格式（与后端 FeatureJSON 一致） */
@@ -193,9 +193,9 @@ export default function PluginDetailPage() {
       } catch {
         if (!controller.signal.aborted) setActionMessage(i18n.t("操作回执未确认，正在读取 Host 核对结果；请勿重复操作。"))
       }
-      const result = await waitForEnabledManagementState(
+      const result = await waitForManagementState(
         () => requestConsole({ type: 'plugin:inspect', instanceKey }),
-        previous, enabled, controller.signal, undefined, i18n.locale)
+        previous, controller.signal, undefined, i18n.locale)
       if (controller.signal.aborted) return
       if (result) {
         detailSequence.current += 1
@@ -242,8 +242,10 @@ export default function PluginDetailPage() {
     try {
       const response = await apiFetch('/api/marketplace/updates')
       if (!response.ok) throw new Error(i18n.t("检查更新失败（HTTP {0}），请稍后重试。", [response.status]))
-      const update = requirePluginUpdate(await response.json(), plugin.packageName, i18n.locale)
-      if (update.latest === plugin.version) {
+      const payload = (await response.json()) as { updates?: Array<{ name?: string; packageName?: string; latest?: string }> }
+      const updates = Array.isArray(payload?.updates) ? payload.updates : []
+      const update = updates.find((item) => item.packageName === plugin.packageName || item.name === plugin.packageName)
+      if (!update?.latest || update.latest === plugin.version) {
         setActionMessage(i18n.t("当前已是最新版本"))
         return
       }
@@ -259,7 +261,7 @@ export default function PluginDetailPage() {
       })
       if (!accepted || routeIdentity.current !== name) return
       submitted = true
-      await requestConsole(mutationRequest('plugin:update', plan, { targetVersion: plan.targetVersion }, i18n.locale))
+      await requestConsole({ type: 'plugin:update', packageName: plan.instanceKey, projectRevision: plan.projectRevision, configurationRevision: plan.configurationRevision, targetVersion: plan.targetVersion })
       if (routeIdentity.current !== name) return
       await fetchPluginDetail(plugin.instanceKey)
       setActionMessage(i18n.t("已核验磁盘版本 {0}。请完善配置后应用，再核对运行版本与业务检查。", [plan.targetVersion]))
@@ -289,7 +291,7 @@ export default function PluginDetailPage() {
         variant: 'destructive',
       })
       if (!accepted || routeIdentity.current !== name) return
-      await requestConsole(mutationRequest('plugin:uninstall', plan, { confirmation: plan.instanceKey }, i18n.locale))
+      await requestConsole({ type: 'plugin:uninstall', packageName: plan.instanceKey, projectRevision: plan.projectRevision, configurationRevision: plan.configurationRevision, confirmation: plan.instanceKey })
       if (routeIdentity.current === name) navigate(listUrl)
     } catch (err) {
       if (routeIdentity.current !== name) return

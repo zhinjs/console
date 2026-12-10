@@ -2,11 +2,11 @@ import { useI18n } from '../../i18n'
 import { RecordValueDisclosure } from './RecordValueDisclosure'
 import { assertNewKey } from './mutation-model.mjs'
 import { useMutation } from './use-mutation'
-import { useState, useEffect, useCallback, useImperativeHandle, type Ref } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import type { KvEntry } from '@zhin.js/client'
-import type { DatabaseViewHandle, DatabaseViewStatus } from './related-table-view'
 import { Plus, Trash2, Pencil, RefreshCw, Loader2, AlertCircle, CheckCircle, Save, Key } from 'lucide-react'
 import { Button } from '../../components/ui/button'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table'
 import { Alert, AlertDescription } from '../../components/ui/alert'
 import {
   Dialog,
@@ -28,9 +28,6 @@ export function KvBucketView({
   kvDelete,
   kvEntries,
   readOnly,
-  hideToolbar = false,
-  onStatusChange,
-  ref,
 }: {
   tableName: string
   kvGet: (table: string, key: string) => Promise<{ key: string; value: any }>
@@ -38,9 +35,6 @@ export function KvBucketView({
   kvDelete: (table: string, key: string) => Promise<any>
   kvEntries: (table: string) => Promise<{ entries: KvEntry[] }>
   readOnly: boolean
-  hideToolbar?: boolean
-  onStatusChange?: (status: DatabaseViewStatus) => void
-  ref?: Ref<DatabaseViewHandle>
 }) {
   const i18n = useI18n()
   const { busy, gate, run } = useMutation()
@@ -68,22 +62,6 @@ export function KvBucketView({
   }, [tableName, kvEntries])
 
   useEffect(() => { load() }, [load])
-
-  const openAdd = useCallback(() => {
-    setAddEntry(true)
-    setEditEntry(null)
-    setKeyInput('')
-    setValueInput('')
-  }, [])
-
-  useImperativeHandle(ref, () => ({
-    refresh: () => { void load() },
-    openAdd,
-  }), [load, openAdd])
-
-  useEffect(() => {
-    onStatusChange?.({ loading, busy, hasError: false })
-  }, [loading, busy, onStatusChange])
 
   const handleSave = async (isNew: boolean) => {
     if (readOnly || gate.pending) return
@@ -129,73 +107,64 @@ export function KvBucketView({
   }
 
   return (
-    <div className="flex flex-col h-full min-h-0">
-      {(msg || !hideToolbar) && (
-        <div className="flex flex-col gap-2.5 px-3.5 sm:px-4 pt-3 pb-2 shrink-0">
-          {msg && (
-            <Alert variant={msg.type === 'error' ? 'destructive' : 'success'} className="py-2 shrink-0">
-              {msg.type === 'error' ? <AlertCircle className="h-4 w-4" /> : <CheckCircle className="h-4 w-4" />}
-              <AlertDescription>{msg.text}</AlertDescription>
-            </Alert>
-          )}
-
-          {!hideToolbar && (
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <Button size="sm" variant="outline" onClick={load} disabled={loading || busy}>
-                <RefreshCw className={`w-3.5 h-3.5 mr-1 ${loading ? 'animate-spin' : ''}`} />{i18n.t("刷新")}</Button>
-              {!readOnly && <Button size="sm" disabled={busy} onClick={openAdd}>
-                <Plus className="w-3.5 h-3.5 mr-1" />{i18n.t("添加键值")}</Button>}
-            </div>
-          )}
-        </div>
+    <div className="flex flex-col h-full min-h-0 gap-3">
+      {msg && (
+        <Alert variant={msg.type === 'error' ? 'destructive' : 'success'} className="py-2 shrink-0">
+          {msg.type === 'error' ? <AlertCircle className="h-4 w-4" /> : <CheckCircle className="h-4 w-4" />}
+          <AlertDescription>{msg.text}</AlertDescription>
+        </Alert>
       )}
 
+      <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <Button size="sm" variant="outline" onClick={load} disabled={loading || busy}>
+          <RefreshCw className={`w-3.5 h-3.5 mr-1 ${loading ? 'animate-spin' : ''}`} />{i18n.t("刷新")}</Button>
+        {!readOnly && <Button size="sm" disabled={busy} onClick={() => { setAddEntry(true); setKeyInput(''); setValueInput('') }}>
+          <Plus className="w-3.5 h-3.5 mr-1" />{i18n.t("添加键值")}</Button>}
+        <span className="text-xs text-muted-foreground sm:ml-auto basis-full sm:basis-auto">{i18n.t("共 ")}{entries.length} {i18n.t(" 个键")}</span>
+      </div>
+
       <div
-        className="flex-1 min-h-[14rem] min-w-0 overflow-auto overscroll-contain touch-pan-x touch-pan-y"
+        className="flex-1 min-h-[16rem] min-w-0 border rounded-md overflow-auto overscroll-contain touch-pan-x touch-pan-y bg-card"
         role="region"
         aria-label={i18n.t("键值表，宽表可在此区域内左右滑动")}
       >
-        <table className="w-full min-w-[28rem] table-fixed border-collapse text-sm">
-          <thead className="sticky top-0 z-10 backdrop-blur-md bg-white/85 dark:bg-slate-900/85">
-            <tr className="border-b border-border/60">
-              <th className="px-3.5 py-2.5 text-left text-xs font-medium text-muted-foreground w-[30%]">Key</th>
-              <th className="px-3.5 py-2.5 text-left text-xs font-medium text-muted-foreground">Value</th>
-              {!readOnly && <th className="px-3.5 py-2.5 text-right text-xs font-medium text-muted-foreground w-28">{i18n.t("操作")}</th>}
-            </tr>
-          </thead>
-          <tbody>
+        <Table containerClassName="overflow-visible" className="min-w-[28rem] table-fixed">
+          <TableHeader sticky>
+            <TableRow className="hover:bg-transparent">
+              <TableHead className="w-[30%]">Key</TableHead>
+              <TableHead>Value</TableHead>
+              {!readOnly && <TableHead numeric className="w-28">{i18n.t("操作")}</TableHead>}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {loading && !entries.length ? (
-              <tr><td colSpan={readOnly ? 2 : 3} className="text-center py-10"><Loader2 className="w-4 h-4 animate-spin inline-block text-muted-foreground" /></td></tr>
+              <TableRow><TableCell colSpan={readOnly ? 2 : 3} className="py-8 text-center"><Loader2 className="w-4 h-4 animate-spin inline-block" /></TableCell></TableRow>
             ) : !entries.length ? (
-              <tr><td colSpan={readOnly ? 2 : 3} className="text-center py-10 text-sm text-muted-foreground">{i18n.t("暂无数据")}</td></tr>
+              <TableRow><TableCell colSpan={readOnly ? 2 : 3} className="py-8 text-center text-muted-foreground">{i18n.t("暂无数据")}</TableCell></TableRow>
             ) : entries.map((entry) => (
-              <tr key={entry.key} className="border-b border-border/45 hover:bg-primary/[0.04] dark:hover:bg-primary/[0.08] transition-colors">
-                <td className="px-3.5 py-2 align-top">
-                  <div className="flex min-w-0 items-start gap-1.5">
+              <TableRow key={entry.key}>
+                <TableCell className="align-top">
+                  <div className="flex min-w-0 items-start gap-1">
                     <Key className="mt-0.5 h-3 w-3 shrink-0 text-muted-foreground" />
                     <span className="line-clamp-2 break-all font-mono text-xs" title={entry.key}>{entry.key}</span>
                   </div>
-                </td>
-                <td className="min-w-0 px-3.5 py-2 align-top">
+                </TableCell>
+                <TableCell className="min-w-0 align-top">
                   <RecordValueDisclosure value={entry.value} />
-                </td>
-                {!readOnly && <td className="px-3.5 py-2 text-right align-top space-x-1 whitespace-nowrap">
-                  <Button size="sm" variant="outline" disabled={busy} aria-label={i18n.t("编辑记录")} className="h-7 px-2 text-xs" onClick={() => {
+                </TableCell>
+                {!readOnly && <TableCell numeric className="space-x-1 whitespace-nowrap align-top">
+                  <Button size="sm" variant="outline" disabled={busy} aria-label={i18n.t("编辑记录")} onClick={() => {
                     setEditEntry(entry)
                     setAddEntry(false)
                     setKeyInput(entry.key)
                     setValueInput(typeof entry.value === 'object' ? JSON.stringify(entry.value, null, 2) : String(entry.value ?? ''))
                   }}><Pencil className="mr-1 h-3 w-3" />{i18n.t("编辑")}</Button>
-                  <Button size="sm" variant="ghost" disabled={busy} aria-label={i18n.t("删除记录")} className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive" onClick={() => handleDelete(entry.key)}><Trash2 className="w-3 h-3" /></Button>
-                </td>}
-              </tr>
+                  <Button size="icon" variant="ghost" disabled={busy} aria-label={i18n.t("删除记录")} className="text-destructive" onClick={() => handleDelete(entry.key)}><Trash2 /></Button>
+                </TableCell>}
+              </TableRow>
             ))}
-          </tbody>
-        </table>
-      </div>
-
-      <div className="shrink-0 border-t border-border/50 bg-white/55 dark:bg-slate-900/55 backdrop-blur-md px-3.5 sm:px-4 py-2 flex items-center justify-between text-xs text-muted-foreground">
-        <span className="tabular-nums">{i18n.t("共 ")}{entries.length} {i18n.t(" 个键")}</span>
+          </TableBody>
+        </Table>
       </div>
 
       {!readOnly && <Dialog open={editEntry !== null || addEntry} onOpenChange={(open) => { if (!open && !gate.pending) { setEditEntry(null); setAddEntry(false) } }}>

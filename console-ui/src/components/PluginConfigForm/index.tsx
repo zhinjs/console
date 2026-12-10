@@ -1,3 +1,4 @@
+import { StatusState } from '../StatusState'
 import { useI18n } from '../../i18n'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -5,10 +6,8 @@ import { Settings, AlertCircle, Save, Loader2 } from 'lucide-react'
 import type { PluginConfigFormProps, SchemaField, SchemaEditorDrafts } from './types.js'
 import { usePluginConfigDraft } from './usePluginConfigDraft'
 import { AgentPresetsEditor } from './AgentPresetsEditor'
-import { SelectField } from '../ui/select'
-import { deploymentPresetChoices } from '../../pages/model-policy-model.mjs'
 import { SchemaFieldEditor } from './SchemaFieldEditor'
-import { objectFields, declaredDefaults, initialSchemaValue, updateObjectField, hostValidationSummary } from './schema-model.mjs'
+import { objectFields, declaredDefaults, initialSchemaValue, updateObjectField, hostValidationSummary, configFieldLayout, isWideConfigField } from './schema-model.mjs'
 import { Card } from '../ui/card'
 import { Button } from '../ui/button'
 import { Alert, AlertDescription } from '../ui/alert'
@@ -16,17 +15,10 @@ import { createConfigDraftGuard } from './draft-guard.mjs'
 import { requestConsole } from '../../utils/console-rpc'
 import { useInboxCacheScope } from '../../utils/useInboxCacheScope'
 import { isInboxCacheScopeActive } from '../../utils/inbox-cache'
-import { configurationSaveSummary } from './config-evidence-model.mjs'
-
-function deploymentCatalogField(field: SchemaField): SchemaField {
-  const collections = Object.fromEntries(Object.entries(objectFields(field)).map(([name, collection]) => {
-    const child = collection.inner || collection.additional
-    if (!child || typeof child !== 'object') return [name, collection]
-    const entity = { ...child, object: Object.fromEntries(Object.entries(objectFields(child)).map(([key, value]) => [key, ['id', 'ownerId'].includes(key) ? { ...value, hidden: true } : value])) }
-    return [name, { ...collection, ...(collection.inner ? { inner: entity } : { additional: entity }) }]
-  }))
-  return { ...field, object: collections }
-}
+import { ConfigurationLiveStatus } from './ConfigurationLiveStatus'
+import { ApplyFeedback, type ApplyOutcome, type ReadBackMismatch } from '../ApplyFeedback'
+import { outcomeFromConfigSave, readBackMismatch, schemaSecretAt } from '../apply-outcome-model.mjs'
+import { configurationSupportsApply } from './config-live-status.mjs'
 
 interface ConfigValidation { valid: boolean; schemaAvailable?: boolean; errors: Array<{ path: string; message: string }>; missingEnv: string[] }
 
@@ -35,6 +27,8 @@ type EditableConfigProps = Omit<PluginConfigFormProps, 'schema' | 'initialConfig
   /** Presentation only: the owner retains one complete draft and CAS baseline. */
   fieldNames?: readonly string[]; excludedFieldNames?: readonly string[]
   displayTitle?: string
+  /** Reports whether this form holds an unsaved draft; reported false again on unmount. */
+  onDirtyChange?: (dirty: boolean) => void
 }
 
 function initialFormDraft(schema: SchemaField | null, config: unknown, scoped: boolean): unknown {
@@ -51,11 +45,13 @@ export function PluginConfigForm(props: EditableConfigProps) {
   return <PluginConfigFormSession key={JSON.stringify([scope, props.pluginName])} {...props} connectionScope={scope} />
 }
 
-function PluginConfigFormSession({ pluginName, onSuccess, sourceRevision, fieldNames, excludedFieldNames, displayTitle, connectionScope }: EditableConfigProps & { connectionScope: string }) {
+function PluginConfigFormSession({ pluginName, onSuccess, onDirtyChange, sourceRevision, fieldNames, excludedFieldNames, displayTitle, connectionScope }: EditableConfigProps & { connectionScope: string }) {
   const i18n = useI18n()
   const scoped = fieldNames !== undefined || excludedFieldNames !== undefined
   const filtersRootFields = fieldNames !== undefined || Boolean(excludedFieldNames?.length)
   const form = usePluginConfigDraft(pluginName)
+  const applicationSnapshot = form.applicationSnapshot ?? form.snapshot
+  const supportsApply = configurationSupportsApply(applicationSnapshot)
   const [localConfig, setLocalConfig] = useState<unknown>(undefined)
   const [draftName, setDraftName] = useState<string | null>(null)
   const [invalidFields, setInvalidFields] = useState<ReadonlySet<string>>(new Set())
@@ -65,7 +61,8 @@ function PluginConfigFormSession({ pluginName, onSuccess, sourceRevision, fieldN
   const hasInvalidFields = invalidFields.size > 0 || scoped && [...editorDrafts.current.json.values()].some(draft => draft.error)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
-  const [message, setMessage] = useState<string | null>(null)
+  // The last save's outcome next to 保存: 已生效 / 需要重启 / 未生效, or the read-back that differs.
+  const [message, setMessage] = useState<{ outcome: ApplyOutcome; mismatch: ReadBackMismatch | null; unverified: boolean } | null>(null)
   const [validation, setValidation] = useState<ConfigValidation | null>(null)
   const guard = useRef(createConfigDraftGuard())
   const operation = useRef(0)
@@ -85,6 +82,11 @@ function PluginConfigFormSession({ pluginName, onSuccess, sourceRevision, fieldN
       setSaveError(null); setValidation(null)
     }
   }, [pluginName, form.loaded, form.config, form.schema, form.snapshot])
+  const dirty = guard.current.dirty
+  const reportDirty = useRef(onDirtyChange)
+  reportDirty.current = onDirtyChange
+  useEffect(() => { reportDirty.current?.(dirty) }, [dirty])
+  useEffect(() => () => { reportDirty.current?.(false) }, [])
   const externalRevision = useRef(sourceRevision)
   useEffect(() => {
     if (sourceRevision === externalRevision.current) return
@@ -95,9 +97,6 @@ function PluginConfigFormSession({ pluginName, onSuccess, sourceRevision, fieldN
   const objectConfig = localConfig && typeof localConfig === 'object' && !Array.isArray(localConfig) ? localConfig as Record<string, unknown>
     : localConfig === undefined && form.schema?.type === 'object' ? {} : undefined
   const rootObject = form.schema?.type === 'object' && objectConfig !== undefined
-  const catalogView = pluginName === 'ai' && fieldNames?.includes('modelCatalog')
-  const presetChoices = deploymentPresetChoices(objectConfig)
-  const initialChat = (objectConfig?.modelPolicy as { defaults?: { chat?: string } } | undefined)?.defaults?.chat ?? ''
   const categoryFields = Object.entries(fields).filter(([name, field]) => !field.hidden
     && (fieldNames === undefined || fieldNames.includes(name)) && !excludedFieldNames?.includes(name))
   const changeValue = (value: unknown) => {
@@ -137,36 +136,52 @@ function PluginConfigFormSession({ pluginName, onSuccess, sourceRevision, fieldN
       setValidation(checked)
       if (checked.schemaAvailable === false) throw new Error(i18n.t("配置字段定义不可用，请在文件管理中查看配置。"))
       if (!checked.valid || checked.missingEnv.length > 0) return
-      const result = await form.setConfig(localConfig, guard.current.snapshot)
+      const submitted = localConfig
+      const result = await form.setConfig(submitted, guard.current.snapshot)
       if (!currentOperation()) return
       guard.current.saved()
-      setMessage(configurationSaveSummary(result, i18n.locale))
       onSuccess?.()
-      await form.load()
+      // Read back what the Host now holds: a value that differs is never reported as saved.
+      const reread = await form.load()
+      if (!currentOperation()) return
+      const schema = reread ? form.schema : null
+      setMessage({
+        outcome: outcomeFromConfigSave(result, result.revision),
+        mismatch: reread ? readBackMismatch(submitted, reread.config, { isSecret: path => schemaSecretAt(schema, path) }) : null,
+        unverified: !reread,
+      })
     } catch (cause) { if (currentOperation()) setSaveError(cause instanceof Error ? cause.message : i18n.t("保存失败，草稿已保留")) }
     finally { if (currentOperation()) setSaving(false) }
   }
-  if (!form.loaded && !form.error) return <Card className="mt-4 p-4" role="status">{i18n.t("正在读取插件配置和字段定义…")}</Card>
-  if (form.error && !form.loaded) return <Card className="mt-4 p-4 space-y-2" role="alert"><p>{i18n.t("配置读取失败。")}</p><p className="text-xs">{form.error}</p><Button variant="outline" onClick={() => void form.load()}>{i18n.t("重试读取")}</Button><Link className="text-sm underline" to="/files">{i18n.t("打开文件管理")}</Link></Card>
+  if (!form.loaded && !form.error) return <StatusState kind="loading" className="mt-4" title={i18n.t("正在读取插件配置和字段定义…")} onRetry={() => void form.load()} />
+  if (form.error && !form.loaded) return <Card className="mt-4 p-4 space-y-2" role="alert"><p>{i18n.t("配置读取失败。")}</p><p className="text-xs">{form.error}</p><Button variant="outline" onClick={() => void form.load()}>{i18n.t("重试读取")}</Button><Link className="text-sm underline" to="/ops/files">{i18n.t("打开文件管理")}</Link></Card>
   if (form.schemaError || !form.schema) return <Card className="mt-4 p-4 space-y-2" role="alert">
     <p>{i18n.t("配置字段定义不可用，请在文件管理中查看配置。")}</p>
     {form.schemaError ? <p className="text-xs text-muted-foreground">{form.schemaError}</p> : null}
-    <Link className="text-sm underline" to="/files">{i18n.t("打开文件管理")}</Link>
+    <Link className="text-sm underline" to="/ops/files">{i18n.t("打开文件管理")}</Link>
   </Card>
   return <Card className="mt-0 p-4 pt-0 space-y-4">
     <div ref={actionbarRef} className="console-config-actionbar">
-      <div className="flex min-w-0 items-center gap-2"><Settings className="h-4 w-4 shrink-0" /><h3 className="truncate font-semibold">{displayTitle ?? `${i18n.t("配置 · ")}${pluginName}`}</h3>{guard.current.dirty ? <span className="console-dirty-pill" role="status">{i18n.t("有未保存的修改")}</span> : null}</div>
+      <div className="flex min-w-0 items-center gap-2"><Settings className="h-4 w-4 shrink-0" /><h3 className="truncate font-semibold">{displayTitle ?? `${i18n.t("配置 · ")}${pluginName}`}</h3>{dirty ? <span className="console-dirty-pill" role="status">{i18n.t("有未保存的修改")}</span> : null}</div>
       <Button size="sm" onClick={() => void handleSave()} disabled={saving || draftName !== pluginName || form.loading || !!form.error || hasInvalidFields}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{scoped && pluginName === 'ai' ? i18n.t("保存全部修改") : i18n.t("保存配置")}</Button>
     </div>
-    {(saveError || form.error) ? <Alert variant="destructive"><AlertCircle className="h-4 w-4" /><AlertDescription>{saveError ?? form.error}{i18n.t("。草稿已保留。")}<Link className="ml-2 underline" to="/files">{i18n.t("打开文件管理")}</Link>{form.errorOperation === 'read' ? <Button variant="outline" size="sm" onClick={() => void form.load()}>{i18n.t("重试读取")}</Button> : null}</AlertDescription></Alert> : null}
-    {validation && (!validation.valid || validation.missingEnv.length > 0) ? <Alert variant={validation.valid && !validation.missingEnv.length ? 'default' : 'destructive'}><AlertDescription><p>{hostValidationSummary(validation, i18n.locale)}</p>{validation.errors.map(item => <p key={`${item.path}:${item.message}`}>{item.path}: {item.message}</p>)}{validation.missingEnv.length ? <p>{i18n.t("缺少环境变量：")}{validation.missingEnv.join('、')}。<Link className="underline" to="/env">{i18n.t("配置环境变量")}</Link>{i18n.t("后重新校验。")}</p> : null}</AlertDescription></Alert> : null}
-    {message ? <p role="status" className="text-sm">{message}</p> : null}
+    {(saveError || form.error) ? <Alert variant="destructive"><AlertCircle className="h-4 w-4" /><AlertDescription>{saveError ?? form.error}{i18n.t("。草稿已保留。")}<Link className="ml-2 underline" to="/ops/files">{i18n.t("打开文件管理")}</Link>{form.errorOperation === 'read' ? <Button variant="outline" size="sm" onClick={() => void form.load()}>{i18n.t("重试读取")}</Button> : null}</AlertDescription></Alert> : null}
+    {validation && (!validation.valid || validation.missingEnv.length > 0) ? <Alert variant={validation.valid && !validation.missingEnv.length ? 'default' : 'destructive'}><AlertDescription><p>{hostValidationSummary(validation, i18n.locale)}</p>{validation.errors.map(item => <p key={`${item.path}:${item.message}`}>{item.path}: {item.message}</p>)}{validation.missingEnv.length ? <p>{i18n.t("缺少环境变量：")}{validation.missingEnv.join('、')}。<Link className="underline" to="/ops/env">{i18n.t("配置环境变量")}</Link>{i18n.t("后重新校验。")}</p> : null}</AlertDescription></Alert> : null}
+    {message ? <ApplyFeedback outcome={message.outcome} mismatch={message.mismatch} unverified={message.unverified} onRestarted={async () => {
+      // After the restart the file's application status for its revision is the evidence.
+      const reread = await form.load()
+      return reread ? outcomeFromConfigSave(reread.snapshot, reread.snapshot.revision) : null
+    }} /> : null}
+    <ConfigurationLiveStatus result={applicationSnapshot}
+      revision={applicationSnapshot?.revision} onRefresh={() => void form.load()}
+      onApply={supportsApply ? () => void form.applyConfiguration() : undefined}
+      disabled={form.loading || saving || form.applyBlocked} applying={form.applyLoading} actionError={form.applyError} />
     {hasInvalidFields && <p role="alert" className="text-sm text-destructive">{i18n.t("有字段 JSON 草稿格式错误，修正后才能保存。")}</p>}
-    <fieldset key={draftVersion} disabled={saving || form.loading} className="space-y-3">{filtersRootFields && (!rootObject || !categoryFields.length) ? <div role="alert"><p>{i18n.t("此分类暂时无法编辑。")}</p><Link className="text-sm underline" to="/files">{i18n.t("打开文件管理")}</Link></div> : rootObject ? <>{categoryFields.map(([name, field]) => pluginName === 'ai' && name === 'agents' ? <AgentPresetsEditor key={name} value={objectConfig[name]} field={field} ai={objectConfig} onChange={value => change(name, value)} drafts={editorDrafts.current} onValidityChange={fieldValidity} /> : <SchemaFieldEditor key={name} path={`$/${JSON.stringify(name)}`} drafts={editorDrafts.current} onValidityChange={fieldValidity} name={name} useDeclaredDefaults={scoped} field={form.schema?.secret ? { ...field, secret: true } : pluginName === 'ai' && name === 'modelCatalog' ? deploymentCatalogField(field) : field} value={objectConfig[name]} onChange={value => change(name, value)} />)}{catalogView && objectConfig.modelCatalog !== undefined ? <label className="block space-y-2 text-sm"><span>{i18n.t('初始聊天模型')}</span><SelectField aria-label={i18n.t('初始聊天模型')} value={initialChat} options={[{ value: '', label: i18n.t('选择模型预设'), disabled: true }, ...presetChoices.map(preset => ({ value: preset.id, label: `${preset.id} · ${preset.model}` })), ...(initialChat && !presetChoices.some(preset => preset.id === initialChat) ? [{ value: initialChat, label: initialChat }] : [])]} onValueChange={chat => {
-      const policy = objectConfig.modelPolicy && typeof objectConfig.modelPolicy === 'object' ? objectConfig.modelPolicy as Record<string, unknown> : {}
-      const defaults = policy.defaults && typeof policy.defaults === 'object' ? policy.defaults as Record<string, unknown> : {}
-      change('modelPolicy', { ...policy, defaults: { ...defaults, chat } })
-    }} /></label> : null}{(!Object.keys(fields).length && !Object.keys(objectConfig).length && !form.schema.additional) ? <p>{i18n.t("此项无需配置。")}</p> : null}{!filtersRootFields && (form.schema.additional || Object.keys(objectConfig).some(key => !Object.hasOwn(fields, key))) ? <SchemaFieldEditor name={i18n.t("其他字段")} path="$/additional" drafts={editorDrafts.current} onValidityChange={fieldValidity} reservedKeys={Object.keys(fields)} field={{ type: 'object', object: {}, additional: form.schema.additional, secret: form.schema.secret }} value={Object.fromEntries(Object.entries(objectConfig).filter(([key]) => !Object.hasOwn(fields, key)))} onChange={value => {
+    <fieldset key={draftVersion} disabled={saving || form.loading} className="space-y-3">{filtersRootFields && (!rootObject || !categoryFields.length) ? <div role="alert"><p>{i18n.t("此分类暂时无法编辑。")}</p><Link className="text-sm underline" to="/ops/files">{i18n.t("打开文件管理")}</Link></div> : rootObject ? <>{configFieldLayout(categoryFields).map(group => <section key={group.title ?? ''} className="console-config-group" aria-label={group.title ?? undefined}>
+      {group.title ? <h4 className="console-config-group-title">{group.title}</h4> : null}
+      {/* Scalars share a row on wide screens; objects, lists and JSON values take the full width. */}
+      <div className="console-config-grid">{group.fields.map(([name, field]) => <div key={name} className={isWideConfigField(field) || (pluginName === 'ai' && name === 'agents') ? 'console-config-cell is-wide' : 'console-config-cell'}>{pluginName === 'ai' && name === 'agents' ? <AgentPresetsEditor value={objectConfig[name]} field={field} ai={objectConfig} onChange={value => change(name, value)} drafts={editorDrafts.current} onValidityChange={fieldValidity} /> : <SchemaFieldEditor path={`$/${JSON.stringify(name)}`} drafts={editorDrafts.current} onValidityChange={fieldValidity} name={name} useDeclaredDefaults={scoped} field={form.schema?.secret ? { ...field, secret: true } : field} value={objectConfig[name]} onChange={value => change(name, value)} />}</div>)}</div>
+    </section>)}{(!Object.keys(fields).length && !Object.keys(objectConfig).length && !form.schema.additional) ? <p>{i18n.t("此项无需配置。")}</p> : null}{!filtersRootFields && (form.schema.additional || Object.keys(objectConfig).some(key => !Object.hasOwn(fields, key))) ? <SchemaFieldEditor name={i18n.t("其他字段")} path="$/additional" drafts={editorDrafts.current} onValidityChange={fieldValidity} reservedKeys={Object.keys(fields)} field={{ type: 'object', object: {}, additional: form.schema.additional, secret: form.schema.secret }} value={Object.fromEntries(Object.entries(objectConfig).filter(([key]) => !Object.hasOwn(fields, key)))} onChange={value => {
       const next = Object.fromEntries(Object.entries(objectConfig).filter(([key]) => Object.hasOwn(fields, key)))
       if (value && typeof value === 'object' && !Array.isArray(value)) for (const [key, child] of Object.entries(value)) if (!Object.hasOwn(fields, key)) Object.defineProperty(next, key, { value: child, enumerable: true, configurable: true, writable: true })
       changeValue(next)

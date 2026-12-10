@@ -90,7 +90,7 @@ function EditableConfigSession({ connectionScope }: { connectionScope: string })
   }, [catalog, normalizedFilter, i18n])
   const listEntries = activeGroup.entries
   const sections = [...new Set(listEntries.map(entry => entry.section ?? 'general'))]
-  const ownerKeys = [...new Set(catalog.flatMap(group => group.entries.filter(entry => !entry.editor).map(entry => entry.configKey)))]
+  const ownerKeys = [...new Set(catalog.flatMap(group => group.entries.map(entry => entry.configKey)))]
   const configuredAgents = parsedConfig && typeof parsedConfig === 'object' && !Array.isArray(parsedConfig)
     && (parsedConfig as Record<string, unknown>).ai && typeof (parsedConfig as Record<string, unknown>).ai === 'object'
     ? ((parsedConfig as Record<string, Record<string, unknown>>).ai.agents)
@@ -104,7 +104,7 @@ function EditableConfigSession({ connectionScope }: { connectionScope: string })
   }, [isEnvSection])
 
   useEffect(() => {
-    if (loaded && activeEntry && !activeEntry.editor && !(activeEntry.id === 'ai:agents' && !hasConfiguredAgents)) {
+    if (loaded && activeEntry && !(activeEntry.id === 'ai:agents' && !hasConfiguredAgents)) {
       setVisitedEntries(previous => previous.get(activeEntry.configKey)?.id === activeEntry.id
         ? previous : new Map(previous).set(activeEntry.configKey, activeEntry))
     }
@@ -169,7 +169,7 @@ function EditableConfigSession({ connectionScope }: { connectionScope: string })
         <nav className="console-settings-nav" aria-label={i18n.t("设置分类")}>
           <div className="console-settings-nav-primary">
             {catalog.map(group => {
-              const Icon = group.id === 'general' ? SlidersHorizontal : group.id === 'models' ? Brain : group.id === 'presets' ? Bot : Blocks
+              const Icon = group.id === 'general' ? SlidersHorizontal : group.id === 'presets' ? Bot : Blocks
               const count = group.entries.length
               return <button key={group.id} type="button" className="console-settings-nav-item"
                 aria-current={!isEnvSection && activeGroup.id === group.id ? 'page' : undefined}
@@ -245,14 +245,7 @@ function EditableConfigSession({ connectionScope }: { connectionScope: string })
               </>
             ) : (
               <>
-                {activeGroup.id === 'models' ? (
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/80 bg-muted/35 px-4 py-3 text-xs text-muted-foreground">
-                    <span>{i18n.t("模型用途分配与个人会话模型已收口至 AI 中心，此处仅用于维护底层配置文件。")}</span>
-                    <Button asChild variant="outline" size="sm" className="h-7 shrink-0 text-xs">
-                      <Link to="/ai?tab=models">{i18n.t("打开 AI 中心")}<ArrowUpRight className="ml-1 h-3.5 w-3.5" aria-hidden="true" /></Link>
-                    </Button>
-                  </div>
-                ) : activeGroup.id === 'plugins' ? (
+                {activeGroup.id === 'plugins' ? (
                   <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/80 bg-muted/35 px-4 py-3 text-xs text-muted-foreground">
                     <span>{i18n.t("插件安装、启停与状态检查请在插件中心操作，此处仅用于编辑各插件的配置项。")}</span>
                     <Button asChild variant="outline" size="sm" className="h-7 shrink-0 text-xs">
@@ -299,7 +292,7 @@ function EditableConfigSession({ connectionScope }: { connectionScope: string })
             </div>
           </section> : null}
 
-          {activeEntry && (activeGroup.id === 'general' || activeGroup.id === 'plugins' || activeEntry.editor === 'runtime-model-policy') ? <div className="console-settings-detail-heading">
+          {activeEntry && (activeGroup.id === 'general' || activeGroup.id === 'plugins') ? <div className="console-settings-detail-heading">
             <Button type="button" variant="ghost" size="sm" onClick={() => { setActiveSection(activeGroup.id); setSectionFilter('') }}>
               <ArrowLeft aria-hidden="true" />{i18n.t("返回 {0}", [i18n.t(activeGroup.title)])}
             </Button>
@@ -315,25 +308,11 @@ function EditableConfigSession({ connectionScope }: { connectionScope: string })
             </section>
           ) : null}
 
-          {!isEnvSection && activeEntry?.editor === 'runtime-model-policy' ? (
-            <Card className="console-settings-empty" role="region" aria-label={i18n.t("运行时模型策略")}>
-              <Brain aria-hidden="true" />
-              <h3>{i18n.t("运行时模型策略已迁至 AI 中心")}</h3>
-              <p>{i18n.t("请前往 AI 中心的「模型与用途」页面统一管理用途分配、备用模型与个人会话模型。")}</p>
-              <Button asChild size="sm">
-                <Link to="/ai?tab=models&view=policy">
-                  {i18n.t("前往 AI 中心")}
-                  <ArrowUpRight className="ml-1 h-4 w-4" aria-hidden="true" />
-                </Link>
-              </Button>
-            </Card>
-          ) : null}
-
           {ownerKeys.map(key => {
             // A configuration owner has exactly one form and CAS-bound draft. In
             // particular, switching AI views never creates independent ai drafts.
-            const entry = !isEnvSection && activeEntry?.configKey === key && !activeEntry.editor && !showEmptyAgentsPreset ? activeEntry : visitedEntries.get(key)
-            const visible = !isEnvSection && activeEntry?.configKey === key && !activeEntry.editor && !showEmptyAgentsPreset
+            const entry = !isEnvSection && activeEntry?.configKey === key && !showEmptyAgentsPreset ? activeEntry : visitedEntries.get(key)
+            const visible = !isEnvSection && activeEntry?.configKey === key && !showEmptyAgentsPreset
             return <section key={key} hidden={!visible} className="console-settings-form console-settings-detail" aria-label={entry ? i18n.t(entry.title) : key}>
               {entry && !entry.writable ? <Card className="console-settings-empty">
                 <Settings aria-hidden="true" /><h3>{i18n.t(entry.title)}</h3>

@@ -3,17 +3,28 @@ import { LanguageSelect } from '../components/LanguageSelect'
 import { useI18n } from '../i18n'
 import { useMemo, useRef, useState, useEffect, useLayoutEffect, useSyncExternalStore } from "react"
 import { Outlet, Link, useLocation, matchPath } from "react-router-dom"
-import { Menu, LogOut, X, ChevronRight, ChevronDown, PanelLeftClose, PanelLeftOpen, Code2, Pin, PinOff, SlidersHorizontal } from "lucide-react"
-import { app, cn, useWebSocket, type ConsoleRouteRecord } from "@zhin.js/client"
+import { Menu, X, ChevronRight, ChevronDown, PanelLeftClose, PanelLeftOpen, Code2, Pin, PinOff, SlidersHorizontal } from "lucide-react"
+import { cn, type ConsoleRouteRecord } from "@zhin.js/client"
+import { useConsoleConnected } from "../hooks/use-console-connected"
+import { app } from "../utils/console-client"
 import { getSidebarLucideIcon } from "../components/sidebarMenuIcons"
 import { ThemeToggle } from "../components/ThemeToggle"
+import { UserMenu } from "../components/UserMenu"
 import { Button, buttonVariants } from "../components/ui/button"
 import { ScrollArea } from "../components/ui/scroll-area"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../components/ui/tooltip"
-import { notifyAuthRequired } from "../utils/auth"
-import { isDemoMode } from "../utils/demo-mode"
-import { reopenDemoOnboarding } from "../components/DemoOnboarding"
+import { signOut } from "../utils/console-auth-api"
+import { principalLabel } from "../utils/console-auth-model.mjs"
+import { useConsoleSession } from "../hooks/use-console-session"
+import { useConsoleAccess } from "../hooks/use-console-access"
+import { OnboardingBanner } from "../components/onboarding-banner"
+import { InstanceUnavailableBanner } from "../components/InstanceUnavailableBanner"
+import { ConnectionIndicator } from "../components/ConnectionIndicator"
+import { CONSOLE_PATHS } from "../console-routes.mjs"
+import { canSeeRoute } from "../navigation-sections.mjs"
 import { ConsoleCommandCenter } from "../components/ConsoleCommandCenter"
+import { LogPanel, LogPanelButton, useLogPanelLayout } from "../components/log-panel/LogPanel"
+import { AttentionBadge } from "../pages/attention/AttentionBadge"
 import {
   COLLAPSED_BY_DEFAULT_NAV_GROUPS,
   FOOTER_NAV_GROUP_ORDER,
@@ -26,6 +37,7 @@ import { resolveNavigationLocation } from "../navigation-location.mjs"
 import { useIsMobile } from '../hooks/useIsMobile'
 import { useDeveloperMode } from '../hooks/useDeveloperMode'
 import { getPluginOwnerForPath, usePinnedPluginPages } from '../utils/plugin-pages'
+import { isDemoMode } from '../utils/demo-mode'
 
 const DEFAULT_VISIBLE_UNPINNED_PLUGIN_PAGES = 0
 
@@ -89,10 +101,6 @@ function SidebarMenuIcon({ icon }: { icon?: React.ReactNode | string }) {
   return <>{icon}</>
 }
 
-function collectMenuRoutes(routes: readonly ConsoleRouteRecord[]): ConsoleRouteRecord[] {
-  return routes.filter((r) => !r.meta?.hideInMenu)
-}
-
 export default function DashboardLayout() {
   const i18n = useI18n()
   const location = useLocation()
@@ -104,12 +112,16 @@ export default function DashboardLayout() {
   const sidebarRef = useRef<HTMLElement>(null)
   const mobileMenuButtonRef = useRef<HTMLButtonElement>(null)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
-  const { connected } = useWebSocket()
+  const connected = useConsoleConnected()
+  const access = useConsoleAccess()
+  const { me } = useConsoleSession()
+  const accountLabel = principalLabel(me, i18n.t)
 
   const showLabels = isMobile || desktopSidebarOpen
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(readExpandedGroups)
   const [pluginPagesExpanded, setPluginPagesExpanded] = useState(false)
   const { configured: pinsConfigured, isPinned, togglePin } = usePinnedPluginPages()
+
   const toggleGroup = (groupName: string) => {
     setExpandedGroups((prev) => {
       const next = new Set(prev)
@@ -120,16 +132,28 @@ export default function DashboardLayout() {
     })
   }
 
+  const toggleSidebar = () => {
+    if (isMobile) {
+      setMobileNavOpen((prev) => !prev)
+      return
+    }
+    setDesktopSidebarOpen((prev) => {
+      const next = !prev
+      writeSidebarOpen(next)
+      return next
+    })
+  }
+
   const routes = useSyncExternalStore(
     app.subscribe,
-    () => app._getRoutes(),
+    () => app.getRoutes(),
   )
 
   const menuRoutes = useMemo(() => {
-    return collectMenuRoutes(routes).sort(
-      (a, b) => (a.meta?.order ?? 999) - (b.meta?.order ?? 999),
-    )
-  }, [routes])
+    return routes
+      .filter((r) => !r.meta?.hideInMenu && canSeeRoute(r, access))
+      .sort((a, b) => (a.meta?.order ?? 999) - (b.meta?.order ?? 999))
+  }, [routes, access])
 
   const developerRoutes = useMemo(() => {
     return menuRoutes
@@ -206,6 +230,10 @@ export default function DashboardLayout() {
   )
   const currentPathPinned = currentPluginOwner ? isPinned(location.pathname) : false
 
+  // The docked log panel is non-modal (the page stays interactive); only the phone sheet makes the page inert.
+  const logPanel = useLogPanelLayout()
+  const pageInert = (isMobile && mobileNavOpen) || logPanel.modal
+
   useEffect(() => {
     setMobileNavOpen(false)
   }, [location.pathname])
@@ -238,9 +266,9 @@ export default function DashboardLayout() {
     i18n.setLocale(i18n.locale === 'zh-CN' ? 'en' : 'zh-CN')
   }
 
-  // A new page starts at its top; query-only changes (filters, tabs) keep the scroll position.
   useLayoutEffect(() => {
-    mainRef.current?.scrollTo({ top: 0 })
+    if (mainRef.current) mainRef.current.scrollTop = 0
+    window.scrollTo({ top: 0 })
   }, [location.pathname])
 
   useEffect(() => {
@@ -258,14 +286,6 @@ export default function DashboardLayout() {
       mobileMenuButtonRef.current?.focus()
     }
   }, [isMobile, mobileNavOpen])
-
-  const toggleSidebar = () => {
-    if (isMobile) setMobileNavOpen((v) => !v)
-    else setDesktopSidebarOpen((v) => {
-      writeSidebarOpen(!v)
-      return !v
-    })
-  }
 
   const renderNavLink = (route: ConsoleRouteRecord, itemKey: string) => {
     const isActive = navigation.visible?.path === route.path
@@ -334,8 +354,9 @@ export default function DashboardLayout() {
   )
 
   return (
-    <div className="console-app-shell flex h-[100dvh] bg-background overflow-hidden">
+    <div className="console-app-shell" data-wide={contentFullWidth ? "true" : undefined}>
       <a href="#console-main-content" className="console-skip-link">{i18n.t("跳到主要内容")}</a>
+
       {isMobile ? (
         <button
           type="button"
@@ -545,7 +566,7 @@ export default function DashboardLayout() {
         </div>
       </aside>
 
-      <div className="flex flex-col flex-1 overflow-hidden min-w-0 w-full" inert={isMobile && mobileNavOpen}>
+      <div className="flex flex-col flex-1 overflow-hidden min-w-0 w-full" inert={pageInert}>
         <header className="console-topbar">
           <div className="console-topbar-location flex items-center gap-2 min-w-0">
             {isMobile ? (
@@ -597,14 +618,6 @@ export default function DashboardLayout() {
           <div className="console-topbar-actions">
             {isDemoMode() ? (
               <>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="console-topbar-link hidden lg:inline-flex text-xs"
-                  onClick={() => reopenDemoOnboarding()}
-                >
-                  {i18n.t("使用说明")}</Button>
                 <a
                   href="https://zhin.js.org/getting-started/first-run"
                   target="_blank"
@@ -661,20 +674,17 @@ export default function DashboardLayout() {
                 ) : null}
               </div>
             ) : null}
+            <LogPanelButton />
+            <AttentionBadge />
+            <ConnectionIndicator />
             <LanguageSelect />
             <ThemeToggle />
             {!isDemoMode() ? (
-              <Button
-                variant="ghost"
-                size="icon"
-                title={i18n.t("退出登录")}
-                aria-label={i18n.t("退出登录")}
-                onClick={() => {
-                  notifyAuthRequired()
-                }}
-              >
-                <LogOut className="h-4 w-4" />
-              </Button>
+              <UserMenu
+                accountLabel={accountLabel}
+                accountHref={me?.user ? CONSOLE_PATHS.account : undefined}
+                onSignOut={() => { void signOut(me) }}
+              />
             ) : null}
           </div>
         </header>
@@ -683,22 +693,27 @@ export default function DashboardLayout() {
           id="console-main-content"
           ref={mainRef}
           className={cn(
-            "console-main-scroll flex-1 min-h-0 min-w-0",
-            contentFlush ? "overflow-hidden flex flex-col" : "overflow-y-auto overflow-x-hidden",
+            "console-main flex-1 min-h-0 overflow-y-auto overflow-x-hidden",
+            contentFlush && "p-0",
           )}
         >
           <div
-            key={location.pathname}
             className={cn(
-              "console-route-view mx-auto w-full min-w-0",
-              contentFlush ? "console-page-flush flex-1 min-h-0 h-full p-0" : "console-main",
-              contentFullWidth ? "max-w-none" : "console-content-frame",
+              "mx-auto w-full min-w-0",
+              contentFlush ? "h-full max-w-none" : contentFullWidth ? "max-w-none" : "console-content-frame",
             )}
           >
-            <Outlet />
+            {!contentFlush ? <InstanceUnavailableBanner /> : null}
+            {!contentFlush ? <OnboardingBanner /> : null}
+            <div key={location.pathname} className={cn("console-route-view", contentFlush && "h-full")}>
+              <Outlet />
+            </div>
           </div>
         </main>
       </div>
+
+      {/* Mounted once for every page; opened from the top bar, Ctrl + `, the command center or openLogPanel(). */}
+      <LogPanel />
     </div>
   )
 }
