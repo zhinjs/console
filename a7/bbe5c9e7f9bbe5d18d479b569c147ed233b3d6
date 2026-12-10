@@ -1,0 +1,57 @@
+console-ui/src/im-workspace.css
+  s_4a3da79bf26c58::t_4d99facae1a2d1 163-164
+  s_4a3da79bf26c58::t_f32033818a1e4c 160-162
+console-ui/src/layouts/dashboard.tsx
+  s_4a3da79bf26c58::t_b4cd81d5d57f61 17
+  s_4a3da79bf26c58::t_4ea451ef109f2b 18-20
+console-ui/src/pages/endpoint-detail/index.tsx
+  s_13f14399ea6c10::t_ef7c5c2afce18b 416-422,424-426,466
+console-ui/src/pages/introspection/GalleryPreview.tsx
+  s_13f14399ea6c10::t_10839852e2d54f 278
+console-ui/src/pages/login.css
+  s_13f14399ea6c10::t_41b9a9f4c2aa03 2-19,22-23,28-39
+console-ui/src/pages/plugins.css
+  s_13f14399ea6c10::t_55c4a41ba98be0 2-115,124-133,135-193,195,200-211,217-219,223,231-241,245-264,269,274-275,277,280-282,285-327,333,335-336,338-340,350-372,375-380,388,392-399,405-419,426-427,429,444-448,452-456,474-487,492-495,499-506,511,514
+console-ui/src/pages/schedules.css
+  s_13f14399ea6c10::t_c12e3a328bfd05 8-27,32-33,49-58,70,95-96,119-123,125-129,132-139,145-161,188,192-195,201,214,237-249,251-324,326-674,692-699
+console-ui/src/pages/schedules.tsx
+  s_13f14399ea6c10::t_191611f22ff670 5-34,44,51-52,55-56,62-113,133-141,145-146,152-180,194-359,362-388,396,398-406,412,415-419,421-422,425,432,435-437,440,451,455-476,490,498,501-502,518-562,565,567,570,575-664,666-668,670-681,684-755,757-763,766-768,774-790,795,811,813,824-837,840,844-887,892,895-896,899-934,936-951,957-960,962-1002,1004,1006-1014,1016-1042,1045-1059,1062-1065,1067-1073,1075-2134,2136-2152,2155-2175
+console-ui/src/pages/token-usage-charts.tsx
+  s_13f14399ea6c10::t_9046061d31f42d 27-38,66,79,105,107,111-112,134,142,171
+console-ui/src/pages/token-usage-model.mjs
+  s_13f14399ea6c10::t_44dea406967ac4 132
+console-ui/src/registerOptionalRoutes.tsx
+  s_13f14399ea6c10::t_674af67829fadd 8
+console-ui/src/settings.css
+  s_13f14399ea6c10::t_805072e661f700 4,6,13,17-32,38-39,41,45-347,350-384,388-404,408-411
+console-ui/src/style.css
+  s_13f14399ea6c10::t_462554f7253b49 258,260-262,272-273,277,311,320,350,366,371,373
+console-ui/src/utils/plugin-pages.ts
+  s_13f14399ea6c10::t_e99c74f82f0ee3 1-214
+tests/conversation-drawer.test.mjs
+  s_13f14399ea6c10::t_dc74ca05807443 14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a7bbe5c9e7f9bbe5d18d479b569c147ed233b3d6",
+  "prompts": {},
+  "sessions": {
+    "s_13f14399ea6c10": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24e23-2a63-7d21-937d-5d05aff36cc0",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "凉菜 <admin@liucl.cn>"
+    },
+    "s_4a3da79bf26c58": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "66214013-1784-4c6a-9edd-9039237b51db",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
