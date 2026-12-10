@@ -30,7 +30,7 @@ const TabsTrigger = forwardRef<
     ref={ref}
     value={value}
     className={cn(
-      "inline-flex items-center justify-center whitespace-nowrap rounded-[var(--console-radius-md)] h-full px-3 py-1 text-[length:var(--console-text-body)] font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 hover:text-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-[var(--console-shadow-sm)]",
+      "inline-flex items-center justify-center whitespace-nowrap rounded-[var(--console-radius-md)] h-full px-3 py-1 text-[length:var(--console-text-body)] font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 hover:text-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-[var(--console-shadow-sm)] dark:data-[state=active]:bg-[#162836] dark:data-[state=active]:text-[#22D3EE] dark:data-[state=active]:ring-1 dark:data-[state=active]:ring-cyan-400/30",
       className
     )}
     {...props}

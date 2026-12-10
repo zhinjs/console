@@ -7,7 +7,7 @@ const builtinNames: Readonly<Record<string, string>> = {
   "/attention": "需要你处理",
   "/chat": "会话",
   "/ai": "AI 中心",
-  "/logs": "运行记录",
+  "/logs": "运行日志",
   "/tasks": "场景向导",
   "/use-cases/group-welcome": "群欢迎配置流程",
   "/schedules": "定时任务",

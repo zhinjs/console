@@ -158,7 +158,7 @@ export function registerBuiltinConsolePages() {
     parent: null,
     icon: 'Package',
     element: <PluginsPage />,
-    meta: { group: NAV_GROUPS.AI, order: 1, fullWidth: true },
+    meta: { group: NAV_GROUPS.PLUGINS, order: 0, fullWidth: true },
   })
 
   // --- IAM Access Control (ADR 0049, shown when permitted) ---
@@ -426,11 +426,11 @@ export function registerBuiltinConsolePages() {
 
   app.addRoute({
     path: '/logs',
-    name: '运行记录',
+    name: '运行日志',
     parent: null,
     icon: 'FileText',
     element: <LogsPage />,
-    meta: developerMeta({ group: NAV_GROUPS.OPERATIONS, order: 0, fullWidth: true }),
+    meta: developerMeta({ group: NAV_GROUPS.DEVELOPER, order: 0, fullWidth: true }),
   })
 
   app.addRoute({
@@ -439,7 +439,7 @@ export function registerBuiltinConsolePages() {
     parent: null,
     icon: 'Blocks',
     element: <IntrospectionPage />,
-    meta: developerMeta({ group: NAV_GROUPS.OPERATIONS, order: 1, fullWidth: true }),
+    meta: developerMeta({ group: NAV_GROUPS.DEVELOPER, order: 1, fullWidth: true }),
   })
 
   app.addRoute({
@@ -448,7 +448,7 @@ export function registerBuiltinConsolePages() {
     parent: null,
     icon: 'FolderOpen',
     element: <FileManagePage />,
-    meta: developerMeta({ group: NAV_GROUPS.OPERATIONS, order: 2, fullWidth: true }),
+    meta: developerMeta({ group: NAV_GROUPS.DEVELOPER, order: 2, fullWidth: true }),
   })
 
   app.addRoute({
@@ -457,7 +457,7 @@ export function registerBuiltinConsolePages() {
     parent: null,
     icon: 'Database',
     element: <DatabasePage />,
-    meta: developerMeta({ group: NAV_GROUPS.OPERATIONS, order: 3, fullWidth: true }),
+    meta: developerMeta({ group: NAV_GROUPS.DEVELOPER, order: 3, fullWidth: true }),
   })
 
   app.addRoute({
@@ -466,7 +466,7 @@ export function registerBuiltinConsolePages() {
     parent: null,
     icon: 'Terminal',
     element: <OpsTerminalPage />,
-    meta: developerMeta({ group: NAV_GROUPS.OPERATIONS, order: 4, fullWidth: true }),
+    meta: developerMeta({ group: NAV_GROUPS.DEVELOPER, order: 4, fullWidth: true }),
   })
 
   // Hidden developer / ops deep links
@@ -477,7 +477,7 @@ export function registerBuiltinConsolePages() {
     parent: '/introspection',
     icon: 'Shield',
     element: <CommandPermissionsPage />,
-    meta: developerMeta({ group: NAV_GROUPS.OPERATIONS, hideInMenu: true }),
+    meta: developerMeta({ group: NAV_GROUPS.DEVELOPER, hideInMenu: true }),
   })
 
   app.addRoute({
@@ -486,7 +486,7 @@ export function registerBuiltinConsolePages() {
     parent: '/introspection',
     icon: 'FlaskConical',
     element: <ScenarioLabPage />,
-    meta: developerMeta({ group: NAV_GROUPS.OPERATIONS, fullWidth: true, hideInMenu: true }),
+    meta: developerMeta({ group: NAV_GROUPS.DEVELOPER, fullWidth: true, hideInMenu: true }),
   })
 
   app.addRoute({
@@ -532,7 +532,7 @@ export function registerBuiltinConsolePages() {
     parent: '/config',
     icon: 'Server',
     element: <OpsInstancePage />,
-    meta: developerMeta({ group: NAV_GROUPS.OPERATIONS, hideInMenu: true }),
+    meta: developerMeta({ group: NAV_GROUPS.DEVELOPER, hideInMenu: true }),
   })
 
   app.addRoute({
@@ -541,7 +541,7 @@ export function registerBuiltinConsolePages() {
     parent: '/config',
     icon: 'Stethoscope',
     element: <SelfCheckPage />,
-    meta: { group: NAV_GROUPS.OPERATIONS, hideInMenu: true },
+    meta: { group: NAV_GROUPS.DEVELOPER, hideInMenu: true },
   })
 
   app.addRoute({
@@ -550,7 +550,7 @@ export function registerBuiltinConsolePages() {
     parent: '/terminal',
     icon: 'Terminal',
     element: <OpsTerminalPage />,
-    meta: developerMeta({ group: NAV_GROUPS.OPERATIONS, fullWidth: true, hideInMenu: true }),
+    meta: developerMeta({ group: NAV_GROUPS.DEVELOPER, fullWidth: true, hideInMenu: true }),
   })
 
   app.addRoute({
@@ -559,7 +559,7 @@ export function registerBuiltinConsolePages() {
     parent: '/database',
     icon: 'Database',
     element: <DatabasePage />,
-    meta: developerMeta({ group: NAV_GROUPS.OPERATIONS, fullWidth: true, hideInMenu: true }),
+    meta: developerMeta({ group: NAV_GROUPS.DEVELOPER, fullWidth: true, hideInMenu: true }),
   })
 
   app.addRoute({
@@ -595,7 +595,7 @@ export function registerBuiltinConsolePages() {
     parent: '/files',
     icon: 'FolderOpen',
     element: <FileManagePage />,
-    meta: developerMeta({ group: NAV_GROUPS.OPERATIONS, fullWidth: true, hideInMenu: true }),
+    meta: developerMeta({ group: NAV_GROUPS.DEVELOPER, fullWidth: true, hideInMenu: true }),
   })
 
   // Keep remaining ADR 0052 legacy redirects that do not collide with primary routes above.

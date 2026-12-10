@@ -1,5 +1,4 @@
 import { routeLabel } from '../i18n/navigation'
-import { LanguageSelect } from '../components/LanguageSelect'
 import { useI18n } from '../i18n'
 import { useMemo, useRef, useState, useEffect, useLayoutEffect, useSyncExternalStore } from "react"
 import { Outlet, Link, useLocation, matchPath } from "react-router-dom"
@@ -8,7 +7,6 @@ import { cn, type ConsoleRouteRecord } from "@zhin.js/client"
 import { useConsoleConnected } from "../hooks/use-console-connected"
 import { app } from "../utils/console-client"
 import { getSidebarLucideIcon } from "../components/sidebarMenuIcons"
-import { ThemeToggle } from "../components/ThemeToggle"
 import { UserMenu } from "../components/UserMenu"
 import { Button, buttonVariants } from "../components/ui/button"
 import { ScrollArea } from "../components/ui/scroll-area"
@@ -677,8 +675,6 @@ export default function DashboardLayout() {
             <LogPanelButton />
             <AttentionBadge />
             <ConnectionIndicator />
-            <LanguageSelect />
-            <ThemeToggle />
             {!isDemoMode() ? (
               <UserMenu
                 accountLabel={accountLabel}

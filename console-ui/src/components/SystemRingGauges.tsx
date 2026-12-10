@@ -304,8 +304,8 @@ export function SystemRingGauges({
   const hostname = status.hostname?.trim() || null
   const nodeVersionText = status.nodeVersion
     ? status.nodeVersion.startsWith('v')
-      ? `Node.js ${status.nodeVersion}`
-      : `Node.js v${status.nodeVersion}`
+      ? `${status.nodeVersion}`
+      : `v${status.nodeVersion}`
     : 'Node.js'
   const runtimeSubtext =
     typeof status.pid === 'number' && Number.isFinite(status.pid)
@@ -632,7 +632,7 @@ export function SystemRingGauges({
         <RingMetricCard
           idPrefix={idPrefix}
           palette="ram"
-          title={i18n.t('内存 (RAM)')}
+          title={i18n.t('内存')}
           badge={ramBadge}
           ariaLabel={
             ramPercent !== null

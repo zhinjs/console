@@ -38,8 +38,8 @@ export function UserMenu({ accountLabel, accountHref, onSignOut }: { accountLabe
             data-tooltip={i18n.t('账号、语言与外观')}
           >
             <UserRound className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span className="console-user-menu-name max-w-[96px] truncate">{accountLabel}</span>
-            <ChevronDown className="console-user-menu-chevron h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden="true" />
+            <span className="console-user-menu-name hidden sm:inline max-w-[96px] truncate">{accountLabel}</span>
+            <ChevronDown className="console-user-menu-chevron hidden sm:inline h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden="true" />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="console-user-menu-content">

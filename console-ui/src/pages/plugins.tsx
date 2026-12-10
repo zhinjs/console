@@ -438,17 +438,15 @@ function PluginsPageSession({ connectionScope }: { connectionScope: string }) {
                               </small>
                             ) : null}
                           </span>
-
-                          <ChevronRight className="console-plugin-catalog-arrow" aria-hidden="true" />
                         </Link>
 
-                        <div className="console-plugin-catalog-actions gap-2">
+                        <div className="console-plugin-catalog-actions flex items-center gap-2 pr-3">
                           {pluginPages.length === 1 ? (
                             <Button
-                              variant="secondary"
+                              variant="outline"
                               size="sm"
                               asChild
-                              className="h-7 rounded-full border border-primary/20 bg-primary/10 px-3 text-xs font-medium text-primary hover:bg-primary/15"
+                              className="h-8 rounded-lg border-primary/25 bg-primary/[0.06] px-2.5 text-xs font-medium text-primary hover:bg-primary/[0.12] dark:border-cyan-400/30 dark:bg-cyan-400/10 dark:text-cyan-300"
                             >
                               <Link
                                 to={pluginPages[0].path}
@@ -462,9 +460,9 @@ function PluginsPageSession({ connectionScope }: { connectionScope: string }) {
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
                                 <Button
-                                  variant="secondary"
+                                  variant="outline"
                                   size="sm"
-                                  className="h-7 rounded-full border border-primary/20 bg-primary/10 px-3 text-xs font-medium text-primary hover:bg-primary/15"
+                                  className="h-8 rounded-lg border-primary/25 bg-primary/[0.06] px-2.5 text-xs font-medium text-primary hover:bg-primary/[0.12] dark:border-cyan-400/30 dark:bg-cyan-400/10 dark:text-cyan-300"
                                   aria-label={i18n.t('打开 {0} 页面', [plugin.name])}
                                 >
                                   <span>{i18n.t('打开页面')}</span>
@@ -483,9 +481,11 @@ function PluginsPageSession({ connectionScope }: { connectionScope: string }) {
                               </DropdownMenuContent>
                             </DropdownMenu>
                           ) : null}
-                          <button
+                          <Button
                             type="button"
-                            className="console-plugin-quick-btn"
+                            variant="outline"
+                            size="sm"
+                            className="h-8 rounded-lg px-2.5 text-xs font-medium"
                             aria-label={
                               configurable
                                 ? i18n.t('快速配置 {0}', [plugin.name])
@@ -493,9 +493,16 @@ function PluginsPageSession({ connectionScope }: { connectionScope: string }) {
                             }
                             onClick={() => setSelectedKey(id)}
                           >
-                            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                            <SlidersHorizontal className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
                             <span>{configurable ? i18n.t('快速配置') : i18n.t('预览')}</span>
-                          </button>
+                          </Button>
+                          <Link
+                            to={`/plugins/${encodeURIComponent(id)}`}
+                            aria-label={i18n.t('查看 {0} 详情', [plugin.name])}
+                            className="inline-flex h-8 w-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                          >
+                            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                          </Link>
                         </div>
                       </li>
                     )

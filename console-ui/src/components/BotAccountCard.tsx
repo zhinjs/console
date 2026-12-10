@@ -270,20 +270,24 @@ export function BotAccountCard({
       aria-label={`${displayName} · ${endpoint.adapter} · ${statusLabel}`}
       aria-current={selected ? 'true' : undefined}
       className={cn(
-        'console-glass-card group relative block overflow-hidden rounded-2xl text-foreground no-underline transition-all duration-200 hover:-translate-y-[1px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60',
+        'console-glass-card group relative block overflow-hidden rounded-[14px] text-foreground no-underline transition-all duration-200 hover:-translate-y-[1px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60',
         endpoint.pendingLogin
           ? 'bg-[linear-gradient(135deg,#FFFFFF_45%,#FFFBEB_100%)] dark:bg-[linear-gradient(135deg,#111922_45%,rgba(245,158,11,0.14)_100%)] border-amber-500/35 dark:border-amber-400/25'
-          : cn(palette.lightBgClass, palette.darkBgClass, palette.borderAccentClass),
+          : endpoint.status === 'online'
+            ? cn(palette.lightBgClass, palette.darkBgClass, palette.borderAccentClass)
+            : 'bg-white dark:bg-[#111922] border-[#E2EBF0] dark:border-white/[0.08]',
         compact ? 'p-3 pt-[14px]' : 'p-3.5 pt-[16px]',
         selected && 'ring-2 ring-primary/60',
       )}
     >
-      {/* Crisp 2px semantic top accent bar */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-[2px]"
-        style={{ backgroundColor: barColor }}
-      />
+      {/* Crisp 2px semantic top accent bar — muted neutral when offline */}
+      {endpoint.status === 'online' || endpoint.pendingLogin ? (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[2px]"
+          style={{ backgroundColor: barColor }}
+        />
+      ) : null}
 
       <div className="relative z-10 flex flex-col">
         {/* Top row: 40x40 rounded avatar + name/ID + platform & status pills */}

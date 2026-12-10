@@ -4185,4 +4185,73 @@
     font-size: var(--console-text-label);
     font-weight: 600;
   }
+
+  /* ==========================================================================
+   * Unify @zhin.js/console-ui StatCard / RecordCard / soft surfaces into the
+   * Fresh Airy Cyan-Teal Crisp 14px bordered card system (no 28px warm cards,
+   * no black left-arc selection bar, no salmon-pink solid error tiles).
+   * ========================================================================== */
+  .console-stat-card,
+  .console-record-card,
+  .zhin-stat-card,
+  .zhin-card {
+    border-radius: 0.875rem !important;
+    border: 1px solid #e2ebf0 !important;
+    background: #ffffff !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+  }
+
+  .dark .console-stat-card,
+  .dark .console-record-card,
+  .dark .zhin-stat-card,
+  .dark .zhin-card {
+    border-color: rgba(255, 255, 255, 0.08) !important;
+    background: #111922 !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25) !important;
+  }
+
+  .console-stat-card::before,
+  .console-stat-card.is-pressed::before,
+  .console-stat-card[aria-pressed="true"]::before {
+    display: none !important;
+    content: none !important;
+  }
+
+  .console-stat-card.is-pressed,
+  .console-stat-card[aria-pressed="true"] {
+    border-color: #0891b2 !important;
+    background: #ecfeff !important;
+    box-shadow: 0 0 0 1px rgba(8, 145, 178, 0.16) !important;
+  }
+
+  .dark .console-stat-card.is-pressed,
+  .dark .console-stat-card[aria-pressed="true"] {
+    border-color: rgba(34, 211, 238, 0.5) !important;
+    background: rgba(34, 211, 238, 0.1) !important;
+    box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.18) !important;
+  }
+
+  .console-stat-card[data-tone="danger"],
+  .console-stat-card.is-danger {
+    border-color: rgba(225, 29, 72, 0.28) !important;
+    background: #ffffff !important;
+  }
+
+  .dark .console-stat-card[data-tone="danger"],
+  .dark .console-stat-card.is-danger {
+    border-color: rgba(251, 113, 133, 0.3) !important;
+    background: #111922 !important;
+  }
+
+  .console-stat-card[data-tone="warning"],
+  .console-stat-card.is-warning {
+    border-color: rgba(217, 119, 6, 0.28) !important;
+    background: #ffffff !important;
+  }
+
+  .dark .console-stat-card[data-tone="warning"],
+  .dark .console-stat-card.is-warning {
+    border-color: rgba(251, 191, 36, 0.28) !important;
+    background: #111922 !important;
+  }
 }

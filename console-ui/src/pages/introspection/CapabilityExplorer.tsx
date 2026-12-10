@@ -225,16 +225,7 @@ export function CapabilityExplorer<K extends IntrospectionTab>({ kind, items, re
 
   return (
     <section className="console-capability-explorer" aria-labelledby="capability-collection-title">
-      <header className="console-capability-intro">
-        <div className="console-capability-intro-icon"><Icon aria-hidden="true" /></div>
-        <div>
-          {kind !== 'components' ? <span className="console-eyebrow">{meta.eyebrow}</span> : null}
-          <h2 id="capability-collection-title">{meta.title}</h2>
-          {kind !== 'components' ? <p>{meta.description}</p> : null}
-        </div>
-        <div className="console-capability-count"><strong>{counts.count}</strong><span>{kind === 'components' ? (counts.pageOnly ? i18n.t("个组件（本页）") : i18n.t("个组件")) : (counts.pageOnly ? i18n.t("项（本页）") : i18n.t("项"))}</span></div>
-        {kind === 'commands' && <Button asChild size="sm" variant="outline"><Link to="/permissions"><ShieldCheck className="size-4 mr-2" />{i18n.t("查看权限说明")}</Link></Button>}
-      </header>
+      <h2 id="capability-collection-title" className="sr-only">{meta.title}</h2>
 
       {ownerGroups.length > 1 ? (
         <div className="console-capability-owner-bar" role="group" aria-label={i18n.t("按所属插件筛选")}>

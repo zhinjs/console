@@ -603,7 +603,7 @@ export default function HomePage() {
         accentClass: 'bg-[#ECFEFF] text-[#0891B2] dark:bg-[#0891B2]/20 dark:text-cyan-300',
       },
       {
-        title: i18n.t('配置 AI 能力'),
+        title: i18n.t('配置 AI'),
         path: '/ai',
         icon: Sparkles,
         accentClass: 'bg-[#ECFDF5] text-[#059669] dark:bg-emerald-500/20 dark:text-emerald-300',

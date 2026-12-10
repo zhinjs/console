@@ -204,8 +204,9 @@
   }
 
   .dark .console-brand-mark {
-    background: #f8fafc;
-    color: #0f172a;
+    background: #111922;
+    color: #22d3ee;
+    border: 1px solid rgba(34, 211, 238, 0.32);
   }
 
   .console-brand-mark span {
@@ -606,6 +607,35 @@
     gap: 0.25rem;
   }
 
+  /* Unify all topbar icon buttons into flat 32×32 rounded-lg ghost buttons (no floating circular shadows) */
+  .console-topbar-actions button:not(.console-glass-pill):not(.console-user-menu-trigger),
+  .console-topbar-actions a.console-topbar-icon-btn {
+    border-radius: 0.5rem !important;
+    box-shadow: none !important;
+    border-color: transparent !important;
+    background: transparent !important;
+    height: 2rem;
+    min-height: 2rem;
+    width: 2rem;
+    padding: 0;
+  }
+
+  .console-topbar-actions button:not(.console-glass-pill):not(.console-user-menu-trigger):hover,
+  .console-topbar-actions a.console-topbar-icon-btn:hover {
+    background: hsl(var(--accent)) !important;
+  }
+
+  .console-topbar-actions .console-user-menu-trigger {
+    border-radius: 0.5rem !important;
+    box-shadow: none !important;
+    border: 1px solid transparent;
+    background: transparent;
+  }
+
+  .console-topbar-actions .console-user-menu-trigger:hover {
+    background: hsl(var(--accent));
+  }
+
   .console-topbar-link {
     color: hsl(var(--muted-foreground));
     font-weight: 500;
@@ -620,7 +650,7 @@
 
   @media (max-width: 767px) {
     .console-topbar {
-      padding: 0 0.5rem;
+      padding: 0 0.625rem;
       gap: 0.375rem;
     }
 
@@ -631,13 +661,34 @@
       display: none;
     }
 
-    .console-topbar-search {
-      flex: 0 0 auto;
+    .console-topbar-location {
+      flex: 1 1 auto;
       min-width: 0;
-      margin-left: auto;
+      max-width: none;
     }
 
-    .console-topbar-location { max-width: min(10rem, 40vw); }
+    .console-topbar-search {
+      flex: 0 0 2rem;
+      min-width: 0;
+      margin-left: 0;
+    }
+
+    .console-topbar-search .console-command-trigger {
+      width: 2rem;
+      height: 2rem;
+      min-height: 2rem;
+      justify-content: center;
+      padding: 0;
+      border-radius: 0.5rem;
+      border-color: transparent;
+      background: transparent;
+      box-shadow: none;
+    }
+
+    .console-topbar-search .console-command-trigger > span,
+    .console-topbar-search .console-command-trigger > kbd {
+      display: none;
+    }
 
     .console-sidebar.is-mobile .console-nav-item { min-height: 2.75rem; }
   }

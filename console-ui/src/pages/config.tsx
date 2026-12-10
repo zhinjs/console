@@ -121,7 +121,7 @@ function EditableConfigSession({ connectionScope }: { connectionScope: string })
   if (loading && !source) {
     return (
       <div className="space-y-4">
-        <PageHeader title={i18n.t("设置")} description={i18n.t("加载配置中...")} />
+        <PageHeader title={i18n.t("系统设置")} description={i18n.t("加载配置中...")} />
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {[...Array(3)].map((_, i) => <Skeleton key={i} className="h-24" />)}
         </div>
@@ -132,7 +132,7 @@ function EditableConfigSession({ connectionScope }: { connectionScope: string })
   return (
     <div className="mx-auto w-full max-w-[1260px] space-y-6">
       <PageHeader
-        title={i18n.t("设置")}
+        title={i18n.t("系统设置")}
         description={isEnvSection ? i18n.t("管理项目 .env 环境变量文件。") : !activeEntry ? i18n.t(activeGroup.description) : undefined}
         actions={
           !isEnvSection && !activeEntry && loaded && hasAnyCatalogEntries ? (
@@ -144,7 +144,7 @@ function EditableConfigSession({ connectionScope }: { connectionScope: string })
                 placeholder={i18n.t("搜索名称或用途…")}
                 value={sectionFilter}
                 onChange={event => setSectionFilter(event.target.value)}
-                className="h-9 rounded-full border-white/85 bg-white/75 pl-9 pr-3.5 text-sm shadow-[0_4px_14px_rgba(15,23,42,0.05)] backdrop-blur-md transition-colors focus-visible:bg-white/95 dark:border-white/10 dark:bg-white/[0.06] dark:focus-visible:bg-white/10"
+                className="h-9 rounded-lg border-border/80 bg-card pl-9 pr-3.5 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring"
               />
             </div>
           ) : undefined

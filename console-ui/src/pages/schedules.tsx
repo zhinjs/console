@@ -933,22 +933,15 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
             </Tooltip>
 
             {!readOnly && persistentAvailable && !loading && !error && (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    size="icon"
-                    className="h-9 w-9 rounded-full p-0"
-                    aria-label={i18n.t("新建任务")}
-                    title={i18n.t("新建任务")}
-                    onClick={openAddDialog}
-                  >
-                    <Plus className="h-4 w-4" aria-hidden="true" />
-                    <span className="sr-only">{i18n.t("新建任务")}</span>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>{i18n.t("新建任务")}</TooltipContent>
-              </Tooltip>
+              <Button
+                type="button"
+                size="sm"
+                className="h-9 gap-1.5 rounded-lg px-3.5 text-sm font-medium"
+                onClick={openAddDialog}
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span>{i18n.t("新建任务")}</span>
+              </Button>
             )}
           </div>
         }
@@ -983,13 +976,8 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
             return (
               <div
                 key={item.label}
-                className="console-glass-card relative flex min-w-0 flex-col gap-2 overflow-hidden rounded-[18px] p-4 pt-[18px]"
+                className="console-glass-card relative flex min-w-0 flex-col gap-2 overflow-hidden rounded-[14px] p-4"
               >
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-0 h-[2px]"
-                  style={{ backgroundColor: barColor, opacity: item.tone === 'rose-muted' ? 0.45 : 1 }}
-                />
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate text-xs font-medium text-muted-foreground">{item.label}</span>
                   <span className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${iconBoxClass}`}>
@@ -1004,7 +992,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
       ) : null}
 
       <Tabs value={activeTab} onValueChange={setActiveTab} defaultValue="tasks" className="space-y-4">
-        <div className="console-cron-toolbar">
+        <div className={activeTab === 'tasks' && !loading && !error && (persistentCrons.length > 0 || memoryCrons.length > 0) ? 'console-cron-toolbar' : 'flex items-center'}>
           <TabsList
             aria-label={i18n.t('定时任务视图')}
             className="max-w-full overflow-x-auto [scrollbar-width:none]"
