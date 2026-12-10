@@ -129,7 +129,7 @@ export function modelKey(provider, model) {
 
 // 色盲友好的分类色（Okabe-Ito 变体），亮 / 暗主题都可读。
 export const MODEL_PALETTE = Object.freeze([
-  '#2563eb', '#e08a00', '#0f9d76', '#d6409f', '#7c5cff', '#c8553d', '#0ea5c6', '#8a8f98',
+  '#0891b2', '#10b981', '#f59e0b', '#e11d48', '#0d9488', '#06b6d4', '#14b8a6', '#64748b',
 ])
 export const OTHER_COLOR = '#9aa0a6'
 

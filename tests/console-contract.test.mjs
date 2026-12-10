@@ -67,6 +67,7 @@ test('work-oriented navigation preserves ordinary-user names and legacy plugin g
   assert.match(taxonomy, /BOT: '机器人'/)
   assert.match(taxonomy, /ADVANCED: '高级'/)
   assert.match(taxonomy, /COLLAPSED_BY_DEFAULT_NAV_GROUPS[^\n]*NAV_GROUPS\.ADVANCED/)
+  assert.match(taxonomy, /'\/chat': \{ group: NAV_GROUPS\.WORK/)
   assert.match(taxonomy, /'\/sandbox': \{ group: NAV_GROUPS\.WORK/)
   const routeGroup = (path) => {
     const start = source.indexOf(`path: '${path}'`)
@@ -74,22 +75,23 @@ test('work-oriented navigation preserves ordinary-user names and legacy plugin g
     const block = source.slice(start, source.indexOf('})', start))
     return { name: /name: '([^']+)'/.exec(block)?.[1], group: /group: NAV_GROUPS\.(\w+)/.exec(block)?.[1], hidden: /hideInMenu: true/.test(block) }
   }
-  const primary = { '/dashboard': ['首页','OPERATIONS'], '/endpoints': ['聊天账号','ACCOUNTS'], '/agent/sessions': ['聊天记录','WORK'], '/cron': ['定时提醒','TASKS'], '/logs': ['运行记录','OPERATIONS'] }
+  const primary = { '/dashboard': ['总览','OVERVIEW'], '/agent/sessions': ['聊天记录','WORK'], '/schedules': ['定时任务','WORK'], '/ai': ['AI 中心','AI'], '/plugins': ['插件中心','AI'], '/config': ['系统设置','SETTINGS'] }
   for (const [path, [name,group]] of Object.entries(primary)) assert.deepEqual(routeGroup(path), { name, group, hidden: false })
-  assert.deepEqual(routeGroup('/plugins'), { name: '功能管理', group: 'PLUGINS', hidden: false })
-  assert.deepEqual(routeGroup('/marketplace'), { name: '功能商店', group: 'PLUGINS', hidden: false })
-  assert.deepEqual(routeGroup('/agent/ambient'), { name: '群聊插话', group: 'SETTINGS', hidden: false })
+  assert.deepEqual(routeGroup('/endpoints'), { name: '聊天账号', group: 'OVERVIEW', hidden: true })
+  assert.deepEqual(routeGroup('/marketplace'), { name: '功能商店', group: 'PLUGINS', hidden: true })
+  assert.deepEqual(routeGroup('/tasks'), { name: '场景向导', group: 'PLUGINS', hidden: true })
+  assert.deepEqual(routeGroup('/agent/ambient'), { name: '群聊插话', group: 'AI', hidden: true })
   assert.match(source, /path: '\/agent\/ambient'[\s\S]*?requiredPermissions: \[AMBIENT_STATUS_PERMISSION\]/)
-  assert.deepEqual(routeGroup('/agent/skills'), { name: '技能助手', group: 'SETTINGS', hidden: false })
+  assert.deepEqual(routeGroup('/agent/skills'), { name: '技能助手', group: 'AI', hidden: true })
   assert.match(source, /path: '\/agent\/skills'[\s\S]*?requiredPermissions: \[SKILLS_STATUS_PERMISSION\]/)
-  assert.equal(routeGroup('/agent/workbench').group, 'OPERATIONS')
-  // 决策回放挂在「机器人状态」下（ADR 0036 切片 C），不进菜单，入口在机器人状态页
-  assert.deepEqual(routeGroup('/agent/replay'), { name: '决策回放', group: 'OPERATIONS', hidden: true })
-  assert.match(source, /path: '\/agent\/replay'[\s\S]*?parent: '\/agent\/workbench'[\s\S]*?requiredPermissions: \[REPLAY_PERMISSION\]/)
+  assert.deepEqual(routeGroup('/agent/workbench'), { name: '机器人状态', group: 'AI', hidden: true })
+  assert.deepEqual(routeGroup('/agent/replay'), { name: '决策回放', group: 'AI', hidden: true })
+  assert.match(source, /path: '\/agent\/replay'[\s\S]*?requiredPermissions: \[REPLAY_PERMISSION\]/)
   assert.match(sourceText(join(SOURCE_ROOT, 'pages', 'agent-workbench.tsx')), /to="\/agent\/replay"/)
-  for (const path of ['/config', '/env']) assert.equal(routeGroup(path).group, 'SETTINGS', path)
-  for (const path of ['/files', '/database', '/introspection', '/scenario-lab']) assert.equal(routeGroup(path).group, 'OPERATIONS', path)
-  assert.equal(routeGroup('/agent/workrooms').group, 'TASKS')
+  for (const path of ['/logs', '/files', '/database', '/introspection']) assert.deepEqual({ group: routeGroup(path).group, hidden: routeGroup(path).hidden }, { group: 'OPERATIONS', hidden: false }, path)
+  assert.deepEqual(routeGroup('/scenario-lab'), { name: '消息试验台', group: 'OPERATIONS', hidden: true })
+  assert.deepEqual(routeGroup('/agent/workrooms'), { name: 'Workroom', group: 'AI', hidden: true })
+  assert.deepEqual(routeGroup('/env'), { name: '环境变量', group: 'SETTINGS', hidden: true })
   assert.doesNotMatch(source, /'对话分支'|'Agent 概览'|judge|decision|TypeSafe|shadow/)
   const entries = sourceText(join(SOURCE_ROOT, 'bootstrap', 'loadConsoleEntries.ts'))
   assert.match(entries, /placePluginRoute\(/)
@@ -174,7 +176,7 @@ test('operations pages form a URL-addressable diagnostic loop', () => {
   const logs = sourceText(join(SOURCE_ROOT, 'pages', 'logs.tsx'))
   const workbench = sourceText(join(SOURCE_ROOT, 'pages', 'logs', 'LogWorkbench.tsx'))
   const plugin = sourceText(join(SOURCE_ROOT, 'pages', 'plugin-detail.tsx'))
-  const cron = sourceText(join(SOURCE_ROOT, 'pages', 'cron.tsx'))
+  const cron = sourceText(join(SOURCE_ROOT, 'pages', 'schedules.tsx'))
 
   assert.match(logs, /historyQuery\(searchParams\)/)
   assert.match(logs, /searchParamsRef/)
@@ -198,12 +200,12 @@ test('operations pages form a URL-addressable diagnostic loop', () => {
 test('the shared shell adapts across PC, Pad and Phone widths', () => {
   const layout = sourceText(join(SOURCE_ROOT, 'layouts', 'dashboard.tsx'))
   const design = sourceText(join(SOURCE_ROOT, 'design-system.css'))
-  const grids = ['pages/endpoints.tsx', 'pages/plugins.tsx', 'pages/marketplace.tsx']
+  const grids = ['pages/plugins.tsx', 'pages/marketplace.tsx']
     .map((path) => sourceText(join(SOURCE_ROOT, path))).join('\n')
 
   assert.match(layout, /console-content-frame/)
   assert.doesNotMatch(layout, /max-w-7xl/)
-  assert.match(design, /max-width: 105rem/)
+  assert.match(design, /\.console-content-frame\s*\{\s*max-width:\s*1080px/)
   assert.match(design, /min-width: 768px.*max-width: 1199px/s)
   assert.match(design, /min-width: 1600px/)
   assert.match(grids, /2xl:grid-cols-4/)
@@ -291,7 +293,8 @@ test('Workroom selection is represented by projectId and runId in the URL', () =
   const source = sourceText(join(SOURCE_ROOT, 'pages', 'workrooms.tsx'))
   assert.match(source, /searchParams\.get\('projectId'\)/)
   assert.match(source, /searchParams\.get\('runId'\)/)
-  assert.match(source, /setSearchParams\(\{ projectId, runId \}\)/)
+  assert.match(source, /next\.set\('projectId', projectId\)/)
+  assert.match(source, /next\.set\('runId', runId\)/)
 })
 
 test('Workroom board exposes governed planning and disclosure setup', () => {
@@ -365,7 +368,7 @@ test('Demo-capable mutation pages expose explicit read-only branches', () => {
     'pages/agent-sessions.tsx',
     'pages/endpoint-detail/index.tsx',
     'pages/logs.tsx',
-    'pages/cron.tsx',
+    'pages/schedules.tsx',
     'pages/dashboard.tsx',
     'pages/workroom-catalog.tsx',
     'pages/workrooms.tsx',

@@ -103,6 +103,7 @@ function fixture(query = '') {
     '../utils/read-error.mjs': { readErrorSummary: value => value }, '../utils/demo-mode': { isDemoMode: () => false },
     './config-navigation.mjs': configNavigation, './settings-model.mjs': settingsModel,
     './WelcomeFlowContext': { WelcomeFlowContext: 'welcome-flow-context' },
+    './env': { default: 'env-manage-page' },
   }
   function compile(source) {
     const module = { exports: {} }
@@ -791,9 +792,9 @@ async function settingsPage() {
 
 test('actual settings page separates four categories and retains one owner form across model, preset and AI capability views', async () => {
   const f = await settingsPage()
-  for (const title of ['通用设置', '模型', 'Agent 预设', '插件配置']) assert.ok(button(f.runtime.value, title))
+  for (const title of ['通用设置', '模型', 'Agent 预设', '插件配置', '环境变量']) assert.ok(button(f.runtime.value, title))
   const navigation = elements(f.runtime.value).find(element => element.type === 'nav' && element.props['aria-label'] === '设置分类')
-  assert.deepEqual(elements(navigation).filter(element => element.type === 'button').map(label), ['通用设置', '模型', 'Agent 预设', '插件配置'])
+  assert.deepEqual(elements(navigation).filter(element => element.type === 'button').map(label), ['通用设置', '模型', 'Agent 预设', '插件配置', '环境变量'])
   assert.ok(!label(navigation).includes('高级')); assert.ok(!label(navigation).includes('完整源码')); assert.ok(!label(navigation).includes('插件声明'))
   assert.ok(!label(f.runtime.value).includes('已读取文件版本：'))
   assert.equal(pageForm(f, 'ai').length, 0, 'category landing does not request every form')
@@ -811,6 +812,10 @@ test('actual settings page separates four categories and retains one owner form 
   capability.props.onClick(); await f.runtime.settle()
   forms = pageForm(f, 'ai'); assert.equal(forms.length, 1); assert.deepEqual(forms[0].props.fieldNames, ['enabled', 'agent'])
   assert.ok(!label(f.runtime.value).includes('保存会包含这份草稿中的全部修改'), 'clean settings do not display a shared-draft warning')
+  button(f.runtime.value, '环境变量').props.onClick(); await f.runtime.settle()
+  assert.equal(elements(f.runtime.value).find(element => element.type === 'section' && element.key === 'ai').props.hidden, true)
+  const envSection = elements(f.runtime.value).find(element => element.type === 'section' && element.props['aria-label'] === '环境变量')
+  assert.ok(envSection); assert.equal(envSection.props.hidden, false)
   assert.equal(f.calls.filter(call => call.input.type === 'config:replace-source').length, 0, 'navigation never writes configuration')
   f.runtime.unmount()
 })

@@ -6,13 +6,13 @@ import ts from 'typescript'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { localeModule, isLocaleImport } from './locale-fixture.mjs'
-import { describeCron, relativeUntil } from '../console-ui/src/pages/cron-schedule.mjs'
-import { validateAssistantJobs, explainJobError } from '../console-ui/src/pages/assistant-jobs-model.mjs'
+import { describeCron, relativeUntil } from '../console-ui/src/pages/schedule-expression.mjs'
+import { validateAssistantJobs, explainJobError } from '../console-ui/src/pages/schedule-jobs-model.mjs'
 import { createInboxCacheAuthority } from '../console-ui/src/utils/inbox-cache-scope.mjs'
 
 const require = createRequire(import.meta.url)
 const compilerOptions = { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX }
-const source = await readFile(new URL('../console-ui/src/pages/cron.tsx', import.meta.url), 'utf8')
+const source = await readFile(new URL('../console-ui/src/pages/schedules.tsx', import.meta.url), 'utf8')
 const selectSource = await readFile(new URL('../console-ui/src/components/ui/select.tsx', import.meta.url), 'utf8')
 function compile(source, mocks, extras = {}) {
   const module = { exports: {} }
@@ -38,28 +38,33 @@ function fixture({ demo = false, available = true, jobs = [], deferJobs = false,
     useCallback(fn, deps) { const index = cursor++; if (!equal(slots[index]?.deps, deps)) slots[index] = { deps, fn }; return slots[index].fn },
     useEffect(effect, deps) { const index = cursor++; if (!equal(slots[index]?.deps, deps)) { const old = slots[index]; slots[index] = { deps, cleanup: old?.cleanup }; effects.push(() => { old?.cleanup?.(); slots[index].cleanup = effect() }) } },
   }
-  const module = compile(source + '\nexport { PersistentRunStatus, CronPageSession };', {
+  const module = compile(source + '\nexport { PersistentRunStatus, SchedulesPageSession };', {
     react: hooks, 'react-router-dom': { Link: 'a' }, 'lucide-react': new Proxy({}, { get: () => 'i' }),
     '../components/ui/button': { Button: 'button' }, '../components/ui/card': { Card: 'article', CardContent: 'section' },
     '../components/ui/badge': { Badge: 'span' }, '../components/ui/alert': { Alert: 'aside', AlertDescription: 'p' },
     '../components/ui/skeleton': { Skeleton: 'div' }, '../components/ui/input': { Input: 'input' }, '../components/ui/textarea': { Textarea: 'textarea' }, '../components/ui/separator': { Separator: 'hr' }, '../components/ui/select': select,
     '../components/ui/dialog': { Dialog: 'dialog', DialogContent: 'section', DialogHeader: 'header', DialogFooter: 'footer', DialogTitle: 'h2', DialogDescription: 'p', DialogClose: 'close' },
-    '../components/toast': { useToast: () => ({ error: message => errors.push(message) }) }, '../components/PageHeader': { PageHeader: 'page-header' },
-    '../contracts/zhin-console': { CONSOLE_RPC: { SCHEDULE_LIST: 'schedule:list', CRON_VALIDATE: 'cron:validate', CRON_ADD: 'cron:add', CRON_REMOVE: 'cron:remove', CRON_PAUSE: 'cron:pause', CRON_RESUME: 'cron:resume' } },
+    '../components/ui/tooltip': { Tooltip: 'tooltip', TooltipTrigger: 'tooltip-trigger', TooltipContent: 'tooltip-content' },
+    '../components/toast': { useToast: () => ({ error: message => errors.push(message), success: () => {} }) }, '../components/PageHeader': { PageHeader: 'page-header' }, '../components/PageShell': { PageShell: 'div' },
+    '../contracts/zhin-console': {
+      CONSOLE_RPC: { SCHEDULE_LIST: 'schedule:list', SCHEDULE_VALIDATE: 'schedule:validate', SCHEDULE_ADD: 'schedule:add', SCHEDULE_UPDATE: 'schedule:update', SCHEDULE_SET_AGENT: 'schedule:set-agent', SCHEDULE_REMOVE: 'schedule:remove', SCHEDULE_PAUSE: 'schedule:pause', SCHEDULE_RESUME: 'schedule:resume', SCHEDULE_RUN: 'schedule:run' },
+      ENDPOINT_RPC: { LIST: 'endpoint.list', GROUPS: 'endpoint.groups', FRIENDS: 'endpoint.friends', CHANNELS: 'endpoint.channels' },
+      CONSOLE_REST: { INTROSPECTION: '/api/introspection', SCHEDULES: '/api/schedules' },
+    },
     '../utils/console-rpc': { requestConsole: input => new Promise((resolve, reject) => calls.push({ input, resolve, reject, answered: false, scope: authority.current() })) },
     '../utils/useInboxCacheScope': { useInboxCacheScope: () => authority.current() }, '../utils/inbox-cache': { isInboxCacheScopeActive: scope => authority.active(scope) },
-    '../utils/demo-mode': { isDemoMode: () => demo }, './cron-schedule.mjs': { describeCron, relativeUntil },
-    './assistant-jobs-model.mjs': { validateAssistantJobs, explainJobError },
+    '../utils/demo-mode': { isDemoMode: () => demo }, './schedule-expression.mjs': { describeCron, relativeUntil },
+    './schedule-jobs-model.mjs': { validateAssistantJobs, explainJobError },
     '../components/ui/tabs': { Tabs: 'tabs', TabsList: 'tab-list', TabsTrigger: 'tab-trigger', TabsContent: 'tab-panel' },
     './ScheduleExecutions': { ScheduleExecutions: 'schedule-executions' },
-    '../utils/auth': { apiFetch: (url, options) => new Promise((resolve, reject) => { httpCalls.push({ url, options, resolve, reject, scope: authority.current() }); if (!deferJobs) resolve({ ok: true, json: async () => ({ success: true, data: { jobs, eventsActive: false } }) }) }) }, './cron.css': {},
+    '../utils/auth': { apiFetch: (url, options) => new Promise((resolve, reject) => { httpCalls.push({ url, options, resolve, reject, scope: authority.current() }); if (!deferJobs) resolve({ ok: true, json: async () => ({ success: true, data: { jobs, eventsActive: false } }) }) }) }, './schedules.css': {},
   }, { window: { setInterval: () => 1, clearInterval: () => {} }, setTimeout: callback => { timers.push(callback); return timers.length }, clearTimeout: () => {} })
   let tree
   const f = { calls, httpCalls, module, timers, errors, authority,
     render() { let count = 0; do {
       assert.ok(++count < 20); dirty = false; cursor = 0
       const root = module.default()
-      if (root?.type === module.CronPageSession) {
+      if (root?.type === module.SchedulesPageSession) {
         if (mountedKey !== root.key) { slots.forEach(slot => slot?.cleanup?.()); slots = []; effects.splice(0); mountedKey = root.key }
         tree = root.type(root.props)
       } else { if (mountedKey !== undefined) { slots.forEach(slot => slot?.cleanup?.()); slots = []; effects.splice(0); mountedKey = undefined } tree = root }
@@ -133,16 +138,16 @@ test('search and status filters use returned enablement and execution evidence, 
 test('pause/resume retain their exact calls and delete first opens the existing confirmation', async () => {
   const f = fixture(); await f.settle()
   const pause = elements(row(f.tree, 'task:daily')).find(node => node.type === 'button' && node.props.title === '暂停')
-  pause.props.onClick(); f.render(); assert.equal(f.calls.at(-1).input.type, 'cron:pause'); assert.equal(f.calls.at(-1).input.id, 'task:daily')
-  f.answer('cron:pause', {}); await f.settle(); f.answer('schedule:list', { persistent, memory, capabilities: { persistent: true } }); await f.settle()
+  pause.props.onClick(); f.render(); assert.equal(f.calls.at(-1).input.type, 'schedule:pause'); assert.equal(f.calls.at(-1).input.id, 'task:daily')
+  f.answer('schedule:pause', {}); await f.settle(); f.answer('schedule:list', { persistent, memory, capabilities: { persistent: true } }); await f.settle()
   const resume = elements(row(f.tree, 'task:paused')).find(node => node.type === 'button' && node.props.title === '恢复')
-  resume.props.onClick(); f.render(); assert.equal(f.calls.at(-1).input.type, 'cron:resume'); assert.equal(f.calls.at(-1).input.id, 'task:paused')
-  f.answer('cron:resume', {}); await f.settle(); f.answer('schedule:list', { persistent, memory, capabilities: { persistent: true } }); await f.settle()
+  resume.props.onClick(); f.render(); assert.equal(f.calls.at(-1).input.type, 'schedule:resume'); assert.equal(f.calls.at(-1).input.id, 'task:paused')
+  f.answer('schedule:resume', {}); await f.settle(); f.answer('schedule:list', { persistent, memory, capabilities: { persistent: true } }); await f.settle()
   const remove = elements(row(f.tree, 'task:daily')).find(node => node.type === 'button' && node.props.title === '删除'), count = f.calls.length
   remove.props.onClick(); f.render(); assert.equal(f.calls.length, count)
   const confirmation = elements(f.tree).find(node => node.type === 'dialog' && node.props.open && text(node).includes('确认删除'))
   assert.ok(confirmation); button(confirmation, '删除').props.onClick(); f.render()
-  assert.deepEqual(f.calls.at(-1).input, { type: 'cron:remove', id: 'task:daily' })
+  assert.deepEqual(f.calls.at(-1).input, { type: 'schedule:remove', id: 'task:daily' })
   f.close()
 })
 
@@ -165,12 +170,12 @@ test('creating a task still validates the expression and submits only the origin
   const prompt = elements(dialog()).find(node => node.type === 'textarea')
   prompt.props.onChange({ target: { value: ' 整理今天的重要消息 ' } }); f.render()
   assert.equal(button(dialog(), '创建').props.disabled, true)
-  f.timers.at(-1)(); assert.deepEqual(f.calls.at(-1).input, { type: 'cron:validate', cronExpression: '0 0 9 * * *' })
-  f.answer('cron:validate', { valid: true }); await f.settle()
-  assert.equal(f.calls.filter(call => call.input.type === 'cron:add').length, 0)
+  f.timers.at(-1)(); assert.deepEqual(f.calls.at(-1).input, { type: 'schedule:validate', cronExpression: '0 0 9 * * *' })
+  f.answer('schedule:validate', { valid: true }); await f.settle()
+  assert.equal(f.calls.filter(call => call.input.type === 'schedule:add').length, 0)
   assert.equal(button(dialog(), '创建').props.disabled, false)
   button(dialog(), '创建').props.onClick(); f.render()
-  assert.deepEqual(f.calls.at(-1).input, { type: 'cron:add', cronExpression: '0 0 9 * * *', prompt: '整理今天的重要消息', label: '' })
+  assert.deepEqual(f.calls.at(-1).input, { type: 'schedule:add', cronExpression: '0 0 9 * * *', prompt: '整理今天的重要消息', label: '' })
   f.close()
 })
 
@@ -206,7 +211,7 @@ for (const change of ['switchHost', 'switchCredential']) {
         const dialog = elements(f.tree).find(node => node.type === 'dialog' && node.props.open && text(node).includes('新建定时任务'))
         elements(dialog).find(node => node.type === 'input' && node.props.placeholder.includes('秒 分 时 日 月 周')).props.onChange({ target: { value: '0 0 9 * * *' } })
         elements(dialog).find(node => node.type === 'textarea').props.onChange({ target: { value: 'A 私人任务内容' } }); f.render()
-        f.timers.at(-1)(); f.answer('cron:validate', { valid: true }); await f.settle()
+        f.timers.at(-1)(); f.answer('schedule:validate', { valid: true }); await f.settle()
         handler = button(f.tree, '创建').props.onClick
       } else {
         const item = row(f.tree, action === 'resume' ? 'task:paused' : 'task:daily')
@@ -226,7 +231,7 @@ for (const change of ['switchHost', 'switchCredential']) {
     for (const reject of [false, true]) {
       const f = fixture(); await f.settle()
       elements(row(f.tree, 'task:daily')).find(node => node.type === 'button' && node.props.title === '暂停').props.onClick()
-      const write = f.calls.at(-1); assert.equal(write.input.type, 'cron:pause')
+      const write = f.calls.at(-1); assert.equal(write.input.type, 'schedule:pause')
       f[change](); f.render(); const count = f.calls.length
       reject ? write.reject(new Error('old private write failure')) : write.resolve({})
       await f.settle(); assert.equal(f.calls.length, count); assert.deepEqual(f.errors, [])
@@ -270,4 +275,189 @@ test('new schedule facts immediately replace the previous assistant snapshot whi
   assertCurrentSchedule()
   f.httpCalls.at(-1).reject(new Error('current enrichment unavailable')); await f.settle()
   assertCurrentSchedule(); f.close()
+})
+
+test('run-now and edit flows invoke SCHEDULE_RUN and SCHEDULE_UPDATE with preset pills support', async () => {
+  const f = fixture(); await f.settle()
+  const daily = row(f.tree, 'task:daily')
+  const runNow = elements(daily).find(node => node.type === 'button' && node.props.title === '立即执行')
+  assert.ok(runNow)
+  runNow.props.onClick(); f.render()
+  assert.deepEqual(f.calls.at(-1).input, { type: 'schedule:run', id: 'task:daily' })
+  f.answer('schedule:run', { success: true }); await f.settle()
+  f.answer('schedule:list', { persistent, memory, agents: ['zhin', 'briefing'], capabilities: { persistent: true } }); await f.settle()
+
+  const edit = elements(row(f.tree, 'task:daily')).find(node => node.type === 'button' && node.props.title === '编辑')
+  assert.ok(edit)
+  edit.props.onClick(); f.render()
+  const editDialog = () => elements(f.tree).find(node => node.type === 'dialog' && node.props.open && text(node).includes('编辑定时任务'))
+  assert.ok(editDialog())
+  const preset = button(editDialog(), '工作日 09:00')
+  assert.ok(preset)
+  preset.props.onClick(); f.render()
+  f.timers.at(-1)(); assert.deepEqual(f.calls.at(-1).input, { type: 'schedule:validate', cronExpression: '0 0 9 * * 1-5' })
+  f.answer('schedule:validate', { valid: true }); await f.settle()
+  button(editDialog(), '保存修改').props.onClick(); f.render()
+  assert.deepEqual(f.calls.at(-1).input, {
+    type: 'schedule:update',
+    id: 'task:daily',
+    cronExpression: '0 0 9 * * 1-5',
+    prompt: '整理今天的重要消息',
+    label: '早间摘要',
+  })
+  f.close()
+})
+
+test('modal supports grouped delivery account cascade picker and multi-select tools dropdown', async () => {
+  const f = fixture({ deferJobs: true }); await f.settle()
+  button(f.tree, '新建任务').props.onClick(); f.render()
+  f.answer('endpoint.list', {
+    endpoints: [
+      { adapter: 'icqq', name: '1659488338', nickname: '主号', connected: true },
+      { adapter: 'sandbox', name: 'sandbox-1', connected: true },
+    ],
+  })
+  const toolsReq = f.httpCalls.find(c => c.url.startsWith('/api/introspection/tools'))
+  assert.ok(toolsReq)
+  toolsReq.resolve({
+    ok: true,
+    json: async () => ({ success: true, data: { items: [{ name: 'weather', description: '查天气', source: 'root/weather' }, { name: 'search', description: '搜网页' }] } }),
+  })
+  await f.settle()
+
+  const dialog = () => elements(f.tree).find(node => node.type === 'dialog' && node.props.open && text(node).includes('新建定时任务'))
+
+  // Open multi-select tools dropdown and select 'weather'
+  named(dialog(), '选择可用工具').props.onClick(); f.render()
+  const weatherOpt = elements(dialog()).find(node => node.type === 'button' && node.props.role === 'option' && text(node).includes('weather'))
+  assert.ok(weatherOpt)
+  weatherOpt.props.onClick(); f.render()
+
+  // Expand delivery target and pick grouped account -> triggers Level 3 GROUPS cascade
+  const deliveryBtn = elements(dialog()).find(node => node.type === 'button' && text(node).includes('投递目标（可选）'))
+  deliveryBtn.props.onClick(); f.render()
+  named(dialog(), '选择投递账号').props.onClick(); f.render()
+  const icqqGroup = elements(dialog()).find(node => node.props?.role === 'group' && node.props['aria-label'] === 'icqq')
+  assert.ok(icqqGroup)
+  const accountOpt = elements(icqqGroup).find(node => node.type === 'button' && node.props.role === 'option' && text(node).includes('主号'))
+  accountOpt.props.onClick(); f.render()
+
+  const groupsCall = f.calls.find(c => !c.answered && c.input.type === 'endpoint.groups')
+  assert.deepEqual(groupsCall.input, { type: 'endpoint.groups', adapter: 'icqq', endpointKey: '1659488338' })
+  groupsCall.resolve({ groups: [{ group_id: 998877, group_name: '测试群' }] })
+  await f.settle()
+
+  // Pick fetched candidate from Level 3 ComboBox
+  named(dialog(), '展开候选会话').props.onClick(); f.render()
+  const groupOpt = elements(dialog()).find(node => node.type === 'button' && node.props.role === 'option' && text(node).includes('测试群'))
+  assert.ok(groupOpt)
+  groupOpt.props.onClick(); f.render()
+
+  // Fill expression + prompt and submit
+  button(dialog(), '每天 09:00').props.onClick(); f.render()
+  elements(dialog()).find(node => node.type === 'textarea').props.onChange({ target: { value: '播报天气' } }); f.render()
+  f.timers.at(-1)(); f.answer('schedule:validate', { valid: true }); await f.settle()
+  button(dialog(), '创建').props.onClick(); f.render()
+
+  assert.deepEqual(f.calls.at(-1).input, {
+    type: 'schedule:add',
+    cronExpression: '0 0 9 * * *',
+    prompt: '播报天气',
+    label: '',
+    tools: ['weather'],
+    context: {
+      target: {
+        platform: 'icqq',
+        botId: '1659488338',
+        endpointId: '1659488338',
+        sceneType: 'group',
+        sceneId: '998877',
+        scene: {
+          platform: 'icqq',
+          endpointKey: '1659488338',
+          sceneType: 'group',
+          sceneId: '998877',
+        },
+      },
+    },
+  })
+  f.close()
+})
+
+test('modal supports template, direct tool, and webhook zero-LLM execution modes', async () => {
+  // 1. Template mode with variable pill insertion
+  {
+    const f = fixture(); await f.settle()
+    button(f.tree, '新建任务').props.onClick(); f.render()
+    const dialog = () => elements(f.tree).find(node => node.type === 'dialog' && node.props.open && text(node).includes('新建定时任务'))
+    const templateMode = elements(dialog()).find(node => node.type === 'button' && node.props.role === 'radio' && text(node).includes('模板回复'))
+    assert.ok(templateMode)
+    templateMode.props.onClick(); f.render()
+    button(dialog(), '每天 09:00').props.onClick(); f.render()
+    const tplInput = named(dialog(), '模板内容')
+    tplInput.props.onChange({ target: { value: '早安 ${bot.menu}' } }); f.render()
+    f.timers.at(-1)(); f.answer('schedule:validate', { valid: true }); await f.settle()
+    button(dialog(), '创建').props.onClick(); f.render()
+    assert.deepEqual(f.calls.at(-1).input, {
+      type: 'schedule:add',
+      cronExpression: '0 0 9 * * *',
+      actionKind: 'template',
+      template: '早安 ${bot.menu}',
+      label: '',
+    })
+    f.close()
+  }
+
+  // 2. Direct tool mode with JSON args
+  {
+    const f = fixture(); await f.settle()
+    button(f.tree, '新建任务').props.onClick(); f.render()
+    const dialog = () => elements(f.tree).find(node => node.type === 'dialog' && node.props.open && text(node).includes('新建定时任务'))
+    const toolMode = elements(dialog()).find(node => node.type === 'button' && node.props.role === 'radio' && text(node).includes('直调工具'))
+    toolMode.props.onClick(); f.render()
+    button(dialog(), '每小时').props.onClick(); f.render()
+    named(dialog(), '目标工具').props.onChange({ target: { value: 'weather' } }); f.render()
+    named(dialog(), '工具参数 (JSON)').props.onChange({ target: { value: '{"city":"Shanghai"}' } }); f.render()
+    f.timers.at(-1)(); f.answer('schedule:validate', { valid: true }); await f.settle()
+    button(dialog(), '创建').props.onClick(); f.render()
+    assert.deepEqual(f.calls.at(-1).input, {
+      type: 'schedule:add',
+      cronExpression: '0 0 * * * *',
+      actionKind: 'tool',
+      tool: 'weather',
+      toolArgs: { city: 'Shanghai' },
+      label: '',
+    })
+    f.close()
+  }
+
+  // 3. Webhook mode with URL, headers and body
+  {
+    const f = fixture(); await f.settle()
+    button(f.tree, '新建任务').props.onClick(); f.render()
+    const dialog = () => elements(f.tree).find(node => node.type === 'dialog' && node.props.open && text(node).includes('新建定时任务'))
+    const webhookMode = elements(dialog()).find(node => node.type === 'button' && node.props.role === 'radio' && text(node).includes('Webhook'))
+    webhookMode.props.onClick(); f.render()
+    button(dialog(), '每 30 分钟').props.onClick(); f.render()
+    named(dialog(), '请求 URL').props.onChange({ target: { value: 'https://example.com/hook' } }); f.render()
+    const advBtn = elements(dialog()).find(node => node.type === 'button' && text(node).includes('请求头与请求体（可选）'))
+    advBtn.props.onClick(); f.render()
+    named(dialog(), '请求头 (JSON)').props.onChange({ target: { value: '{"X-Token":"abc"}' } }); f.render()
+    named(dialog(), '请求体 (Body)').props.onChange({ target: { value: '{"ping":true}' } }); f.render()
+    f.timers.at(-1)(); f.answer('schedule:validate', { valid: true }); await f.settle()
+    button(dialog(), '创建').props.onClick(); f.render()
+    assert.deepEqual(f.calls.at(-1).input, {
+      type: 'schedule:add',
+      cronExpression: '0 */30 * * * *',
+      actionKind: 'webhook',
+      webhook: {
+        url: 'https://example.com/hook',
+        method: 'POST',
+        headers: { 'X-Token': 'abc' },
+        body: '{"ping":true}',
+      },
+      label: '',
+    })
+    f.close()
+  }
 })

@@ -1,11 +1,12 @@
 import { useI18n } from '../../i18n'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   Bot,
   Boxes,
   ChevronLeft,
   ChevronRight,
+  FlaskConical,
   Link2,
   Network,
   RefreshCw,
@@ -36,7 +37,7 @@ const TAB_CONFIG: Record<
   commands: { label: '命令', pageSize: 25, icon: Terminal },
   middlewares: { label: '中间件', pageSize: 30, icon: Network },
   components: { label: '组件', pageSize: 30, icon: Boxes },
-  endpoints: { label: 'Endpoints', pageSize: 30, icon: Bot },
+  endpoints: { label: '聊天账号', pageSize: 30, icon: Bot },
   bindings: { label: 'Agent 绑定', pageSize: 30, icon: Link2 },
   tools: { label: '工具', pageSize: 15, icon: Wrench },
   'prompt-sections': { label: '提示词片段', pageSize: 20, icon: ScrollText },
@@ -163,26 +164,35 @@ export default function IntrospectionPage() {
   }
 
   return (
-    <PageShell className="max-w-[1600px]">
+    <PageShell className="mx-auto w-full max-w-[1260px] min-w-0 pb-6">
       <PageHeader
         title={i18n.t("运行时能力")}
         description={tab === 'bindings' ? i18n.t("Agent 绑定仅表示配置关系，不代表已启用。") : tab === 'mcp' ? i18n.t("请结合连接状态判断服务是否可用。") : undefined}
         actions={
-          <Button variant="outline" size="sm" disabled={loading} onClick={() => void load(tab, page, appliedFilter)}>
-            <RefreshCw className={loading ? 'animate-spin' : ''} />{i18n.t("刷新")}</Button>
+          <div className="flex items-center gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link to="/scenario-lab">
+                <FlaskConical className="h-4 w-4" aria-hidden="true" />
+                {i18n.t("消息试验台")}
+              </Link>
+            </Button>
+            <Button variant="outline" size="sm" disabled={loading} onClick={() => void load(tab, page, appliedFilter)}>
+              <RefreshCw className={loading ? 'animate-spin' : ''} aria-hidden="true" />{i18n.t("刷新")}
+            </Button>
+          </div>
         }
       />
 
       <Tabs value={tab} onValueChange={selectTab}>
-        <TabsList className="h-auto w-full justify-start overflow-x-auto p-1" aria-label={i18n.t("运行时能力分类")}>
+        <TabsList className="h-auto w-full max-w-full flex-nowrap justify-start overflow-x-auto p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label={i18n.t("运行时能力分类")}>
           {(Object.keys(TAB_CONFIG) as IntrospectionTab[]).map((key) => {
             const Icon = TAB_CONFIG[key].icon
-            return <TabsTrigger key={key} value={key}><Icon className="h-4 w-4" />{i18n.t(TAB_CONFIG[key].label)}</TabsTrigger>
+            return <TabsTrigger key={key} value={key} className="shrink-0 whitespace-nowrap"><Icon className="h-4 w-4 shrink-0" />{i18n.t(TAB_CONFIG[key].label)}</TabsTrigger>
           })}
         </TabsList>
 
         {(Object.keys(TAB_CONFIG) as IntrospectionTab[]).map((key) => (
-          <TabsContent key={key} value={key} className="mt-4">
+          <TabsContent key={key} value={key} className="mt-4 pb-2">
             <section className="console-dashboard-panel overflow-hidden">
               <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="relative min-w-0 flex-1 sm:max-w-md">
@@ -235,7 +245,7 @@ export default function IntrospectionPage() {
                 />
               )}
 
-              <footer className="flex flex-col gap-3 border-t px-4 py-3 sm:flex-row sm:items-center">
+              <footer className="flex flex-col gap-3 border-t px-4 py-3.5 sm:flex-row sm:items-center">
                 <details className="min-w-0 flex-1 text-xs text-muted-foreground"><summary className="cursor-pointer">{i18n.t("技术信息")}</summary><p className="mt-2 break-all">API：{sourceUrl}</p></details>
                 <div className="flex items-center gap-1">
                   <Button variant="ghost" size="icon" aria-label={i18n.t("上一页")} disabled={loading || page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}><ChevronLeft /></Button>

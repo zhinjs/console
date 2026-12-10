@@ -82,7 +82,7 @@ test('task review display follows refreshed locale while mutation identity and d
   const runtime = hooks(); let locale = messages('zh-CN'); const scope = 'task-fixture'; const requests = []
   const fixture = JSON.parse(await readFile(new URL('./fixtures/task-providers.json', import.meta.url), 'utf8'))
   let revision = fixture.data.providers[0].revision
-  const Component = await lifecycle('pages/task-center.tsx', 'TaskCenterPage', '  return <div',
+  const Component = await lifecycle('pages/task-center.tsx', 'TaskCenterPage', '  return <PageShell',
     'chooseProvider, setParameters, parameters, base, review, reviewTitle, reviewEffects, prepareCreateOrUpdate, refresh, mutationEpoch', {
       ...runtime.api, ...taskModel, useI18n: () => locale, useInboxCacheScope: () => scope, createDiagnosticRequestGate,
       getInboxCacheScope: () => scope, isInboxCacheScopeActive: value => value === scope,
@@ -170,7 +170,7 @@ test('task language refresh preserves the operation epoch, target and draft whil
 test('permission requests use the selected language without clearing hypotheses or automatically rerunning checks', async () => {
  const runtime=hooks(); let locale=messages('zh-CN'); const requests=[]; const scope='permission-fixture';
  const command={id:'root/demo\0zhin.command\0status',owner:'root/demo',name:'status',description:'状态',permits:[]};
- const component=await lifecycle('pages/command-permissions.tsx','CommandPermissionsPage','  return <div',
+ const component=await lifecycle('pages/command-permissions.tsx','CommandPermissionsPage','  return <PageShell',
   'loadCatalog, explain, choose, setSenderId, senderId, setRoles, roles, setTarget, target, setIncludeTarget, setHypothesis, hypothesis, selected, current', {
   ...runtime.api, useI18n:()=>locale, useInboxCacheScope:()=>scope, createDiagnosticRequestGate, getInboxCacheScope:()=>scope,
   isInboxCacheScopeActive:value=>value===scope, isDemoMode:()=>false, permissionRequest, readPermissionCatalog, readPermissionExplanation, permissionHttpError,

@@ -1,5 +1,5 @@
 import { useI18n } from '../../i18n'
-import { useEffect, useRef, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useIsMobile } from '../../hooks/useIsMobile'
 import type { ConversationListNotice } from './conversation-list-notice.mjs'
 import { Link } from 'react-router-dom'
@@ -41,6 +41,28 @@ interface ConversationSidebarProps {
   onCloseMobileList?: () => void
 }
 
+const DRAWER_QUERY = '(max-width: 1023px)'
+
+function useIsDrawerViewport() {
+  const isMobile = useIsMobile()
+  const [matchesTablet, setMatchesTablet] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia(DRAWER_QUERY).matches
+      : false,
+  )
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    const query = window.matchMedia(DRAWER_QUERY)
+    const sync = () => setMatchesTablet(query.matches)
+    sync()
+    query.addEventListener('change', sync)
+    return () => query.removeEventListener('change', sync)
+  }, [])
+
+  return isMobile || matchesTablet
+}
+
 export function ConversationSidebar({
   adapter,
   endpointId,
@@ -69,7 +91,7 @@ export function ConversationSidebar({
   onCloseMobileList,
 }: ConversationSidebarProps) {
   const i18n = useI18n()
-  const isMobile = useIsMobile()
+  const isMobile = useIsDrawerViewport()
   const sidebarRef = useRef<HTMLDivElement>(null)
   const mobileDialog = isMobile && !!onCloseMobileList
   useEffect(() => {
@@ -103,13 +125,13 @@ export function ConversationSidebar({
   }
 
   return (
-    <div className={cn('channel-sidebar im-sidebar', showChannelList && 'show')} ref={sidebarRef}
+    <div id="im-conversation-sidebar" className={cn('channel-sidebar im-sidebar', showChannelList && 'show')} ref={sidebarRef}
       role={mobileDialog ? 'dialog' : undefined} aria-modal={mobileDialog && showChannelList ? true : undefined}
       aria-label={mobileDialog ? i18n.t('会话列表') : undefined} aria-hidden={isMobile && !showChannelList}
       inert={isMobile && !showChannelList} onKeyDown={onDrawerKeyDown}>
       <div className="im-sidebar-header">
         <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" asChild>
-          <Link to="/endpoints" aria-label={i18n.t("返回聊天账号")}>
+          <Link to={`/${encodeURIComponent(adapter)}`} aria-label={i18n.t("返回适配器页")}>
             <ArrowLeft className="h-4 w-4" />
           </Link>
         </Button>

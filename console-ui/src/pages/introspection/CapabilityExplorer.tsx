@@ -152,12 +152,17 @@ export function CapabilityExplorer<K extends IntrospectionTab>({ kind, items, re
           <h2 id="capability-collection-title">{meta.title}</h2>
           {kind !== 'components' ? <p>{meta.description}</p> : null}
         </div>
-        <div className="console-capability-count"><strong>{items.length}</strong><span>{kind === 'components' ? i18n.t("个组件") : i18n.t("项")}</span></div>
+        <div className="console-capability-count max-sm:!justify-start">
+          <div className="inline-flex items-baseline gap-1 shrink-0 sm:flex-col sm:items-end sm:gap-0">
+            <strong className="tabular-nums">{items.length}</strong>
+            <span className="max-sm:!mt-0">{kind === 'components' ? i18n.t("个组件") : i18n.t("项")}</span>
+          </div>
+        </div>
         {kind === 'commands' && <Button asChild size="sm" variant="outline"><Link to="/permissions"><ShieldCheck className="size-4 mr-2" />{i18n.t("查看权限说明")}</Link></Button>}
       </header>
 
-      <div className={cn("console-capability-workspace", kind === 'components' && "console-component-gallery-workspace")}>
-        <div className="console-capability-collection">
+      <div className={cn("console-capability-workspace", kind === 'components' ? "console-component-gallery-workspace" : "items-stretch lg:min-h-[540px]")}>
+        <div className={cn("console-capability-collection", kind !== 'components' && "min-h-0 flex flex-col")}>
           {kind === 'commands' ? (
             <CommandCatalog entries={entriesForKind(indexedItems, 'commands')} selectedId={selectedId} onSelect={setSelectedId} />
           ) : kind === 'middlewares' ? (
@@ -455,6 +460,12 @@ const PROPERTY_LABELS: Record<string, string> = {
   connected: '已连接', toolCount: '工具数', error: '错误',
 }
 
+function propertyLabel(key: string, i18n: ReturnType<typeof useI18n>): string {
+  if (key === 'pluginInstance') return i18n.locale === 'en' ? 'Plugin instance' : '插件实例'
+  if (key === 'pluginPackage') return i18n.locale === 'en' ? 'Plugin package' : '插件包'
+  return PROPERTY_LABELS[key] ? i18n.t(PROPERTY_LABELS[key]) : key
+}
+
 function CapabilityInspector(props: {
   kind: IntrospectionTab
   item: CapabilityItem | null
@@ -463,9 +474,19 @@ function CapabilityInspector(props: {
   const i18n = useI18n()
   const { item, kind } = props
   if (!item) return null
-  const details = Object.entries(item).filter(([key, value]) => key !== 'previewProps' && value != null && value !== '')
+  const seenOwnerLabels = new Set<string>()
+  const details: [string, unknown][] = []
+  for (const [key, value] of Object.entries(item)) {
+    if (key === 'previewProps' || value == null || value === '') continue
+    const label = propertyLabel(key, i18n)
+    if (key === 'plugin' || key === 'owner') {
+      if (seenOwnerLabels.has(label)) continue
+      seenOwnerLabels.add(label)
+    }
+    details.push([key, value])
+  }
   return (
-    <aside className="console-capability-inspector" aria-label={i18n.t("能力详情")}>
+    <aside className={cn("console-capability-inspector", kind !== 'components' && "h-full min-h-0 flex flex-col")} aria-label={i18n.t("能力详情")}>
       <header>
         <span className="console-eyebrow">{kind === 'components' ? i18n.t("组件详情") : i18n.t("能力详情")}</span>
         <h3>{itemTitle(kind, item, i18n.locale)}</h3>
@@ -476,12 +497,15 @@ function CapabilityInspector(props: {
           <Button asChild size="sm"><Link to="/agent/workbench">{i18n.t("查看机器人状态")}<ArrowRight /></Link></Button>
         ) : null}
         {kind === 'endpoints' ? (
-          <Button asChild size="sm"><Link to="/endpoints">{i18n.t("管理 Endpoints")}<ArrowRight /></Link></Button>
+          <Button asChild size="sm"><Link to="/dashboard">{i18n.t("管理 Endpoints")}<ArrowRight /></Link></Button>
         ) : null}
       </div>
       <dl className="console-capability-properties">
         {details.slice(0, 8).map(([key, value]) => (
-          <div key={key}><dt>{PROPERTY_LABELS[key] ? i18n.t(PROPERTY_LABELS[key]) : key}</dt><dd>{formatValue(value, i18n.locale)}</dd></div>
+          <div key={key} className="grid-cols-[minmax(116px,auto)_minmax(0,1fr)] max-sm:grid-cols-1 items-baseline gap-x-3">
+            <dt className="min-w-[116px] shrink-0 whitespace-nowrap [overflow-wrap:normal]">{propertyLabel(key, i18n)}</dt>
+            <dd>{formatValue(value, i18n.locale)}</dd>
+          </div>
         ))}
       </dl>
       {Object.prototype.hasOwnProperty.call(item, 'previewProps') ? <details className="console-capability-raw"><summary>{i18n.t("示例参数")}</summary><JsonViewer value={item.previewProps} /></details> : null}

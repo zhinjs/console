@@ -3,8 +3,9 @@ import { RecordValueDisclosure } from './RecordValueDisclosure'
 import { valuePreview, fullValueText } from './record-value-preview.mjs'
 import { documentTarget, parseDocument } from './mutation-model.mjs'
 import { useMutation } from './use-mutation'
-import { useState, useEffect, useCallback, type ChangeEvent } from 'react'
+import { useState, useEffect, useCallback, useImperativeHandle, type ChangeEvent, type Ref } from 'react'
 import type { SelectResult } from '@zhin.js/client'
+import type { DatabaseViewHandle, DatabaseViewStatus } from './related-table-view'
 import { Plus, Trash2, Pencil, RefreshCw, Loader2, AlertCircle, CheckCircle, ChevronLeft, ChevronRight, Save } from 'lucide-react'
 import { Card, CardContent } from '../../components/ui/card'
 import { Button } from '../../components/ui/button'
@@ -27,6 +28,9 @@ export function DocumentCollectionView({
   update,
   remove,
   readOnly,
+  hideToolbar = false,
+  onStatusChange,
+  ref,
 }: {
   tableName: string
   select: (table: string, page?: number, pageSize?: number, where?: any) => Promise<SelectResult>
@@ -34,6 +38,9 @@ export function DocumentCollectionView({
   update: (table: string, row: any, where: any) => Promise<any>
   remove: (table: string, where: any) => Promise<any>
   readOnly: boolean
+  hideToolbar?: boolean
+  onStatusChange?: (status: DatabaseViewStatus) => void
+  ref?: Ref<DatabaseViewHandle>
 }) {
   const i18n = useI18n()
   const { busy, gate, run } = useMutation()
@@ -62,6 +69,21 @@ export function DocumentCollectionView({
   }, [tableName, page, select])
 
   useEffect(() => { load() }, [load])
+
+  const openAdd = useCallback(() => {
+    setAddDoc(true)
+    setEditDoc(null)
+    setJsonText('{\n  \n}')
+  }, [])
+
+  useImperativeHandle(ref, () => ({
+    refresh: () => { void load() },
+    openAdd,
+  }), [load, openAdd])
+
+  useEffect(() => {
+    onStatusChange?.({ loading, busy, hasError: false })
+  }, [loading, busy, onStatusChange])
 
   const handleSave = async (isNew: boolean) => {
     if (readOnly || gate.pending) return
@@ -111,42 +133,47 @@ export function DocumentCollectionView({
   const totalPages = data ? Math.ceil(data.total / pageSize) : 0
 
   return (
-    <div className="flex flex-col h-full min-h-0 gap-3">
-      {msg && (
-        <Alert variant={msg.type === 'error' ? 'destructive' : 'success'} className="py-2 shrink-0">
-          {msg.type === 'error' ? <AlertCircle className="h-4 w-4" /> : <CheckCircle className="h-4 w-4" />}
-          <AlertDescription>{msg.text}</AlertDescription>
-        </Alert>
+    <div className="flex flex-col h-full min-h-0">
+      {(msg || !hideToolbar) && (
+        <div className="flex flex-col gap-2.5 px-3.5 sm:px-4 pt-3 pb-2 shrink-0">
+          {msg && (
+            <Alert variant={msg.type === 'error' ? 'destructive' : 'success'} className="py-2 shrink-0">
+              {msg.type === 'error' ? <AlertCircle className="h-4 w-4" /> : <CheckCircle className="h-4 w-4" />}
+              <AlertDescription>{msg.text}</AlertDescription>
+            </Alert>
+          )}
+
+          {!hideToolbar && (
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Button size="sm" variant="outline" onClick={load} disabled={loading || busy}>
+                <RefreshCw className={`w-3.5 h-3.5 mr-1 ${loading ? 'animate-spin' : ''}`} />{i18n.t("刷新")}</Button>
+              {!readOnly && <Button size="sm" disabled={busy} onClick={openAdd}>
+                <Plus className="w-3.5 h-3.5 mr-1" />{i18n.t("添加文档")}</Button>}
+            </div>
+          )}
+        </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2 shrink-0">
-        <Button size="sm" variant="outline" onClick={load} disabled={loading || busy}>
-          <RefreshCw className={`w-3.5 h-3.5 mr-1 ${loading ? 'animate-spin' : ''}`} />{i18n.t("刷新")}</Button>
-        {!readOnly && <Button size="sm" disabled={busy} onClick={() => { setAddDoc(true); setJsonText('{\n  \n}') }}>
-          <Plus className="w-3.5 h-3.5 mr-1" />{i18n.t("添加文档")}</Button>}
-        <span className="text-xs text-muted-foreground sm:ml-auto basis-full sm:basis-auto">{i18n.t("共 ")}{data?.total ?? 0} {i18n.t(" 条 · 第 ")}{page}/{totalPages || 1} {i18n.t(" 页")}</span>
-      </div>
-
-      <div className="flex-1 min-h-0 min-w-0 overflow-y-auto space-y-2 overscroll-contain">
+      <div className="flex-1 min-h-0 min-w-0 overflow-y-auto px-3.5 sm:px-4 py-3 space-y-2 overscroll-contain">
         {loading && !data ? (
-          <div className="text-center py-8"><Loader2 className="w-4 h-4 animate-spin inline-block" /></div>
+          <div className="text-center py-10"><Loader2 className="w-4 h-4 animate-spin inline-block text-muted-foreground" /></div>
         ) : !data?.rows?.length ? (
-          <p className="text-center py-8 text-muted-foreground text-sm">{i18n.t("暂无文档")}</p>
+          <p className="text-center py-10 text-muted-foreground text-sm">{i18n.t("暂无文档")}</p>
         ) : data.rows.map((doc: any, i: number) => (
-          <Card key={`${tableName}:${page}:${doc._id ?? i}`} className="min-w-0 overflow-hidden">
+          <Card key={`${tableName}:${page}:${doc._id ?? i}`} className="min-w-0 overflow-hidden bg-white/55 dark:bg-slate-900/45 border-border/50 shadow-none">
             <CardContent className="p-3">
               <div className="flex items-start justify-between gap-2 min-w-0">
                 <div className="min-w-0 flex-1 space-y-2">
-                  <p className="truncate font-mono text-xs text-foreground" title={fullValueText(doc._id)}>ID · {doc._id == null ? i18n.t("未提供") : fullValueText(doc._id)}</p>
+                  <p className="truncate font-mono text-xs text-foreground tabular-nums" title={fullValueText(doc._id)}>ID · {doc._id == null ? i18n.t("未提供") : fullValueText(doc._id)}</p>
                   <RecordValueDisclosure value={doc} summary={valuePreview(doc, 140, ['_id'], i18n.locale)} label={i18n.t("查看完整 JSON")} />
                 </div>
                 {!readOnly && <div className="flex items-start gap-1 shrink-0">
-                  <Button size="sm" variant="outline" disabled={busy} aria-label={i18n.t("编辑记录")} className="h-8 px-2" onClick={() => {
+                  <Button size="sm" variant="outline" disabled={busy} aria-label={i18n.t("编辑记录")} className="h-7 px-2 text-xs" onClick={() => {
                     setEditDoc(doc)
                     setAddDoc(false)
                     setJsonText(JSON.stringify(doc, null, 2))
                   }}><Pencil className="mr-1 h-3 w-3" />{i18n.t("编辑")}</Button>
-                  <Button size="sm" variant="ghost" disabled={busy} aria-label={i18n.t("删除记录")} className="h-8 w-8 p-0 text-destructive" onClick={() => handleDelete(doc)}><Trash2 className="w-3 h-3" /></Button>
+                  <Button size="sm" variant="ghost" disabled={busy} aria-label={i18n.t("删除记录")} className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive" onClick={() => handleDelete(doc)}><Trash2 className="w-3 h-3" /></Button>
                 </div>}
               </div>
             </CardContent>
@@ -154,13 +181,18 @@ export function DocumentCollectionView({
         ))}
       </div>
 
-      {totalPages > 1 && (
-        <div className="flex items-center justify-center gap-2 shrink-0">
-          <Button size="sm" variant="outline" aria-label={i18n.t("上一页")} disabled={busy || page <= 1} onClick={() => setPage((p: number) => p - 1)}><ChevronLeft className="w-4 h-4" /></Button>
-          <span className="text-xs text-muted-foreground">{page} / {totalPages}</span>
-          <Button size="sm" variant="outline" aria-label={i18n.t("下一页")} disabled={busy || page >= totalPages} onClick={() => setPage((p: number) => p + 1)}><ChevronRight className="w-4 h-4" /></Button>
-        </div>
-      )}
+      <div className="shrink-0 border-t border-border/50 bg-white/55 dark:bg-slate-900/55 backdrop-blur-md px-3.5 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {i18n.t("共 ")}{data?.total ?? 0} {i18n.t(" 条 · 第 ")}{page}/{totalPages || 1} {i18n.t(" 页")}
+        </span>
+        {totalPages > 1 && (
+          <div className="flex items-center gap-1.5">
+            <Button size="sm" variant="outline" className="h-7 w-7 p-0 rounded-lg" aria-label={i18n.t("上一页")} disabled={busy || page <= 1} onClick={() => setPage((p: number) => p - 1)}><ChevronLeft className="w-3.5 h-3.5" /></Button>
+            <span className="text-xs font-medium text-foreground/80 tabular-nums px-1.5">{page} / {totalPages}</span>
+            <Button size="sm" variant="outline" className="h-7 w-7 p-0 rounded-lg" aria-label={i18n.t("下一页")} disabled={busy || page >= totalPages} onClick={() => setPage((p: number) => p + 1)}><ChevronRight className="w-3.5 h-3.5" /></Button>
+          </div>
+        )}
+      </div>
 
       {!readOnly && <Dialog open={editDoc !== null || addDoc} onOpenChange={(open) => { if (!open && !gate.pending) { setEditDoc(null); setAddDoc(false) } }}>
         <DialogContent className="max-w-lg">

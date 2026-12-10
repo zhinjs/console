@@ -13,7 +13,7 @@ import { useInboxCacheScope } from '../utils/useInboxCacheScope'
 import { isInboxCacheScopeActive } from '../utils/inbox-cache'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { GitBranch, CheckCircle, Loader2 } from 'lucide-react'
+import { MessagesSquare, CheckCircle, Loader2 } from 'lucide-react'
 import { apiFetch } from '../utils/auth'
 import { isLikelySessionKey, parseSessionKeyFromQuery, parseImSessionKey } from '../utils/agent-session'
 import { loadAgentSessionHistory, pushAgentSessionHistory } from '../utils/agent-session-history'
@@ -255,6 +255,19 @@ export default function AgentSessionsPage() {
   }, [scope, personal])
 
   useEffect(() => {
+    if (sessionKeyFromUrl || switchInFlight.current) return
+    if (isInboxCacheScopeActive(scope) && recent === null) return
+    const candidate =
+      recent?.find((row) => isLikelySessionKey(row.sessionKey))?.sessionKey ??
+      history.find((key) => isLikelySessionKey(key))
+    if (!candidate) return
+    const next = new URLSearchParams(searchParams)
+    next.set('sessionKey', candidate)
+    setSearchParams(next, { replace: true })
+    setDirectoryOpen(false)
+  }, [sessionKeyFromUrl, scope, recent, history, searchParams, setSearchParams])
+
+  useEffect(() => {
     if (!sessionKeyFromUrl) return
     setSessionKey(sessionKeyFromUrl)
     if (isLikelySessionKey(sessionKeyFromUrl)) {
@@ -271,7 +284,7 @@ export default function AgentSessionsPage() {
   }, [sessionKeyFromUrl, fetchTree, view])
 
   return (
-    <div className="console-page console-conversations-page">
+    <div className="console-page console-conversations-page mx-auto w-full max-w-[1260px]">
       <PageHeader
         title={i18n.t('聊天记录')}
         description={readOnly ? i18n.t('按聊天账号和会话查看机器人和大家聊过什么（Demo 只读）。') : undefined}
@@ -317,7 +330,13 @@ export default function AgentSessionsPage() {
             />
           </div>
         </aside>
-        <section className="console-session-reading" aria-label={i18n.t('当前对话')}>
+        <section
+          className={cn(
+            'console-session-reading',
+            !selectedKey && !sessionKeyFromUrl && 'flex min-h-[300px] items-center justify-center',
+          )}
+          aria-label={i18n.t('当前对话')}
+        >
           {selectedKey ? (
             <>
               <header className="console-session-heading">
@@ -326,6 +345,7 @@ export default function AgentSessionsPage() {
               </header>
               {personal ? <PersonalSessionPanel key={`${scope}:${selectedKey}`} sessionKey={selectedKey} connectionScope={scope} preferredOwnerId={searchParams.get('personalOwner')} /> : null}
               <Tabs
+                className="console-session-tabs"
                 value={view}
                 onValueChange={(value) => {
                   if (!switchInFlight.current) {
@@ -470,7 +490,7 @@ export default function AgentSessionsPage() {
           ) : sessionKeyFromUrl ? (
             <ErrorAlert error={i18n.t('会话标识不完整，请检查平台、渠道、类型与会话。')} />
           ) : (
-            <EmptyState compact title={i18n.t('选择一个对话')} />
+            <EmptyState compact icon={MessagesSquare} title={i18n.t('选择一个对话')} />
           )}
         </section>
       </div>

@@ -11,7 +11,7 @@ const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.Modu
 function render(mobile, open, close = () => {}) {
   const module = { exports: {} }
   const mocks = {
-    react: { useRef: () => ({ current: null }), useEffect() {} },
+    react: { useRef: () => ({ current: null }), useEffect() {}, useState: initial => [typeof initial === 'function' ? initial() : initial, () => {}] },
     '../../hooks/useIsMobile': { useIsMobile: () => mobile },
     '../../i18n': { useI18n: () => ({ t: value => value }) },
     'react-router-dom': { Link: 'a' },

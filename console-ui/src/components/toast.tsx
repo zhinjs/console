@@ -4,6 +4,11 @@ import { X, CheckCircle, AlertCircle, Info, AlertTriangle } from 'lucide-react'
 import { appendToast, toastDuration } from './toast-policy.mjs'
 import './toast.css'
 
+export interface ToastAction {
+  label: string
+  onClick: () => void
+}
+
 export interface Toast {
   id: string
   title?: string
@@ -11,6 +16,7 @@ export interface Toast {
   variant?: 'default' | 'success' | 'error' | 'warning' | 'info'
   /** Zero keeps a notification visible until dismissed or replaced by newer feedback. */
   duration?: number
+  action?: ToastAction
 }
 
 interface ToastContextValue {
@@ -112,7 +118,22 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             if (!event.currentTarget.contains(event.relatedTarget as Node | null)) resume(notification.id, 'focus')
           }}>
           <span className="console-toast-icon" aria-hidden="true"><Icon /></span>
-          <div className="console-toast-copy">{notification.title && <strong>{notification.title}</strong>}<p>{notification.description}</p></div>
+          <div className="console-toast-copy">
+            {notification.title && <strong>{notification.title}</strong>}
+            <p>{notification.description}</p>
+            {notification.action && (
+              <button
+                type="button"
+                className="console-toast-action"
+                onClick={() => {
+                  notification.action?.onClick()
+                  remove(notification.id)
+                }}
+              >
+                {notification.action.label}
+              </button>
+            )}
+          </div>
           <button type="button" className="console-toast-close" onClick={() => remove(notification.id)} aria-label={i18n.t('关闭通知')}><X /></button>
         </div>
       })}

@@ -47,7 +47,9 @@ function DashboardHome() {
 export function ConsoleWebHost() {
   const [ready, setReady] = React.useState(false);
   const registeredRoutes = useConsoleRouteElements();
-  const defaultHomePath = `${shellBase}${resolveConsoleEntry(app._getRoutes())}`;
+  const routes = app._getRoutes();
+  const defaultHomePath = `${shellBase}${resolveConsoleEntry(routes)}`;
+  const hasRegisteredRoot = routes.some((r) => r.path === "/" || r.path === "");
 
   React.useEffect(() => {
     loadConsoleEntries()
@@ -71,7 +73,7 @@ export function ConsoleWebHost() {
         </>
       ) : null}
       <Route path={shellRoutePath} element={<ConsoleView />}>
-        <Route index element={<Navigate to={defaultHomePath} replace />} />
+        {!hasRegisteredRoot ? <Route index element={<Navigate to={defaultHomePath} replace />} /> : null}
         {registeredRoutes}
         <Route path="*" element={<DashboardHome />} />
       </Route>

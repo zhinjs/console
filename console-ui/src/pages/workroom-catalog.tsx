@@ -340,12 +340,12 @@ export default function WorkroomCatalogPage() {
     .map((binding) => `${binding.adapter}:${binding.endpoint}`))).size
 
   return (
-    <PageShell className="max-w-[1680px]">
+    <PageShell className="mx-auto w-full max-w-[1260px]">
       <PageHeader
         title={i18n.t("Workroom 配置")}
         description={i18n.t("配置协作空间、成员和消息渠道。")}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button asChild variant="outline" size="sm"><Link to="/agent/workrooms"><LayoutDashboard />{i18n.t("任务看板")}</Link></Button>
             <Button variant="outline" size="sm" disabled={loading || saving} onClick={() => void load(false)}><RefreshCw className={loading ? 'animate-spin' : ''} />{i18n.t("刷新")}</Button>
             {!readOnly ? <Button size="sm" disabled={!availability.canPublish || publishUnconfirmed || Boolean(firstProjectIdIssue || firstBasicIssue || firstMemberIssue || firstMessageRouteIssue || firstSponsorIssue)} onClick={() => void save()}>{saving ? <Loader2 className="animate-spin" /> : <Save />}{saving ? i18n.t("发布中") : i18n.t("发布目录")}</Button> : null}
@@ -353,17 +353,17 @@ export default function WorkroomCatalogPage() {
         }
       />
 
-      {readOnly ? <div className="rounded-lg border border-amber-500/25 bg-amber-500/[0.06] px-4 py-3 text-sm text-amber-800 dark:text-amber-200">{i18n.t("Demo 只读展示目录；发布仅在私有 full 模式开放。")}</div> : null}
+      {readOnly ? <div className="rounded-2xl border border-amber-500/25 bg-amber-500/[0.06] px-4 py-3 text-sm text-amber-800 dark:text-amber-200">{i18n.t("Demo 只读展示目录；发布仅在私有 full 模式开放。")}</div> : null}
       {error || publishUnconfirmed ? <ErrorAlert error={publishUnconfirmed ? i18n.t("未能确认发布结果。本地草稿已保留，请刷新并核对最新配置。") : error ?? ''} onRetry={catalogError || publishUnconfirmed ? () => load(false, true) : undefined} /> : null}
-      {error && publishUnconfirmed ? <details className="text-xs text-muted-foreground"><summary className="cursor-pointer">{i18n.t("错误详情")}</summary><pre className="mt-2 whitespace-pre-wrap break-words">{error}</pre></details> : null}
+      {error && publishUnconfirmed ? <details className="rounded-2xl border border-foreground/[0.08] bg-background/50 px-4 py-3 text-xs text-muted-foreground dark:bg-white/[0.03]"><summary className="cursor-pointer font-medium">{i18n.t("错误详情")}</summary><pre className="mt-2 whitespace-pre-wrap break-words font-mono">{error}</pre></details> : null}
       {!loading && !catalog ? <EmptyState title={i18n.t("Workroom 目录未就绪")} description={i18n.t("尚未取得目录，暂不能新建、编辑或发布。请先在 Host 安装并配置可选 Workroom Catalog 服务及 Agent，再刷新；无需重建本地草稿。")} /> : null}
-      {catalog && catalogError ? <div className="rounded-lg border bg-muted/25 px-4 py-3 text-sm text-muted-foreground">{i18n.t("刷新失败，以下是上次成功加载的目录；本地修改仍保留，恢复目录连接前暂停编辑和发布。")}</div> : null}
-      {dirty ? <Button variant="outline" size="sm" disabled={loading || saving} onClick={() => setReloadOpen(true)}>{i18n.t("放弃未发布修改")}</Button> : null}
-      {endpointError ? <div className="rounded-lg border border-amber-500/25 bg-amber-500/[0.06] px-4 py-3 text-sm text-amber-800 dark:text-amber-200">{i18n.t("Endpoint 列表暂不可用；Catalog 仍可查看和编辑，已有消息出口会保持原值。发布时 Runtime 仍会执行最终校验。")}</div> : null}
-      {notice ? <div className="rounded-lg border bg-muted/25 px-4 py-3 text-sm text-muted-foreground">{notice}</div> : null}
+      {catalog && catalogError ? <div className="rounded-2xl border border-foreground/[0.08] bg-background/55 px-4 py-3 text-sm text-muted-foreground dark:bg-white/[0.04]">{i18n.t("刷新失败，以下是上次成功加载的目录；本地修改仍保留，恢复目录连接前暂停编辑和发布。")}</div> : null}
+      {dirty ? <div className="flex flex-wrap items-center gap-2"><Button variant="outline" size="sm" disabled={loading || saving} onClick={() => setReloadOpen(true)}>{i18n.t("放弃未发布修改")}</Button></div> : null}
+      {endpointError ? <div className="rounded-2xl border border-amber-500/25 bg-amber-500/[0.06] px-4 py-3 text-sm text-amber-800 dark:text-amber-200">{i18n.t("Endpoint 列表暂不可用；Catalog 仍可查看和编辑，已有消息出口会保持原值。发布时 Runtime 仍会执行最终校验。")}</div> : null}
+      {notice ? <div className="rounded-2xl border border-foreground/[0.08] bg-background/55 px-4 py-3 text-sm text-muted-foreground dark:bg-white/[0.04]">{notice}</div> : null}
 
       {loading && !catalog ? (
-        <div className="space-y-3"><Skeleton className="h-24 rounded-xl" /><Skeleton className="h-96 rounded-xl" /></div>
+        <div className="space-y-3"><Skeleton className="h-24 rounded-[20px]" /><Skeleton className="h-96 rounded-[20px]" /></div>
       ) : catalog ? (
         <>
           <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label={i18n.t("Workroom Catalog 摘要")}>
@@ -394,7 +394,7 @@ export default function WorkroomCatalogPage() {
             ))}
             {!drafts.length ? <EmptyState title={i18n.t("尚未配置 Workroom")} description={i18n.t("创建第一个 Project，将协作空间绑定到 Orchestrator Agent。")} /> : null}
             {!readOnly ? (
-              <Button variant="outline" disabled={!availability.canEdit} className="w-full border-dashed py-7" onClick={() => change((current) => {
+              <Button variant="outline" disabled={!availability.canEdit} className="w-full rounded-2xl border-dashed border-foreground/15 bg-background/40 py-7 hover:bg-background/70 dark:bg-white/[0.02] dark:hover:bg-white/[0.05]" onClick={() => change((current) => {
                 const agent = agentNames[0] ?? ''
                 return [...current, createNewWorkroomDraft({
                   projectId: nextProjectId(current),
@@ -450,8 +450,8 @@ function WorkroomEditor(props: {
   }
 
   return (
-    <article className={cn('console-dashboard-panel overflow-hidden', value.enabled === false && 'opacity-80')}>
-      <header className="flex flex-col gap-4 border-b p-4 sm:flex-row sm:items-start sm:justify-between sm:p-5">
+    <article className={cn('console-glass-card rounded-[20px] overflow-hidden', value.enabled === false && 'opacity-80')}>
+      <header className="flex flex-col gap-4 border-b border-foreground/[0.08] p-4 sm:flex-row sm:items-start sm:justify-between sm:p-5">
         <div className="grid min-w-0 flex-1 gap-3 md:grid-cols-[minmax(10rem,0.35fr)_minmax(14rem,0.65fr)]">
           <div>
             <Field label="Project ID"><Input value={value.projectId} required aria-invalid={Boolean(props.projectIdIssue)} aria-describedby={props.projectIdIssue ? projectIdErrorId : undefined} disabled={readOnly} onChange={(event) => patch({ projectId: event.target.value })} placeholder="project-alpha" /></Field>
@@ -478,12 +478,12 @@ function WorkroomEditor(props: {
         <section aria-labelledby={`members-${value.projectId}`}>
           <div className="mb-3 flex items-center justify-between gap-3">
             <div><h3 id={`members-${value.projectId}`} className="text-sm font-semibold">{i18n.t("成员")}</h3><p className="mt-0.5 text-xs text-muted-foreground">{i18n.t("选择参与项目的 Agent 和角色。")}</p></div>
-            <Badge variant="outline">{value.members.length}</Badge>
+            <Badge variant="outline" className="tabular-nums">{value.members.length}</Badge>
           </div>
           {props.memberIssues.orchestrator ? <p className="mb-2 text-xs text-destructive">{props.memberIssues.orchestrator}</p> : null}
           <div className="space-y-3">
             {value.members.map((member, index) => (
-              <div key={index} className="rounded-xl border bg-muted/[0.08] p-3 sm:p-4">
+              <div key={index} className="rounded-2xl border border-foreground/[0.08] bg-background/50 p-3 dark:bg-white/[0.03] sm:p-4">
                 <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(8rem,0.55fr)_auto] sm:items-end">
                   <Field label="Agent"><SelectField value={member.agent} aria-invalid={Boolean(props.memberIssues.members[index]?.agent) || undefined} aria-describedby={props.memberIssues.members[index]?.agent ? `${memberErrorId}-${index}-agent` : undefined} disabled={readOnly} onValueChange={(agent) => setMember(index, { ...member, agent })} options={[{value: '', label: i18n.t("选择 Agent")}, ...props.agents.map(agent => ({value: agent, label: props.agentDetails[agent]?.nickname || agent}))]} /></Field>
                   <Field label="Role"><SelectField value={member.role} aria-invalid={Boolean(props.memberIssues.members[index]?.role) || undefined} aria-describedby={props.memberIssues.members[index]?.role ? `${memberErrorId}-${index}-role` : undefined} disabled={readOnly} onValueChange={(role) => setMember(index, { ...member, role: role as MemberRole })} options={ROLES.map(role => ({value: role, label: role}))} /></Field>
@@ -494,7 +494,7 @@ function WorkroomEditor(props: {
                 {props.memberIssues.members[index]?.role ? <p id={`${memberErrorId}-${index}-role`} className="mt-1 text-xs text-destructive">{props.memberIssues.members[index].role}</p> : null}
                 <MemberOptions initiallyOpen={member.assignmentRoute?.kind === "remote" || Boolean(member.messageRoute)} invalid={Boolean(props.memberIssues.members[index]?.endpointId || props.messageRouteIssues.get(index))}>
                 <div className="grid gap-3 pt-3 lg:grid-cols-2">
-                  <div className="rounded-lg border bg-background/70 p-3">
+                  <div className="rounded-2xl border border-foreground/[0.08] bg-background/50 p-3 dark:bg-white/[0.03]">
                     <div className="mb-3 flex items-start gap-2">
                       <Route className="mt-0.5 h-4 w-4 text-muted-foreground" />
                       <div><h4 className="text-xs font-semibold">{i18n.t("任务执行入口")}</h4><p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">{i18n.t("本机执行，或精确路由到远程 Agent Endpoint。")}</p></div>
@@ -531,7 +531,7 @@ function MemberOptions({ initiallyOpen, invalid, children }: { initiallyOpen: bo
   const i18n = useI18n()
   const [open, setOpen] = useState(initiallyOpen || invalid)
   useEffect(() => { if (invalid) setOpen(true) }, [invalid])
-  return <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)} className="mt-3 border-t pt-3">
+  return <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)} className="mt-3 border-t border-foreground/[0.08] pt-3">
     <summary className="cursor-pointer text-xs font-medium text-muted-foreground">{i18n.t("执行与消息渠道")}</summary>
     {children}
   </details>
@@ -556,7 +556,7 @@ function MessageRouteEditor(props: {
     : i18n.t("尚未配置主空间")
 
   return (
-    <div className="rounded-lg border bg-background/70 p-3">
+    <div className="rounded-2xl border border-foreground/[0.08] bg-background/50 p-3 dark:bg-white/[0.03]">
       <div className="mb-3 flex items-start justify-between gap-3">
         <div className="flex items-start gap-2">
           <RadioTower className="mt-0.5 h-4 w-4 text-muted-foreground" />
@@ -614,7 +614,7 @@ function ConversationEditor(props: {
   const endpointValue = endpointRouteKey(value)
   const endpointKnown = props.endpoints.some((endpoint) => endpointRouteKey({ adapter: endpoint.adapter, endpoint: endpoint.name }) === endpointValue)
   return (
-    <section className="rounded-lg border p-3">
+    <section className="rounded-2xl border border-foreground/[0.08] bg-background/50 p-3.5 dark:bg-white/[0.03]">
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2"><GitFork className="h-4 w-4 text-muted-foreground" /><h3 className="text-sm font-semibold">{props.title}</h3>{props.mandatory ? <Badge variant="secondary">{i18n.t("必填")}</Badge> : null}</div>
         {!props.required ? <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground"><Checkbox checked={enabled} disabled={props.readOnly} onCheckedChange={checked => props.onChange(checked === true ? value : undefined)} />{i18n.t("启用")}</label> : null}
@@ -649,5 +649,5 @@ function Field(props: { label: string; hint?: string; children: ReactNode }) {
 
 function Metric(props: { icon: typeof Boxes; label: string; value: number | string; detail: string }) {
   const Icon = props.icon
-  return <Card><CardContent className="p-4"><div className="flex items-center gap-2 text-xs text-muted-foreground"><Icon className="h-4 w-4" />{props.label}</div><strong className="mt-2 block truncate text-2xl" title={String(props.value)}>{props.value}</strong><p className="mt-1 text-xs text-muted-foreground">{props.detail}</p></CardContent></Card>
+  return <Card><CardContent className="p-4"><div className="flex items-center gap-2 text-xs text-muted-foreground"><Icon className="h-4 w-4" />{props.label}</div><strong className="mt-2 block truncate text-2xl tabular-nums" title={String(props.value)}>{props.value}</strong><p className="mt-1 text-xs text-muted-foreground tabular-nums">{props.detail}</p></CardContent></Card>
 }

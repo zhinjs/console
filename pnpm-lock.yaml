@@ -14,6 +14,9 @@ importers:
       '@zhin.js/client':
         specifier: ^2.1.11
         version: 2.1.11(ai@7.0.32(zod@4.4.3))(react@19.2.6)(zod@4.4.3)
+      '@zhin.js/console-ui':
+        specifier: 1.3.0
+        version: 1.3.0(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@zhin.js/contract':
         specifier: ^1.0.16
         version: 1.0.16(ai@7.0.32(zod@4.4.3))(zod@4.4.3)
@@ -1237,6 +1240,23 @@ packages:
   '@zhin.js/console-protocol@1.1.4':
     resolution: {integrity: sha512-szcmaTZsnAS60hkmSaQSPd4gJGgB8orJlcNFl+Z1C2WhEUP6n/yl2KfkJ1j4rsjF5jyrCvVFfJKHuoRRvi3w4w==}
     engines: {node: ^20.19.0 || >=22.12.0}
+
+  '@zhin.js/console-ui@1.3.0':
+    resolution: {integrity: sha512-XzCEzK8LY132nEfYSBjf3Mti29WPlK8NcSLNbDjNM3bsEJBWCJsUj/sFBRvpQBKHsilyNCJCMHRLpz8Wilm7xA==}
+    engines: {node: '>=22.19.0'}
+    peerDependencies:
+      '@playwright/test': '>=1.50'
+      esbuild: '>=0.25'
+      react: '>=18'
+      react-dom: '>=18'
+      stylelint: '>=16'
+    peerDependenciesMeta:
+      '@playwright/test':
+        optional: true
+      esbuild:
+        optional: true
+      stylelint:
+        optional: true
 
   '@zhin.js/contract@1.0.16':
     resolution: {integrity: sha512-g+DsPMAm1ikGbndo0esLVZI9XIWl3tpKdC1tVGJ/n6XOFA7S72G2AZTqra85dfgwOG393dd9KM90eCLRUJPP/A==}
@@ -4096,6 +4116,19 @@ snapshots:
       - zod
 
   '@zhin.js/console-protocol@1.1.4': {}
+
+  '@zhin.js/console-ui@1.3.0(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)':
+    dependencies:
+      class-variance-authority: 0.7.1
+      clsx: 2.1.1
+      lucide-react: 1.16.0(react@19.2.6)
+      radix-ui: 1.4.3(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+      react: 19.2.6
+      react-dom: 19.2.6(react@19.2.6)
+      tailwind-merge: 3.6.0
+    transitivePeerDependencies:
+      - '@types/react'
+      - '@types/react-dom'
 
   '@zhin.js/contract@1.0.16(ai@7.0.32(zod@4.4.3))(zod@4.4.3)':
     dependencies:

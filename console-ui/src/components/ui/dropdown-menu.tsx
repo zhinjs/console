@@ -21,7 +21,7 @@ const DropdownMenuContent = forwardRef<
       ref={ref}
       sideOffset={sideOffset}
       className={cn(
-        "z-50 min-w-[8rem] overflow-hidden rounded-[var(--console-radius-md)] border-[length:var(--console-border-width)] bg-popover p-1 text-popover-foreground shadow-[var(--console-shadow-md)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
+        "z-50 min-w-[8rem] overflow-hidden rounded-2xl border border-white/90 bg-white/88 p-1.5 text-popover-foreground backdrop-blur-2xl shadow-[0_18px_44px_-8px_rgba(15,23,42,0.14)] dark:border-white/12 dark:bg-slate-900/88 dark:shadow-[0_22px_52px_-10px_rgba(0,0,0,0.55)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
         className
       )}
       {...props}
@@ -37,7 +37,7 @@ const DropdownMenuItem = forwardRef<
   <DropdownMenuPrimitive.Item
     ref={ref}
     className={cn(
-      "console-menu-item relative flex cursor-default select-none items-center gap-2 rounded-[var(--console-radius-sm)] px-2 py-1.5 text-[length:var(--console-text-body)] outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&>svg]:size-4 [&>svg]:shrink-0",
+      "console-menu-item relative flex cursor-default select-none items-center gap-2 rounded-xl px-2.5 py-1.5 text-[length:var(--console-text-body)] outline-none transition-colors focus:bg-slate-900/[0.06] focus:text-foreground dark:focus:bg-white/[0.09] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&>svg]:size-4 [&>svg]:shrink-0",
       inset && "pl-8",
       className
     )}
@@ -53,7 +53,7 @@ const DropdownMenuCheckboxItem = forwardRef<
   <DropdownMenuPrimitive.CheckboxItem
     ref={ref}
     className={cn(
-      "console-menu-item relative flex cursor-default select-none items-center rounded-[var(--console-radius-sm)] py-1.5 pl-8 pr-2 text-[length:var(--console-text-body)] outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      "console-menu-item relative flex cursor-default select-none items-center rounded-xl py-1.5 pl-8 pr-2.5 text-[length:var(--console-text-body)] outline-none transition-colors focus:bg-slate-900/[0.06] focus:text-foreground dark:focus:bg-white/[0.09] data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
       className
     )}
     checked={checked}
@@ -75,7 +75,7 @@ const DropdownMenuLabel = forwardRef<
 >(({ className, inset, ...props }, ref) => (
   <DropdownMenuPrimitive.Label
     ref={ref}
-    className={cn("px-2 py-1.5 text-[length:var(--console-text-body)] font-semibold", inset && "pl-8", className)}
+    className={cn("px-2.5 py-1.5 text-xs font-semibold text-muted-foreground", inset && "pl-8", className)}
     {...props}
   />
 ))
@@ -87,7 +87,7 @@ const DropdownMenuSeparator = forwardRef<
 >(({ className, ...props }, ref) => (
   <DropdownMenuPrimitive.Separator
     ref={ref}
-    className={cn("-mx-1 my-1 h-px bg-muted", className)}
+    className={cn("-mx-1.5 my-1 h-px bg-foreground/[0.07] dark:bg-white/[0.08]", className)}
     {...props}
   />
 ))

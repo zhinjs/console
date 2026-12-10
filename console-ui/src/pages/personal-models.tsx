@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { KeyRound, Loader2, Plus, RefreshCw } from 'lucide-react'
+import { ExternalLink, KeyRound, Loader2, Plus, RefreshCw, Sparkles, Store } from 'lucide-react'
 import { useI18n } from '../i18n'
 import { apiFetch } from '../utils/auth'
 import { useInboxCacheScope } from '../utils/useInboxCacheScope'
@@ -23,6 +23,23 @@ import {
   type PersonalModelsView, type PersonalOwnerModels, type PersonalSessionRow, type ModelCapabilities,
 } from './personal-models-model.mjs'
 
+function isAiRouteUnavailable(status: number, body: unknown): boolean {
+  const record = body && typeof body === 'object' ? (body as Record<string, unknown>) : null
+  const code = typeof record?.code === 'string' ? record.code : undefined
+  const error = typeof record?.error === 'string' ? record.error : undefined
+  const outcome = typeof record?.requestOutcome === 'string' ? record.requestOutcome : undefined
+  if (status === 404 && code !== 'unknown-preset') return true
+  if (status === 501) return true
+  if (
+    status === 403 &&
+    error === 'Route is not registered with a Console permission' &&
+    (outcome === undefined || outcome === 'not-dispatched')
+  ) {
+    return true
+  }
+  return code === 'agent_unavailable' || code === 'ai_unavailable'
+}
+
 export default function PersonalModelsPage() {
   const scope = useInboxCacheScope()
   return <PersonalModelsWorkspace key={scope ?? 'disconnected'} scope={scope} />
@@ -33,20 +50,33 @@ function PersonalModelsWorkspace({ scope }: { scope?: string }) {
   const [ownerId, setOwnerId] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [aiUnavailable, setAiUnavailable] = useState(false)
   const mounted = useRef(true)
   const sequence = useRef(0)
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; sequence.current += 1 } }, [])
   const load = useCallback(async () => {
     if (!isInboxCacheScopeActive(scope)) return
     const current = ++sequence.current
-    setLoading(true); setError('')
+    setLoading(true); setError(''); setAiUnavailable(false)
     try {
       const response = await apiFetch('/api/agent/personal-models', { cache: 'no-store' })
-      const body = await response.json()
-      if (!response.ok || body.success !== true) { if (current === sequence.current && mounted.current && isInboxCacheScopeActive(scope)) setError(personalModelFailure(response.status, body.code)); return }
+      const body = await response.json().catch(() => null)
+      if (!response.ok || body?.success !== true) {
+        if (current === sequence.current && mounted.current && isInboxCacheScopeActive(scope)) {
+          if (isAiRouteUnavailable(response.status, body)) {
+            setView(null)
+            setAiUnavailable(true)
+            setError('')
+          } else {
+            setError(personalModelFailure(response.status, body?.code))
+          }
+        }
+        return
+      }
       const result = readPersonalModelsView(body)
       if (current === sequence.current && mounted.current && isInboxCacheScopeActive(scope)) {
         setView(result)
+        setAiUnavailable(false)
         setOwnerId(previous => result.owners.some(owner => owner.ownerId === previous) ? previous : result.owners.length === 1 ? result.owners[0].ownerId : '')
       }
     } catch { if (current === sequence.current && mounted.current && isInboxCacheScopeActive(scope)) setError('个人模型请求失败，请检查输入后重试。') }
@@ -57,6 +87,55 @@ function PersonalModelsWorkspace({ scope }: { scope?: string }) {
   return <PageShell>
     <PageHeader title={i18n.t('个人模型')} description={i18n.t('管理自己的模型连接，为每个个人会话选择模型。')}
       actions={<Button variant="outline" onClick={() => void load()} disabled={loading || !scope}><RefreshCw className={loading ? 'animate-spin' : ''} />{i18n.t('刷新')}</Button>} />
+    {aiUnavailable && !view ? (
+      <section
+        className="console-glass-card p-6 sm:p-7"
+        aria-label={i18n.t('AI 能力尚未启用')}
+        role="status"
+      >
+        <div className="flex items-start gap-3.5 min-w-0">
+          <span
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
+            aria-hidden="true"
+          >
+            <Sparkles className="h-5 w-5" />
+          </span>
+          <div className="min-w-0 space-y-1.5">
+            <h2 className="text-base font-semibold tracking-tight text-foreground">
+              {i18n.t('AI 能力尚未启用')}
+            </h2>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              {i18n.t('当前项目运行在轻量 IM 模式，尚未安装或启用 AI Agent 能力。')}
+            </p>
+            <div className="flex flex-wrap items-center gap-2.5 pt-2">
+              <Button asChild size="sm" className="rounded-full">
+                <Link to="/plugins?tab=marketplace">
+                  <Store className="h-3.5 w-3.5" aria-hidden="true" />
+                  {i18n.t('前往功能商店')}
+                </Link>
+              </Button>
+              <Button asChild variant="outline" size="sm" className="console-glass-pill rounded-full">
+                <a href="https://zhin.js.org/ai" target="_blank" rel="noopener noreferrer">
+                  {i18n.t('查看 AI 文档')}
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="rounded-full text-muted-foreground hover:text-foreground"
+                onClick={() => void load()}
+                disabled={loading || !scope}
+              >
+                <RefreshCw className={loading ? 'h-3.5 w-3.5 animate-spin' : 'h-3.5 w-3.5'} aria-hidden="true" />
+                {i18n.t('重新读取')}
+              </Button>
+            </div>
+          </div>
+        </div>
+      </section>
+    ) : null}
     {error ? <ErrorAlert error={i18n.t(error)} onRetry={() => void load()} /> : null}
     {!scope ? <EmptyState title={i18n.t('请先登录个人账号。')} /> : null}
     {view && view.owners.length > 0 ? <>

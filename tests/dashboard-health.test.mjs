@@ -20,11 +20,11 @@ test('missing Agent runtime is distinct from an installed runtime with no bindin
 
 test('dashboard requires known zero errors and labels root-excluding statistics honestly', () => {
   const dashboard = readFileSync(new URL('../console-ui/src/pages/dashboard.tsx', import.meta.url), 'utf8')
-  assert.match(dashboard, /optional\.errorLogs === 0/)
+  assert.match(dashboard, /optional\.errorLogs !== null/)
   assert.match(dashboard, /\.\.\.optionalSummary/)
   assert.match(dashboard, /运行子插件/)
   const plugins = readFileSync(new URL('../console-ui/src/pages/plugins.tsx', import.meta.url), 'utf8')
-  assert.match(plugins, /title=\{i18n\.t\("功能管理"\)\}/)
+  assert.match(plugins, /title=\{i18n\.t\(['"]插件中心['"]\)\}/)
   assert.match(plugins, /plugins\.length\} \{i18n\.t\(" 个子插件"\)/)
 })
 

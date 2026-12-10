@@ -413,10 +413,17 @@ export default function EndpointDetailPage() {
     <div className="sandbox-container im-layout">
       <button
         type="button"
-        className="mobile-channel-toggle md:hidden"
-        onClick={() => setShowChannelList(!showChannelList)}
+        className={cn(
+          'mobile-channel-toggle fixed bottom-5 left-5 z-30 h-11 px-4 rounded-full hover:-translate-y-0.5 active:scale-95 lg:hidden',
+          showChannelList && 'is-hidden',
+        )}
+        onClick={() => setShowChannelList(true)}
+        aria-expanded={showChannelList}
+        aria-controls="im-conversation-sidebar"
       >
-        <MessageSquare size={20} /> {i18n.t(" 会话列表")}</button>
+        <MessageSquare className="h-4 w-4 shrink-0" aria-hidden />
+        <span>{i18n.t("会话列表")}</span>
+      </button>
 
       <ConversationSidebar
         adapter={adapter}
@@ -456,7 +463,7 @@ export default function EndpointDetailPage() {
 
       {showChannelList && (
         <div
-          className="channel-overlay md:hidden"
+          className="channel-overlay lg:hidden"
           onClick={() => setShowChannelList(false)}
           aria-hidden
         />

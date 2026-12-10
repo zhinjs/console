@@ -4,13 +4,18 @@ import { copyText } from './clipboard-copy.mjs'
 import { useToast } from '../components/toast'
 import { reconcileInstall, canResumeInstall, planInstallRecovery } from './marketplace-install-model.mjs'
 import { applyRegistryVersion, belongsToZhinScope } from './marketplace-version.mjs'
+import * as React from 'react'
 import { useEffect, useState, useMemo, useCallback, useRef } from 'react'
 import {
   Search, Package, Download, ExternalLink, AlertCircle,
-  ArrowUpDown, RefreshCw, ShieldCheck, Globe, Copy, Check,
+  ArrowUpDown, ArrowUpRight, RefreshCw, ShieldCheck, Globe, Copy, Check,
   ChevronLeft, ChevronRight, GitBranch, Calendar, Scale,
   type LucideIcon,
 } from 'lucide-react'
+import { app, createPluginRegisterHostApi, loadConsoleEntries } from '@zhin.js/client'
+import { hostRegistrations } from '../bootstrap/loadConsoleEntries'
+import { withSandboxConversationDetails } from '../bootstrap/sandbox-conversation-details'
+import { placePluginRoute } from '../navigation-taxonomy'
 import { Card, CardContent } from '../components/ui/card'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
@@ -24,7 +29,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogFooter,
   DialogTitle, DialogDescription, DialogClose,
 } from '../components/ui/dialog'
-import { apiFetch } from '../utils/auth'
+import { apiFetch, getApiBase, getToken } from '../utils/auth'
 import { requestConsole, type ConsoleRpcRequest } from '../utils/console-rpc'
 import { Link, useSearchParams } from 'react-router-dom'
 import { isDemoMode } from '../utils/demo-mode'
@@ -34,6 +39,7 @@ import { CONSOLE_REST } from '../contracts/zhin-console'
 import { readWelcomeUseCase, welcomeReturnUrl } from './welcome-use-case-model.mjs'
 import { validateManagementState, mutationRequest, type PluginManagementState } from './plugin-management-model.mjs'
 import { PluginManagementSummary } from './PluginManagementSummary'
+import { getPluginRoutesForOwner, normalizePluginInstanceKey, type PluginPageLink } from '../utils/plugin-pages'
 
 interface MarketPlugin {
   name: string
@@ -87,6 +93,20 @@ interface PluginInstallPlan {
   restartRequired: boolean
   changes: { packageManifest: string; config: string }
   warnings: string[]
+}
+
+interface InstalledPluginRecord {
+  name: string
+  instanceKey?: string
+  management?: {
+    packageName?: string
+    instanceKey?: string
+    installed?: boolean
+  }
+}
+
+function shortPackageKey(packageName: string): string {
+  return packageName.replace(/^@[^/]+\//, '').replace(/^(?:adapter|plugin)-/, '').toLowerCase()
 }
 
 type SortKey = 'relevance' | 'downloads' | 'newest' | 'name'
@@ -173,6 +193,92 @@ function MarketplaceSession({ scope }: { scope?: string }) {
   const [installMessage, setInstallMessage] = useState<string | null>(null)
   const [installedState, setInstalledState] = useState<PluginManagementState | null>(null)
   const [installError, setInstallError] = useState<string | null>(null)
+  const [installedPlugins, setInstalledPlugins] = useState<InstalledPluginRecord[]>([])
+  const [entriesVersion, setEntriesVersion] = useState(0)
+
+  const fetchInstalledPlugins = useCallback(async () => {
+    if (readOnly || !scope || !isInboxCacheScopeActive(scope)) return
+    try {
+      const res = await apiFetch('/api/plugins')
+      if (!res.ok) return
+      const body = await res.json()
+      const list = Array.isArray(body) ? body : Array.isArray(body?.data) ? body.data : []
+      if (isInboxCacheScopeActive(scope)) {
+        setInstalledPlugins(list as InstalledPluginRecord[])
+      }
+    } catch {
+      // Ignore when Host plugin list is unavailable
+    }
+  }, [readOnly, scope])
+
+  useEffect(() => {
+    void fetchInstalledPlugins()
+  }, [fetchInstalledPlugins])
+
+  const refreshConsoleEntries = useCallback(async () => {
+    if (typeof loadConsoleEntries !== 'function') return
+    try {
+      const apiBase = getApiBase()
+      const base = apiBase.replace(/\/$/, '')
+      const token = getToken()
+      const session = hostRegistrations.capture()
+      const hostApi = createPluginRegisterHostApi({
+        React,
+        addRoute: (input) => {
+          if (!session.active()) return
+          session.addRoute(
+            withSandboxConversationDetails(
+              placePluginRoute(input as Parameters<typeof app.addRoute>[0]),
+            ),
+          )
+        },
+        addTool: (input) => {
+          if (!session.active()) throw new Error('Host connection changed; stale tool registration ignored')
+          return session.addTool(input as Parameters<typeof app.addTool>[0])
+        },
+      })
+      await loadConsoleEntries({
+        entriesUrl: base ? `${base}/entries` : '/entries',
+        assetOrigin: apiBase || undefined,
+        hostApi,
+        fetchInit: token ? { headers: { Authorization: `Bearer ${token}` } } : undefined,
+      }).catch(() => {})
+    } catch {
+      // Ignore entry reload failures so install completion state stays intact
+    } finally {
+      setEntriesVersion(v => v + 1)
+    }
+  }, [])
+
+  const resolveInstalledPlugin = useCallback(
+    (packageName: string, knownInstanceKey?: string): { instanceKey: string | null; isInstalled: boolean; pages: PluginPageLink[] } => {
+      const targetPkg = packageName.toLowerCase()
+      const shortKey = shortPackageKey(packageName)
+      const matched = installedPlugins.find((item) => {
+        if (item.management?.packageName?.toLowerCase() === targetPkg) return true
+        const candidateKey = normalizePluginInstanceKey(item.management?.instanceKey ?? item.instanceKey ?? item.name).toLowerCase()
+        return Boolean(shortKey && candidateKey === shortKey)
+      })
+      const instanceKey = knownInstanceKey ?? matched?.management?.instanceKey ?? matched?.instanceKey ?? matched?.name ?? null
+      const pages = instanceKey
+        ? getPluginRoutesForOwner(instanceKey, { packageName })
+        : (!readOnly ? getPluginRoutesForOwner(packageName, { packageName }) : [])
+      return {
+        instanceKey,
+        isInstalled: Boolean(instanceKey) || pages.length > 0,
+        pages,
+      }
+    },
+    [installedPlugins, readOnly, entriesVersion],
+  )
+
+  const detailMatch = useMemo(() => {
+    if (!detail) return { instanceKey: null as string | null, isInstalled: false, pages: [] as PluginPageLink[] }
+    const knownKey = installedState?.packageName === detail.name && installedState.installed
+      ? installedState.instanceKey
+      : undefined
+    return resolveInstalledPlugin(detail.name, knownKey)
+  }, [detail, installedState, resolveInstalledPlugin])
 
   const fetchPlugins = useCallback(async (p: number) => {
     setLoading(true)
@@ -321,8 +427,12 @@ function MarketplaceSession({ scope }: { scope?: string }) {
       setInstallError(state.confirmed ? null : state.message)
       setInstallMessage(state.confirmed ? state.message : null)
     }
+    if (state.confirmed) {
+      void fetchInstalledPlugins()
+      void refreshConsoleEntries()
+    }
     setInstallLoading(false)
-  }, [scope, requestForScope, i18n])
+  }, [scope, requestForScope, i18n, fetchInstalledPlugins, refreshConsoleEntries])
 
   const resumeInstall = useCallback(async () => {
     if (readOnly || !isInboxCacheScopeActive(scope) || !uncertainPackage || installInFlight.current) return
@@ -372,6 +482,8 @@ function MarketplaceSession({ scope }: { scope?: string }) {
         setInstallMessage(i18n.t("安装步骤已完成。请按当前状态完善配置、申请应用并选择业务检查；尚未证明功能可用。"))
       }
       void checkUpdates()
+      void fetchInstalledPlugins()
+      void refreshConsoleEntries()
     } catch (err) {
       if (submitted) await recheckInstall(packageName)
       else if (request === detailRequest.current) setInstallError((err as Error).message)
@@ -379,7 +491,7 @@ function MarketplaceSession({ scope }: { scope?: string }) {
       installInFlight.current = false
       setInstallLoading(false)
     }
-  }, [checkUpdates, installPlan, uncertainPackage, recheckInstall, readOnly, scope, requestForScope, i18n])
+  }, [checkUpdates, fetchInstalledPlugins, refreshConsoleEntries, installPlan, uncertainPackage, recheckInstall, readOnly, scope, requestForScope, i18n])
 
   const handleCopyInstall = useCallback(async (name: string) => {
     const request = detailRequest.current
@@ -397,7 +509,7 @@ function MarketplaceSession({ scope }: { scope?: string }) {
   const totalPages = Math.ceil(total / PAGE_SIZE)
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 min-w-0">
       {welcomeRequested && <Alert><AlertDescription className="space-y-2"><p>{welcomePackage ? i18n.t("群欢迎用途 · Host 指定包 {0}。这里只打开详情；请自行审阅版本与原安装计划，尚未执行安装。", [welcomePackage]) : welcomeError ?? i18n.t("正在读取 Host 的群欢迎用途；不会按 URL 包名猜测插件。")}</p><Link className="underline" to={welcomeReturnUrl()}>{i18n.t("返回群欢迎流程并选择实例")}</Link></AlertDescription></Alert>}
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -500,26 +612,34 @@ function MarketplaceSession({ scope }: { scope?: string }) {
       {/* Plugin Grid */}
       {!loading && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-3">
-          {plugins.map(plugin => (
+          {plugins.map(plugin => {
+            const installed = resolveInstalledPlugin(plugin.name)
+            return (
             <Card
               key={plugin.name}
               className="cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5"
               onClick={() => openDetail(plugin.name)}
             >
               <CardContent className="p-4 space-y-2.5">
-                {/* Name & Badge */}
-                <div className="flex justify-between items-start gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <Package className="w-4 h-4 shrink-0 text-muted-foreground" />
-                    <span className="font-semibold text-sm truncate">
+                {/* Name & Badges */}
+                <div className="space-y-1.5 min-w-0">
+                  <div className="flex items-start gap-2 min-w-0">
+                    <Package className="w-4 h-4 shrink-0 text-muted-foreground mt-0.5" aria-hidden="true" />
+                    <span
+                      className="font-semibold text-sm leading-snug break-words line-clamp-2 min-w-0"
+                      title={plugin.displayName || plugin.name}
+                    >
                       {plugin.displayName || plugin.name}
                     </span>
                   </div>
-                  <div className="flex gap-1 shrink-0">
+                  <div className="flex flex-wrap items-center gap-1.5 pl-6">
                     {belongsToZhinScope(plugin.name) && (
-                      <Badge variant="default" className="text-[10px]" title={i18n.t("包属于 @zhin.js 命名空间，不表示安全审计或兼容性保证")}>@zhin.js</Badge>
+                      <Badge variant="default" className="text-[10px] px-1.5 py-0" title={i18n.t("包属于 @zhin.js 命名空间，不表示安全审计或兼容性保证")}>@zhin.js</Badge>
                     )}
-                    <Badge variant="secondary" className="text-[10px]">{plugin.versionSource === 'registry' ? 'latest' : i18n.t("索引")} v{plugin.version}</Badge>
+                    <Badge variant="secondary" className="text-[10px] px-1.5 py-0 tabular-nums">{plugin.versionSource === 'registry' ? 'latest' : i18n.t("索引")} v{plugin.version}</Badge>
+                    {installed.isInstalled && (
+                      <Badge variant="success" className="text-[10px] px-1.5 py-0">{i18n.t("已安装")}</Badge>
+                    )}
                   </div>
                 </div>
 
@@ -555,9 +675,28 @@ function MarketplaceSession({ scope }: { scope?: string }) {
                     )}
                   </div>
                 )}
+
+                {installed.pages.length > 0 && (
+                  <div className="flex items-center justify-end gap-1.5 pt-1" onClick={e => e.stopPropagation()}>
+                    {installed.instanceKey && (
+                      <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" asChild>
+                        <Link to={`/plugins/${encodeURIComponent(installed.instanceKey)}`}>
+                          {i18n.t("插件详情")}
+                        </Link>
+                      </Button>
+                    )}
+                    <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs" asChild>
+                      <Link to={installed.pages[0].path}>
+                        <ArrowUpRight className="w-3.5 h-3.5 mr-1" />
+                        {i18n.t("打开页面")}
+                      </Link>
+                    </Button>
+                  </div>
+                )}
               </CardContent>
             </Card>
-          ))}
+            )
+          })}
         </div>
       )}
 
@@ -778,7 +917,17 @@ function MarketplaceSession({ scope }: { scope?: string }) {
                 {installMessage && (
                   <Alert>
                     <Check className="h-4 w-4" />
-                    <AlertDescription>{installMessage}</AlertDescription>
+                    <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                      <span>{installMessage}</span>
+                      {detailMatch.pages.length > 0 && (
+                        <Button size="sm" asChild>
+                          <Link to={detailMatch.pages[0].path} onClick={() => setDetailOpen(false)}>
+                            <ArrowUpRight className="w-3.5 h-3.5 mr-1" />
+                            {i18n.t("打开插件页面")}
+                          </Link>
+                        </Button>
+                      )}
+                    </AlertDescription>
                   </Alert>
                 )}
                 {uncertainPackage && <Button variant="outline" size="sm" disabled={installLoading} onClick={() => void recheckInstall(uncertainPackage)}>{installLoading ? i18n.t("核对中…") : i18n.t("重新核对安装状态")}</Button>}
@@ -844,6 +993,14 @@ function MarketplaceSession({ scope }: { scope?: string }) {
                 )}
                 {readOnly && <span className="text-xs text-muted-foreground">{i18n.t("当前为 Demo，只能查看市场，安装需完整权限。")}</span>}
                 <Button variant="outline" size="sm" asChild><Link to="/plugins">{i18n.t("查看本地插件状态")}</Link></Button>
+                {detailMatch.pages.length > 0 && !installMessage && (
+                  <Button variant="outline" size="sm" asChild>
+                    <Link to={detailMatch.pages[0].path} onClick={() => setDetailOpen(false)}>
+                      <ArrowUpRight className="w-3.5 h-3.5 mr-1" />
+                      {i18n.t("打开页面")}
+                    </Link>
+                  </Button>
+                )}
                 <DialogClose asChild>
                   <Button variant="secondary" size="sm">{i18n.t("关闭")}</Button>
                 </DialogClose>

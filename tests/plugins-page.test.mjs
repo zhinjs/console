@@ -28,25 +28,41 @@ function elements(value) {
 }
 const label = value => typeof value === 'string' ? value : value && typeof value === 'object'
   ? [value.props?.children].flat(Infinity).map(label).join('') : ''
-function fixture({ data = [], query = '', loaded = true, loading = false, error = null, response } = {}) {
-  let params = new URLSearchParams(query), read
-  const refreshes = [], updates = [], effects = []
+function fixture({ data = [], query = '', loaded = true, loading = false, error = null, response, pluginPagesByOwner = {} } = {}) {
+  let params = new URLSearchParams(query), read, stateCursor = 0
+  const refreshes = [], updates = [], effects = [], states = []
   const refresh = async () => { refreshes.push('read') }
   const module = { exports: {} }
   const mocks = {
-    react: { ...require('react'), useEffect: fn => effects.push(fn), useCallback: fn => fn },
+    react: {
+      ...require('react'),
+      useState: initial => {
+        const index = stateCursor++
+        if (!(index in states)) states[index] = typeof initial === 'function' ? initial() : initial
+        return [states[index], next => { states[index] = typeof next === 'function' ? next(states[index]) : next }]
+      },
+      useMemo: fn => fn(),
+      useEffect: fn => effects.push(fn),
+      useCallback: fn => fn,
+    },
     'react-router-dom': { Link: 'a', useSearchParams: () => [params, (next, options) => { params = next; updates.push({ next, options }) }] },
     '../i18n': localeModule, '../utils/auth': { apiFetch: async path => { assert.equal(path, '/api/plugins'); return response } },
     '../hooks/use-console-read': { useConsoleRead: reader => { read = reader; return { data, loaded, loading, error, refresh } } },
+    '../hooks/useConfigSource': { useConfigSource: () => ({ scope: 'scope-static', loaded: true, loading: false, configKeys: [], revision: '', load: async () => {} }) },
     '../utils/useInboxCacheScope': { useInboxCacheScope: () => 'scope-static' }, '../utils/inbox-cache': { isInboxCacheScopeActive: scope => scope === 'scope-static' },
+    '../utils/plugin-pages': { getPluginRoutesForOwner: name => pluginPagesByOwner[name] ?? [] },
     './plugin-list-model.mjs': { validatePluginList }, './plugin-management-model.mjs': management, './plugins.css': {},
+    './marketplace': { default: 'marketplace-page' }, './schedules': { default: 'schedules-page' }, './task-center': { default: 'task-center-page' },
     '../components/ui/badge': { Badge: 'badge' }, '../components/ui/alert': { Alert: 'alert', AlertDescription: 'p' },
     '../components/ui/skeleton': { Skeleton: 'skeleton' }, '../components/ui/button': { Button: 'button' },
-    '../components/ui/input': { Input: 'input' }, '../components/PageHeader': { PageHeader: 'page-header' },
+    '../components/ui/dropdown-menu': { DropdownMenu: 'dropdown-menu', DropdownMenuTrigger: 'dropdown-menu-trigger', DropdownMenuContent: 'dropdown-menu-content', DropdownMenuItem: 'dropdown-menu-item' },
+    '../components/ui/input': { Input: 'input' }, '../components/ui/drawer': { SlideOverDrawer: 'drawer' },
+    '../components/PluginConfigForm': { PluginConfigForm: 'plugin-config-form' },
+    '../components/PageHeader': { PageHeader: 'page-header' },
     '../components/PageShell': { PageShell: 'main' },
   }
   new Function('require', 'exports', 'module', code)(name => mocks[name] ?? require(name), module.exports, module)
-  const render = () => module.exports.PluginsPageSession({ connectionScope: 'scope-static' })
+  const render = () => { stateCursor = 0; return module.exports.PluginsPageSession({ connectionScope: 'scope-static' }) }
   return { render, read: () => read(), refreshes, updates, effects, get params() { return params } }
 }
 
@@ -63,7 +79,7 @@ test('production functionality list has one native detail link per instance and 
   assert.equal(label(tree).includes('INTERNAL_CAPABILITY_COUNT'), false)
   assert.equal(label(tree).includes('9327'), false)
   assert.equal(label(tree).includes('@private/implementation-package'), false)
-  assert.equal(elements(tree).find(item => item.type === 'page-header').props.title, '功能管理')
+  assert.equal(elements(tree).find(item => item.type === 'page-header').props.title, '插件中心')
   elements(tree).find(item => item.type === 'input').props.onChange({ target: { value: '' } })
   assert.equal(f.params.get('q'), null)
   assert.equal(f.params.get('from'), 'sidebar')
@@ -79,7 +95,7 @@ test('actual application state stays distinct from an active plugin without evid
   const f = fixture({ data, error: 'refresh failed' }), tree = f.render()
   const links = elements(tree).filter(item => item.type === 'a')
   const badges = links.map(link => elements(link).find(item => item.type === 'badge'))
-  assert.deepEqual(badges.map(label), ['状态未确认', '等待应用', '当前代已应用'])
+  assert.deepEqual(badges.map(label), ['状态未确认', '等待应用', '已应用'])
   assert.deepEqual(badges.map(item => item.props.variant), ['secondary', 'secondary', 'success'])
   assert.ok(label(links[1]).includes('待核对应用'))
   assert.ok(label(links[1]).includes('状态读取失败：inspect denied'))
@@ -131,6 +147,7 @@ function connectedFixture() {
       return [owned[index], next => { owned[index] = typeof next === 'function' ? next(owned[index]) : next; if (owned === slots) dirty = true }] },
     useRef(initial) { const index = cursor++; return slots[index] ?? (slots[index] = { current: initial }) },
     useCallback(fn, deps) { const index = cursor++; if (!equal(slots[index]?.deps, deps)) slots[index] = { fn, deps }; return slots[index].fn },
+    useMemo(fn, deps) { const index = cursor++; if (!equal(slots[index]?.deps, deps)) slots[index] = { value: fn(), deps }; return slots[index].value },
     useEffect(fn, deps) { const index = cursor++; if (!equal(slots[index]?.deps, deps)) { const old = slots[index]; slots[index] = { deps, cleanup: old?.cleanup }; effects.push(() => { old?.cleanup?.(); slots[index].cleanup = fn() }) } },
   }
   const read = { exports: {} }
@@ -144,9 +161,14 @@ function connectedFixture() {
     react: hooks, '../i18n': localeModule, 'react-router-dom': { Link: 'a', useSearchParams: () => [new URLSearchParams(), () => {}] },
     '../utils/auth': { apiFetch: url => new Promise((resolve, reject) => calls.push({ url, resolve, reject, scope: authority.current() })) },
     '../hooks/use-console-read': read.exports, './plugin-list-model.mjs': { validatePluginList }, './plugin-management-model.mjs': management,
+    '../hooks/useConfigSource': { useConfigSource: () => ({ scope: authority.current(), loaded: true, loading: false, configKeys: [], revision: '', load: async () => {} }) },
     '../utils/useInboxCacheScope': { useInboxCacheScope: () => authority.current() }, '../utils/inbox-cache': { isInboxCacheScopeActive: scope => authority.active(scope) },
+    '../utils/plugin-pages': { getPluginRoutesForOwner: () => [] },
+    './marketplace': { default: 'marketplace-page' }, './schedules': { default: 'schedules-page' }, './task-center': { default: 'task-center-page' },
     '../components/ui/badge': { Badge: 'badge' }, '../components/ui/alert': { Alert: 'alert', AlertDescription: 'p' },
     '../components/ui/skeleton': { Skeleton: 'skeleton' }, '../components/ui/button': { Button: 'button' }, '../components/ui/input': { Input: 'input' },
+    '../components/ui/dropdown-menu': { DropdownMenu: 'dropdown-menu', DropdownMenuTrigger: 'dropdown-menu-trigger', DropdownMenuContent: 'dropdown-menu-content', DropdownMenuItem: 'dropdown-menu-item' },
+    '../components/ui/drawer': { SlideOverDrawer: 'drawer' }, '../components/PluginConfigForm': { PluginConfigForm: 'plugin-config-form' },
     '../components/PageHeader': { PageHeader: 'page-header' }, '../components/PageShell': { PageShell: 'main' }, './plugins.css': {},
   }
   const module = { exports: {} }
@@ -204,4 +226,23 @@ for (const change of ['switchHost', 'switchCredential']) test(`production functi
   assert.ok(label(f.tree).includes('请连接 Host 后读取功能'))
   assert.equal(f.listeners.size, 0)
   f.unmount()
+})
+
+test('plugin rows render 1-click navigation for single and multi-page plugins', () => {
+  const f = fixture({
+    data: [plugin('weather'), plugin('suite')],
+    pluginPagesByOwner: {
+      weather: [{ path: '/weather', title: '天气面板', owner: 'root/weather' }],
+      suite: [
+        { path: '/suite/overview', title: '总览', owner: 'root/suite' },
+        { path: '/suite/rules', title: '规则', owner: 'root/suite' },
+      ],
+    },
+  })
+  const tree = f.render()
+  const links = elements(tree).filter(item => item.type === 'a')
+  assert.ok(links.some(link => link.props.to === '/weather' && label(link).includes('打开页面')))
+  assert.ok(links.some(link => link.props.to === '/suite/overview' && label(link).includes('总览')))
+  assert.ok(links.some(link => link.props.to === '/suite/rules' && label(link).includes('规则')))
+  assert.equal(elements(tree).filter(item => item.type === 'dropdown-menu').length, 1)
 })

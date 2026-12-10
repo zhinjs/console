@@ -17,7 +17,7 @@ const SelectTrigger = forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      "console-control flex h-[var(--console-control-height)] w-full items-center justify-between whitespace-nowrap rounded-[var(--console-radius-md)] border-[length:var(--console-border-width)] border-input bg-card px-3 py-2 text-[length:var(--console-text-body)] ring-offset-background placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-60 [&>span]:line-clamp-1",
+      "console-control flex h-[var(--console-control-height)] w-full items-center justify-between whitespace-nowrap rounded-xl border border-slate-200/90 bg-white/75 px-3.5 py-2 text-[length:var(--console-text-body)] text-foreground backdrop-blur-md ring-offset-background transition-all duration-150 placeholder:text-muted-foreground hover:border-slate-300/90 focus-visible:outline-none focus-visible:border-primary/60 focus-visible:ring-2 focus-visible:ring-primary/35 aria-[invalid=true]:border-destructive/70 disabled:cursor-not-allowed disabled:bg-muted/60 disabled:opacity-60 dark:border-white/12 dark:bg-white/[0.05] dark:hover:border-white/20 [&>span]:line-clamp-1",
       className
     )}
     {...props}
@@ -68,7 +68,7 @@ const SelectContent = forwardRef<
     <SelectPrimitive.Content
       ref={ref}
       className={cn(
-        "relative z-50 max-h-[min(24rem,var(--radix-select-content-available-height,calc(100dvh-1rem)))] min-w-[8rem] max-w-[calc(100vw-1rem)] overflow-hidden rounded-[var(--console-radius-md)] border-[length:var(--console-border-width)] border-border bg-popover text-popover-foreground shadow-[var(--console-shadow-md)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
+        "relative z-50 max-h-[min(24rem,var(--radix-select-content-available-height,calc(100dvh-1rem)))] min-w-[8rem] max-w-[calc(100vw-1rem)] overflow-hidden rounded-2xl border border-white/90 bg-white/88 text-popover-foreground backdrop-blur-2xl shadow-[0_18px_44px_-8px_rgba(15,23,42,0.14)] dark:border-white/12 dark:bg-slate-900/88 dark:shadow-[0_22px_52px_-10px_rgba(0,0,0,0.55)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
         position === "popper" &&
           "w-[var(--radix-select-trigger-width)]",
         className
@@ -81,7 +81,7 @@ const SelectContent = forwardRef<
       <SelectScrollUpButton />
       <SelectPrimitive.Viewport
         className={cn(
-          "min-h-0 w-full min-w-0 overflow-y-auto overscroll-contain p-1"
+          "min-h-0 w-full min-w-0 overflow-y-auto overscroll-contain p-1.5"
         )}
       >
         {children}
@@ -101,7 +101,7 @@ const SelectItem = forwardRef<
     ref={ref}
     value={value}
     className={cn(
-      "console-menu-item relative flex w-full min-w-0 cursor-default select-none items-center rounded-[var(--console-radius-sm)] py-1.5 pl-2.5 pr-8 text-[length:var(--console-text-body)] leading-normal outline-none focus:bg-accent focus:text-accent-foreground data-[state=checked]:bg-primary/5 data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&>span:last-child]:min-w-0 [&>span:last-child]:truncate",
+      "console-menu-item relative flex w-full min-w-0 cursor-default select-none items-center rounded-xl py-1.5 pl-2.5 pr-8 text-[length:var(--console-text-body)] leading-normal outline-none transition-colors focus:bg-slate-900/[0.06] focus:text-foreground dark:focus:bg-white/[0.09] data-[state=checked]:bg-primary/[0.08] data-[state=checked]:font-medium data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&>span:last-child]:min-w-0 [&>span:last-child]:truncate",
       className
     )}
     {...props}
@@ -122,7 +122,7 @@ const SelectSeparator = forwardRef<
 >(({ className, ...props }, ref) => (
   <SelectPrimitive.Separator
     ref={ref}
-    className={cn("-mx-1 my-1 h-px bg-muted", className)}
+    className={cn("-mx-1.5 my-1 h-px bg-foreground/[0.07] dark:bg-white/[0.08]", className)}
     {...props}
   />
 ))

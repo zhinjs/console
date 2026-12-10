@@ -275,7 +275,7 @@ function HtmlGalleryPreview({
       : canvasBg === 'grid'
         ? 'background-color:#f8fafc;background-image:radial-gradient(#cbd5e1 1px,transparent 1px);background-size:14px 14px;padding:8px;border-radius:8px;'
         : ''
-  const outlineCss = showOutline ? '*{outline:1px dashed rgba(59,130,246,0.45)!important;outline-offset:-1px!important}' : ''
+  const outlineCss = showOutline ? '*{outline:1px dashed rgba(8,145,178,0.5)!important;outline-offset:-1px!important}' : ''
   // Only this nonce-bound size reporter can execute; component scripts and external resources remain blocked.
   const srcDoc = `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; font-src data:; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'"><style>html,body{margin:0;padding:0;min-height:0}body{display:flow-root;overflow-wrap:anywhere;${bgCss}}img{max-width:100%}${outlineCss}</style></head><body>${html}<script nonce="${nonce}">const report=()=>parent.postMessage({type:'console-component-size',nonce:'${nonce}',height:document.body.getBoundingClientRect().height},'*');new ResizeObserver(report).observe(document.body);report();<\/script></body></html>`
   return <iframe ref={iframe} title="Component HTML preview" sandbox="allow-scripts" srcDoc={srcDoc} className="w-full border-0" style={{ height }} />

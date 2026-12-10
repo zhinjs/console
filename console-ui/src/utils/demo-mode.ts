@@ -27,5 +27,5 @@ export function getDemoBuildCredentials(): { apiBase: string; apiToken: string }
   }
 }
 
-/** Demo 构建下默认 landing：Sandbox 插件路由 */
-export const DEMO_DEFAULT_PATH = '/sandbox'
+/** Demo 构建下默认 landing：会话路由 */
+export const DEMO_DEFAULT_PATH = '/chat'

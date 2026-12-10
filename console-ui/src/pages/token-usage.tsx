@@ -39,10 +39,10 @@ import {
 type SortKey = 'turns' | 'calls' | 'inputTokens' | 'outputTokens' | 'cacheReadTokens' | 'cache'
 
 function Metric({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return <div className="console-dashboard-metric">
-    <span>{label}</span>
-    <strong className="text-2xl font-semibold tabular-nums">{value}</strong>
-    {hint ? <span className="text-xs text-muted-foreground">{hint}</span> : null}
+  return <div className="console-glass-card flex min-w-0 flex-col gap-1.5 rounded-[20px] p-4">
+    <span className="text-xs font-medium text-muted-foreground">{label}</span>
+    <strong className="truncate text-2xl font-semibold tracking-tight tabular-nums">{value}</strong>
+    {hint ? <span className="text-xs text-muted-foreground tabular-nums">{hint}</span> : null}
   </div>
 }
 
@@ -116,7 +116,7 @@ export default function TokenUsagePage() {
     </button>
   </th>
 
-  return <PageShell>
+  return <PageShell className="mx-auto w-full max-w-[1260px]">
     <PageHeader
       title={i18n.t("Token 用量")}
       description={i18n.t("机器人调用模型花了多少 token：按时间、模型和会话拆开看，也能看缓存命中情况。")}
@@ -125,15 +125,15 @@ export default function TokenUsagePage() {
 
     {denied ? <Card><CardContent className="py-8 text-center text-sm text-muted-foreground">{i18n.t("当前账号没有查看 Token 用量的权限，请联系管理员开通。")}</CardContent></Card> : <>
       <Card>
-        <CardContent className="flex flex-wrap items-end gap-3 pt-6">
-          <SelectField aria-label={i18n.t("时间范围")} className="w-auto" value={range} onValueChange={setRange} options={USAGE_RANGES.map(item => ({ value: item.value, label: i18n.t(item.label) }))} />
+        <CardContent className="grid grid-cols-1 items-end gap-3 pt-6 sm:flex sm:flex-wrap">
+          <SelectField aria-label={i18n.t("时间范围")} className="w-full sm:w-auto" value={range} onValueChange={setRange} options={USAGE_RANGES.map(item => ({ value: item.value, label: i18n.t(item.label) }))} />
           {range === 'custom' ? <>
-            <Input type="datetime-local" className="w-52" aria-label={i18n.t("开始时间")} value={customSince} onChange={event => setCustomSince(event.target.value)} />
-            <Input type="datetime-local" className="w-52" aria-label={i18n.t("结束时间")} value={customUntil} onChange={event => setCustomUntil(event.target.value)} />
+            <Input type="datetime-local" className="w-full tabular-nums sm:w-52" aria-label={i18n.t("开始时间")} value={customSince} onChange={event => setCustomSince(event.target.value)} />
+            <Input type="datetime-local" className="w-full tabular-nums sm:w-52" aria-label={i18n.t("结束时间")} value={customUntil} onChange={event => setCustomUntil(event.target.value)} />
           </> : null}
-          <SelectField aria-label={i18n.t("统计粒度")} className="w-auto" value={bucket} onValueChange={setBucket} options={USAGE_BUCKETS.map(item => ({ value: item.value, label: i18n.t(item.label) }))} />
-          <form className="flex items-center gap-2" onSubmit={event => { event.preventDefault(); applySession(sessionDraft) }}>
-            <Input className="w-56" aria-label={i18n.t("会话")} placeholder={i18n.t("按会话筛选，如 icqq:8596238:group:123")} value={sessionDraft} onChange={event => setSessionDraft(event.target.value)} />
+          <SelectField aria-label={i18n.t("统计粒度")} className="w-full sm:w-auto" value={bucket} onValueChange={setBucket} options={USAGE_BUCKETS.map(item => ({ value: item.value, label: i18n.t(item.label) }))} />
+          <form className="flex w-full items-center gap-2 sm:w-auto" onSubmit={event => { event.preventDefault(); applySession(sessionDraft) }}>
+            <Input className="w-full flex-1 sm:w-56 sm:flex-none" aria-label={i18n.t("会话")} placeholder={i18n.t("按会话筛选，如 icqq:8596238:group:123")} value={sessionDraft} onChange={event => setSessionDraft(event.target.value)} />
             <Button size="sm" type="submit">{i18n.t("筛选")}</Button>
             {session ? <Button size="sm" type="button" variant="ghost" onClick={() => applySession('')}><X />{i18n.t("清除会话")}</Button> : null}
           </form>
@@ -194,9 +194,9 @@ export default function TokenUsagePage() {
               <Card>
                 <CardHeader><CardTitle className="text-base">{i18n.t("用量最高的会话")}</CardTitle><CardDescription>{i18n.t("最多 50 个；点一行只看这个会话。")}</CardDescription></CardHeader>
                 <CardContent>
-                  <div className="overflow-x-auto">
+                  <div className="overflow-x-auto rounded-[16px] border border-foreground/[0.07]">
                     <table className="w-full min-w-[720px] text-sm">
-                      <thead className="text-xs text-muted-foreground">
+                      <thead className="border-b border-foreground/[0.07] bg-background/55 text-xs text-muted-foreground backdrop-blur-md">
                         <tr>
                           <th scope="col" className="px-3 py-2 text-left font-medium">{i18n.t("平台")}</th>
                           {view.showEndpoint ? <th scope="col" className="px-3 py-2 text-left font-medium">{i18n.t("账号")}</th> : null}
@@ -211,10 +211,10 @@ export default function TokenUsagePage() {
                           {view.showWrite ? <th scope="col" className="px-3 py-2 text-right font-medium">{i18n.t("缓存写入")}</th> : null}
                         </tr>
                       </thead>
-                      <tbody className="divide-y">
+                      <tbody className="divide-y divide-foreground/[0.07]">
                         {sessions.map(row => {
                           const parts = splitSessionKey(row)
-                          return <tr key={row.sessionKey} className="cursor-pointer hover:bg-muted/50" title={row.sessionKey} onClick={() => pickSession(row)}>
+                          return <tr key={row.sessionKey} className="cursor-pointer transition-colors hover:bg-foreground/[0.03] dark:hover:bg-white/[0.03]" title={row.sessionKey} onClick={() => pickSession(row)}>
                             <td className="px-3 py-2">{parts.platform || '—'}</td>
                             {view.showEndpoint ? <td className="px-3 py-2">{parts.endpoint || '—'}</td> : null}
                             <td className="px-3 py-2">{parts.scope || '—'}</td>

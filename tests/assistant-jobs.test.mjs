@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {validateAssistantJobs,filterAssistantJobs,probeAssistantJobs} from '../console-ui/src/pages/assistant-jobs-model.mjs'
+import {validateAssistantJobs,filterAssistantJobs,probeAssistantJobs} from '../console-ui/src/pages/schedule-jobs-model.mjs'
 const jobs=[{id:'a',label:'例行检查',enabled:true,state:{lastStatus:'ok'}},{id:'b',label:'失败任务',enabled:true,state:{lastStatus:'error'}},{id:'c',label:'暂停任务',enabled:false,state:{}}]
 test('formal schedule jobs preserve labels, enablement and nested execution status',()=>{
  assert.deepEqual(validateAssistantJobs({success:true,data:{jobs,eventsActive:true}}).jobs,jobs)

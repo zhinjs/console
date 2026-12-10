@@ -92,11 +92,7 @@ test('replay filters preserve raw sibling filters, empty all-values and export w
   range.choose(String(EXPORT_WINDOWS[0].value)); assert.equal(windowChoice, String(EXPORT_WINDOWS[0].value))
 })
 
-test('assistant task filtering and welcome instance changes retain their original callbacks', async () => {
-  let status = 'all'
-  const filter = await field('assistant-jobs', '助手任务状态', { status, setStatus: value => { status = value } })
-  filter.choose('paused'); assert.equal(status, 'paused')
-  filter.choose('all'); assert.equal(status, 'all')
+test('welcome instance changes retain their original callbacks', async () => {
   let observed = true, target = { kind: 'group', id: 'old' }, params
   const welcome = await field('welcome-use-case', '群欢迎实例', { selected: true, instanceKey: 'welcome-a', catalog: { instances: [{ instanceKey: 'welcome-a', status: 'active' }, { instanceKey: 'welcome-b', status: 'inactive' }] }, setObserved: value => { observed = value }, setTarget: value => { target = value }, setParams: value => { params = value } })
   welcome.choose('welcome-b'); assert.equal(observed, false); assert.deepEqual(target, { kind: 'group' }); assert.deepEqual(params, { instance: 'welcome-b' })

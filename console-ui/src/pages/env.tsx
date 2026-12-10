@@ -221,7 +221,7 @@ export default function EnvManagePage() {
 
   if (loading && files.length === 0) {
     return (
-      <div className="space-y-6">
+      <div className="mx-auto w-full max-w-[1260px] space-y-6">
         <PageHeader title={i18n.t("环境变量")} description={i18n.t("加载文件列表…")} />
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {[...Array(3)].map((_, i) => <Skeleton key={i} className="h-48" />)}
@@ -231,7 +231,7 @@ export default function EnvManagePage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto w-full max-w-[1260px] space-y-6">
       <PageHeader
         title={i18n.t("环境变量")}
         description={readOnly ? i18n.t("查看 .env / .env.* 中的键值；Demo 只读且敏感值不可揭示。") : i18n.t("敏感值默认隐藏，保存后需重启生效。")}
@@ -247,11 +247,11 @@ export default function EnvManagePage() {
       )}
 
       <Tabs value={activeTab} onValueChange={selectTab} className="space-y-4">
-        <TabsList className="w-full justify-start flex-wrap h-auto gap-1 bg-muted/40 p-1">
+        <TabsList className="w-full max-w-full justify-start flex-nowrap overflow-x-auto h-auto gap-1 rounded-xl border border-white/80 bg-white/60 p-1 backdrop-blur-md dark:border-white/10 dark:bg-white/[0.05] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {['.env', '.env.development', '.env.production'].map(name => {
             const fileInfo = files.find(f => f.name === name)
             return (
-              <TabsTrigger key={name} value={name} className="gap-1.5 data-[state=active]:shadow-sm">
+              <TabsTrigger key={name} value={name} className="shrink-0 whitespace-nowrap gap-1.5 data-[state=active]:shadow-sm">
                 <KeyRound className="w-3.5 h-3.5" />
                 {name}
                 {fileInfo && !fileInfo.exists && (
@@ -264,7 +264,7 @@ export default function EnvManagePage() {
 
         {['.env', '.env.development', '.env.production'].map(name => (
           <TabsContent key={name} value={name} className="mt-0">
-            <Card className="border-border/80 shadow-sm">
+            <Card className="console-glass-card rounded-2xl border-white/80 dark:border-white/10 shadow-none">
               <CardHeader className="pb-2">
                 <CardTitle className="text-base font-semibold">{name}</CardTitle>
                 <CardDescription>

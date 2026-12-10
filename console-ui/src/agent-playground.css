@@ -1452,8 +1452,8 @@
 
 .agent-playground-trace-item.is-success .agent-playground-trace-dot { background: hsl(var(--playground-accent)); }
 .agent-playground-trace-item.is-running .agent-playground-trace-dot { background: hsl(190 62% 46%); }
-.agent-playground-trace-item.is-thinking .agent-playground-trace-dot { background: hsl(221 70% 58%); }
-.agent-playground-trace-item.is-tool .agent-playground-trace-dot { background: hsl(275 50% 57%); }
+.agent-playground-trace-item.is-thinking .agent-playground-trace-dot { background: hsl(24 90% 54%); }
+.agent-playground-trace-item.is-tool .agent-playground-trace-dot { background: hsl(174 68% 44%); }
 .agent-playground-trace-item.is-capability .agent-playground-trace-dot { background: hsl(38 84% 52%); }
 .agent-playground-trace-item.is-usage .agent-playground-trace-dot { background: hsl(184 52% 42%); }
 .agent-playground-trace-item.is-problem .agent-playground-trace-dot { background: hsl(8 62% 52%); }
@@ -1614,8 +1614,8 @@
   padding: 0.62rem;
   border: 1px solid hsl(var(--border) / 0.7);
   border-radius: 0.48rem;
-  background: hsl(220 18% 10%);
-  color: hsl(210 25% 91%);
+  background: hsl(24 8% 10%);
+  color: hsl(30 12% 91%);
   font-size: var(--console-text-label);
   line-height: 1.55;
   white-space: pre-wrap;
@@ -1707,7 +1707,7 @@
     z-index: 1200;
     inset: 0;
     display: block;
-    background: hsl(220 20% 5% / 0.42);
+    background: hsl(24 10% 5% / 0.42);
     backdrop-filter: blur(2px);
   }
 
@@ -1769,7 +1769,7 @@
     z-index: 1200;
     inset: 0;
     display: block;
-    background: hsl(220 20% 5% / 0.42);
+    background: hsl(24 10% 5% / 0.42);
     backdrop-filter: blur(2px);
   }
 

@@ -134,11 +134,11 @@ function keepGroupState(event?: { preventDefault(): void }) { event?.preventDefa
 function renderFieldShell({ id, title, required, requiredLabel, actions, collapsible, meta, open, children }: { id?: string; title: ReactNode; required?: boolean; requiredLabel: string; actions: ReactNode[]; collapsible?: boolean; meta?: ReactNode; open?: boolean; children: ReactNode }) {
   const heading = <>{title}{required ? <span className="ml-1 text-destructive">{requiredLabel}</span> : null}</>
   const controls = actions.length ? <span className="console-field-actions" onClick={keepGroupState}>{actions}</span> : null
-  if (collapsible) return <details className="console-field-group" open={open || undefined}>
-    <summary><span className="text-sm font-medium">{heading}</span>{meta ? <span className="console-field-group-meta">{meta}</span> : null}{controls}</summary>
-    <div className="console-field-group-body space-y-2">{children}</div>
+  if (collapsible) return <details className="console-field-group rounded-2xl border border-foreground/[0.08] bg-background/45 p-3.5 dark:bg-white/[0.03]" open={open || undefined}>
+    <summary className="flex cursor-pointer items-center gap-2.5 select-none"><span className="text-sm font-medium">{heading}</span>{meta ? <span className="console-field-group-meta ml-1.5 text-xs text-muted-foreground tabular-nums">{meta}</span> : null}{controls}</summary>
+    <div className="console-field-group-body mt-3 space-y-2">{children}</div>
   </details>
-  return <div className="space-y-2 rounded-md border p-3">
+  return <div className="space-y-2 rounded-2xl border border-foreground/[0.08] bg-background/45 p-3.5 dark:bg-white/[0.03]">
     <div className="console-field-head">{id ? <label htmlFor={id} className="text-sm font-medium">{heading}</label> : <span className="text-sm font-medium">{heading}</span>}{controls}</div>
     {children}
   </div>

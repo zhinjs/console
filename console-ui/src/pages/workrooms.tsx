@@ -99,7 +99,7 @@ async function readStrictJson<T>(response: Response, locale: 'zh-CN' | 'en' = 'z
   return body.data
 }
 
-function WorkroomBoardPage() {
+function WorkroomBoardPage({ embedded = false }: { embedded?: boolean }) {
   const i18n = useI18n()
   const messages = useRef(i18n)
   messages.current = i18n
@@ -225,7 +225,12 @@ function WorkroomBoardPage() {
       void loadRuns(normalized)
       return
     }
-    setSearchParams({ projectId: normalized })
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev)
+      next.set('projectId', normalized)
+      next.delete('runId')
+      return next
+    })
   }, [loadRuns, projectFromUrl, runFromUrl, setSearchParams])
 
   // Configured projects come from the Catalog so nobody has to remember a Project ID; manual entry stays as a fallback.
@@ -237,7 +242,14 @@ function WorkroomBoardPage() {
       .then((projects) => {
         if (!active) return
         setConfiguredProjects(projects)
-        if (!projectFromUrl && projects.length === 1) setSearchParams({ projectId: projects[0]!.id }, { replace: true })
+        if (!projectFromUrl && projects.length === 1) {
+          setSearchParams((prev) => {
+            const next = new URLSearchParams(prev)
+            next.set('projectId', projects[0]!.id)
+            next.delete('runId')
+            return next
+          }, { replace: true })
+        }
       })
     return () => { active = false }
     // Read once per page visit; selecting a project must not refetch the Catalog.
@@ -250,7 +262,12 @@ function WorkroomBoardPage() {
       void loadRunDetail(projectId, runId)
       return
     }
-    setSearchParams({ projectId, runId })
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev)
+      next.set('projectId', projectId)
+      next.set('runId', runId)
+      return next
+    })
   }, [loadRunDetail, projectId, runFromUrl, setSearchParams])
 
   const hasActiveRuns = runs.some((run) => ACTIVE_RUN_STATUSES.has(run.status))
@@ -264,18 +281,27 @@ function WorkroomBoardPage() {
 
   const totals = useMemo(() => runTotals(runs), [runs])
 
-  return (
-    <PageShell className="max-w-[1680px]">
-      <PageHeader
-        title={i18n.t("Workroom 任务看板")}
-        description={i18n.t("查看项目运行、任务分配与阻塞情况；规划和权限初始化需要显式确认。")}
-        actions={
-          <div className="flex items-center gap-2">
-            <Button asChild variant="outline" size="sm"><Link to="/agent/workrooms/catalog"><Settings2 />{i18n.t("配置 Workrooms")}</Link></Button>
-            <Button variant="outline" size="sm" disabled={!projectId || loading || refreshing} onClick={() => void loadRuns(projectId, true)}><RefreshCw className={refreshing ? 'animate-spin' : ''} />{i18n.t("刷新")}</Button>
-          </div>
-        }
-      />
+  const headerActions = (
+    <div className="flex items-center gap-2">
+      <Button asChild variant="outline" size="sm"><Link to="/agent/workrooms/catalog"><Settings2 />{i18n.t("配置 Workrooms")}</Link></Button>
+      <Button variant="outline" size="sm" disabled={!projectId || loading || refreshing} onClick={() => void loadRuns(projectId, true)}><RefreshCw className={refreshing ? 'animate-spin' : ''} />{i18n.t("刷新")}</Button>
+    </div>
+  )
+
+  const content = (
+    <>
+      {embedded ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-muted-foreground">{i18n.t("查看项目运行、任务分配与阻塞情况；规划和权限初始化需要显式确认。")}</p>
+          {headerActions}
+        </div>
+      ) : (
+        <PageHeader
+          title={i18n.t("Workroom 任务看板")}
+          description={i18n.t("查看项目运行、任务分配与阻塞情况；规划和权限初始化需要显式确认。")}
+          actions={headerActions}
+        />
+      )}
 
       <section className="console-dashboard-panel p-4 sm:p-5" aria-labelledby="workroom-project-title">
         <div className="console-panel-heading mb-3">
@@ -306,8 +332,9 @@ function WorkroomBoardPage() {
         <details className="mt-3" open={configuredProjects !== null && configuredProjects.length === 0}>
           <summary className="text-xs font-medium text-muted-foreground">{i18n.t("按 Project ID 查询")}</summary>
           <div className="mt-3 grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
-            <div className="flex gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row">
               <Input
+                className="min-w-0 flex-1"
                 value={projectInput}
                 onChange={(event) => setProjectInput(event.target.value)}
                 onKeyDown={(event) => {
@@ -316,7 +343,7 @@ function WorkroomBoardPage() {
                 placeholder={i18n.t("填写 Workroom 配置中的 Project ID")}
                 aria-label="Workroom Project ID"
               />
-              <Button disabled={loading || !projectInput.trim()} onClick={() => selectProject(projectInput)}>
+              <Button className="shrink-0 sm:w-auto" disabled={loading || !projectInput.trim()} onClick={() => selectProject(projectInput)}>
                 {loading ? <RefreshCw className="animate-spin" /> : <Search />}
                 {i18n.t("查询")}</Button>
             </div>
@@ -431,28 +458,47 @@ function WorkroomBoardPage() {
           />
         </div>
       )}
-    </PageShell>
+    </>
+  )
+
+  return embedded ? (
+    <div className="min-w-0 w-full space-y-5">{content}</div>
+  ) : (
+    <PageShell className="mx-auto w-full max-w-[1260px]">{content}</PageShell>
   )
 }
 
-function DemoWorkroomBoardPage() {
+function DemoWorkroomBoardPage({ embedded = false }: { embedded?: boolean }) {
   const i18n = useI18n()
-  return (
-    <PageShell className="max-w-[1200px]">
-      <PageHeader
-        title={i18n.t("Workroom 任务看板")}
-        description={i18n.t("查看项目任务、审批与执行记录。")}
-        actions={<Button asChild variant="outline" size="sm"><Link to="/agent/workrooms/catalog"><Settings2 />{i18n.t("查看公开目录")}</Link></Button>}
-      />
+  const content = (
+    <>
+      {embedded ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-muted-foreground">{i18n.t("查看项目任务、审批与执行记录。")}</p>
+          <Button asChild variant="outline" size="sm"><Link to="/agent/workrooms/catalog"><Settings2 />{i18n.t("查看公开目录")}</Link></Button>
+        </div>
+      ) : (
+        <PageHeader
+          title={i18n.t("Workroom 任务看板")}
+          description={i18n.t("查看项目任务、审批与执行记录。")}
+          actions={<Button asChild variant="outline" size="sm"><Link to="/agent/workrooms/catalog"><Settings2 />{i18n.t("查看公开目录")}</Link></Button>}
+        />
+      )}
       <div className="console-dashboard-panel flex min-h-[28rem] items-center justify-center p-6">
         <EmptyState title={i18n.t("任务详情需要项目授权")} description={i18n.t("演示模式不提供任务详情。可查看项目目录。")} />
       </div>
-    </PageShell>
+    </>
+  )
+
+  return embedded ? (
+    <div className="min-w-0 w-full space-y-5">{content}</div>
+  ) : (
+    <PageShell className="mx-auto w-full max-w-[1260px]">{content}</PageShell>
   )
 }
 
-export default function WorkroomsPage() {
-  return isDemoMode() ? <DemoWorkroomBoardPage /> : <WorkroomBoardPage />
+export default function WorkroomsPage({ embedded = false }: { embedded?: boolean } = {}) {
+  return isDemoMode() ? <DemoWorkroomBoardPage embedded={embedded} /> : <WorkroomBoardPage embedded={embedded} />
 }
 
 function RunDetail({ run }: { run: WorkroomRun }) {

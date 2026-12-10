@@ -7,6 +7,7 @@ import {
   ArrowRight,
   Circle,
   Copy,
+  Download,
   FileText,
   Filter,
   Info,
@@ -78,7 +79,7 @@ export interface LogWorkbenchActions {
 interface LogWorkbenchProps {
   state: LogWorkbenchState
   actions: LogWorkbenchActions
-  endRef: RefObject<HTMLDivElement | null>
+  streamRef: RefObject<HTMLDivElement | null>
 }
 
 const LEVEL_META = {
@@ -99,7 +100,7 @@ function getLevelMeta(level: string) {
   }
 }
 
-export function LogWorkbench({ state, actions, endRef }: LogWorkbenchProps) {
+export function LogWorkbench({ state, actions, streamRef }: LogWorkbenchProps) {
   const i18n = useI18n()
   const [sourcesOpen, setSourcesOpen] = useState(false)
   const [selection, setSelection] = useState<LogEntry | null>(null)
@@ -110,9 +111,45 @@ export function LogWorkbench({ state, actions, endRef }: LogWorkbenchProps) {
   const levelCount = (level: KnownLogLevel) => state.stats?.byLevel[level] ?? 0
   const visibleTotal = state.logs.length
 
+  function exportLogs() {
+    if (state.logs.length === 0) return
+    if (typeof document === 'undefined' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      level: state.level,
+      source: state.source || 'all',
+      query: state.query,
+      page: state.page,
+      total: state.total,
+      logs: state.logs,
+    }
+    let url: string | null = null
+    try {
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' })
+      url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = `zhin-logs-page-${state.page}.json`
+      anchor.style.display = 'none'
+      document.body?.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+    } catch {
+      // Ignore download errors in non-DOM or restricted test environments
+    } finally {
+      if (url && typeof URL.revokeObjectURL === 'function') {
+        try {
+          URL.revokeObjectURL(url)
+        } catch {
+          // Ignore revoke errors
+        }
+      }
+    }
+  }
+
 
   return (
-    <section className="console-log-workbench" aria-label={i18n.t("日志诊断工作台")}>
+    <section className="console-log-workbench console-glass-card rounded-[20px] p-4" aria-label={i18n.t("日志诊断工作台")}>
       <header className="console-log-overview">
         <button type="button" className={cn('console-log-signal', state.level === 'all' && 'is-selected')} onClick={() => actions.selectLevel('all')} aria-pressed={state.level === 'all'}>
 
@@ -146,6 +183,7 @@ export function LogWorkbench({ state, actions, endRef }: LogWorkbenchProps) {
         </label>
         <div className="console-log-toolbar-actions">
           <Button variant="ghost" size="sm" onClick={actions.refresh}><RefreshCw />{i18n.t("刷新")}</Button>
+          <Button variant="outline" size="sm" disabled={state.logs.length === 0} onClick={exportLogs}><Download aria-hidden="true" />{i18n.t("导出日志")}</Button>
           <Button variant="outline" size="sm" aria-expanded={sourcesOpen} aria-controls="log-source-directory" onClick={() => setSourcesOpen(open => !open)}><Filter />{state.source ? i18n.t("来源：{0}", [state.source]) : i18n.t("来源筛选")}</Button>
           {!state.readOnly ? <DropdownMenu>
             <DropdownMenuTrigger asChild><Button variant="ghost" size="sm" disabled={!state.canManage} aria-label={i18n.t("日志维护操作")}><MoreHorizontal />{i18n.t("维护")}</Button></DropdownMenuTrigger>
@@ -179,8 +217,7 @@ export function LogWorkbench({ state, actions, endRef }: LogWorkbenchProps) {
             <div><h2 id="log-stream-title">{i18n.t("历史事件")}</h2></div>
             <Badge variant="outline">{i18n.t("本页 ")}{state.logsKnown ? visibleTotal : '—'} {i18n.t(" 条")}</Badge>
           </header>
-          <div className="console-log-stream-body">
-            <div ref={endRef} />
+          <div ref={streamRef} className="console-log-stream-body">
             {state.loading && !state.logsKnown ? <p role="status">{i18n.t("正在读取日志历史…")}</p> : state.error ? (
               <ErrorAlert error={state.error} onRetry={actions.retry} />
             ) : state.logs.length === 0 ? (
@@ -190,7 +227,7 @@ export function LogWorkbench({ state, actions, endRef }: LogWorkbenchProps) {
                 const meta = getLevelMeta(log.level)
                 const Icon = meta.icon
                 return (
-                  <button key={id} type="button" className={cn('console-log-event', meta.className, id === String(selected?.id) && 'is-selected')} aria-pressed={id === String(selected?.id)} onClick={() => setSelection(log)}>
+                  <button key={id} type="button" className={cn('console-log-event', meta.className, id === String(selected?.id) && 'is-selected')} aria-pressed={id === String(selected?.id)} title={log.message} onClick={() => setSelection(prev => prev && String(prev.id) === id ? null : log)}>
                     <span className="console-log-event-icon"><Icon /></span>
                     <span className="console-log-event-body">
                       <span><time>{formatLogTime(log.timestamp, undefined, i18n.locale)}</time><code>{log.source || 'runtime'}</code></span>

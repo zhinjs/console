@@ -28,7 +28,7 @@ test('install/update/uninstall keep approved revisions and exact instance/versio
  assert.equal(mutationRequest('plugin:uninstall',approved).packageName,'second');assert.equal(mutationRequest('plugin:update',approved,{targetVersion:'1.1.0'}).expectedRevision,'approved-config');assert.throws(()=>mutationRequest('plugin:install',{...approved,projectRevision:undefined}));assert.throws(()=>mutationRequest('plugin:install',{...approved,requestedSpec:'other@1.0.0'}));
 });
 test('installation and publication states remain distinct labels',()=>{
- assert.equal(managementLabel({...state,status:'installed'}),'依赖已安装');assert.equal(managementLabel({...state,status:'missing-config'}),'需要完善配置');assert.equal(managementLabel({...state,status:'pending-restart'}),'等待应用');assert.equal(managementLabel(null),'状态未确认');
+ assert.equal(managementLabel({...state,status:'installed'}),'依赖已安装');assert.equal(managementLabel({...state,status:'missing-config'}),'未配置');assert.equal(managementLabel({...state,status:'pending-restart'}),'等待应用');assert.equal(managementLabel(null),'状态未确认');
 });
 
 test('enable/disable accepts only authoritative current publication, never the old active snapshot', async () => {

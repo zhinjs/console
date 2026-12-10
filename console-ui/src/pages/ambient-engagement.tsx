@@ -76,7 +76,7 @@ export default function AmbientEngagementPage() {
     void settingsRead.refresh().catch(() => {})
   }
   const loading = statusRead.loading || settingsRead.loading
-  return <PageShell>
+  return <PageShell className="mx-auto w-full max-w-[1260px]">
     <PageHeader
       title={i18n.t("群聊插话")}
       description={i18n.t("没人 @ 机器人的时候，它要不要自己在群里接话。")}
@@ -114,14 +114,14 @@ function AmbientStatusSection({ read, onRetry }: { read: StatusReadState; onRetr
     <CardContent className="space-y-4">
       {read.error && <p className="text-xs text-destructive">{i18n.t("刷新失败，下面是上次读到的数据。")}</p>}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {view.counts.map((count) => <div key={count.key} className="rounded-md border p-3">
-          <div className="text-2xl font-semibold">{count.value}</div>
-          <div className="text-xs text-muted-foreground">{count.label}</div>
+        {view.counts.map((count) => <div key={count.key} className="rounded-2xl border border-foreground/[0.08] bg-background/45 p-3.5 dark:bg-white/[0.03]">
+          <div className="text-2xl font-semibold tracking-tight tabular-nums">{count.value}</div>
+          <div className="mt-0.5 text-xs text-muted-foreground">{count.label}</div>
         </div>)}
       </div>
       {view.hasActivity
         ? <AmbientRecentActivity recent={view.recent} />
-        : <p className="text-sm text-muted-foreground">{i18n.t("最近 24 小时还没有记录。")}</p>}
+        : <div className="rounded-2xl border border-foreground/[0.08] bg-background/45 px-4 py-8 text-center text-sm text-muted-foreground dark:bg-white/[0.03]">{i18n.t("最近 24 小时还没有记录。")}</div>}
     </CardContent>
   </Card>
 }
@@ -161,25 +161,33 @@ function AmbientRecentActivity({ recent }: { recent: AmbientStatusView['recent']
   const groups = summarizeRecentByGroup(recent, i18n.locale)
   return <div className="space-y-3">
     <h3 className="text-sm font-medium">{i18n.t("最近的记录")}</h3>
-    <div className="console-table-card">
-      <table className="console-table">
-        <thead><tr><th scope="col">{i18n.t("群")}</th><th scope="col">{i18n.t("记录")}</th><th scope="col">{i18n.t("最近一次")}</th></tr></thead>
-        <tbody>
-          {groups.map((row) => {
-            const label = ambientGroupLabel(row.group, names)
-            return <tr key={row.group}>
-              <td><span className="block font-medium">{label.name}</span>{label.id ? <span className="console-table-sub">{label.id}</span> : null}</td>
-              <td><div className="flex flex-wrap gap-1.5">{row.outcomes.map((item) => <span key={item.outcome} className={`console-outcome-chip is-${item.outcome}`}>{item.label} × {item.count}</span>)}</div></td>
-              <td><span className="block">{row.lastText}</span><span className="console-table-sub">{formatTime(row.lastAt, i18n.locale)}</span></td>
+    <div className="overflow-hidden rounded-[16px] border border-foreground/[0.07]">
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="border-b border-foreground/[0.07] bg-background/55 text-xs text-muted-foreground backdrop-blur-md">
+            <tr>
+              <th scope="col" className="px-3.5 py-2.5 text-left font-medium">{i18n.t("群")}</th>
+              <th scope="col" className="px-3.5 py-2.5 text-left font-medium">{i18n.t("记录")}</th>
+              <th scope="col" className="px-3.5 py-2.5 text-left font-medium">{i18n.t("最近一次")}</th>
             </tr>
-          })}
-        </tbody>
-      </table>
+          </thead>
+          <tbody className="divide-y divide-foreground/[0.07]">
+            {groups.map((row) => {
+              const label = ambientGroupLabel(row.group, names)
+              return <tr key={row.group} className="transition-colors hover:bg-foreground/[0.03] dark:hover:bg-white/[0.03]">
+                <td className="px-3.5 py-2.5 align-top"><span className="block font-medium">{label.name}</span>{label.id ? <span className="console-table-sub font-mono tabular-nums">{label.id}</span> : null}</td>
+                <td className="px-3.5 py-2.5 align-top"><div className="flex flex-wrap gap-1.5">{row.outcomes.map((item) => <span key={item.outcome} className={`console-outcome-chip tabular-nums is-${item.outcome}`}>{item.label} × {item.count}</span>)}</div></td>
+                <td className="px-3.5 py-2.5 align-top"><span className="block">{row.lastText}</span><span className="console-table-sub tabular-nums">{formatTime(row.lastAt, i18n.locale)}</span></td>
+              </tr>
+            })}
+          </tbody>
+        </table>
+      </div>
     </div>
     <details>
-      <summary className="text-xs font-medium text-muted-foreground">{i18n.t("逐条记录（{0}）", [recent.length])}</summary>
-      <ul className="mt-2 divide-y rounded-md border text-sm">
-        {recent.map((entry) => <li key={`${entry.at}-${entry.group}-${entry.outcome}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
+      <summary className="cursor-pointer text-xs font-medium text-muted-foreground tabular-nums">{i18n.t("逐条记录（{0}）", [recent.length])}</summary>
+      <ul className="mt-2 divide-y divide-foreground/[0.07] overflow-hidden rounded-2xl border border-foreground/[0.08] bg-background/45 text-sm dark:bg-white/[0.03]">
+        {recent.map((entry) => <li key={`${entry.at}-${entry.group}-${entry.outcome}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2.5 transition-colors hover:bg-foreground/[0.03] dark:hover:bg-white/[0.03]">
           <span className="text-xs text-muted-foreground tabular-nums">{formatTime(entry.at, i18n.locale)}</span>
           <span className="break-all">{ambientGroupLabel(entry.group, names).name}</span>
           <span className="text-muted-foreground">{entry.text}</span>
@@ -293,7 +301,7 @@ function AmbientSettingsForm({ initial, onReload }: { initial: SettingsRead; onR
 
       {showsGroupOptions && <label className="block space-y-1 text-sm">
         <span className="font-medium">{i18n.t("每个群每小时最多插话几次")}</span>
-        <Input type="number" min={1} max={60} step={1} value={maxPerHourText} onChange={(event) => setMaxPerHourText(event.target.value)} className="w-32" />
+        <Input type="number" min={1} max={60} step={1} value={maxPerHourText} onChange={(event) => setMaxPerHourText(event.target.value)} className="w-32 tabular-nums" />
       </label>}
 
       {[...problems, ...serverProblems].length > 0 && <ul className="list-disc space-y-1 pl-5 text-sm text-destructive">
@@ -311,7 +319,7 @@ function AmbientSettingsForm({ initial, onReload }: { initial: SettingsRead; onR
 function SaveFeedbackNotice({ feedback }: { feedback: SaveFeedback }) {
   if (feedback.kind === 'saved') {
     return <span className="flex items-center gap-1 text-sm">
-      {feedback.restartRequired && <RotateCw className="size-4 text-amber-600" />}
+      {feedback.restartRequired && <RotateCw className="size-4 text-amber-600 dark:text-amber-400" />}
       <span className={feedback.restartRequired ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'}>{feedback.text}</span>
     </span>
   }

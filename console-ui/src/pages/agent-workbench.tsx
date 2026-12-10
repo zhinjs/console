@@ -30,6 +30,7 @@ import {
   SESSION_SCOPE_LABELS,
 } from '../utils/agent-session'
 import { PageHeader } from '../components/PageHeader'
+import { PageShell } from '../components/PageShell'
 import { Button, buttonVariants } from '../components/ui/button'
 import { Skeleton } from '../components/ui/skeleton'
 import { ErrorAlert } from '../components/error-alert'
@@ -96,7 +97,7 @@ function SessionCard({ sessionKey }: { sessionKey: string }) {
   )
 }
 
-export default function AgentWorkbenchPage() {
+export default function AgentWorkbenchPage({ embedded = false }: { embedded?: boolean } = {}) {
   const i18n = useI18n()
   const [bindings, setBindings] = useState<BindingItem[]>([])
   const [tools, setTools] = useState<ToolItem[]>([])
@@ -146,7 +147,7 @@ export default function AgentWorkbenchPage() {
       label: i18n.t("渠道入口"),
       detail: i18n.t("{0} / {1} 个 Endpoint 在线", [onlineEndpoints, endpoints.length]),
       ready: onlineEndpoints > 0,
-      path: '/endpoints',
+      path: '/dashboard',
     },
     {
       label: i18n.t("Agent 绑定"),
@@ -169,30 +170,44 @@ export default function AgentWorkbenchPage() {
   ]
 
   if (loading) {
-    return (
-      <div className="space-y-5">
-        <Skeleton className="h-56 rounded-[1.6rem]" />
+    const skeletons = (
+      <>
+        <Skeleton className="h-56 rounded-[20px]" />
         <div className="grid gap-5 lg:grid-cols-[1.4fr_0.7fr]">
-          <Skeleton className="h-96 rounded-[1.4rem]" />
-          <Skeleton className="h-96 rounded-[1.4rem]" />
+          <Skeleton className="h-96 rounded-[20px]" />
+          <Skeleton className="h-96 rounded-[20px]" />
         </div>
-      </div>
+      </>
+    )
+    return embedded ? (
+      <div className="min-w-0 w-full space-y-5">{skeletons}</div>
+    ) : (
+      <PageShell className="mx-auto w-full max-w-[1260px]">{skeletons}</PageShell>
     )
   }
 
-  return (
-    <div className="console-agent-workbench space-y-5">
-      <PageHeader
-        title={i18n.t("机器人状态")}
-        description={i18n.t("检查 Agent 配置与渠道状态，选择下一步操作。")}
-        actions={
-          <Button variant="outline" size="sm" onClick={() => void loadWorkbench(true)} disabled={refreshing}>
-            <RefreshCw className={refreshing ? 'animate-spin' : ''} />
-            {i18n.t("刷新")}</Button>
-        }
-      />
+  const refreshAction = (
+    <Button variant="outline" size="sm" onClick={() => void loadWorkbench(true)} disabled={refreshing}>
+      <RefreshCw className={refreshing ? 'animate-spin' : ''} />
+      {i18n.t("刷新")}</Button>
+  )
 
-      <section className="console-agent-hero" aria-label={i18n.t("Agent 就绪状态")}>
+  const content = (
+    <>
+      {embedded ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-muted-foreground">{i18n.t("检查 Agent 配置与渠道状态，选择下一步操作。")}</p>
+          {refreshAction}
+        </div>
+      ) : (
+        <PageHeader
+          title={i18n.t("机器人状态")}
+          description={i18n.t("检查 Agent 配置与渠道状态，选择下一步操作。")}
+          actions={refreshAction}
+        />
+      )}
+
+      <section className="console-agent-hero console-glass-card rounded-[20px] bg-white/72 p-5 dark:bg-[#161b26]/72" aria-label={i18n.t("Agent 就绪状态")}>
         <div className="console-agent-summary-row">
           <div className="min-w-0">
             <h2 className="flex items-center gap-2 text-base font-semibold">
@@ -209,14 +224,14 @@ export default function AgentWorkbenchPage() {
                 {disconnectedMcp > 0 ? <li><Link to="/introspection?tab=mcp">{i18n.t("{0} 个 MCP 服务未连接，检查服务地址与凭据 →", [disconnectedMcp])}</Link></li> : null}
                 {ready ? null : agentStatus === 'unavailable' ? <li><Link to="/config">{i18n.t("安装并装配可选 Agent 能力 →")}</Link></li>
                   : bindings.length === 0 ? <li><Link to="/config">{i18n.t("配置模型与 Agent 绑定 →")}</Link></li> : null}
-                {!ready && onlineEndpoints === 0 ? <li><Link to="/endpoints">{i18n.t("连接一个机器人渠道 →")}</Link></li> : null}
+                {!ready && onlineEndpoints === 0 ? <li><Link to="/plugins">{i18n.t("连接一个机器人渠道 →")}</Link></li> : null}
               </ul>
             ) : null}
           </div>
           <div className="flex shrink-0 flex-wrap gap-2">
             {error ? <Button variant="outline" onClick={() => void loadWorkbench(true)} disabled={refreshing}><RefreshCw />{i18n.t("重试读取")}</Button>
               : ready ? <Button asChild><Link to="/agent/sessions"><GitBranch />{i18n.t("打开聊天记录")}</Link></Button>
-                : <Button asChild><Link to={agentStatus === 'unavailable' || bindings.length === 0 ? '/config' : '/endpoints'}><Settings2 />{agentStatus === 'unavailable' || bindings.length === 0 ? i18n.t("配置 Agent") : i18n.t("连接渠道")}</Link></Button>}
+                : <Button asChild><Link to={agentStatus === 'unavailable' || bindings.length === 0 ? '/config' : '/plugins'}><Settings2 />{agentStatus === 'unavailable' || bindings.length === 0 ? i18n.t("配置 Agent") : i18n.t("连接渠道")}</Link></Button>}
           </div>
         </div>
         <details className="console-agent-state-explanation">
@@ -224,18 +239,18 @@ export default function AgentWorkbenchPage() {
           <p>{i18n.t("此处展示已发现的配置与渠道状态；模型连接及实际对话结果需在对应会话中验证。选择下方 Agent 查看模型与 MCP 服务，或从最近对话检查分支。")}</p>
         </details>
 
-        <div className="console-agent-metrics">
-          <div><Brain /><span>Agent</span><strong>{bindings.length}</strong></div>
-          <div><Wrench /><span>{i18n.t("工具")}</span><strong>{tools.length}</strong></div>
-          <div><Server /><span>MCP</span><strong>{connectedMcp}<small> / {mcpServices.length}</small></strong></div>
-          <div><Bot /><span>{i18n.t("在线渠道")}</span><strong>{onlineEndpoints}<small> / {endpoints.length}</small></strong></div>
+        <div className="console-agent-metrics grid-cols-2 sm:grid-cols-4">
+          <div><Brain /><span>Agent</span><strong className="tabular-nums">{bindings.length}</strong></div>
+          <div><Wrench /><span>{i18n.t("工具")}</span><strong className="tabular-nums">{tools.length}</strong></div>
+          <div><Server /><span>MCP</span><strong className="tabular-nums">{connectedMcp}<small className="tabular-nums"> / {mcpServices.length}</small></strong></div>
+          <div><Bot /><span>{i18n.t("在线渠道")}</span><strong className="tabular-nums">{onlineEndpoints}<small className="tabular-nums"> / {endpoints.length}</small></strong></div>
         </div>
       </section>
 
       {error ? <ErrorAlert error={error} onRetry={() => loadWorkbench()} /> : null}
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(18rem,0.65fr)]">
-        <section className="console-dashboard-panel" aria-labelledby="agents-title">
+        <section className="console-dashboard-panel console-glass-card rounded-[20px] bg-white/72 p-5 dark:bg-[#161b26]/72" aria-labelledby="agents-title">
           <div className="console-panel-heading">
             <div>
               <h2 id="agents-title">{i18n.t("Agent 配置绑定")}</h2>
@@ -271,15 +286,18 @@ export default function AgentWorkbenchPage() {
               ))}
             </div>
           ) : (
-            <div className="console-agent-empty">
-              <Brain />
-              <div><h3>{agentStatus === 'unavailable' ? i18n.t("未安装或装配 Agent") : i18n.t("尚未发现 Agent 绑定")}</h3><p>{agentStatus === 'unavailable' ? i18n.t("IM 核心可独立使用；需要 AI 时先安装 @zhin.js/agent、zod、ai 和所选 Provider，再配置模型。") : i18n.t("Agent 是可选能力，IM 核心可独立使用。需要 AI 时安装 @zhin.js/agent、zod、ai 和所选 Provider，然后配置模型与 Agent。")}</p></div>
+            <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-foreground/[0.08] bg-background/45 px-6 py-8 text-center dark:bg-white/[0.03]">
+              <span className="flex size-10 items-center justify-center rounded-2xl bg-foreground/[0.05] text-muted-foreground dark:bg-white/[0.06]"><Brain className="size-5" /></span>
+              <div className="space-y-1">
+                <h3 className="text-sm font-semibold text-foreground">{agentStatus === 'unavailable' ? i18n.t("未安装或装配 Agent") : i18n.t("尚未发现 Agent 绑定")}</h3>
+                <p className="max-w-md text-xs leading-relaxed text-muted-foreground">{agentStatus === 'unavailable' ? i18n.t("IM 核心可独立使用；需要 AI 时先安装 @zhin.js/agent、zod、ai 和所选 Provider，再配置模型。") : i18n.t("Agent 是可选能力，IM 核心可独立使用。需要 AI 时安装 @zhin.js/agent、zod、ai 和所选 Provider，然后配置模型与 Agent。")}</p>
+              </div>
               <Button size="sm" asChild><Link to="/config">{i18n.t("打开配置")}</Link></Button>
             </div>
           )}
         </section>
 
-        <aside className="console-dashboard-panel" aria-labelledby="readiness-title">
+        <aside className="console-dashboard-panel console-glass-card rounded-[20px] bg-white/72 p-5 dark:bg-[#161b26]/72" aria-labelledby="readiness-title">
           <div className="console-panel-heading">
             <div>
               <h2 id="readiness-title">{i18n.t("能力链路")}</h2>
@@ -297,12 +315,12 @@ export default function AgentWorkbenchPage() {
         </aside>
       </div>
 
-      <section className="console-dashboard-panel" aria-labelledby="recent-title">
+      <section className="console-dashboard-panel console-glass-card rounded-[20px] bg-white/72 p-5 dark:bg-[#161b26]/72" aria-labelledby="recent-title">
         <div className="console-panel-heading">
           <div>
             <h2 id="recent-title">{i18n.t("最近的 Agent 对话")}</h2>
           </div>
-          <Button variant="ghost" size="sm" asChild><Link to="/endpoints">{i18n.t("全部渠道")}<ArrowUpRight /></Link></Button>
+          <Button variant="ghost" size="sm" asChild><Link to="/dashboard">{i18n.t("全部渠道")}<ArrowUpRight /></Link></Button>
         </div>
 
         {history.length ? (
@@ -310,10 +328,13 @@ export default function AgentWorkbenchPage() {
             {history.slice(0, 6).map((key) => <SessionCard key={key} sessionKey={key} />)}
           </div>
         ) : (
-          <div className="console-agent-empty is-compact">
-            <MessagesSquare />
-            <div><h3>{i18n.t("最近还没有打开过 Agent 对话")}</h3><p>{i18n.t("前往渠道会话，选择一个对话后点击分支图标即可开始。")}</p></div>
-            <Button size="sm" asChild><Link to="/endpoints">{i18n.t("选择会话")}</Link></Button>
+          <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-foreground/[0.08] bg-background/45 px-6 py-7 text-center dark:bg-white/[0.03]">
+            <span className="flex size-10 items-center justify-center rounded-2xl bg-foreground/[0.05] text-muted-foreground dark:bg-white/[0.06]"><MessagesSquare className="size-5" /></span>
+            <div className="space-y-1">
+              <h3 className="text-sm font-semibold text-foreground">{i18n.t("最近还没有打开过 Agent 对话")}</h3>
+              <p className="max-w-md text-xs leading-relaxed text-muted-foreground">{i18n.t("前往渠道会话，选择一个对话后点击分支图标即可开始。")}</p>
+            </div>
+            <Button size="sm" asChild><Link to="/agent/sessions">{i18n.t("选择会话")}</Link></Button>
           </div>
         )}
       </section>
@@ -321,10 +342,24 @@ export default function AgentWorkbenchPage() {
       <section className="console-agent-shortcuts" aria-label={i18n.t("Agent 快捷入口")}>
         <Link to="/introspection?tab=tools"><Wrench /><span><strong>{i18n.t("工具目录")}</strong><small>{i18n.t("查看输入与来源")}</small></span><ArrowUpRight /></Link>
         <Link to="/introspection?tab=mcp"><Server /><span><strong>{i18n.t("MCP 服务")}</strong><small>{i18n.t("检查连接健康度")}</small></span><ArrowUpRight /></Link>
-        <Link to="/agent/replay"><History /><span><strong>{i18n.t("决策回放")}</strong><small>{i18n.t("每次回或不回的原因")}</small></span><ArrowUpRight /></Link>
+        {embedded ? (
+          <Link to="/ai?tab=status&view=replay"><History /><span><strong>{i18n.t("决策回放")}</strong><small>{i18n.t("每次回或不回的原因")}</small></span><ArrowUpRight /></Link>
+        ) : (
+          <Link to="/agent/replay"><History /><span><strong>{i18n.t("决策回放")}</strong><small>{i18n.t("每次回或不回的原因")}</small></span><ArrowUpRight /></Link>
+        )}
         <Link to="/agent/sessions"><GitBranch /><span><strong>{i18n.t("聊天记录")}</strong><small>{i18n.t("继续最近上下文")}</small></span><ArrowUpRight /></Link>
-        <Link to="/agent/workrooms"><Workflow /><span><strong>{i18n.t("Workroom 看板")}</strong><small>{i18n.t("按 Project 查看 Run、Task 与 Assignment")}</small></span><ArrowUpRight /></Link>
+        {embedded ? (
+          <Link to="/ai?tab=status&view=workrooms"><Workflow /><span><strong>{i18n.t("Workroom 看板")}</strong><small>{i18n.t("按 Project 查看 Run、Task 与 Assignment")}</small></span><ArrowUpRight /></Link>
+        ) : (
+          <Link to="/agent/workrooms"><Workflow /><span><strong>{i18n.t("Workroom 看板")}</strong><small>{i18n.t("按 Project 查看 Run、Task 与 Assignment")}</small></span><ArrowUpRight /></Link>
+        )}
       </section>
-    </div>
+    </>
+  )
+
+  return embedded ? (
+    <div className="console-agent-workbench min-w-0 w-full space-y-5">{content}</div>
+  ) : (
+    <PageShell className="console-agent-workbench mx-auto w-full max-w-[1260px]">{content}</PageShell>
   )
 }

@@ -4,17 +4,18 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@zhin.js/client"
 
 const alertVariants = cva(
-  "relative w-full rounded-[var(--console-radius-lg)] border-[length:var(--console-border-width)] px-4 py-3 text-[length:var(--console-text-body)] leading-relaxed [&>svg]:absolute [&>svg]:left-4 [&>svg]:top-3.5 [&>svg]:text-foreground [&>svg~*]:pl-7",
+  "relative w-full rounded-2xl border px-4 py-3.5 text-[length:var(--console-text-body)] leading-relaxed backdrop-blur-xl [&>svg]:absolute [&>svg]:left-4 [&>svg]:top-4 [&>svg]:size-4 [&>svg~*]:pl-7",
   {
     variants: {
       variant: {
-        default: "border-border bg-muted/35 text-foreground",
+        default:
+          "border-white/85 bg-white/70 text-foreground shadow-[0_6px_20px_-8px_rgba(15,23,42,0.06)] dark:border-white/10 dark:bg-slate-900/60 [&>svg]:text-foreground",
         destructive:
-          "border-destructive/30 bg-destructive/5 text-destructive dark:border-destructive/40 [&>svg]:text-destructive",
+          "border-rose-500/25 bg-rose-500/[0.08] text-rose-800 dark:border-rose-400/25 dark:bg-rose-500/[0.12] dark:text-rose-200 [&>svg]:text-rose-600 dark:[&>svg]:text-rose-400",
         success:
-          "console-badge-success [&>svg]:text-[hsl(var(--success))]",
+          "border-emerald-500/25 bg-emerald-500/[0.08] text-emerald-900 dark:border-emerald-400/25 dark:bg-emerald-500/[0.12] dark:text-emerald-200 [&>svg]:text-emerald-600 dark:[&>svg]:text-emerald-400",
         warning:
-          "console-badge-warning [&>svg]:text-[hsl(var(--warning))]",
+          "border-amber-500/30 bg-amber-500/[0.09] text-amber-900 dark:border-amber-400/25 dark:bg-amber-500/[0.12] dark:text-amber-200 [&>svg]:text-amber-600 dark:[&>svg]:text-amber-400",
       },
     },
     defaultVariants: {

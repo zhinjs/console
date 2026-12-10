@@ -3,11 +3,12 @@ import type { ConsoleRouteRecord } from '@zhin.js/client'
 
 // Plugin titles use only explicit provider metadata; shell-owned path/name pairs use our catalog.
 const builtinNames: Readonly<Record<string, string>> = {
-  "/dashboard": "首页",
+  "/dashboard": "总览",
+  "/ai": "AI 中心",
   "/logs": "运行记录",
-  "/tasks": "任务中心",
+  "/tasks": "场景向导",
   "/use-cases/group-welcome": "群欢迎配置流程",
-  "/cron": "定时提醒",
+  "/schedules": "定时任务",
   "/endpoints": "聊天账号",
   "/agent/workbench": "机器人状态",
   "/agent/replay": "决策回放",
@@ -16,20 +17,20 @@ const builtinNames: Readonly<Record<string, string>> = {
   "/agent/usage": "Token 用量",
   "/agent/workrooms": "Workroom",
   "/agent/workrooms/catalog": "Workroom 配置",
-  "/scenario-lab": "消息场景试验台",
+  "/scenario-lab": "消息试验台",
   "/introspection": "运行时能力",
   "/permissions": "命令权限说明",
   "/agent/sessions": "聊天记录",
   "/agent/models": "个人模型",
-  "/plugins": "功能管理",
+  "/plugins": "插件中心",
   "/plugins/:name": "插件详情",
   "/marketplace": "功能商店",
-  "/config": "设置",
+  "/config": "系统设置",
   "/env": "环境变量",
   "/files": "项目文件",
   "/database": "数据库",
-  "/endpoints/:adapter/:endpointId": "渠道详情",
-  "/assistant/jobs": "助手任务"
+  "/endpoints/:adapter/:endpointId": "账号会话",
+  "/:adapter/:endpointId": "账号会话"
 }
 
 export function routeLabel(route: ConsoleRouteRecord, locale: Locale): string {

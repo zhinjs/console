@@ -37,7 +37,7 @@ export default function LogsPage() {
   const [history, setHistory] = useState<HistoryPayload | null>(null)
   const loadedKeyRef = useRef<string | null>(null)
   const [autoScroll, setAutoScroll] = useState(true)
-  const logsEndRef = useRef<HTMLDivElement>(null)
+  const streamBodyRef = useRef<HTMLDivElement>(null)
   const logsInFlightRef = useRef<{
     key: string
     controller: AbortController
@@ -75,7 +75,10 @@ export default function LogsPage() {
 
   useEffect(() => {
     if (autoScroll && page === 1 && logSnapshot && logSnapshot !== prevLogSnapshotRef.current) {
-      logsEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+      const container = streamBodyRef.current
+      if (container) {
+        container.scrollTop = 0
+      }
     }
     prevLogSnapshotRef.current = logSnapshot
   }, [autoScroll, page, logSnapshot])
@@ -244,7 +247,7 @@ export default function LogsPage() {
   }
 
   return (
-    <PageShell className="console-logs-page max-w-[1800px]">
+    <PageShell className="console-logs-page mx-auto w-full max-w-[1260px] min-w-0 pb-6">
       <PageHeader
         title={i18n.t("运行记录")}
         description={readOnly ? i18n.t("实时查看与筛选系统运行日志（Demo 只读）。") : i18n.t("查看历史与实时日志，定位运行异常。")}
@@ -264,7 +267,7 @@ export default function LogsPage() {
           clearAll: () => { void handleClearAll() },
           cleanup: (days, maxRecords) => { void handleCleanup(days, maxRecords) },
         }}
-        endRef={logsEndRef}
+        streamRef={streamBodyRef}
       />
 
       {!readOnly && <ConfirmDialog

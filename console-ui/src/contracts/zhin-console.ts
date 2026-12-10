@@ -21,11 +21,14 @@ export const CONSOLE_RPC = {
   WORKROOM_PROFILE_STATUS: 'workroom.profile.status',
   WORKROOM_PROFILE_BOOTSTRAP: 'workroom.profile.bootstrap',
   SCHEDULE_LIST: 'schedule:list',
-  CRON_VALIDATE: 'cron:validate',
-  CRON_ADD: 'cron:add',
-  CRON_REMOVE: 'cron:remove',
-  CRON_PAUSE: 'cron:pause',
-  CRON_RESUME: 'cron:resume',
+  SCHEDULE_VALIDATE: 'schedule:validate',
+  SCHEDULE_ADD: 'schedule:add',
+  SCHEDULE_UPDATE: 'schedule:update',
+  SCHEDULE_SET_AGENT: 'schedule:set-agent',
+  SCHEDULE_PAUSE: 'schedule:pause',
+  SCHEDULE_RESUME: 'schedule:resume',
+  SCHEDULE_REMOVE: 'schedule:remove',
+  SCHEDULE_RUN: 'schedule:run',
 } as const
 
 export const CONSOLE_REST = {
@@ -45,6 +48,10 @@ export const CONSOLE_REST = {
   TASK_CHANGE: '/api/tasks/change',
   AGENT_SESSIONS: '/api/agent/sessions',
   WORKROOM_RUNS: '/api/agent/workroom/runs',
+  SCHEDULES: '/api/schedules',
+  SCHEDULE_EXECUTIONS: '/api/schedules/executions',
+  SCHEDULE_EXECUTION: '/api/schedules/execution',
+  SCHEDULE_EXECUTIONS_CLEANUP: '/api/schedules/executions/cleanup',
 } as const
 
 export type SupportedIntrospectionKind =

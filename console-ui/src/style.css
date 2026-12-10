@@ -255,11 +255,11 @@
   min-width: min(28rem, 76vw);
   overflow: hidden;
   margin: 0.15rem 0;
-  border: 1px solid hsl(218 18% 28%);
+  border: 1px solid hsl(24 10% 24%);
   border-radius: 0.78rem;
-  background: hsl(220 19% 10%);
-  color: hsl(210 30% 92%);
-  box-shadow: 0 14px 34px hsl(220 30% 4% / 0.18), inset 0 1px 0 hsl(0 0% 100% / 0.05);
+  background: hsl(24 10% 10%);
+  color: hsl(30 14% 92%);
+  box-shadow: 0 14px 34px hsl(24 12% 4% / 0.18), inset 0 1px 0 hsl(0 0% 100% / 0.05);
   font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
@@ -269,12 +269,12 @@
   align-items: center;
   gap: 0.55rem;
   padding: 0.3rem 0.42rem 0.3rem 0.72rem;
-  border-bottom: 1px solid hsl(218 16% 24%);
-  background: hsl(220 18% 13%);
+  border-bottom: 1px solid hsl(24 10% 22%);
+  background: hsl(24 10% 13%);
 }
 
 .zhin-code-language {
-  color: hsl(210 14% 68%);
+  color: hsl(30 8% 68%);
   font-size: 0.68rem;
   font-weight: 600;
   letter-spacing: 0.05em;
@@ -308,7 +308,7 @@
   border: 0;
   border-radius: 0.38rem;
   background: transparent;
-  color: hsl(210 14% 72%);
+  color: hsl(30 8% 72%);
   font: inherit;
   font-size: 0.68rem;
   cursor: pointer;
@@ -317,7 +317,7 @@
 
 .zhin-code-actions button { padding: 0.32rem 0.48rem; }
 .zhin-code-actions button:hover,
-.zhin-code-expand:hover { background: hsl(215 18% 21%); color: white; }
+.zhin-code-expand:hover { background: hsl(24 10% 21%); color: white; }
 .zhin-code-actions button:active,
 .zhin-code-expand:active { transform: translateY(1px); }
 .zhin-code-actions button:focus-visible,
@@ -347,7 +347,7 @@
   display: table-cell;
   width: 2.65rem;
   padding: 0 0.72rem 0 0.55rem;
-  color: hsl(214 12% 43%);
+  color: hsl(30 8% 45%);
   text-align: right;
   user-select: none;
 }
@@ -363,14 +363,14 @@
 .zhin-code-token--string { color: hsl(44 68% 70%); }
 .zhin-code-token--number { color: hsl(192 62% 68%); }
 .zhin-code-token--keyword { color: hsl(328 63% 73%); font-weight: 500; }
-.zhin-code-token--literal { color: hsl(268 72% 76%); }
+.zhin-code-token--literal { color: hsl(22 86% 68%); }
 
 .zhin-code-expand {
   width: 100%;
   padding: 0.45rem;
-  border-top: 1px solid hsl(218 16% 22%);
+  border-top: 1px solid hsl(24 10% 22%);
   border-radius: 0;
-  background: hsl(220 18% 12%);
+  background: hsl(24 10% 12%);
 }
 
 .sandbox-composer-tabs {

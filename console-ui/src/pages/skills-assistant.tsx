@@ -72,7 +72,7 @@ export default function SkillsAssistantPage() {
     void settingsRead.refresh().catch(() => {})
   }
   const loading = statusRead.loading || settingsRead.loading
-  return <PageShell>
+  return <PageShell className="mx-auto w-full max-w-[1260px]">
     <PageHeader
       title={i18n.t("技能助手")}
       description={i18n.t("让一个专门的小助手帮机器人挑技能、挑工具、判断要不要接话。")}
@@ -98,31 +98,31 @@ function SkillsStatusSection({ read, onRetry }: { read: StatusReadState; onRetry
   const view = describeSkillsStatus(read.data.status, i18n.locale)
   return <Card>
     <CardHeader>
-      <CardTitle className="text-base">{i18n.t("最近 24 小时帮了 {0} 次", [view.totalCalls])}{view.failedCalls > 0 ? i18n.t("，其中 {0} 次没成功", [view.failedCalls]) : ''}</CardTitle>
+      <CardTitle className="text-base tabular-nums">{i18n.t("最近 24 小时帮了 {0} 次", [view.totalCalls])}{view.failedCalls > 0 ? i18n.t("，其中 {0} 次没成功", [view.failedCalls]) : ''}</CardTitle>
       <CardDescription>{i18n.t("重启机器人后会重新计数。")}</CardDescription>
     </CardHeader>
     <CardContent className="space-y-4">
       {read.error && <p className="text-xs text-destructive">{i18n.t("刷新失败，下面是上次读到的数据。")}</p>}
       {view.tasks.length > 0
         ? <div className="grid gap-3 sm:grid-cols-2">
-          {view.tasks.map((row) => <div key={row.task} className="space-y-1 rounded-md border p-3 text-sm">
+          {view.tasks.map((row) => <div key={row.task} className="space-y-1.5 rounded-2xl border border-foreground/[0.08] bg-background/45 p-3.5 text-sm dark:bg-white/[0.03]">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-medium">{row.label}</span>
               <Badge variant={row.modeVariant}>{row.mode}</Badge>
             </div>
-            <p className="text-muted-foreground">{i18n.t("用了 {0} 次：给出建议 {1} 次，没有合适的 {2} 次", [row.calls, row.helped, row.noSuggestion])}{row.failed > 0 ? i18n.t("，没成功 {0} 次", [row.failed]) : ''}</p>
-            <p className="text-xs text-muted-foreground">{i18n.t("平均每次 ")}{row.averageTime}</p>
+            <p className="text-muted-foreground tabular-nums">{i18n.t("用了 {0} 次：给出建议 {1} 次，没有合适的 {2} 次", [row.calls, row.helped, row.noSuggestion])}{row.failed > 0 ? i18n.t("，没成功 {0} 次", [row.failed]) : ''}</p>
+            <p className="text-xs text-muted-foreground tabular-nums">{i18n.t("平均每次 ")}{row.averageTime}</p>
           </div>)}
         </div>
-        : <p className="text-sm text-muted-foreground">{i18n.t("最近 24 小时还没有用到技能助手。")}</p>}
-      {view.hasActivity && <div className="space-y-1">
+        : <div className="rounded-2xl border border-foreground/[0.08] bg-background/45 px-4 py-8 text-center text-sm text-muted-foreground dark:bg-white/[0.03]">{i18n.t("最近 24 小时还没有用到技能助手。")}</div>}
+      {view.hasActivity && <div className="space-y-2">
         <h3 className="text-sm font-medium">{i18n.t("最近的记录")}</h3>
-        <ul className="divide-y rounded-md border text-sm">
-          {view.recent.map((entry) => <li key={`${entry.at}-${entry.label}-${entry.outcome}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
-            <span className="text-xs text-muted-foreground">{formatTime(entry.at, i18n.locale)}</span>
-            <span>{entry.label}</span>
+        <ul className="divide-y divide-foreground/[0.07] overflow-hidden rounded-2xl border border-foreground/[0.08] bg-background/45 text-sm dark:bg-white/[0.03]">
+          {view.recent.map((entry) => <li key={`${entry.at}-${entry.label}-${entry.outcome}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2.5 transition-colors hover:bg-foreground/[0.03] dark:hover:bg-white/[0.03]">
+            <span className="text-xs text-muted-foreground tabular-nums">{formatTime(entry.at, i18n.locale)}</span>
+            <span className="font-medium">{entry.label}</span>
             <span className="text-muted-foreground">{entry.text}</span>
-            <span className="text-xs text-muted-foreground">{entry.duration}</span>
+            <span className="text-xs text-muted-foreground tabular-nums">{entry.duration}</span>
           </li>)}
         </ul>
       </div>}
@@ -243,7 +243,7 @@ function SkillsSettingsForm({ initial, onReload }: { initial: SettingsRead; onRe
 function SaveFeedbackNotice({ feedback }: { feedback: SaveFeedback }) {
   if (feedback.kind === 'saved') {
     return <span className="flex items-center gap-1 text-sm">
-      {feedback.restartRequired && <RotateCw className="size-4 text-amber-600" />}
+      {feedback.restartRequired && <RotateCw className="size-4 text-amber-600 dark:text-amber-400" />}
       <span className={feedback.restartRequired ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'}>{feedback.text}</span>
     </span>
   }

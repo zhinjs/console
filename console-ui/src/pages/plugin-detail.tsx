@@ -1,16 +1,24 @@
 import { useI18n } from '../i18n'
 import { useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
-import { Activity, ArrowLeft, AlertCircle, Package, Settings, Terminal, Box as IconBox, Layers, Clock, Database, Brain, Wrench, Shield, Plug, Server, Power, RefreshCw, Stethoscope, Trash2, type LucideIcon } from 'lucide-react'
+import { Activity, ArrowLeft, ArrowUpRight, AlertCircle, ChevronDown, KeyRound, Package, Settings, Terminal, Box as IconBox, Layers, Clock, Database, Brain, Wrench, Shield, Plug, Server, Power, RefreshCw, Stethoscope, Trash2, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { apiFetch } from '../utils/auth'
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../components/ui/dropdown-menu'
 import { Alert, AlertDescription } from '../components/ui/alert'
 import { Skeleton } from '../components/ui/skeleton'
 import { Separator } from '../components/ui/separator'
+import { PageShell } from '../components/PageShell'
 import { requestConsole } from '../utils/console-rpc'
+import { getPluginRoutesForOwner } from '../utils/plugin-pages'
 import { useConfirm } from '../components/confirm-dialog'
 import { validatePluginDetail, requirePluginUpdate, pluginDiagnosticSummary } from './plugin-detail-model.mjs'
 import { JsonViewer } from './introspection/JsonViewer'
@@ -193,7 +201,7 @@ export default function PluginDetailPage() {
         detailSequence.current += 1
         await fetchPluginDetail(instanceKey)
         if (controller.signal.aborted) return
-        setActionMessage(enabled ? i18n.t("已核对：实例代内已加载；平台上线与业务功能尚未验证") : i18n.t("已核对：插件已停用"))
+        setActionMessage(enabled ? i18n.t("已核对：当前版本已加载；平台上线与业务功能尚未验证") : i18n.t("已核对：插件已停用"))
       } else {
         setActionMessage(null)
         setActionUnconfirmed(true)
@@ -254,7 +262,7 @@ export default function PluginDetailPage() {
       await requestConsole(mutationRequest('plugin:update', plan, { targetVersion: plan.targetVersion }, i18n.locale))
       if (routeIdentity.current !== name) return
       await fetchPluginDetail(plugin.instanceKey)
-      setActionMessage(i18n.t("已核验磁盘版本 {0}。请完善配置后应用，再核对当前代与业务检查。", [plan.targetVersion]))
+      setActionMessage(i18n.t("已核验磁盘版本 {0}。请完善配置后应用，再核对运行版本与业务检查。", [plan.targetVersion]))
     } catch (err) {
       if (routeIdentity.current !== name) return
       if (submitted) setActionUnconfirmed(true)
@@ -306,15 +314,15 @@ export default function PluginDetailPage() {
     lifecycleAbort.current = controller
     try {
       const request = applyRequest(previous, i18n.locale)
-      if (!await confirm({ title: i18n.t("应用插件变更？"), description: i18n.t("{0} 当前代 {1}。Host 将申请应用/重启；只有后续状态才能确认成功。", [plugin.instanceKey, previous.generation ?? i18n.t("未发布")]), confirmLabel: i18n.t("申请应用") })) return
+      if (!await confirm({ title: i18n.t("应用插件变更？"), description: i18n.t("{0} 当前版本 {1}。Host 将申请应用/重启；只有后续状态才能确认成功。", [plugin.instanceKey, previous.generation ?? i18n.t("未发布")]), confirmLabel: i18n.t("申请应用") })) return
       if (controller.signal.aborted) return
       try { await requestConsole(request) }
-      catch { setActionMessage(i18n.t("应用回执未确认，正在只读核对当前代；请勿重复提交。")) }
+      catch { setActionMessage(i18n.t("应用回执未确认，正在只读核对运行版本；请勿重复提交。")) }
       const result = await waitForManagementState(() => requestConsole({ type: 'plugin:inspect', instanceKey: previous.instanceKey }), previous, controller.signal, undefined, i18n.locale)
       if (controller.signal.aborted) return
       if (!result) { setActionUnconfirmed(true); setActionMessage(null); setActionError(i18n.t("应用结果未知。请恢复连接后刷新核对，不要重复申请。")); return }
       await fetchPluginDetail(previous.instanceKey)
-      setActionMessage(result.disabled ? i18n.t("已核对：实例已停用") : i18n.t("已核对：第 {0} 代已应用；业务功能尚需独立验证。", [result.generation]))
+      setActionMessage(result.disabled ? i18n.t("已核对：实例已停用") : i18n.t("已核对：版本 {0} 已应用；业务功能尚需独立验证。", [result.generation]))
     } catch (err) { if (!controller.signal.aborted) setActionError((err as Error).message) }
     finally { actionInFlight.current = false; if (!controller.signal.aborted) setActionLoading(false) }
   }
@@ -346,7 +354,7 @@ export default function PluginDetailPage() {
     setActionLoading(true)
     setActionError(null)
     try {
-      const accepted = await confirm({ title: i18n.t("执行「{0}」？", [display.title]), description: i18n.t("范围：{0}。副作用：{1}。批准仅绑定第 {2} 代和当前检查定义。", [check.scope === 'local' ? i18n.t("本地") : i18n.t("平台（可能产生外部操作）"), display.effects.join(i18n.locale === 'en' ? '; ' : '；') || i18n.t("插件未声明额外副作用"), plan.generation]), confirmLabel: i18n.t("批准执行一次") })
+      const accepted = await confirm({ title: i18n.t("执行「{0}」？", [display.title]), description: i18n.t("范围：{0}。副作用：{1}。批准仅绑定版本 {2} 和当前检查定义。", [check.scope === 'local' ? i18n.t("本地") : i18n.t("平台（可能产生外部操作）"), display.effects.join(i18n.locale === 'en' ? '; ' : '；') || i18n.t("插件未声明额外副作用"), plan.generation]), confirmLabel: i18n.t("批准执行一次") })
       if (!accepted || routeIdentity.current !== name) return
       setVerificationPlan(null)
       setVerificationResult(null)
@@ -371,50 +379,92 @@ export default function PluginDetailPage() {
 
   if (loading) {
     return (
-      <div className="space-y-4">
+      <PageShell className="mx-auto w-full max-w-[1260px]">
         <Skeleton className="h-8 w-24" />
         <div className="flex items-center gap-3"><Skeleton className="h-12 w-12 rounded-xl" /><div><Skeleton className="h-6 w-48" /><Skeleton className="h-4 w-64 mt-1" /></div></div>
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">{[...Array(6)].map((_, i) => <Skeleton key={i} className="h-20" />)}</div>
-      </div>
+      </PageShell>
     )
   }
 
   if (error || !plugin) {
     return (
-      <div>
-        <Button variant="ghost" onClick={() => navigate(listUrl)} className="mb-4">
-          <ArrowLeft className="w-4 h-4 mr-1" /> {i18n.t(" 返回")}</Button>
-        <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription>{i18n.t("加载失败: ")}{error || i18n.t("插件不存在")}</AlertDescription>
-        </Alert>
-        {name && <Button variant="outline" size="sm" className="mt-3" onClick={() => void fetchPluginDetail(name)}>{i18n.t("重试")}</Button>}
-      </div>
+      <PageShell className="mx-auto w-full max-w-[1260px]">
+        <div>
+          <Button variant="ghost" onClick={() => navigate(listUrl)} className="mb-4">
+            <ArrowLeft className="w-4 h-4 mr-1" /> {i18n.t(" 返回")}</Button>
+          <Alert variant="destructive">
+            <AlertCircle className="h-4 w-4" />
+            <AlertDescription>{i18n.t("加载失败: ")}{error || i18n.t("插件不存在")}</AlertDescription>
+          </Alert>
+          {name && <Button variant="outline" size="sm" className="mt-3" onClick={() => void fetchPluginDetail(name)}>{i18n.t("重试")}</Button>}
+        </div>
+      </PageShell>
     )
   }
 
-  return (
-    <div className="space-y-4">
-      {/* Header */}
-      <Button variant="ghost" size="sm" onClick={() => navigate(listUrl)}>
-        <ArrowLeft className="w-4 h-4 mr-1" /> {i18n.t(" 返回")}</Button>
+  const pluginPages = getPluginRoutesForOwner(plugin.instanceKey || plugin.name, {
+    packageName: plugin.packageName,
+  })
 
-      <div className="flex items-center gap-3 min-w-0">
-        <div className="flex items-center justify-center w-12 h-12 rounded-xl bg-secondary shrink-0">
-          <Package className="w-6 h-6" />
-        </div>
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 min-w-0 flex-wrap">
-            <h1 className="text-xl font-bold truncate">{plugin.name}</h1>
-            <Badge variant={plugin.management?.status === 'enabled' ? 'success' : plugin.management?.status === 'missing-config' || plugin.management?.status === 'degraded' ? 'warning' : 'secondary'} className="shrink-0">
-              {plugin.management ? managementLabel(plugin.management, i18n.locale) : plugin.status === 'active' ? i18n.t("代内已加载") : i18n.t("未加载")}
-            </Badge>
-          </div>
-          <p className="text-sm text-muted-foreground break-words">{plugin.description || i18n.t("暂无描述")}</p>
-        </div>
+  return (
+    <PageShell className="mx-auto w-full max-w-[1260px]">
+      {/* Header */}
+      <div>
+        <Button variant="ghost" size="sm" onClick={() => navigate(listUrl)}>
+          <ArrowLeft className="w-4 h-4 mr-1" /> {i18n.t(" 返回")}</Button>
       </div>
 
-      <Card className="border-border/80">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center justify-center w-12 h-12 rounded-xl bg-secondary shrink-0">
+            <Package className="w-6 h-6" />
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 min-w-0 flex-wrap">
+              <h1 className="text-2xl font-semibold tracking-tight truncate">{plugin.name}</h1>
+              <Badge variant={plugin.management?.status === 'enabled' ? 'success' : plugin.management?.status === 'missing-config' || plugin.management?.status === 'degraded' ? 'warning' : 'secondary'} className="shrink-0">
+                {plugin.management ? managementLabel(plugin.management, i18n.locale) : plugin.status === 'active' ? i18n.t("当前版本已加载") : i18n.t("未加载")}
+              </Badge>
+            </div>
+            <p className="text-sm text-muted-foreground break-words">{plugin.description || i18n.t("暂无描述")}</p>
+          </div>
+        </div>
+        {pluginPages.length === 1 ? (
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Button size="sm" asChild>
+              <Link to={pluginPages[0].path}>
+                <ArrowUpRight className="w-4 h-4 mr-1" aria-hidden="true" />
+                {i18n.t("打开页面")}
+              </Link>
+            </Button>
+          </div>
+        ) : pluginPages.length > 1 ? (
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm">
+                  <ArrowUpRight className="w-4 h-4 mr-1" aria-hidden="true" />
+                  {i18n.t("打开页面")}
+                  <ChevronDown className="w-3.5 h-3.5 ml-1" aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {pluginPages.map((page) => (
+                  <DropdownMenuItem key={page.path} asChild>
+                    <Link to={page.path} className="cursor-pointer">
+                      <ArrowUpRight className="w-3.5 h-3.5 text-muted-foreground" aria-hidden="true" />
+                      <span>{page.title}</span>
+                    </Link>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        ) : null}
+      </div>
+
+      <Card>
         <CardContent className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4">
           <div className="space-y-1">
             <p className="text-sm font-medium">{i18n.t("插件配置")}</p>
@@ -449,7 +499,7 @@ export default function PluginDetailPage() {
       <Card><CardHeader><CardTitle className="text-base">{i18n.t("安装与应用状态")}</CardTitle></CardHeader><CardContent><PluginManagementSummary state={plugin.management} error={plugin.managementError} readOnly={!writable} /><Button variant="outline" size="sm" className="mt-3" disabled={actionLoading} onClick={() => void fetchPluginDetail(plugin.instanceKey)}>{i18n.t("刷新状态证据")}</Button></CardContent></Card>
       {searchParams.get('useCase') === 'group-welcome' && <WelcomeFlowContext instanceKey={plugin.instanceKey} kind="detail" />}
       {writable && (
-      <Card className="border-border/80">
+      <Card>
           <CardContent className="p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -477,9 +527,9 @@ export default function PluginDetailPage() {
                 <AlertDescription>{actionError}{actionErrorDetail && <details className="mt-2 text-xs"><summary className="cursor-pointer">{i18n.t("错误详情")}</summary><p className="mt-2 break-all">{actionErrorDetail}</p></details>}{actionUnconfirmed && <Button variant="outline" size="sm" onClick={() => void fetchPluginDetail(plugin.instanceKey)}>{i18n.t("刷新核对状态")}</Button>}</AlertDescription>
               </Alert>
             )}
-            {verificationPlan && <section aria-label={i18n.t("业务验证计划")} className="space-y-3 rounded-md border p-3"><p className="font-medium">{i18n.t("第 ")}{verificationPlan.generation} {i18n.t(" 代业务检查 · 尚未执行")}</p>{verificationPlan.checks.length === 0 ? <p>{i18n.t("插件未提供可执行检查。")}</p> : verificationPlan.checks.map(check => { const display = verificationCheckDisplay(check, i18n.locale); return <div key={check.id} className="space-y-2"><p>{display.title} <Badge variant="secondary">{check.scope === 'local' ? i18n.t("本地") : i18n.t("平台")}</Badge></p><ul className="list-disc pl-5 text-xs text-muted-foreground">{display.effects.map((effect,index) => <li key={index}>{effect}</li>)}</ul><Button size="sm" disabled={actionLoading || actionUnconfirmed} onClick={() => void runVerification(check.id)}>{i18n.t("审阅并批准一次")}</Button></div> })}</section>}
-            {verificationInvalidated && <p role="status" className="text-sm text-amber-700 dark:text-amber-300">{i18n.t("当前代、配置或连接证据已变化，旧检查结果已失效。请重新查看业务检查并验证。")}</p>}
-            {verificationResult && verificationIsCurrent(verificationResult.outcome, verificationResult.plan, plugin.management, undefined, i18n.locale) && <section aria-label={i18n.t("业务验证结果")} className="space-y-2"><p className="font-medium">{verificationSummary(verificationResult.outcome, i18n.locale)}</p><p className="text-sm">{verificationDisplay?.summary}</p><ul className="list-disc pl-5 text-xs">{verificationDisplay?.evidence.map((evidence,index) => <li key={index}>{evidence}</li>)}</ul></section>}
+            {verificationPlan && <section aria-label={i18n.t("业务验证计划")} className="space-y-3 rounded-2xl border border-foreground/[0.08] bg-background/45 p-3.5 dark:bg-white/[0.03]"><p className="font-medium tabular-nums">{i18n.t("版本 {0} 业务检查 · 尚未执行", [verificationPlan.generation])}</p>{verificationPlan.checks.length === 0 ? <p>{i18n.t("插件未提供可执行检查。")}</p> : verificationPlan.checks.map(check => { const display = verificationCheckDisplay(check, i18n.locale); return <div key={check.id} className="space-y-2"><p>{display.title} <Badge variant="secondary">{check.scope === 'local' ? i18n.t("本地") : i18n.t("平台")}</Badge></p><ul className="list-disc pl-5 text-xs text-muted-foreground">{display.effects.map((effect,index) => <li key={index}>{effect}</li>)}</ul><Button size="sm" disabled={actionLoading || actionUnconfirmed} onClick={() => void runVerification(check.id)}>{i18n.t("审阅并批准一次")}</Button></div> })}</section>}
+            {verificationInvalidated && <p role="status" className="text-sm text-amber-700 dark:text-amber-300">{i18n.t("运行版本、配置或连接证据已变化，旧检查结果已失效。请重新查看业务检查并验证。")}</p>}
+            {verificationResult && verificationIsCurrent(verificationResult.outcome, verificationResult.plan, plugin.management, undefined, i18n.locale) && <section aria-label={i18n.t("业务验证结果")} className="space-y-2 rounded-2xl border border-foreground/[0.08] bg-background/45 p-3.5 dark:bg-white/[0.03]"><p className="font-medium">{verificationSummary(verificationResult.outcome, i18n.locale)}</p><p className="text-sm">{verificationDisplay?.summary}</p><ul className="list-disc pl-5 text-xs">{verificationDisplay?.evidence.map((evidence,index) => <li key={index}>{evidence}</li>)}</ul></section>}
             {diagnostic != null && <PluginDiagnostic value={diagnostic} />}
           </CardContent>
         </Card>
@@ -497,7 +547,7 @@ export default function PluginDetailPage() {
               <Card key={feature.name}>
                 <CardContent className="flex flex-col items-center gap-1 p-3">
                   <Icon className="w-4 h-4 text-muted-foreground" />
-                  <span className="text-2xl font-bold">{feature.count}</span>
+                  <span className="text-2xl font-bold tabular-nums">{feature.count}</span>
                   <span className="text-xs text-muted-foreground">{feature.desc}</span>
                 </CardContent>
               </Card>
@@ -519,7 +569,7 @@ export default function PluginDetailPage() {
                 <div className="flex items-center gap-2">
                   <Icon className="w-4 h-4 text-muted-foreground" />
                   <CardTitle className="text-base">{feature.desc}</CardTitle>
-                  <Badge variant="secondary">{feature.count}</Badge>
+                  <Badge variant="secondary" className="tabular-nums">{feature.count}</Badge>
                 </div>
               </CardHeader>
               <CardContent>
@@ -536,23 +586,37 @@ export default function PluginDetailPage() {
 
       </div>
       {ConfirmDialogHost}
-    </div>
+    </PageShell>
   )
 }
 
 /** The current Host exposes capability names and optional string descriptions. */
 function FeatureItemCard({ item }: { featureName: string; item: { name: string; desc?: string } }) {
-  return <div className="rounded-md bg-muted/50 p-3 space-y-1"><code className="break-all text-sm font-semibold">{item.name}</code>{item.desc && <p className="text-xs text-muted-foreground">{item.desc}</p>}</div>
+  return <div className="rounded-2xl border border-foreground/[0.08] bg-background/45 p-3 space-y-1 dark:bg-white/[0.03]"><code className="break-all text-sm font-semibold">{item.name}</code>{item.desc && <p className="text-xs text-muted-foreground">{item.desc}</p>}</div>
 }
 
 function PluginDiagnostic({ value }: { value: unknown }) {
   const i18n = useI18n()
   const { status, errors, missingEnv, warnings } = pluginDiagnosticSummary(value)
   const title = status === 'valid' ? i18n.t("配置检查通过") : status === 'missing-env' ? i18n.t("需要补充环境变量") : status === 'invalid' ? i18n.t("配置检查未通过") : i18n.t("未提供配置检查结果")
-  return <section aria-label={i18n.t("插件诊断结果")} className="space-y-3 rounded-md bg-muted/40 p-3 text-sm">
+  return <section aria-label={i18n.t("插件诊断结果")} className="space-y-3 rounded-2xl border border-foreground/[0.08] bg-background/45 p-3.5 text-sm dark:bg-white/[0.03]">
     <Badge variant={status === 'valid' ? 'success' : status === 'unknown' ? 'secondary' : 'warning'}>{title}</Badge>
     {errors.length > 0 && <div><p className="mb-1 font-medium">{i18n.t("配置错误")}</p><ul className="list-disc space-y-1 pl-5">{errors.map((error, index) => <li key={index} className="break-words">{error}</li>)}</ul></div>}
-    {missingEnv.length > 0 && <div><p className="mb-1 font-medium">{i18n.t("缺少环境变量")}</p><div className="flex flex-wrap gap-1">{missingEnv.map(name => <code key={name} className="break-all rounded bg-muted px-1.5 py-0.5 text-xs">{name}</code>)}</div></div>}
+    {missingEnv.length > 0 && (
+      <div>
+        <div className="mb-1.5 flex flex-wrap items-center gap-2">
+          <p className="font-medium">{i18n.t("缺少环境变量")}</p>
+          <Link
+            to="/env"
+            className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 transition-colors hover:bg-amber-500/15 dark:text-amber-300"
+          >
+            <KeyRound className="h-3 w-3 shrink-0" aria-hidden="true" />
+            {i18n.t("前往配置环境变量")}
+          </Link>
+        </div>
+        <div className="flex flex-wrap gap-1.5">{missingEnv.map(name => <code key={name} className="break-all rounded-md border border-foreground/[0.1] bg-foreground/[0.05] px-1.5 py-0.5 font-mono text-xs text-foreground dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-foreground">{name}</code>)}</div>
+      </div>
+    )}
     {warnings.length > 0 && <div><p className="mb-1 font-medium">{i18n.t("提示")}</p><ul className="list-disc space-y-1 pl-5">{warnings.map((warning, index) => <li key={index} className="break-words">{warning}</li>)}</ul></div>}
     <details className="text-xs text-muted-foreground"><summary className="cursor-pointer">{i18n.t("原始诊断数据")}</summary><div className="mt-2"><JsonViewer value={value} /></div></details>
   </section>

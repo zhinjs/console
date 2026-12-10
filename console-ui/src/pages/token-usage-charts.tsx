@@ -24,7 +24,18 @@ import {
 const W = 720
 const H = 220
 const PAD = { left: 48, right: 12, top: 10, bottom: 26 }
-const SEGMENT_COLORS: Record<string, string> = { history: '#2563eb', fixed: '#7c5cff', user: '#0f9d76' }
+const TELEMETRY_COLORS = {
+  sky: '#0891B2',
+  indigo: '#0D9488',
+  emerald: '#10B981',
+  orange: '#F59E0B',
+} as const
+const SEGMENT_COLORS: Record<string, string> = {
+  history: TELEMETRY_COLORS.sky,
+  fixed: TELEMETRY_COLORS.indigo,
+  user: TELEMETRY_COLORS.emerald,
+  other: TELEMETRY_COLORS.orange,
+}
 
 function xLabelEvery(count: number): number {
   return Math.max(1, Math.ceil(count / 8))
@@ -52,7 +63,7 @@ export function StackedBarChart({ series, keys, colors, bucket }: { series: Usag
   return <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={i18n.t("输入 tokens 随时间变化")}>
     {[0, 0.25, 0.5, 0.75, 1].map(tick => <g key={tick}>
       <line x1={PAD.left} x2={W - PAD.right} y1={y(top * tick)} y2={y(top * tick)} stroke="currentColor" strokeOpacity={0.12} />
-      <text x={PAD.left - 6} y={y(top * tick) + 3} textAnchor="end" fontSize={10} fill="currentColor" fillOpacity={0.65}>{formatTokens(top * tick, i18n.locale)}</text>
+      <text x={PAD.left - 6} y={y(top * tick) + 3} textAnchor="end" fontSize={10} className="tabular-nums" fill="currentColor" fillOpacity={0.65}>{formatTokens(top * tick, i18n.locale)}</text>
     </g>)}
     {bars.map((bar, index) => {
       const x = PAD.left + index * slot + (slot - barW) / 2
@@ -65,7 +76,7 @@ export function StackedBarChart({ series, keys, colors, bucket }: { series: Usag
           acc += part.value
           return <rect key={part.key} x={x} y={y(acc)} width={barW} height={h} fill={part.key === '__other__' ? OTHER_COLOR : colorFor(colors, part.key)} />
         })}
-        {index % every === 0 ? <text x={x + barW / 2} y={H - 8} textAnchor="middle" fontSize={10} fill="currentColor" fillOpacity={0.65}>{label}</text> : null}
+        {index % every === 0 ? <text x={x + barW / 2} y={H - 8} textAnchor="middle" fontSize={10} className="tabular-nums" fill="currentColor" fillOpacity={0.65}>{label}</text> : null}
       </g>
     })}
   </svg>
@@ -91,14 +102,14 @@ export function CacheLineChart({ series, bucket }: { series: UsagePoint[]; bucke
   return <svg viewBox={`0 0 ${W} 120`} className="h-auto w-full" role="img" aria-label={i18n.t("缓存命中率随时间变化")}>
     {[0, 0.5, 1].map(tick => <g key={tick}>
       <line x1={PAD.left} x2={W - PAD.right} y1={y(tick)} y2={y(tick)} stroke="currentColor" strokeOpacity={0.12} />
-      <text x={PAD.left - 6} y={y(tick) + 3} textAnchor="end" fontSize={10} fill="currentColor" fillOpacity={0.65}>{formatPercent(tick, i18n.locale)}</text>
+      <text x={PAD.left - 6} y={y(tick) + 3} textAnchor="end" fontSize={10} className="tabular-nums" fill="currentColor" fillOpacity={0.65}>{formatPercent(tick, i18n.locale)}</text>
     </g>)}
-    {path ? <path d={path} fill="none" stroke="#0f9d76" strokeWidth={2} strokeLinejoin="round" /> : null}
+    {path ? <path d={path} fill="none" stroke={TELEMETRY_COLORS.emerald} strokeWidth={2} strokeLinejoin="round" /> : null}
     {points.map((point, index) => {
       const label = formatBucketLabel(point.bucketStart, bucket, i18n.locale)
       return <g key={point.bucketStart}>
-        {point.value !== null ? <circle cx={x(index)} cy={y(point.value)} r={points.length > 60 ? 1.5 : 3} fill="#0f9d76"><title>{`${label} · ${formatPercent(point.value, i18n.locale)}`}</title></circle> : null}
-        {index % every === 0 ? <text x={x(index)} y={120 - 8} textAnchor="middle" fontSize={10} fill="currentColor" fillOpacity={0.65}>{label}</text> : null}
+        {point.value !== null ? <circle cx={x(index)} cy={y(point.value)} r={points.length > 60 ? 1.5 : 3} fill={TELEMETRY_COLORS.emerald}><title>{`${label} · ${formatPercent(point.value, i18n.locale)}`}</title></circle> : null}
+        {index % every === 0 ? <text x={x(index)} y={120 - 8} textAnchor="middle" fontSize={10} className="tabular-nums" fill="currentColor" fillOpacity={0.65}>{label}</text> : null}
       </g>
     })}
   </svg>
@@ -120,7 +131,7 @@ export function ModelBars({ rows, colors, showWrite }: { rows: UsageModelRow[]; 
       return <li key={key} className="space-y-1">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
           <span className="flex min-w-0 items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: color }} /><span className="break-all font-medium">{key}</span></span>
-          <span className="text-xs text-muted-foreground">
+          <span className="text-xs text-muted-foreground tabular-nums">
             {i18n.t("缓存命中率")} {formatPercent(cacheRatio(row), i18n.locale)}
             {showWrite && row.cacheWriteTokens ? ` · ${i18n.t("缓存写入")} ${formatTokens(row.cacheWriteTokens, i18n.locale)}` : ''}
             {` · ${i18n.t("{0} 次调用", [row.calls])}`}
@@ -128,7 +139,7 @@ export function ModelBars({ rows, colors, showWrite }: { rows: UsageModelRow[]; 
         </div>
         {kinds.map(([field, label, opacity]) => <div key={field} className="flex items-center gap-2 text-xs">
           <span className="w-16 shrink-0 text-muted-foreground">{i18n.t(label)}</span>
-          <span className="h-2 flex-1 rounded-sm bg-muted" aria-hidden="true"><span className="block h-2 rounded-sm" style={{ width: `${(row[field] / max) * 100}%`, background: color, opacity }} /></span>
+          <span className="h-2 flex-1 overflow-hidden rounded-full bg-foreground/[0.07] dark:bg-white/[0.08]" aria-hidden="true"><span className="block h-2 rounded-full" style={{ width: `${(row[field] / max) * 100}%`, background: color, opacity }} /></span>
           <span className="w-14 shrink-0 text-right tabular-nums">{formatTokens(row[field], i18n.locale)}</span>
         </div>)}
       </li>
@@ -157,7 +168,7 @@ export function SegmentDonut({ segments }: { segments: UsageStats['segments'] })
           ? <circle key={slice.key} cx={70} cy={70} r={(r + inner) / 2} fill="none" stroke={SEGMENT_COLORS[slice.key]} strokeWidth={r - inner}><title>{`${i18n.t(SEGMENT_LABELS[slice.key]!)} 100%`}</title></circle>
           : <path key={slice.key} d={arc(slice.start, slice.end)} fill={SEGMENT_COLORS[slice.key]}><title>{`${i18n.t(SEGMENT_LABELS[slice.key]!)} · ${formatTokens(slice.value, i18n.locale)} · ${formatPercent(slice.share, i18n.locale)}`}</title></path>
       })}
-      <text x={70} y={74} textAnchor="middle" fontSize={12} fill="currentColor">{formatTokens(total, i18n.locale)}</text>
+      <text x={70} y={74} textAnchor="middle" fontSize={12} className="font-medium tabular-nums" fill="currentColor">{formatTokens(total, i18n.locale)}</text>
     </svg>
     <ul className="space-y-1 text-sm">
       {segmentValues(segments).map(item => <li key={item.key} className="flex items-center gap-2">
