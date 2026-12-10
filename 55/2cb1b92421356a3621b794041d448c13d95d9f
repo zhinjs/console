@@ -1,0 +1,21 @@
+console-ui/src/pages/introspection/CapabilityExplorer.tsx
+  s_13f14399ea6c10::t_f7d7ce9627a374 228
+console-ui/src/pages/introspection/index.tsx
+  s_13f14399ea6c10::t_18c5b153e9a5b8 216,280-282,286,288-290
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "552cb1b92421356a3621b794041d448c13d95d9f",
+  "prompts": {},
+  "sessions": {
+    "s_13f14399ea6c10": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24e23-2a63-7d21-937d-5d05aff36cc0",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
