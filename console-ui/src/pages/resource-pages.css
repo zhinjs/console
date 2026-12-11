@@ -132,8 +132,8 @@
     justify-content: space-between;
     gap: var(--console-space-3) var(--console-space-4);
     padding: var(--console-space-3) var(--console-space-3);
-    border: var(--console-border-hairline) solid transparent;
-    border-radius: var(--console-radius-2);
+    border: var(--console-border-hairline) solid var(--console-border-default);
+    border-radius: var(--console-radius-3);
     background: hsl(var(--card));
     box-shadow: var(--console-card-elevation);
   }
@@ -151,7 +151,7 @@
     gap: var(--console-space-1);
     padding: var(--console-space-1) var(--console-space-3);
     border-radius: var(--console-radius-full);
-    border: var(--console-border-hairline) solid transparent;
+    border: var(--console-border-hairline) solid var(--console-border-subtle);
     background: hsl(var(--muted) / 0.45);
     color: hsl(var(--muted-foreground));
     font-size: var(--console-text-label);
@@ -161,13 +161,14 @@
   }
 
   .console-endpoint-filter-pill:hover {
+    border-color: var(--console-border-default);
     background: hsl(var(--muted));
     color: hsl(var(--foreground));
   }
 
   .console-endpoint-filter-pill.is-active {
-    border-color: hsl(var(--primary) / 0.4);
-    background: hsl(var(--primary) / 0.12);
+    border-color: hsl(var(--console-primary-line));
+    background: hsl(var(--console-primary-soft));
     color: hsl(var(--foreground));
   }
 
@@ -232,8 +233,8 @@
     flex-direction: column;
     gap: var(--console-space-3);
     padding: var(--console-space-4);
-    border: var(--console-border-hairline) solid transparent;
-    border-radius: var(--console-radius-1);
+    border: var(--console-border-hairline) solid var(--console-border-default);
+    border-radius: var(--console-radius-3);
     background: hsl(var(--card));
     box-shadow: var(--console-card-elevation);
   }
@@ -301,8 +302,8 @@
     flex-direction: column;
     gap: var(--console-space-4);
     padding: var(--console-space-4);
-    border: var(--console-border-hairline) solid transparent;
-    border-radius: var(--console-radius-2);
+    border: var(--console-border-hairline) solid var(--console-border-default);
+    border-radius: var(--console-radius-3);
     background: hsl(var(--card));
     box-shadow: var(--console-card-elevation);
   }
@@ -396,7 +397,7 @@
   }
 
   .console-task-row {
-    border: var(--console-border-hairline) solid transparent;
+    border: var(--console-border-hairline) solid var(--console-border-default);
     border-radius: var(--console-radius-3);
     background: hsl(var(--card));
     box-shadow: var(--console-card-elevation);
@@ -404,7 +405,7 @@
   }
 
   .console-task-row:hover {
-    border-color: hsl(var(--primary) / 0.32);
+    border-color: hsl(var(--console-primary-line));
     box-shadow: var(--console-card-elevation);
   }
 

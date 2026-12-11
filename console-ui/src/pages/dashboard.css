@@ -320,7 +320,12 @@
   }
 
   /* 运行事件详情 (sheet): the message on the library's inset surface. */
-  .console-event-detail-message { padding: var(--console-space-4); border-radius: var(--console-radius-3); background: var(--console-surface-inset); }
+  .console-event-detail-message {
+    padding: var(--console-space-4);
+    border: var(--console-border-hairline) solid var(--console-border-default);
+    border-radius: var(--console-radius-3);
+    background: var(--console-surface-inset);
+  }
 
   .console-message-feed { display: flex; flex-direction: column; }
 
@@ -397,7 +402,7 @@
     padding: var(--console-space-2) var(--console-space-3);
     border-left: var(--console-border-focus) solid hsl(var(--primary));
     border-radius: 0 var(--console-radius-1) var(--console-radius-1) 0;
-    background: hsl(var(--muted) / 0.8);
+    background: hsl(var(--console-primary-soft) / 0.55);
     font-size: var(--console-text-label);
     line-height: 1.55;
   }

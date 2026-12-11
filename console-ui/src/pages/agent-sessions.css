@@ -5,20 +5,43 @@
 
   .console-session-workspace {
     display: grid;
-    grid-template-columns: minmax(12rem, 14rem) minmax(0, 1fr);
-    gap: var(--console-space-5);
+    grid-template-columns: minmax(13rem, 16rem) minmax(0, 1fr);
+    gap: var(--console-space-4);
     min-width: 0;
-    align-items: start;
+    align-items: stretch;
+  }
+
+  @container (width >= 48rem) {
+    .console-session-workspace {
+      height: clamp(32rem, calc(100dvh - 13rem), 54rem);
+      min-height: 32rem;
+    }
+
+    .console-session-directory,
+    .console-session-reading {
+      display: flex;
+      min-height: 0;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .console-session-directory > #session-directory,
+    .console-session-reading [role='tabpanel'] {
+      min-height: 0;
+      flex: 1;
+      overflow-y: auto;
+      padding-right: var(--console-space-1);
+    }
   }
 
   .console-session-directory,
   .console-session-reading {
     min-width: 0;
-  }
-
-  .console-session-directory {
-    border-right: var(--console-border-hairline) solid var(--console-border-subtle);
-    padding-right: var(--console-space-4);
+    border: var(--console-border-hairline) solid var(--console-border-default);
+    border-radius: var(--console-radius-3);
+    background: hsl(var(--card));
+    padding: var(--console-space-4);
+    box-shadow: var(--console-card-elevation);
   }
 
   .console-session-directory .console-agent-session-picker {
@@ -31,6 +54,7 @@
     flex-direction: column;
     align-items: flex-start;
     gap: var(--console-space-2);
+    margin-bottom: var(--console-space-3);
   }
 
   .console-session-directory .console-panel-heading h2 {
@@ -38,9 +62,21 @@
   }
 
   .console-session-directory .console-session-candidate {
-    padding: var(--console-space-4) var(--console-space-2);
+    padding: var(--console-space-3);
     gap: var(--console-space-3);
-    border: 0;
+    border: var(--console-border-hairline) solid transparent;
+    border-radius: var(--console-radius-2);
+  }
+
+  .console-session-directory .console-session-candidate:hover {
+    border-color: var(--console-border-subtle);
+    background: hsl(var(--console-sunken));
+  }
+
+  .console-session-directory .console-session-candidate[aria-current='true'],
+  .console-session-directory .console-session-candidate.is-active {
+    border-color: hsl(var(--console-primary-line));
+    background: hsl(var(--console-primary-soft));
   }
 
   .console-session-directory .console-session-candidate-icon {
@@ -133,7 +169,13 @@
   }
 
   .conversation-date {
+    width: fit-content;
     margin-block: var(--console-space-2);
+    margin-inline: auto;
+    padding: var(--console-space-1) var(--console-space-3);
+    border: var(--console-border-hairline) solid var(--console-border-subtle);
+    border-radius: var(--console-radius-full);
+    background: hsl(var(--console-sunken));
     color: hsl(var(--muted-foreground));
     text-align: center;
     font-size: var(--console-text-label);
@@ -172,9 +214,10 @@
   .conversation-message-body {
     max-width: 65ch;
     min-width: 0;
-    padding: var(--console-space-4) var(--console-space-4);
-    border-radius: var(--console-radius-3);
-    background: var(--console-surface-inset);
+    padding: var(--console-space-3) var(--console-space-4);
+    border: var(--console-border-hairline) solid var(--console-border-default);
+    border-radius: var(--console-radius-3) var(--console-radius-3) var(--console-radius-3) var(--console-radius-1);
+    background: hsl(var(--console-sunken));
     color: hsl(var(--foreground));
     font-size: var(--console-text-body);
     line-height: 1.7;
@@ -182,7 +225,9 @@
   }
 
   .conversation-message-outgoing .conversation-message-body {
-    background: hsl(var(--primary) / 0.07);
+    border-radius: var(--console-radius-3) var(--console-radius-3) var(--console-radius-1) var(--console-radius-3);
+    border-color: hsl(var(--console-primary-line) / 0.65);
+    background: hsl(var(--console-primary-soft));
   }
 
   .conversation-message-body .im-text-body {
@@ -236,9 +281,13 @@
     }
 
     .console-session-directory {
-      border-right: 0;
-      border-bottom: var(--console-border-hairline) solid var(--console-border-subtle);
-      padding: 0 0 var(--console-space-4);
+      border-right: var(--console-border-hairline) solid var(--console-border-default);
+      border-bottom: var(--console-border-hairline) solid var(--console-border-default);
+      padding: var(--console-space-3) var(--console-space-4);
+    }
+
+    .console-session-reading {
+      padding: var(--console-space-4);
     }
 
     .console-session-directory:not(.is-open) > #session-directory {

@@ -31,7 +31,7 @@
   }
   .console-settings-nav-item svg { width: 1.125rem; height: 1.125rem; flex-shrink: 0; }
   .console-settings-nav-item:hover { color: hsl(var(--foreground)); background: hsl(var(--muted)); }
-  .console-settings-nav-item[aria-current='page'] { color: hsl(var(--foreground)); background: hsl(var(--card)); border-color: var(--console-border-default); font-weight: var(--console-weight-strong); }
+  .console-settings-nav-item[aria-current='page'] { color: hsl(var(--foreground)); background: hsl(var(--card)); border-color: hsl(var(--console-primary-line)); box-shadow: var(--console-card-elevation); font-weight: var(--console-weight-strong); }
   .console-settings-nav-item:focus-visible, .console-settings-entry:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 3px; }
   .console-settings-content, .console-settings-form { min-width: 0; }
   .console-settings-content { display: flex; flex-direction: column; gap: var(--console-space-5); }
@@ -41,7 +41,7 @@
   .console-settings-category-heading p { margin-top: var(--console-space-2); max-width: 42rem; color: hsl(var(--muted-foreground)); font-size: var(--console-text-body); line-height: 1.65; }
   .console-settings-category-heading input { max-width: 15rem; }
   .console-settings-section h3 { margin-bottom: var(--console-space-3); color: hsl(var(--muted-foreground)); font-size: var(--console-text-label); font-weight: var(--console-weight-strong); }
-  .console-settings-list { display: grid; overflow: hidden; border: var(--console-border-hairline) solid transparent; border-radius: var(--console-radius-3); background: hsl(var(--card));
+  .console-settings-list { display: grid; overflow: hidden; border: var(--console-border-hairline) solid var(--console-border-default); border-radius: var(--console-radius-3); background: hsl(var(--card));
     box-shadow: var(--console-card-elevation);
   }
   .console-settings-entry { display: flex; align-items: center; gap: var(--console-space-4); min-width: 0; padding: var(--console-space-4); text-align: left; transition: background-color var(--console-motion-fast) var(--console-ease-out); }

@@ -48,7 +48,7 @@
 }
 .console-task-overview-card {
   display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--console-space-1) var(--console-space-3);
-  border: var(--console-border-hairline) solid transparent; border-radius: var(--console-radius-2);
+  border: var(--console-border-hairline) solid var(--console-border-default); border-radius: var(--console-radius-3);
   background: hsl(var(--card)); padding: var(--console-space-3); font-size: var(--console-text-label);
     box-shadow: var(--console-card-elevation);
   }
