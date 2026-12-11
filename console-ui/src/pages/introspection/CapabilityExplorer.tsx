@@ -588,6 +588,7 @@ function propertyLabels(t: (message: string) => string): Record<string, string> 
     retention: t('保留策略'), maxChars: t('字符上限'), profiles: t('适用配置'),
     platforms: t('适用平台'), generation: t('运行代'), contentChars: t('内容字符数'),
     connected: t('已连接'), toolCount: t('工具数'), error: t('错误'), transport: t('传输方式'),
+    pluginInstance: t('插件实例'), pluginPackage: t('所属包'), pluginName: t('所属插件'), instanceKey: t('实例标识'),
   }
 }
 
@@ -974,7 +975,7 @@ function CapabilityInspector(props: {
       {extraDetails.length > 0 ? (
         <dl className="console-capability-properties">
           {extraDetails.slice(0, 8).map(([key, value]) => (
-            <div key={key}><dt>{labels[key] ?? key}</dt><dd>{formatValue(value, i18n.locale)}</dd></div>
+            <div key={key}><dt className="shrink-0 whitespace-nowrap">{labels[key] ?? key}</dt><dd>{formatValue(value, i18n.locale)}</dd></div>
           ))}
         </dl>
       ) : null}

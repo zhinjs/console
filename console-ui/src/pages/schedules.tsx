@@ -1,0 +1,2213 @@
+import { translate } from '../i18n/locale.mjs'
+import { useI18n } from '../i18n'
+import { useEffect, useState, useCallback, useRef } from 'react'
+import { Link } from 'react-router-dom'
+import {
+  Activity,
+  AlertCircle,
+  AlertTriangle,
+  Bot,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  Copy,
+  Cpu,
+  FileText,
+  Globe,
+  Loader2,
+  Pause,
+  PauseCircle,
+  Pencil,
+  Play,
+  PlayCircle,
+  Plus,
+  RefreshCw,
+  Search,
+  Send,
+  Sparkles,
+  Timer,
+  Trash2,
+  Wrench,
+  X,
+  Zap,
+} from 'lucide-react'
+import {
+  Alert,
+  AlertDescription,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  PageHeader,
+  PageShell,
+  SelectField,
+  Separator,
+  Skeleton,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  Textarea,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@zhin.js/console-ui'
+import { useToast } from '../components/toast'
+import { EmptyState } from '../components/EmptyState'
+import { UnderlineTabs } from '../components/UnderlineTabs'
+import { CONSOLE_REST, CONSOLE_RPC, ENDPOINT_RPC } from '../contracts/zhin-console'
+import { requestConsole } from '../utils/console-rpc'
+import { hasConsolePermission } from '../utils/console-access.mjs'
+import { useConsoleAccess } from '../hooks/use-console-access'
+import { describeCron, relativeUntil } from './cron-schedule.mjs'
+import { validateAssistantJobs, explainJobError, type AssistantJob } from './assistant-jobs-model.mjs'
+import { apiFetch } from '../utils/auth'
+import { useInboxCacheScope } from '../utils/useInboxCacheScope'
+import { isInboxCacheScopeActive } from '../utils/inbox-cache'
+import { ScheduleExecutions } from './ScheduleExecutions'
+import './schedules.css'
+
+const CRON_PRESETS = [
+  { labelKey: '每天 09:00', expression: '0 0 9 * * *' },
+  { labelKey: '工作日 09:00', expression: '0 0 9 * * 1-5' },
+  { labelKey: '每小时', expression: '0 0 * * * *' },
+  { labelKey: '每 30 分钟', expression: '0 */30 * * * *' },
+  { labelKey: '每周一 09:00', expression: '0 0 9 * * 1' },
+] as const
+
+type CronActionKind = 'agent' | 'template' | 'tool' | 'webhook'
+
+const ACTION_MODES: ReadonlyArray<{ kind: CronActionKind; labelKey: string; icon: typeof Sparkles }> = [
+  { kind: 'agent', labelKey: 'AI 智能', icon: Sparkles },
+  { kind: 'template', labelKey: '模板回复', icon: FileText },
+  { kind: 'tool', labelKey: '直调工具', icon: Wrench },
+  { kind: 'webhook', labelKey: 'Webhook', icon: Globe },
+]
+
+function parseJsonObject(raw: string): { ok: true; value: Record<string, unknown> | undefined } | { ok: false } {
+  const trimmed = raw.trim()
+  if (!trimmed) return { ok: true, value: undefined }
+  try {
+    const parsed = JSON.parse(trimmed) as unknown
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { ok: false }
+    return { ok: true, value: parsed as Record<string, unknown> }
+  } catch {
+    return { ok: false }
+  }
+}
+
+function resolveJobActionKind(job: PersistentCron): CronActionKind {
+  if (job.actionKind === 'template' || job.actionKind === 'tool' || job.actionKind === 'webhook') {
+    return job.actionKind
+  }
+  return 'agent'
+}
+
+function resolveJobPreview(job: PersistentCron): string {
+  const kind = resolveJobActionKind(job)
+  if (kind === 'template') return job.template ?? job.prompt ?? ''
+  if (kind === 'tool') {
+    if (!job.tool) return job.prompt ?? ''
+    const hasArgs = job.toolArgs && Object.keys(job.toolArgs).length > 0
+    return hasArgs ? `${job.tool}(${JSON.stringify(job.toolArgs)})` : `${job.tool}()`
+  }
+  if (kind === 'webhook') {
+    if (!job.webhook?.url) return job.prompt ?? ''
+    return `${job.webhook.method ?? 'POST'} ${job.webhook.url}`
+  }
+  return job.prompt ?? ''
+}
+
+function cronValidationMessage(error?: string, locale: 'zh-CN' | 'en' = 'zh-CN'): string {
+  if (!error) return translate(locale, "请检查表达式。")
+  const fields = /^Cron expression must have 6 fields, got (\d+)$/.exec(error)
+  if (fields) return translate(locale, "需要 6 个字段（秒 分 时 日 月 周），当前为 {0} 个。", [fields[1]])
+  const invalid = /^(Empty cron field|Invalid cron field|Invalid cron step|Invalid cron range|Invalid cron value): (.+)$/.exec(error)
+  if (invalid) {
+    const reason: Record<string, string> = {
+      'Empty cron field': translate(locale, "字段没有有效取值，请检查范围"),
+      'Invalid cron field': translate(locale, "字段格式无效"),
+      'Invalid cron step': translate(locale, "步长无效"),
+      'Invalid cron range': translate(locale, "范围格式无效"),
+      'Invalid cron value': translate(locale, "字段取值无效"),
+    }
+    return `${reason[invalid[1]]}：${invalid[2]}`
+  }
+  return error
+}
+
+function previewCronExpression(expression: string, locale: 'zh-CN' | 'en'): string | null {
+  const trimmed = expression.trim()
+  if (!trimmed) return null
+  const described = describeCron(trimmed, locale)
+  if (described) return described
+  if (trimmed === '0 0 9 * * 1-5') return translate(locale, "工作日 09:00")
+  return null
+}
+
+interface MemoryCron {
+  type: 'memory'
+  id?: string
+  title?: string
+  displayName?: string
+  description?: string
+  expression: string
+  running: boolean
+  nextExecution?: number | null
+  plugin?: string
+  lastStatus?: string
+  lastExecutedAt?: number
+  lastError?: string
+}
+
+interface PersistentCronTarget {
+  resolved?: boolean
+  display?: string
+  reason?: string
+  platform?: string
+  botId?: string
+  endpointId?: string
+  selfId?: string
+  accountId?: string
+  sceneType?: string
+  sceneId?: string
+  scene?: {
+    platform?: string
+    sceneType?: string
+    sceneId?: string
+    endpointKey?: string
+  }
+}
+
+interface PersistentCronWebhook {
+  url: string
+  method?: 'GET' | 'POST' | 'PUT'
+  headers?: Record<string, string>
+  body?: string
+}
+
+interface PersistentCron {
+  type: 'persistent'
+  id: string
+  cronExpression: string
+  prompt: string
+  label?: string
+  enabled: boolean
+  createdAt?: number
+  nextExecution?: number
+  lastStatus?: string
+  lastExecutedAt?: number
+  agent?: string
+  agentMissing?: boolean
+  tools?: string[]
+  actionKind?: 'agent' | 'heartbeat' | 'template' | 'tool' | 'webhook'
+  template?: string
+  tool?: string
+  toolArgs?: Record<string, unknown>
+  webhook?: PersistentCronWebhook
+  context?: { target?: unknown }
+  target?: PersistentCronTarget | string
+}
+
+interface DeliveryEndpointOption {
+  adapter: string
+  accountId: string
+  label: string
+  connected: boolean
+}
+
+interface SceneCandidateOption {
+  id: string
+  name: string
+}
+
+interface AvailableToolOption {
+  name: string
+  description?: string
+  source?: string
+}
+
+interface CronFormState {
+  actionKind: CronActionKind
+  label: string
+  cronExpression: string
+  prompt: string
+  template: string
+  tool: string
+  toolArgsText: string
+  webhookMethod: 'GET' | 'POST' | 'PUT'
+  webhookUrl: string
+  webhookHeadersText: string
+  webhookBody: string
+  agent: string
+  tools: string[]
+  platform: string
+  accountId: string
+  sceneType: string
+  sceneId: string
+}
+
+const EMPTY_FORM: CronFormState = {
+  actionKind: 'agent',
+  label: '',
+  cronExpression: '',
+  prompt: '',
+  template: '',
+  tool: '',
+  toolArgsText: '',
+  webhookMethod: 'POST',
+  webhookUrl: '',
+  webhookHeadersText: '',
+  webhookBody: '',
+  agent: '',
+  tools: [],
+  platform: '',
+  accountId: '',
+  sceneType: 'group',
+  sceneId: '',
+}
+
+function parseEndpointOptions(raw: unknown): DeliveryEndpointOption[] {
+  const list = Array.isArray(raw)
+    ? raw
+    : raw && typeof raw === 'object' && Array.isArray((raw as { endpoints?: unknown[] }).endpoints)
+      ? (raw as { endpoints: unknown[] }).endpoints
+      : []
+  const seen = new Set<string>()
+  const result: DeliveryEndpointOption[] = []
+  for (const item of list) {
+    if (!item || typeof item !== 'object') continue
+    const rec = item as Record<string, unknown>
+    const adapter = typeof rec.adapter === 'string' ? rec.adapter.trim() : ''
+    const accountId = String(rec.name ?? rec.id ?? '').trim()
+    if (!adapter || !accountId) continue
+    const key = `${adapter}:${accountId}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    const nickname = typeof rec.nickname === 'string' && rec.nickname.trim() ? rec.nickname.trim() : ''
+    result.push({
+      adapter,
+      accountId,
+      label: nickname || accountId,
+      connected: rec.connected === true || rec.status === 'online',
+    })
+  }
+  return result
+}
+
+function parseSceneCandidates(raw: unknown): SceneCandidateOption[] {
+  const obj = raw && typeof raw === 'object' ? raw as Record<string, unknown> : null
+  const list = Array.isArray(raw)
+    ? raw
+    : Array.isArray(obj?.groups) ? obj.groups
+      : Array.isArray(obj?.friends) ? obj.friends
+        : Array.isArray(obj?.channels) ? obj.channels
+          : Array.isArray(obj?.items) ? obj.items
+            : []
+  const seen = new Set<string>()
+  const result: SceneCandidateOption[] = []
+  for (const item of list) {
+    if (!item || typeof item !== 'object') continue
+    const rec = item as Record<string, unknown>
+    const rawId = rec.group_id ?? rec.groupId ?? rec.user_id ?? rec.userId ?? rec.channel_id ?? rec.channelId ?? rec.id
+    const id = rawId != null ? String(rawId).trim() : ''
+    if (!id || id === '0' || seen.has(id)) continue
+    seen.add(id)
+    const nameCandidates = [rec.remark, rec.group_name, rec.groupName, rec.nickname, rec.name, rec.title]
+    const picked = nameCandidates.find((v): v is string => typeof v === 'string' && v.trim().length > 0)?.trim()
+    result.push({ id, name: picked || id })
+  }
+  return result
+}
+
+function parseAvailableTools(raw: unknown): AvailableToolOption[] {
+  const obj = raw && typeof raw === 'object' ? raw as Record<string, unknown> : null
+  const dataObj = obj?.data && typeof obj.data === 'object' ? obj.data as Record<string, unknown> : obj
+  const list = Array.isArray(dataObj?.items) ? dataObj.items : Array.isArray(raw) ? raw : []
+  const seen = new Set<string>()
+  const result: AvailableToolOption[] = []
+  for (const item of list) {
+    if (!item || typeof item !== 'object') continue
+    const rec = item as Record<string, unknown>
+    const name = typeof rec.name === 'string' ? rec.name.trim() : ''
+    if (!name || seen.has(name)) continue
+    seen.add(name)
+    const description = typeof rec.description === 'string' && rec.description.trim() ? rec.description.trim() : undefined
+    const sourceRaw = rec.plugin ?? rec.source
+    const source = typeof sourceRaw === 'string' && sourceRaw.trim() ? sourceRaw.trim() : undefined
+    result.push({ name, description, source })
+  }
+  return result.sort((a, b) => a.name.localeCompare(b.name))
+}
+
+function resolveTargetBadge(job: PersistentCron): { label: string; unresolved: boolean } | null {
+  if (typeof job.target === 'string' && job.target.trim()) {
+    return { label: job.target.trim(), unresolved: false }
+  }
+  if (job.target && typeof job.target === 'object') {
+    const display = typeof job.target.display === 'string' && job.target.display.trim()
+      ? job.target.display.trim()
+      : null
+    if (display) return { label: display, unresolved: job.target.resolved === false }
+  }
+  const raw = job.context?.target
+  if (typeof raw === 'string' && raw.trim()) {
+    return { label: raw.trim(), unresolved: false }
+  }
+  if (raw && typeof raw === 'object') {
+    const t = raw as PersistentCronTarget
+    const platform = t.scene?.platform ?? t.platform
+    const sceneType = t.scene?.sceneType ?? t.sceneType
+    const sceneId = t.scene?.sceneId ?? t.sceneId
+    const parts = [platform, sceneType, sceneId].filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+    if (parts.length > 0) return { label: parts.join(' · '), unresolved: false }
+  }
+  return null
+}
+
+function extractTargetFields(job: PersistentCron): { platform: string; accountId: string; sceneType: string; sceneId: string } {
+  const raw = job.context?.target ?? job.target
+  if (typeof raw === 'string') {
+    const parts = raw.split(':')
+    if (parts.length >= 4) {
+      return {
+        platform: parts[0] ?? '',
+        accountId: parts[1] ?? '',
+        sceneType: parts[2] || 'group',
+        sceneId: parts.slice(3).join(':'),
+      }
+    }
+    return { platform: '', accountId: '', sceneType: 'group', sceneId: raw }
+  }
+  if (raw && typeof raw === 'object') {
+    const t = raw as PersistentCronTarget
+    return {
+      platform: t.scene?.platform ?? t.platform ?? '',
+      accountId: t.scene?.endpointKey ?? t.botId ?? t.endpointId ?? t.selfId ?? t.accountId ?? '',
+      sceneType: t.scene?.sceneType ?? t.sceneType ?? 'group',
+      sceneId: t.scene?.sceneId ?? t.sceneId ?? '',
+    }
+  }
+  return { platform: '', accountId: '', sceneType: 'group', sceneId: '' }
+}
+
+function PersistentRunStatus({ state, job, now, onViewHistory }: { state?: AssistantJob['state']; job: PersistentCron; now: number; onViewHistory?: (job: PersistentCron) => void }) {
+  const i18n = useI18n()
+  const lastStatus = state?.lastStatus ?? job.lastStatus
+  const failed = lastStatus === 'error'
+  const timestamp = state?.nextRunAtMs ?? job.nextExecution
+  const next = relativeUntil(timestamp, now, i18n.locale)
+  return <div className="console-cron-run-status">
+    <div className="console-cron-run-facts">
+      <span className="tabular-nums">{i18n.t("下次执行：")}{next ?? (timestamp != null ? new Date(timestamp).toLocaleString(i18n.locale) : '—')}</span>
+      {lastStatus ? <Badge variant={failed ? 'destructive' : lastStatus === 'ok' ? 'outline' : 'secondary'}>{failed ? i18n.t("上次执行失败") : lastStatus === 'ok' ? i18n.t("上次执行成功") : lastStatus === 'skipped' ? i18n.t("上次已跳过") : lastStatus}</Badge> : <span>{i18n.t("最近结果：")}{'—'}</span>}
+      {state && onViewHistory ? (
+        <button
+          type="button"
+          className="font-medium text-foreground hover:underline"
+          onClick={() => onViewHistory(job)}
+        >
+          {i18n.t("执行详情 →")}
+        </button>
+      ) : null}
+    </div>
+    {failed && state?.lastError ? <div className="console-job-error" role="note"><p>{explainJobError(state.lastError, i18n.locale) ?? state.lastError}</p>{explainJobError(state.lastError, i18n.locale) ? <code>{state.lastError}</code> : null}</div> : null}
+  </div>
+}
+
+export default function SchedulesPage() {
+  const i18n = useI18n()
+  const scope = useInboxCacheScope()
+  if (!scope || !isInboxCacheScopeActive(scope)) return <PageShell className="console-resource-page console-schedule-page">
+    <PageHeader
+      title={i18n.t("定时任务")}
+      description={i18n.t("管理 AI 定时任务与插件周期调度，查看下次触发时间与执行记录。")}
+    />
+    <Alert><AlertDescription>{i18n.t("请连接 Host 后读取任务。")}</AlertDescription></Alert>
+  </PageShell>
+  return <SchedulesPageSession key={scope} connectionScope={scope} />
+}
+
+function SchedulesPageSession({ connectionScope }: { connectionScope: string }) {
+  const i18n = useI18n()
+  const readSequence = useRef(0)
+  const jobRead = useRef<AbortController | null>(null)
+  useEffect(() => () => { readSequence.current++; jobRead.current?.abort() }, [])
+  const [memoryCrons, setMemoryCrons] = useState<MemoryCron[]>([])
+  const [persistentCrons, setPersistentCrons] = useState<PersistentCron[]>([])
+  const [availableAgents, setAvailableAgents] = useState<string[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [editorOpen, setEditorOpen] = useState(false)
+  const [editingJob, setEditingJob] = useState<PersistentCron | null>(null)
+  const [deliveryOpen, setDeliveryOpen] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<PersistentCron | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+  const [form, setForm] = useState<CronFormState>(EMPTY_FORM)
+  const [expandedId, setExpandedId] = useState<string | null>(null)
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 15000)
+    return () => window.clearInterval(timer)
+  }, [])
+  const [persistentAvailable, setPersistentAvailable] = useState(false)
+  const [jobStates, setJobStates] = useState<Map<string, AssistantJob['state']>>(() => new Map())
+  const [cronValidation, setCronValidation] = useState<{ expression: string; valid: boolean; error?: string } | null>(null)
+  const [togglePending, setTogglePending] = useState<string | null>(null)
+  const [runningId, setRunningId] = useState<string | null>(null)
+  const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState('all')
+  const [activeTab, setActiveTab] = useState('tasks')
+  const [historyFilter, setHistoryFilter] = useState<{ jobId: string; label?: string } | null>(null)
+
+  // Modal async options: endpoints (Level 1), scene candidates (Level 3), tools (multi-select)
+  const [endpoints, setEndpoints] = useState<DeliveryEndpointOption[]>([])
+  const [endpointsLoading, setEndpointsLoading] = useState(false)
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false)
+
+  const [sceneCandidates, setSceneCandidates] = useState<SceneCandidateOption[]>([])
+  const [scenesLoading, setScenesLoading] = useState(false)
+  const [sceneMenuOpen, setSceneMenuOpen] = useState(false)
+
+  const [availableTools, setAvailableTools] = useState<AvailableToolOption[]>([])
+  const [toolsLoading, setToolsLoading] = useState(false)
+  const [toolsMenuOpen, setToolsMenuOpen] = useState(false)
+  const [toolSearch, setToolSearch] = useState('')
+  const [singleToolMenuOpen, setSingleToolMenuOpen] = useState(false)
+  const [webhookAdvancedOpen, setWebhookAdvancedOpen] = useState(false)
+
+  const toast = useToast()
+  const toastError = toast.error
+  const toastSuccess = toast.success
+  const access = useConsoleAccess()
+  const readOnly = !hasConsolePermission('ops.schedule.write', access)
+
+  const fetchCrons = useCallback(async () => {
+    if (!isInboxCacheScopeActive(connectionScope)) return
+    const sequence = ++readSequence.current
+    jobRead.current?.abort()
+    const controller = new AbortController()
+    jobRead.current = controller
+    const current = () => sequence === readSequence.current && isInboxCacheScopeActive(connectionScope)
+    try {
+      type ScheduleListResponse = {
+        memory?: MemoryCron[]
+        persistent?: PersistentCron[]
+        agents?: string[]
+        capabilities?: { persistent?: boolean }
+      }
+      const data = await requestConsole<ScheduleListResponse>({ type: CONSOLE_RPC.SCHEDULE_LIST })
+      if (!current()) return
+      setPersistentAvailable(data.capabilities?.persistent === true)
+      setMemoryCrons(data.memory ?? [])
+      setPersistentCrons(data.persistent ?? [])
+      setAvailableAgents(Array.isArray(data.agents) ? data.agents.filter((a): a is string => typeof a === 'string' && a.trim().length > 0) : [])
+      setJobStates(new Map())
+      setError(null)
+      // Run status lives in the schedule status API; without it the list simply shows no enrichment.
+      void apiFetch((CONSOLE_REST as Record<string, string>).SCHEDULES ?? '/api/schedules', { signal: controller.signal, cache: 'no-store' })
+        .then(async (res) => (res.ok ? validateAssistantJobs(await res.json(), i18n.locale).jobs : []))
+        .catch(() => [] as AssistantJob[])
+        .then((jobs) => { if (current()) setJobStates(new Map(jobs.map((job) => [job.id, job.state]))) })
+    } catch (err) {
+      if (current()) setError((err as Error).message)
+    } finally {
+      if (current()) setLoading(false)
+    }
+  }, [connectionScope])
+
+  useEffect(() => {
+    setLoading(true)
+    void fetchCrons()
+  }, [fetchCrons])
+
+  // Fetch endpoints & tools when Add / Edit modal opens
+  useEffect(() => {
+    if (!editorOpen || !isInboxCacheScopeActive(connectionScope)) return
+    let active = true
+    setEndpointsLoading(true)
+    void requestConsole<{ endpoints?: unknown[] }>({ type: ENDPOINT_RPC.LIST })
+      .then((res) => { if (active && isInboxCacheScopeActive(connectionScope)) setEndpoints(parseEndpointOptions(res)) })
+      .catch(() => { if (active && isInboxCacheScopeActive(connectionScope)) setEndpoints([]) })
+      .finally(() => { if (active && isInboxCacheScopeActive(connectionScope)) setEndpointsLoading(false) })
+
+    setToolsLoading(true)
+    void apiFetch(`${CONSOLE_REST.INTROSPECTION}/tools?page=1&pageSize=200`, { cache: 'no-store' })
+      .then(async (res) => (res.ok ? parseAvailableTools(await res.json()) : []))
+      .catch(() => [] as AvailableToolOption[])
+      .then((list) => { if (active && isInboxCacheScopeActive(connectionScope)) setAvailableTools(list) })
+      .finally(() => { if (active && isInboxCacheScopeActive(connectionScope)) setToolsLoading(false) })
+
+    return () => { active = false }
+  }, [editorOpen, connectionScope])
+
+  // Level 3 cascade: fetch candidate scenes when both account (Level 1) and sceneType (Level 2) are selected
+  useEffect(() => {
+    if (!editorOpen || !isInboxCacheScopeActive(connectionScope)) return
+    const adapter = form.platform.trim()
+    const endpointKey = form.accountId.trim()
+    const sceneType = form.sceneType.trim()
+    if (!adapter || !endpointKey || !['group', 'private', 'channel'].includes(sceneType)) {
+      setSceneCandidates([])
+      setScenesLoading(false)
+      return
+    }
+    let active = true
+    setScenesLoading(true)
+    const rpcType = sceneType === 'group'
+      ? ENDPOINT_RPC.GROUPS
+      : sceneType === 'private'
+        ? ENDPOINT_RPC.FRIENDS
+        : ENDPOINT_RPC.CHANNELS
+    void requestConsole<unknown>({ type: rpcType, adapter, endpointKey })
+      .then((res) => { if (active && isInboxCacheScopeActive(connectionScope)) setSceneCandidates(parseSceneCandidates(res)) })
+      .catch(() => { if (active && isInboxCacheScopeActive(connectionScope)) setSceneCandidates([]) })
+      .finally(() => { if (active && isInboxCacheScopeActive(connectionScope)) setScenesLoading(false) })
+    return () => { active = false }
+  }, [editorOpen, form.platform, form.accountId, form.sceneType, connectionScope])
+
+  useEffect(() => {
+    setCronValidation(null)
+    if (!isInboxCacheScopeActive(connectionScope) || !editorOpen || !form.cronExpression.trim()) return
+    let active = true
+    const expression = form.cronExpression.trim()
+    const timer = setTimeout(() => {
+      if (!active || !isInboxCacheScopeActive(connectionScope)) return
+      void requestConsole<{ valid: boolean; error?: string }>({ type: 'schedule:validate', cronExpression: expression })
+        .then((result) => { if (active && isInboxCacheScopeActive(connectionScope)) setCronValidation({ expression, ...result }) })
+        .catch(() => { if (active && isInboxCacheScopeActive(connectionScope)) setCronValidation({ expression, valid: false, error: i18n.t("无法校验表达式，请检查连接后重试。") }) })
+    }, 250)
+    return () => { active = false; clearTimeout(timer) }
+  }, [editorOpen, form.cronExpression, connectionScope])
+
+  const validCron = cronValidation?.valid === true && cronValidation.expression === form.cronExpression.trim()
+
+  const closeModalDropdowns = () => {
+    setAccountMenuOpen(false)
+    setSceneMenuOpen(false)
+    setToolsMenuOpen(false)
+    setSingleToolMenuOpen(false)
+    setToolSearch('')
+  }
+
+  const openAddDialog = () => {
+    setEditingJob(null)
+    setForm(EMPTY_FORM)
+    setDeliveryOpen(false)
+    setWebhookAdvancedOpen(false)
+    closeModalDropdowns()
+    setEditorOpen(true)
+  }
+
+  const openEditDialog = (job: PersistentCron) => {
+    const target = extractTargetFields(job)
+    const kind = resolveJobActionKind(job)
+    const headersText = job.webhook?.headers && Object.keys(job.webhook.headers).length > 0
+      ? JSON.stringify(job.webhook.headers, null, 2)
+      : ''
+    const webhookBody = job.webhook?.body ?? ''
+    setEditingJob(job)
+    setForm({
+      actionKind: kind,
+      label: job.label && job.label !== job.id ? job.label : '',
+      cronExpression: job.cronExpression,
+      prompt: job.prompt ?? '',
+      template: job.template ?? '',
+      tool: job.tool ?? '',
+      toolArgsText: job.toolArgs && Object.keys(job.toolArgs).length > 0 ? JSON.stringify(job.toolArgs, null, 2) : '',
+      webhookMethod: job.webhook?.method ?? 'POST',
+      webhookUrl: job.webhook?.url ?? '',
+      webhookHeadersText: headersText,
+      webhookBody,
+      agent: job.agent ?? '',
+      tools: Array.isArray(job.tools) ? job.tools.filter((t): t is string => typeof t === 'string' && t.trim().length > 0) : [],
+      platform: target.platform,
+      accountId: target.accountId,
+      sceneType: target.sceneType || 'group',
+      sceneId: target.sceneId,
+    })
+    setDeliveryOpen(Boolean(target.platform || target.accountId || target.sceneId))
+    setWebhookAdvancedOpen(Boolean(headersText || webhookBody))
+    closeModalDropdowns()
+    setEditorOpen(true)
+  }
+
+  const toggleTool = (name: string) => {
+    const clean = name.trim()
+    if (!clean) return
+    setForm((prev) => ({
+      ...prev,
+      tools: prev.tools.includes(clean)
+        ? prev.tools.filter((t) => t !== clean)
+        : [...prev.tools, clean],
+    }))
+  }
+
+  const addCustomTool = (name: string) => {
+    const clean = name.trim()
+    if (!clean) return
+    setForm((prev) => (prev.tools.includes(clean) ? prev : { ...prev, tools: [...prev.tools, clean] }))
+    setToolSearch('')
+  }
+
+  const selectAccount = (option: DeliveryEndpointOption | null) => {
+    if (!option) {
+      setForm((prev) => ({ ...prev, platform: '', accountId: '', sceneId: '' }))
+      setAccountMenuOpen(false)
+      setSceneMenuOpen(false)
+      return
+    }
+    setForm((prev) => {
+      const switched = prev.platform !== option.adapter || prev.accountId !== option.accountId
+      return {
+        ...prev,
+        platform: option.adapter,
+        accountId: option.accountId,
+        sceneId: switched ? '' : prev.sceneId,
+      }
+    })
+    setAccountMenuOpen(false)
+  }
+
+  const toolArgsParsed = parseJsonObject(form.toolArgsText)
+  const webhookHeadersParsed = parseJsonObject(form.webhookHeadersText)
+  const webhookUrlValid = /^https?:\/\/.+/.test(form.webhookUrl.trim())
+
+  const canSubmit = validCron && (
+    form.actionKind === 'agent'
+      ? form.prompt.trim().length > 0
+      : form.actionKind === 'template'
+        ? form.template.trim().length > 0
+        : form.actionKind === 'tool'
+          ? form.tool.trim().length > 0 && toolArgsParsed.ok
+          : webhookUrlValid && webhookHeadersParsed.ok
+  )
+
+  const handleSave = async () => {
+    if (!isInboxCacheScopeActive(connectionScope) || !persistentAvailable || readOnly || submitting || !canSubmit) return
+    setSubmitting(true)
+    try {
+      const platform = form.platform.trim()
+      const accountId = form.accountId.trim()
+      const sceneType = form.sceneType.trim() || 'group'
+      const sceneId = form.sceneId.trim()
+      const hasDelivery = Boolean(platform || accountId || sceneId)
+      const deliveryPayload = hasDelivery ? {
+        context: {
+          target: {
+            platform,
+            ...(accountId ? { botId: accountId, endpointId: accountId } : {}),
+            sceneType,
+            sceneId,
+            ...(platform && accountId ? {
+              scene: {
+                platform,
+                endpointKey: accountId,
+                sceneType,
+                sceneId,
+              },
+            } : {}),
+          },
+        },
+      } : {}
+
+      let modePayload: Record<string, unknown>
+      if (form.actionKind === 'template') {
+        modePayload = {
+          actionKind: 'template',
+          template: form.template.trim(),
+        }
+      } else if (form.actionKind === 'tool') {
+        modePayload = {
+          actionKind: 'tool',
+          tool: form.tool.trim(),
+          ...(toolArgsParsed.ok && toolArgsParsed.value && Object.keys(toolArgsParsed.value).length > 0
+            ? { toolArgs: toolArgsParsed.value }
+            : {}),
+        }
+      } else if (form.actionKind === 'webhook') {
+        const rawHeaders = webhookHeadersParsed.ok ? webhookHeadersParsed.value : undefined
+        const headers = rawHeaders && Object.keys(rawHeaders).length > 0
+          ? Object.fromEntries(Object.entries(rawHeaders).map(([k, v]) => [k, String(v)]))
+          : undefined
+        const body = form.webhookMethod !== 'GET' && form.webhookBody.trim() ? form.webhookBody : undefined
+        modePayload = {
+          actionKind: 'webhook',
+          webhook: {
+            url: form.webhookUrl.trim(),
+            method: form.webhookMethod,
+            ...(headers ? { headers } : {}),
+            ...(body !== undefined ? { body } : {}),
+          },
+        }
+      } else {
+        const shouldSendTools = form.tools.length > 0 || (editingJob != null && Array.isArray(editingJob.tools) && editingJob.tools.length > 0)
+        modePayload = {
+          ...(editingJob && editingJob.actionKind && editingJob.actionKind !== 'agent' ? { actionKind: 'agent' } : {}),
+          prompt: form.prompt.trim(),
+          ...(form.agent.trim() ? { agent: form.agent.trim() } : {}),
+          ...(shouldSendTools ? { tools: form.tools } : {}),
+        }
+      }
+
+      const payload: { type: string } & Record<string, unknown> = {
+        type: editingJob ? 'schedule:update' : 'schedule:add',
+        ...(editingJob ? { id: editingJob.id } : {}),
+        cronExpression: form.cronExpression.trim(),
+        ...modePayload,
+        label: form.label,
+        ...deliveryPayload,
+      }
+      await requestConsole(payload)
+      if (!isInboxCacheScopeActive(connectionScope)) return
+      setEditorOpen(false)
+      setEditingJob(null)
+      setForm(EMPTY_FORM)
+      setDeliveryOpen(false)
+      setWebhookAdvancedOpen(false)
+      closeModalDropdowns()
+      toastSuccess?.(editingJob ? i18n.t("定时任务已更新") : i18n.t("定时任务已创建"))
+      await fetchCrons()
+    } catch (err) {
+      if (isInboxCacheScopeActive(connectionScope)) {
+        toastError((err as Error).message || i18n.t("保存失败，请检查当前 Host 是否支持该操作。"))
+      }
+    } finally {
+      if (isInboxCacheScopeActive(connectionScope)) setSubmitting(false)
+    }
+  }
+
+  const handleRunNow = async (job: PersistentCron) => {
+    if (!isInboxCacheScopeActive(connectionScope) || !persistentAvailable || readOnly || runningId !== null) return
+    setRunningId(job.id)
+    try {
+      await requestConsole({ type: 'schedule:run', id: job.id })
+      if (!isInboxCacheScopeActive(connectionScope)) return
+      toastSuccess?.(i18n.t("已触发立即执行"))
+      await fetchCrons()
+    } catch (err) {
+      if (isInboxCacheScopeActive(connectionScope)) {
+        toastError((err as Error).message || i18n.t("立即执行失败，当前 Host 可能暂不支持此操作。"))
+      }
+    } finally {
+      if (isInboxCacheScopeActive(connectionScope)) setRunningId(null)
+    }
+  }
+
+  const handleDelete = async () => {
+    if (!isInboxCacheScopeActive(connectionScope) || !deleteTarget || !persistentAvailable || readOnly || submitting) return
+    setSubmitting(true)
+    try {
+      await requestConsole({ type: 'schedule:remove', id: deleteTarget.id })
+      if (!isInboxCacheScopeActive(connectionScope)) return
+      setDeleteTarget(null)
+      await fetchCrons()
+    } catch (err) {
+      if (isInboxCacheScopeActive(connectionScope)) toastError((err as Error).message)
+    } finally {
+      if (isInboxCacheScopeActive(connectionScope)) setSubmitting(false)
+    }
+  }
+
+  const handleToggle = async (job: PersistentCron) => {
+    if (!isInboxCacheScopeActive(connectionScope) || !persistentAvailable || readOnly || togglePending) return
+    setTogglePending(job.id)
+    try {
+      if (job.enabled) {
+        await requestConsole({ type: 'schedule:pause', id: job.id })
+      } else {
+        await requestConsole({ type: 'schedule:resume', id: job.id })
+      }
+      if (!isInboxCacheScopeActive(connectionScope)) return
+      await fetchCrons()
+    } catch (err) {
+      if (isInboxCacheScopeActive(connectionScope)) toastError((err as Error).message)
+    } finally {
+      if (isInboxCacheScopeActive(connectionScope)) setTogglePending(null)
+    }
+  }
+
+  const totalCount = persistentCrons.length + memoryCrons.length
+  const runningCount = persistentCrons.filter(j => j.enabled).length + memoryCrons.filter(c => c.running).length
+  const pausedCount = persistentCrons.filter(j => !j.enabled).length + memoryCrons.filter(c => !c.running).length
+  const errorCount =
+    persistentCrons.filter(j => (jobStates.get(j.id)?.lastStatus ?? j.lastStatus) === 'error').length
+    + memoryCrons.filter(c => c.lastStatus === 'failed' || c.lastStatus === 'error').length
+
+  const kpiCards = [
+    { label: i18n.t("总任务数"), value: totalCount, icon: Clock, tone: 'coral' as const },
+    { label: i18n.t("运行中"), value: runningCount, icon: PlayCircle, tone: 'active' as const },
+    { label: i18n.t("已暂停"), value: pausedCount, icon: PauseCircle, tone: 'amber' as const },
+    { label: i18n.t("最近异常"), value: errorCount, icon: AlertTriangle, tone: errorCount > 0 ? 'destructive' as const : 'rose-muted' as const },
+  ]
+
+  const query = search.trim().toLocaleLowerCase()
+  const visiblePersistentCrons = persistentCrons.filter(job =>
+    (!query || [job.label, job.prompt, job.template, job.tool, job.webhook?.url, job.id, job.cronExpression, job.agent].some(value => value?.toLocaleLowerCase().includes(query)))
+    && (statusFilter === 'all' || statusFilter === 'enabled' && job.enabled
+      || statusFilter === 'paused' && !job.enabled || statusFilter === 'error' && (jobStates.get(job.id)?.lastStatus ?? job.lastStatus) === 'error'))
+  const visibleMemoryCrons = memoryCrons.filter(cron =>
+    (!query || [cron.displayName, cron.title, cron.description, cron.plugin, cron.id, cron.expression].some(value => value?.toLocaleLowerCase().includes(query)))
+    && (statusFilter === 'all' || statusFilter === 'enabled' && cron.running || statusFilter === 'paused' && !cron.running
+      || statusFilter === 'error' && (cron.lastStatus === 'failed' || cron.lastStatus === 'error')))
+
+  const formPreview = previewCronExpression(form.cronExpression, i18n.locale)
+
+  // Group endpoints by adapter platform
+  const groupedEndpoints = (() => {
+    const map = new Map<string, DeliveryEndpointOption[]>()
+    for (const ep of endpoints) {
+      const list = map.get(ep.adapter) ?? []
+      list.push(ep)
+      map.set(ep.adapter, list)
+    }
+    return [...map.entries()].sort(([a], [b]) => a.localeCompare(b))
+  })()
+
+  const selectedEndpoint = endpoints.find(
+    (ep) => ep.adapter === form.platform && ep.accountId === form.accountId,
+  )
+
+  const sceneQuery = form.sceneId.trim().toLocaleLowerCase()
+  const filteredSceneCandidates = sceneCandidates.filter(
+    (item) => !sceneQuery || item.name.toLocaleLowerCase().includes(sceneQuery) || item.id.toLocaleLowerCase().includes(sceneQuery),
+  )
+
+  const trimmedToolSearch = toolSearch.trim()
+  const lowerToolSearch = trimmedToolSearch.toLocaleLowerCase()
+  const filteredTools = availableTools.filter(
+    (tool) => !lowerToolSearch
+      || tool.name.toLocaleLowerCase().includes(lowerToolSearch)
+      || (tool.description?.toLocaleLowerCase().includes(lowerToolSearch) ?? false)
+      || (tool.source?.toLocaleLowerCase().includes(lowerToolSearch) ?? false),
+  )
+  const canAddCustomTool = trimmedToolSearch.length > 0
+    && !availableTools.some((t) => t.name === trimmedToolSearch)
+    && !form.tools.includes(trimmedToolSearch)
+
+  const singleToolQuery = form.tool.trim().toLocaleLowerCase()
+  const filteredSingleTools = availableTools.filter(
+    (tool) => !singleToolQuery
+      || tool.name.toLocaleLowerCase().includes(singleToolQuery)
+      || (tool.description?.toLocaleLowerCase().includes(singleToolQuery) ?? false),
+  )
+
+  if (!isInboxCacheScopeActive(connectionScope)) return null
+
+  return (
+    <PageShell className="console-resource-page console-schedule-page">
+      {/* Header */}
+      <PageHeader
+        title={i18n.t("定时任务")}
+        description={i18n.t("管理 AI 定时任务与插件周期调度，查看下次触发时间与执行记录。")}
+        actions={
+          <div className="flex items-center gap-2">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  asChild
+                  className="console-glass-pill h-9 w-9 rounded-full p-0"
+                  aria-label={i18n.t("调度日志")}
+                >
+                  <Link to="/logs?q=schedule" title={i18n.t("调度日志")}>
+                    <Activity className="h-4 w-4" aria-hidden="true" />
+                    <span className="sr-only">{i18n.t("调度日志")}</span>
+                  </Link>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{i18n.t("调度日志")}</TooltipContent>
+            </Tooltip>
+
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className="console-glass-pill h-9 w-9 rounded-full p-0"
+                  aria-label={i18n.t("刷新")}
+                  title={i18n.t("刷新")}
+                  onClick={() => { setLoading(true); void fetchCrons() }}
+                >
+                  <RefreshCw className={loading ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} aria-hidden="true" />
+                  <span className="sr-only">{i18n.t("刷新")}</span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{i18n.t("刷新")}</TooltipContent>
+            </Tooltip>
+
+            {!readOnly && persistentAvailable && !loading && !error && (
+              <Button
+                type="button"
+                size="sm"
+                className="h-9 gap-1.5 rounded-lg px-3.5 text-sm font-medium"
+                onClick={openAddDialog}
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span>{i18n.t("新建任务")}</span>
+              </Button>
+            )}
+          </div>
+        }
+      />
+
+      {/* 4 KPI Summary Cards — hidden when 0 tasks to keep empty state crisp and focused */}
+      {loading ? (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-[88px] rounded-[14px]" />)}
+        </div>
+      ) : !error && (persistentCrons.length > 0 || memoryCrons.length > 0) ? (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label={i18n.t("定时任务概览")}>
+          {kpiCards.map((item) => {
+            const Icon = item.icon
+            const barColor = item.tone === 'coral'
+              ? '#0891B2'
+              : item.tone === 'active'
+                ? '#10B981'
+                : item.tone === 'amber'
+                  ? '#F59E0B'
+                  : '#F43F5E'
+            const iconBoxClass = item.tone === 'coral'
+              ? 'bg-[#ECFEFF] text-[#0E7490] dark:bg-[#06B6D4]/15 dark:text-cyan-300'
+              : item.tone === 'active'
+                ? 'bg-[#ECFDF5] text-[#047857] dark:bg-[#10B981]/15 dark:text-emerald-300'
+                : item.tone === 'amber'
+                  ? 'bg-[#FFFBEB] text-[#B45309] dark:bg-[#F59E0B]/15 dark:text-amber-300'
+                  : 'bg-[#FFF1F2] text-[#E11D48] dark:bg-[#F43F5E]/15 dark:text-rose-300'
+            const valueClass = item.tone === 'destructive'
+              ? 'text-2xl font-semibold tracking-tight tabular-nums text-destructive'
+              : 'text-2xl font-semibold tracking-tight tabular-nums text-foreground'
+            return (
+              <div
+                key={item.label}
+                className="console-glass-card relative flex min-w-0 flex-col gap-2 overflow-hidden rounded-[14px] p-4"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-xs font-medium text-muted-foreground">{item.label}</span>
+                  <span className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${iconBoxClass}`}>
+                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
+                </div>
+                <strong className={valueClass}>{item.value}</strong>
+              </div>
+            )
+          })}
+        </div>
+      ) : null}
+
+      <Tabs value={activeTab} onValueChange={setActiveTab} defaultValue="tasks" className="space-y-4">
+        <UnderlineTabs
+          ariaLabel={i18n.t('定时任务视图')}
+          value={activeTab}
+          onChange={setActiveTab}
+          items={[
+            { id: 'tasks', label: i18n.t('定时任务'), count: persistentCrons.length + memoryCrons.length },
+            { id: 'history', label: i18n.t('执行记录') },
+          ]}
+        />
+        {activeTab === 'tasks' && !loading && !error && (persistentCrons.length > 0 || memoryCrons.length > 0) && (
+          <div className="console-cron-filters">
+            <div className="console-cron-search">
+              <Search aria-hidden="true" />
+              <Input
+                type="search"
+                aria-label={i18n.t("搜索定时任务")}
+                placeholder={i18n.t("搜索任务内容或名称…")}
+                value={search}
+                onChange={event => setSearch(event.target.value)}
+                className="pl-9"
+              />
+            </div>
+            <SelectField
+              aria-label={i18n.t("任务状态")}
+              className="w-full sm:w-auto"
+              value={statusFilter}
+              onValueChange={setStatusFilter}
+              options={[
+                { value: 'all', label: i18n.t("全部状态") },
+                { value: 'enabled', label: i18n.t("已启用") },
+                { value: 'paused', label: i18n.t("已暂停或停止") },
+                { value: 'error', label: i18n.t("执行失败") },
+              ]}
+            />
+          </div>
+        )}
+
+        <TabsContent value="history" className="space-y-3">
+          {historyFilter && (
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+              <span>{i18n.t("当前筛选任务：")}<strong className="font-medium text-foreground">{historyFilter.label || historyFilter.jobId}</strong></span>
+              <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => setHistoryFilter(null)}>
+                {i18n.t("查看全部记录")}
+              </Button>
+            </div>
+          )}
+          <ScheduleExecutions
+            key={`${connectionScope}:${historyFilter?.jobId ?? 'all'}`}
+            jobId={historyFilter?.jobId}
+            label={historyFilter?.label}
+            connectionScope={connectionScope}
+          />
+        </TabsContent>
+
+        <TabsContent value="tasks" className="space-y-5">
+          {loading ? (
+            <div className="grid grid-cols-1 gap-4">
+              {[...Array(3)].map((_, i) => <Skeleton key={i} className="h-32 rounded-[20px]" />)}
+            </div>
+          ) : error ? (
+            <div className="space-y-3">
+              <Alert variant="destructive"><AlertCircle className="h-4 w-4" /><AlertDescription>{error}</AlertDescription></Alert>
+              <Button variant="outline" size="sm" onClick={() => { setError(null); setLoading(true); void fetchCrons() }}>
+                <RefreshCw className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                {i18n.t("重试")}
+              </Button>
+            </div>
+          ) : (
+            <>
+              {!readOnly && !persistentAvailable && (
+                <Alert>
+                  <AlertDescription>
+                    {i18n.t("当前实例尚未启用持久化 AI 调度，暂不能创建、暂停或删除任务。已有插件注册的任务仍可在下方查看。 如需定时 AI 任务，请在运行实例中安装并配置 Agent 及持久化调度引擎，再刷新本页。")}
+                  </AlertDescription>
+                </Alert>
+              )}
+
+              {persistentCrons.length === 0 && memoryCrons.length === 0 ? (
+                <EmptyState
+                  icon={Clock}
+                  title={i18n.t("还没有定时任务")}
+                  description={
+                    readOnly
+                      ? i18n.t("当前身份只能查看实例中已存在的任务")
+                      : persistentAvailable
+                        ? i18n.t("用 Cron 或自然周期创建 AI 定时任务、模板消息推送或工具调用，到点自动执行。")
+                        : i18n.t("启用持久化 AI 调度后可在这里创建并管理定时任务。")
+                  }
+                  action={
+                    !readOnly && persistentAvailable ? (
+                      <Button size="sm" className="gap-1.5" onClick={openAddDialog}>
+                        <Plus className="h-4 w-4" aria-hidden="true" />
+                        <span>{i18n.t("新建定时任务")}</span>
+                      </Button>
+                    ) : undefined
+                  }
+                  footer={
+                    !readOnly && persistentAvailable ? (
+                      <>
+                        <span className="text-xs text-muted-foreground">{i18n.t("常用模板：")}</span>
+                        <Button type="button" variant="outline" size="sm" className="h-7 rounded-md px-2.5 text-xs" onClick={openAddDialog}>
+                          {i18n.t("每日早报 08:30")}
+                        </Button>
+                        <Button type="button" variant="outline" size="sm" className="h-7 rounded-md px-2.5 text-xs" onClick={openAddDialog}>
+                          {i18n.t("群健康巡检 · 每小时")}
+                        </Button>
+                        <Button type="button" variant="outline" size="sm" className="h-7 rounded-md px-2.5 text-xs" onClick={openAddDialog}>
+                          {i18n.t("周五总结 18:00")}
+                        </Button>
+                      </>
+                    ) : undefined
+                  }
+                />
+              ) : (
+              <>
+              <section aria-labelledby="persistent-crons-title">
+                <div className="console-resource-section-heading flex items-center gap-2 mb-3">
+                  <Timer className="w-4 h-4 text-primary" aria-hidden="true" />
+                  <h2 id="persistent-crons-title" className="text-sm font-semibold tracking-tight">{i18n.t("AI 定时任务")}</h2>
+                  <Badge variant="secondary" className="tabular-nums">{visiblePersistentCrons.length}</Badge>
+                </div>
+                {persistentCrons.length === 0 ? (
+                  <EmptyState
+                    compact
+                    icon={Clock}
+                    title={i18n.t("暂无持久化定时任务")}
+                    description={readOnly ? i18n.t("当前身份只能查看实例中已存在的任务") : persistentAvailable ? i18n.t("点击「新建任务」添加一个定时 AI 任务") : i18n.t("启用持久化 AI 调度后可在这里管理任务")}
+                  />
+                ) : visiblePersistentCrons.length === 0 ? (
+                  <EmptyState compact icon={Search} title={i18n.t("没有匹配的任务")} />
+                ) : (
+                  <div className="console-resource-list console-schedule-list">
+                    {visiblePersistentCrons.map((job) => {
+                      const isExpanded = expandedId === job.id
+                      const detailsId = `cron-details-${encodeURIComponent(job.id)}`
+                      const label = job.label && job.label !== job.id ? job.label : null
+                      const kind = resolveJobActionKind(job)
+                      const modeMeta = ACTION_MODES.find((m) => m.kind === kind) ?? ACTION_MODES[0]
+                      const previewText = resolveJobPreview(job)
+                      const targetBadge = resolveTargetBadge(job)
+                      const toolsCount = Array.isArray(job.tools) ? job.tools.length : 0
+                      const isRunningNow = runningId === job.id
+                      const actionBusy = togglePending !== null || runningId !== null
+                      return (
+                        <Card key={job.id} className="console-glass-card console-schedule-row rounded-[20px]">
+                          <CardContent className="console-cron-item">
+                            <div className="console-cron-item-heading">
+                              <button
+                                type="button"
+                                className="console-cron-toggle"
+                                aria-expanded={isExpanded}
+                                aria-controls={detailsId}
+                                onClick={() => setExpandedId(isExpanded ? null : job.id)}
+                              >
+                                <span className="console-cron-title-row">
+                                  <span className="console-cron-title">{label || previewText || i18n.t("定时任务")}</span>
+                                  <span className={`console-cron-mode-badge is-${kind}`}>
+                                    {i18n.t(modeMeta.labelKey)}
+                                  </span>
+                                  <Badge variant={job.enabled ? 'secondary' : 'outline'}>
+                                    {job.enabled ? i18n.t("已启用") : i18n.t("已暂停")}
+                                  </Badge>
+                                  {isExpanded ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
+                                </span>
+                                {label && previewText && <span className="console-cron-prompt">{previewText}</span>}
+                                <span className="console-cron-meta-row">
+                                  <span className="console-cron-schedule tabular-nums">
+                                    {previewCronExpression(job.cronExpression, i18n.locale) ?? i18n.t("自定义执行时间")}
+                                  </span>
+                                  {job.agent && (
+                                    <Badge variant={job.agentMissing ? 'destructive' : 'outline'} className="console-cron-meta-badge">
+                                      <Bot className="h-3 w-3" aria-hidden="true" />
+                                      <span>{job.agentMissing ? i18n.t("Agent 不存在：{0}", [job.agent]) : job.agent}</span>
+                                    </Badge>
+                                  )}
+                                  {toolsCount > 0 && (
+                                    <Badge variant="outline" className="console-cron-meta-badge tabular-nums">
+                                      <Wrench className="h-3 w-3" aria-hidden="true" />
+                                      <span>{i18n.t("{0} 个工具", [String(toolsCount)])}</span>
+                                    </Badge>
+                                  )}
+                                  {targetBadge && (
+                                    <Badge variant={targetBadge.unresolved ? 'destructive' : 'outline'} className="console-cron-meta-badge">
+                                      <Send className="h-3 w-3" aria-hidden="true" />
+                                      <span className="truncate max-w-[14rem]">{targetBadge.label}</span>
+                                    </Badge>
+                                  )}
+                                </span>
+                              </button>
+
+                              {!readOnly && persistentAvailable && (
+                                <div className="console-cron-actions">
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        className="console-cron-icon-btn h-8 w-8 rounded-full p-0"
+                                        title={i18n.t("立即执行")}
+                                        aria-label={i18n.t("立即执行")}
+                                        disabled={actionBusy}
+                                        onClick={() => void handleRunNow(job)}
+                                      >
+                                        {isRunningNow ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Zap className="h-4 w-4" aria-hidden="true" />}
+                                      </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent>{i18n.t("立即执行")}</TooltipContent>
+                                  </Tooltip>
+
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        className="console-cron-icon-btn h-8 w-8 rounded-full p-0"
+                                        title={i18n.t("编辑")}
+                                        aria-label={i18n.t("编辑")}
+                                        disabled={actionBusy}
+                                        onClick={() => openEditDialog(job)}
+                                      >
+                                        <Pencil className="h-4 w-4" aria-hidden="true" />
+                                      </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent>{i18n.t("编辑")}</TooltipContent>
+                                  </Tooltip>
+
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        className="console-cron-icon-btn h-8 w-8 rounded-full p-0"
+                                        title={job.enabled ? i18n.t("暂停") : i18n.t("恢复")}
+                                        aria-label={job.enabled ? i18n.t("暂停") : i18n.t("恢复")}
+                                        disabled={actionBusy}
+                                        onClick={() => void handleToggle(job)}
+                                      >
+                                        {job.enabled ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
+                                      </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent>{job.enabled ? i18n.t("暂停") : i18n.t("恢复")}</TooltipContent>
+                                  </Tooltip>
+
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <Button
+                                        type="button"
+                                        variant="destructive"
+                                        size="icon"
+                                        className="console-cron-icon-btn h-8 w-8 rounded-full p-0"
+                                        title={i18n.t("删除")}
+                                        aria-label={i18n.t("删除")}
+                                        disabled={actionBusy}
+                                        onClick={() => setDeleteTarget(job)}
+                                      >
+                                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                                      </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent>{i18n.t("删除")}</TooltipContent>
+                                  </Tooltip>
+                                </div>
+                              )}
+                            </div>
+
+                            <PersistentRunStatus
+                              state={jobStates.get(job.id)}
+                              job={job}
+                              now={now}
+                              onViewHistory={(targetJob) => {
+                                setHistoryFilter({
+                                  jobId: targetJob.id,
+                                  label: targetJob.label && targetJob.label !== targetJob.id ? targetJob.label : undefined,
+                                })
+                                setActiveTab('history')
+                              }}
+                            />
+
+                            <div id={detailsId} hidden={!isExpanded}>
+                              {isExpanded && (
+                                <div className="console-cron-details">
+                                  {kind === 'template' ? (
+                                    <div>
+                                      <p className="console-cron-detail-label">{i18n.t("模板内容")}</p>
+                                      <pre className="whitespace-pre-wrap [overflow-wrap:anywhere] text-sm">{job.template ?? job.prompt}</pre>
+                                    </div>
+                                  ) : kind === 'tool' ? (
+                                    <div className="space-y-2">
+                                      <div>
+                                        <p className="console-cron-detail-label">{i18n.t("目标工具")}</p>
+                                        <code className="text-sm">{job.tool || '—'}</code>
+                                      </div>
+                                      {job.toolArgs && Object.keys(job.toolArgs).length > 0 && (
+                                        <div>
+                                          <p className="console-cron-detail-label">{i18n.t("工具参数 (JSON)")}</p>
+                                          <pre className="whitespace-pre-wrap [overflow-wrap:anywhere] font-mono text-xs">{JSON.stringify(job.toolArgs, null, 2)}</pre>
+                                        </div>
+                                      )}
+                                    </div>
+                                  ) : kind === 'webhook' ? (
+                                    <div className="space-y-2">
+                                      <div>
+                                        <p className="console-cron-detail-label">{i18n.t("请求 URL")}</p>
+                                        <code className="text-sm [overflow-wrap:anywhere]">{job.webhook?.method ?? 'POST'} {job.webhook?.url ?? '—'}</code>
+                                      </div>
+                                      {job.webhook?.body && (
+                                        <div>
+                                          <p className="console-cron-detail-label">{i18n.t("请求体 (Body)")}</p>
+                                          <pre className="whitespace-pre-wrap [overflow-wrap:anywhere] font-mono text-xs">{job.webhook.body}</pre>
+                                        </div>
+                                      )}
+                                    </div>
+                                  ) : (
+                                    <div>
+                                      <p className="console-cron-detail-label">{i18n.t("任务内容")}</p>
+                                      <pre className="whitespace-pre-wrap [overflow-wrap:anywhere] text-sm">{job.prompt}</pre>
+                                    </div>
+                                  )}
+                                  <dl className="console-cron-metadata">
+                                    <div><dt>{i18n.t("Cron 表达式")}</dt><dd><code>{job.cronExpression}</code></dd></div>
+                                    <div>
+                                      <dt>{i18n.t("任务 ID")}</dt>
+                                      <dd className="flex items-start gap-2">
+                                        <code className="min-w-0 flex-1">{job.id}</code>
+                                        <Button
+                                          variant="ghost"
+                                          size="icon"
+                                          className="h-6 w-6 shrink-0"
+                                          title={i18n.t("复制 ID")}
+                                          onClick={async () => {
+                                            if (!isInboxCacheScopeActive(connectionScope)) return
+                                            try {
+                                              await navigator.clipboard.writeText(job.id)
+                                              if (!isInboxCacheScopeActive(connectionScope)) return
+                                              setCopiedId(job.id)
+                                              setTimeout(() => { if (isInboxCacheScopeActive(connectionScope)) setCopiedId(null) }, 1500)
+                                            } catch {
+                                              if (isInboxCacheScopeActive(connectionScope)) toastError(i18n.t("复制失败，请手动选择任务 ID 复制。"))
+                                            }
+                                          }}
+                                        >
+                                          {copiedId === job.id ? <Check /> : <Copy />}
+                                        </Button>
+                                      </dd>
+                                    </div>
+                                    <div><dt>{i18n.t("创建时间")}</dt><dd className="tabular-nums">{job.createdAt ? new Date(job.createdAt).toLocaleString(i18n.locale) : '—'}</dd></div>
+                                    {job.lastExecutedAt != null && (
+                                      <div><dt>{i18n.t("最近执行")}</dt><dd className="tabular-nums">{new Date(job.lastExecutedAt).toLocaleString(i18n.locale)}</dd></div>
+                                    )}
+                                    {job.agent && (
+                                      <div><dt>Agent</dt><dd><code>{job.agent}</code></dd></div>
+                                    )}
+                                    {Array.isArray(job.tools) && job.tools.length > 0 && (
+                                      <div><dt>{i18n.t("可用工具")}</dt><dd><code>{job.tools.join(', ')}</code></dd></div>
+                                    )}
+                                    {targetBadge && (
+                                      <div><dt>{i18n.t("投递目标")}</dt><dd>{targetBadge.label}</dd></div>
+                                    )}
+                                  </dl>
+                                  <ScheduleExecutions key={`${connectionScope}:${job.id}`} jobId={job.id} label={job.label} connectionScope={connectionScope} />
+                                </div>
+                              )}
+                            </div>
+                          </CardContent>
+                        </Card>
+                      )
+                    })}
+                  </div>
+                )}
+              </section>
+
+              <Separator />
+
+              <section aria-labelledby="memory-crons-title">
+                <div className="console-resource-section-heading flex items-center gap-2 mb-3">
+                  <Cpu className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
+                  <h2 id="memory-crons-title" className="text-sm font-semibold tracking-tight">{i18n.t("插件定时任务")}</h2>
+                  <Badge variant="outline" className="tabular-nums">{visibleMemoryCrons.length}</Badge>
+                </div>
+                {memoryCrons.length === 0 ? (
+                  <Card className="console-glass-card rounded-[20px]">
+                    <CardContent className="py-6 text-center text-muted-foreground text-sm">
+                      {i18n.t("暂无插件注册的内存定时任务")}
+                    </CardContent>
+                  </Card>
+                ) : visibleMemoryCrons.length === 0 ? (
+                  <Card className="console-glass-card rounded-[20px]">
+                    <CardContent className="py-10 text-center text-sm text-muted-foreground">
+                      <p>{i18n.t("没有匹配的任务")}</p>
+                    </CardContent>
+                  </Card>
+                ) : (
+                  <div className="console-resource-list console-schedule-list">
+                    {[...visibleMemoryCrons]
+                      .sort((x, y) => (x.plugin ?? '').localeCompare(y.plugin ?? '') || (x.nextExecution ?? 0) - (y.nextExecution ?? 0))
+                      .map((cron, idx) => {
+                        const schedule = previewCronExpression(cron.expression, i18n.locale)
+                        const until = relativeUntil(cron.nextExecution, now, i18n.locale)
+                        const displayTitle = cron.displayName || cron.title || cron.description || cron.plugin?.replace(/^root\//, '') || i18n.t("插件定时任务")
+                        return (
+                          <article key={cron.id ?? `${cron.plugin}-${cron.expression}-${idx}`} className="console-glass-card console-cron-memory-item rounded-[20px]">
+                            <div className="console-cron-title-row">
+                              <h3 className="console-cron-title">{displayTitle}</h3>
+                              <Badge variant={cron.running ? 'secondary' : 'outline'}>
+                                {cron.running ? i18n.t("运行中") : i18n.t("已停止")}
+                              </Badge>
+                            </div>
+                            {cron.plugin && (cron.displayName || cron.title || cron.description) && (
+                              <p className="console-cron-schedule">{cron.plugin.replace(/^root\//, '')}</p>
+                            )}
+                            <div className="console-cron-run-facts tabular-nums">
+                              <span>{schedule ?? i18n.t("自定义执行时间")}</span>
+                              <span className="tabular-nums">
+                                {i18n.t("下次执行：")}{cron.nextExecution ? until ?? new Date(cron.nextExecution).toLocaleString(i18n.locale) : '—'}
+                              </span>
+                            </div>
+                            <details className="console-cron-memory-details">
+                              <summary>{i18n.t("任务详情")}</summary>
+                              <dl className="console-cron-metadata">
+                                <div><dt>{i18n.t("Cron 表达式")}</dt><dd><code>{cron.expression}</code></dd></div>
+                                {cron.plugin && <div><dt>{i18n.t("插件")}</dt><dd><code>{cron.plugin}</code></dd></div>}
+                                {cron.id && <div><dt>{i18n.t("任务 ID")}</dt><dd><code>{cron.id}</code></dd></div>}
+                              </dl>
+                            </details>
+                          </article>
+                        )
+                      })}
+                  </div>
+                )}
+              </section>
+              </>
+              )}
+            </>
+          )}
+        </TabsContent>
+      </Tabs>
+
+      {/* Sticky 3-Zone Liquid Glass Add / Edit Dialog */}
+      {!readOnly && persistentAvailable && (
+        <Dialog open={editorOpen} onOpenChange={(open) => { setEditorOpen(open); if (!open) { setEditingJob(null); closeModalDropdowns() } }}>
+          <DialogContent className="console-dialog adapter-account-dialog sm:max-w-[580px]">
+            <DialogHeader className="adapter-account-dialog-header">
+              <DialogTitle>{editingJob ? i18n.t("编辑定时任务") : i18n.t("新建定时任务")}</DialogTitle>
+              <DialogDescription>
+                {editingJob
+                  ? i18n.t("修改定时规则、执行指令与可选投递配置。")
+                  : i18n.t("创建一个持久化定时任务，到点时会将 Prompt 发送给 AI 执行。")}
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="adapter-account-dialog-body space-y-5">
+              {/* Execution Mode Segmented Picker */}
+              <div className="space-y-1.5">
+                <label className="console-form-field-label block font-medium">{i18n.t("执行模式")}</label>
+                <div className="console-cron-mode-picker" role="radiogroup" aria-label={i18n.t("执行模式")}>
+                  {ACTION_MODES.map((mode) => {
+                    const ModeIcon = mode.icon
+                    const active = form.actionKind === mode.kind
+                    return (
+                      <button
+                        key={mode.kind}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        className={active ? 'console-cron-mode-btn is-active' : 'console-cron-mode-btn'}
+                        onClick={() => {
+                          setForm((p) => ({ ...p, actionKind: mode.kind }))
+                          setToolsMenuOpen(false)
+                          setSingleToolMenuOpen(false)
+                        }}
+                      >
+                        <ModeIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>{i18n.t(mode.labelKey)}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <label className="console-form-field-label mb-1.5 block font-medium">{i18n.t("标签（可选）")}</label>
+                <Input
+                  placeholder={i18n.t("例如：每日摘要")}
+                  value={form.label}
+                  onChange={(e) => setForm((p) => ({ ...p, label: e.target.value }))}
+                />
+              </div>
+
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="console-form-field-label font-medium">{i18n.t("Cron 表达式")}</label>
+                  {formPreview && (
+                    <span className="console-glass-pill px-2.5 py-0.5 text-xs font-medium text-primary tabular-nums">
+                      {formPreview}
+                    </span>
+                  )}
+                </div>
+
+                <div className="console-cron-presets" role="group" aria-label={i18n.t("常用定时预设")}>
+                  {CRON_PRESETS.map((preset) => {
+                    const active = form.cronExpression.trim() === preset.expression
+                    return (
+                      <button
+                        key={preset.expression}
+                        type="button"
+                        aria-pressed={active}
+                        className={active ? 'console-cron-preset-pill is-active' : 'console-cron-preset-pill'}
+                        onClick={() => setForm((p) => ({ ...p, cronExpression: preset.expression }))}
+                      >
+                        {i18n.t(preset.labelKey)}
+                      </button>
+                    )
+                  })}
+                </div>
+
+                <Input
+                  placeholder={i18n.t("秒 分 时 日 月 周，例如：0 0 9 * * *")}
+                  value={form.cronExpression}
+                  onChange={(e) => setForm((p) => ({ ...p, cronExpression: e.target.value }))}
+                  className="font-mono text-sm"
+                />
+                <p className="text-xs text-muted-foreground">
+                  {i18n.t("6 字段格式：秒(0-59) 分(0-59) 时(0-23) 日(1-31) 月(1-12) 周(0-7)")}
+                </p>
+                {form.cronExpression.trim() && (
+                  <p role="status" className={cronValidation?.valid ? 'text-xs text-emerald-600 dark:text-emerald-400' : 'text-xs text-destructive'}>
+                    {cronValidation
+                      ? cronValidation.valid
+                        ? i18n.t("表达式校验通过")
+                        : i18n.t("表达式无效：{0}", [cronValidationMessage(cronValidation.error, i18n.locale)])
+                      : i18n.t("正在校验表达式…")}
+                  </p>
+                )}
+              </div>
+
+              {/* Mode 1: Agent */}
+              {form.actionKind === 'agent' && (
+                <>
+                  <div>
+                    <label className="console-form-field-label mb-1.5 block font-medium">Prompt</label>
+                    <Textarea
+                      placeholder={i18n.t("触发时发送给 AI 的指令...")}
+                      rows={4}
+                      value={form.prompt}
+                      onChange={(e) => setForm((p) => ({ ...p, prompt: e.target.value }))}
+                    />
+                  </div>
+
+                  {availableAgents.length > 0 && (
+                    <div>
+                      <label className="console-form-field-label mb-1.5 block font-medium">{i18n.t("执行 Agent（可选）")}</label>
+                      <SelectField
+                        aria-label={i18n.t("执行 Agent")}
+                        value={form.agent}
+                        onValueChange={(value) => setForm((p) => ({ ...p, agent: value }))}
+                        options={[
+                          { value: '', label: i18n.t("默认 Agent") },
+                          ...availableAgents.map((agent) => ({ value: agent, label: agent })),
+                        ]}
+                      />
+                    </div>
+                  )}
+
+                  {/* Multi-Select Dropdown: Available Tools */}
+                  <div className="space-y-1.5">
+                    <label className="console-form-field-label block font-medium">{i18n.t("可用工具（可选）")}</label>
+                    <div className="console-cron-dropdown-wrap">
+                      <button
+                        type="button"
+                        aria-label={i18n.t("选择可用工具")}
+                        aria-expanded={toolsMenuOpen}
+                        className="console-cron-multiselect-trigger"
+                        onClick={() => {
+                          setToolsMenuOpen((open) => !open)
+                          setAccountMenuOpen(false)
+                          setSceneMenuOpen(false)
+                        }}
+                      >
+                        <span className="console-cron-chips-area">
+                          {form.tools.length === 0 ? (
+                            <span className="text-muted-foreground">{i18n.t("选择可用工具（留空表示不限制）")}</span>
+                          ) : (
+                            form.tools.map((toolName) => (
+                              <span key={toolName} className="console-cron-tool-chip">
+                                <span className="font-mono text-xs">{toolName}</span>
+                                <span
+                                  role="button"
+                                  tabIndex={0}
+                                  aria-label={i18n.t("移除工具 {0}", [toolName])}
+                                  className="console-cron-tool-chip-remove"
+                                  onClick={(e) => { e.stopPropagation(); toggleTool(toolName) }}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter' || e.key === ' ') {
+                                      e.preventDefault()
+                                      e.stopPropagation()
+                                      toggleTool(toolName)
+                                    }
+                                  }}
+                                >
+                                  <X className="h-3 w-3" aria-hidden="true" />
+                                </span>
+                              </span>
+                            ))
+                          )}
+                        </span>
+                        <ChevronDown className={toolsMenuOpen ? 'h-4 w-4 shrink-0 text-muted-foreground rotate-180 transition-transform' : 'h-4 w-4 shrink-0 text-muted-foreground transition-transform'} aria-hidden="true" />
+                      </button>
+
+                      {toolsMenuOpen && (
+                        <div className="console-cron-dropdown-panel" role="listbox" aria-multiselectable="true" aria-label={i18n.t("可用工具列表")}>
+                          <div className="console-cron-dropdown-search">
+                            <Search className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                            <Input
+                              type="text"
+                              aria-label={i18n.t("搜索工具")}
+                              placeholder={i18n.t("搜索或输入工具名后按回车添加…")}
+                              value={toolSearch}
+                              onChange={(e) => setToolSearch(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' && trimmedToolSearch) {
+                                  e.preventDefault()
+                                  addCustomTool(trimmedToolSearch)
+                                } else if (e.key === 'Escape') {
+                                  setToolsMenuOpen(false)
+                                }
+                              }}
+                              className="h-8 border-0 bg-transparent pl-7 text-xs shadow-none focus-visible:ring-0"
+                            />
+                          </div>
+
+                          <div className="console-cron-dropdown-list">
+                            {toolsLoading ? (
+                              <div className="console-cron-dropdown-empty">
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                                <span>{i18n.t("正在加载工具列表…")}</span>
+                              </div>
+                            ) : (
+                              <>
+                                {canAddCustomTool && (
+                                  <button
+                                    type="button"
+                                    className="console-cron-dropdown-option is-custom"
+                                    onClick={() => addCustomTool(trimmedToolSearch)}
+                                  >
+                                    <Plus className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+                                    <span className="truncate text-xs font-medium">{i18n.t("添加自定义工具「{0}」", [trimmedToolSearch])}</span>
+                                  </button>
+                                )}
+                                {filteredTools.length === 0 && !canAddCustomTool ? (
+                                  <div className="console-cron-dropdown-empty">
+                                    <span>{i18n.t("没有匹配的工具，可输入工具名按回车添加")}</span>
+                                  </div>
+                                ) : (
+                                  filteredTools.map((tool) => {
+                                    const checked = form.tools.includes(tool.name)
+                                    return (
+                                      <button
+                                        key={tool.name}
+                                        type="button"
+                                        role="option"
+                                        aria-selected={checked}
+                                        className={checked ? 'console-cron-dropdown-option is-selected' : 'console-cron-dropdown-option'}
+                                        onClick={() => toggleTool(tool.name)}
+                                      >
+                                        <span className={checked ? 'console-cron-check is-checked' : 'console-cron-check'} aria-hidden="true">
+                                          {checked && <Check className="h-3 w-3" />}
+                                        </span>
+                                        <span className="min-w-0 flex-1 text-left">
+                                          <span className="flex items-center gap-1.5">
+                                            <span className="truncate font-mono text-xs font-medium text-foreground">{tool.name}</span>
+                                            {tool.source && (
+                                              <span className="console-cron-source-tag">{tool.source}</span>
+                                            )}
+                                          </span>
+                                          {tool.description && (
+                                            <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{tool.description}</span>
+                                          )}
+                                        </span>
+                                      </button>
+                                    )
+                                  })
+                                )}
+                              </>
+                            )}
+                          </div>
+
+                          <div className="console-cron-dropdown-footer">
+                            <span className="text-[11px] text-muted-foreground tabular-nums">
+                              {i18n.t("已选 {0} 项", [String(form.tools.length)])}
+                            </span>
+                            <div className="flex items-center gap-2">
+                              {form.tools.length > 0 && (
+                                <button
+                                  type="button"
+                                  className="text-[11px] font-medium text-muted-foreground hover:text-foreground"
+                                  onClick={() => setForm((p) => ({ ...p, tools: [] }))}
+                                >
+                                  {i18n.t("清空")}
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                className="text-[11px] font-medium text-primary hover:underline"
+                                onClick={() => setToolsMenuOpen(false)}
+                              >
+                                {i18n.t("完成")}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* Mode 2: Template Reply */}
+              {form.actionKind === 'template' && (
+                <div className="space-y-2.5">
+                  <label className="console-form-field-label block font-medium">{i18n.t("模板内容")}</label>
+                  <Textarea
+                    aria-label={i18n.t("模板内容")}
+                    placeholder={i18n.t('支持 Zhin 原生模板变量（如 ${bot.prefix}、${bot.menu}）与组件语法（如 <image url="..." />、<mention user="..." />）…')}
+                    rows={4}
+                    value={form.template}
+                    onChange={(e) => setForm((p) => ({ ...p, template: e.target.value }))}
+                  />
+                  <p className="console-cron-mode-hint">
+                    {i18n.t("零模型消耗 · 模板由 Zhin 原生组件机制直接解析并投递")}
+                  </p>
+                </div>
+              )}
+
+              {/* Mode 3: Direct Tool */}
+              {form.actionKind === 'tool' && (
+                <div className="space-y-4">
+                  <div className="space-y-1.5">
+                    <label className="console-form-field-label block font-medium">{i18n.t("目标工具")}</label>
+                    <div className="console-cron-dropdown-wrap">
+                      <div className="console-cron-combobox">
+                        <Input
+                          aria-label={i18n.t("目标工具")}
+                          placeholder={i18n.t("选择或输入工具名称，例如：weather")}
+                          value={form.tool}
+                          onFocus={() => {
+                            setSingleToolMenuOpen(true)
+                            setAccountMenuOpen(false)
+                            setSceneMenuOpen(false)
+                          }}
+                          onChange={(e) => {
+                            setForm((p) => ({ ...p, tool: e.target.value }))
+                            setSingleToolMenuOpen(true)
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Escape') setSingleToolMenuOpen(false)
+                          }}
+                          className="pr-9 font-mono text-sm"
+                        />
+                        <button
+                          type="button"
+                          aria-label={i18n.t("展开工具列表")}
+                          aria-expanded={singleToolMenuOpen}
+                          className="console-cron-combobox-toggle"
+                          onClick={() => {
+                            setSingleToolMenuOpen((open) => !open)
+                            setAccountMenuOpen(false)
+                            setSceneMenuOpen(false)
+                          }}
+                        >
+                          {toolsLoading ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" aria-hidden="true" />
+                          ) : (
+                            <ChevronDown className={singleToolMenuOpen ? 'h-4 w-4 text-muted-foreground rotate-180 transition-transform' : 'h-4 w-4 text-muted-foreground transition-transform'} aria-hidden="true" />
+                          )}
+                        </button>
+                      </div>
+
+                      {singleToolMenuOpen && (
+                        <div className="console-cron-dropdown-panel" role="listbox" aria-label={i18n.t("目标工具列表")}>
+                          <div className="console-cron-dropdown-list">
+                            {toolsLoading ? (
+                              <div className="console-cron-dropdown-empty">
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                                <span>{i18n.t("正在加载工具列表…")}</span>
+                              </div>
+                            ) : filteredSingleTools.length === 0 ? (
+                              <div className="console-cron-dropdown-empty">
+                                <span>{i18n.t("未找到匹配工具，可直接输入工具名")}</span>
+                              </div>
+                            ) : (
+                              filteredSingleTools.map((tool) => {
+                                const selected = form.tool === tool.name
+                                return (
+                                  <button
+                                    key={tool.name}
+                                    type="button"
+                                    role="option"
+                                    aria-selected={selected}
+                                    className={selected ? 'console-cron-dropdown-option is-selected' : 'console-cron-dropdown-option'}
+                                    onClick={() => {
+                                      setForm((p) => ({ ...p, tool: tool.name }))
+                                      setSingleToolMenuOpen(false)
+                                    }}
+                                  >
+                                    <span className="min-w-0 flex-1 text-left">
+                                      <span className="flex items-center gap-1.5">
+                                        <span className="truncate font-mono text-xs font-medium text-foreground">{tool.name}</span>
+                                        {tool.source && <span className="console-cron-source-tag">{tool.source}</span>}
+                                      </span>
+                                      {tool.description && (
+                                        <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{tool.description}</span>
+                                      )}
+                                    </span>
+                                    {selected && <Check className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />}
+                                  </button>
+                                )
+                              })
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="console-form-field-label block font-medium">{i18n.t("工具参数 (JSON)")}</label>
+                    <Textarea
+                      aria-label={i18n.t("工具参数 (JSON)")}
+                      placeholder='{"city": "Shanghai"}'
+                      rows={3}
+                      value={form.toolArgsText}
+                      onChange={(e) => setForm((p) => ({ ...p, toolArgsText: e.target.value }))}
+                      className="font-mono text-xs"
+                    />
+                    {!toolArgsParsed.ok && (
+                      <p role="status" className="text-xs text-destructive">
+                        {i18n.t("请输入合法的 JSON 对象，例如 {}")}
+                      </p>
+                    )}
+                    <p className="console-cron-mode-hint">
+                      {i18n.t("零模型消耗 · 到点直接调用指定工具，若配置投递目标则自动发送结果")}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* Mode 4: Webhook */}
+              {form.actionKind === 'webhook' && (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+                    <div>
+                      <label className="console-form-field-label mb-1 block font-medium">{i18n.t("请求方法")}</label>
+                      <SelectField
+                        aria-label={i18n.t("请求方法")}
+                        value={form.webhookMethod}
+                        onValueChange={(value) => setForm((p) => ({ ...p, webhookMethod: value as 'GET' | 'POST' | 'PUT' }))}
+                        options={[
+                          { value: 'POST', label: 'POST' },
+                          { value: 'GET', label: 'GET' },
+                          { value: 'PUT', label: 'PUT' },
+                        ]}
+                      />
+                    </div>
+                    <div className="sm:col-span-3">
+                      <label className="console-form-field-label mb-1 block font-medium">{i18n.t("请求 URL")}</label>
+                      <Input
+                        aria-label={i18n.t("请求 URL")}
+                        placeholder="https://example.com/webhook"
+                        value={form.webhookUrl}
+                        onChange={(e) => setForm((p) => ({ ...p, webhookUrl: e.target.value }))}
+                        className="font-mono text-xs"
+                      />
+                    </div>
+                  </div>
+                  {form.webhookUrl.trim() && !webhookUrlValid && (
+                    <p role="status" className="text-xs text-destructive">
+                      {i18n.t("URL 须以 http:// 或 https:// 开头")}
+                    </p>
+                  )}
+
+                  <div className="console-cron-delivery-box">
+                    <button
+                      type="button"
+                      className="console-cron-delivery-trigger"
+                      aria-expanded={webhookAdvancedOpen}
+                      onClick={() => setWebhookAdvancedOpen((open) => !open)}
+                    >
+                      <span className="text-xs font-semibold text-foreground">{i18n.t("请求头与请求体（可选）")}</span>
+                      {webhookAdvancedOpen ? <ChevronUp className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
+                    </button>
+                    {webhookAdvancedOpen && (
+                      <div className="mt-3 space-y-3">
+                        <div>
+                          <label className="console-form-field-label mb-1 block text-xs">{i18n.t("请求头 (JSON)")}</label>
+                          <Textarea
+                            aria-label={i18n.t("请求头 (JSON)")}
+                            placeholder='{"Authorization": "Bearer ..."}'
+                            rows={2}
+                            value={form.webhookHeadersText}
+                            onChange={(e) => setForm((p) => ({ ...p, webhookHeadersText: e.target.value }))}
+                            className="font-mono text-xs"
+                          />
+                          {!webhookHeadersParsed.ok && (
+                            <p role="status" className="mt-1 text-xs text-destructive">
+                              {i18n.t("请输入合法的 JSON 对象，例如 {}")}
+                            </p>
+                          )}
+                        </div>
+                        {form.webhookMethod !== 'GET' && (
+                          <div>
+                            <label className="console-form-field-label mb-1 block text-xs">{i18n.t("请求体 (Body)")}</label>
+                            <Textarea
+                              aria-label={i18n.t("请求体 (Body)")}
+                              placeholder='{"event": "daily_ping"}'
+                              rows={3}
+                              value={form.webhookBody}
+                              onChange={(e) => setForm((p) => ({ ...p, webhookBody: e.target.value }))}
+                              className="font-mono text-xs"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  <p className="console-cron-mode-hint">
+                    {i18n.t("零模型消耗 · 到点自动发起 HTTP 请求，若配置投递目标则推送响应内容")}
+                  </p>
+                </div>
+              )}
+
+              {/* Delivery Target: Grouped Account Select + 3-Level Cascade Scene Picker */}
+              <div className="console-cron-delivery-box">
+                <button
+                  type="button"
+                  className="console-cron-delivery-trigger"
+                  aria-expanded={deliveryOpen}
+                  onClick={() => setDeliveryOpen((open) => !open)}
+                >
+                  <span className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                    <Send className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                    {i18n.t("投递目标（可选）")}
+                    {(form.platform || form.sceneId) && (
+                      <span className="console-glass-pill px-2 py-0.5 text-[11px] font-normal text-muted-foreground">
+                        {[form.platform, form.accountId, form.sceneId].filter(Boolean).join(' · ')}
+                      </span>
+                    )}
+                  </span>
+                  {deliveryOpen ? <ChevronUp className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
+                </button>
+
+                {deliveryOpen && (
+                  <div className="mt-3 space-y-3">
+                    {/* Level 1: Grouped Account Select */}
+                    <div>
+                      <label className="console-form-field-label mb-1 block text-xs">{i18n.t("投递账号")}</label>
+                      <div className="console-cron-dropdown-wrap">
+                        <button
+                          type="button"
+                          aria-label={i18n.t("选择投递账号")}
+                          aria-expanded={accountMenuOpen}
+                          className="console-cron-select-trigger"
+                          onClick={() => {
+                            setAccountMenuOpen((open) => !open)
+                            setSceneMenuOpen(false)
+                            setToolsMenuOpen(false)
+                          }}
+                        >
+                          <span className="flex min-w-0 items-center gap-2 truncate">
+                            {form.platform && form.accountId ? (
+                              <>
+                                <span
+                                  className={selectedEndpoint?.connected ? 'console-cron-status-dot is-online' : 'console-cron-status-dot'}
+                                  aria-hidden="true"
+                                />
+                                <span className="truncate font-medium text-foreground">
+                                  {selectedEndpoint ? selectedEndpoint.label : form.accountId}
+                                </span>
+                                <span className="console-cron-source-tag">{form.platform}</span>
+                              </>
+                            ) : (
+                              <span className="text-muted-foreground">{i18n.t("不指定投递目标")}</span>
+                            )}
+                          </span>
+                          <ChevronDown className={accountMenuOpen ? 'h-4 w-4 shrink-0 text-muted-foreground rotate-180 transition-transform' : 'h-4 w-4 shrink-0 text-muted-foreground transition-transform'} aria-hidden="true" />
+                        </button>
+
+                        {accountMenuOpen && (
+                          <div className="console-cron-dropdown-panel" role="listbox" aria-label={i18n.t("投递账号列表")}>
+                            <div className="console-cron-dropdown-list">
+                              <button
+                                type="button"
+                                role="option"
+                                aria-selected={!form.platform && !form.accountId}
+                                className={!form.platform && !form.accountId ? 'console-cron-dropdown-option is-selected' : 'console-cron-dropdown-option'}
+                                onClick={() => selectAccount(null)}
+                              >
+                                <span className="min-w-0 flex-1 truncate text-left text-xs text-muted-foreground">
+                                  {i18n.t("不指定投递目标")}
+                                </span>
+                                {!form.platform && !form.accountId && <Check className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />}
+                              </button>
+
+                              {endpointsLoading ? (
+                                <div className="console-cron-dropdown-empty">
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                                  <span>{i18n.t("正在加载账号列表…")}</span>
+                                </div>
+                              ) : groupedEndpoints.length === 0 ? (
+                                <div className="console-cron-dropdown-empty">
+                                  <span>{i18n.t("暂无可用聊天账号")}</span>
+                                </div>
+                              ) : (
+                                groupedEndpoints.map(([adapter, list]) => (
+                                  <div key={adapter} role="group" aria-label={adapter} className="console-cron-dropdown-group">
+                                    <div className="console-cron-dropdown-group-label">{adapter}</div>
+                                    {list.map((ep) => {
+                                      const selected = form.platform === ep.adapter && form.accountId === ep.accountId
+                                      return (
+                                        <button
+                                          key={`${ep.adapter}:${ep.accountId}`}
+                                          type="button"
+                                          role="option"
+                                          aria-selected={selected}
+                                          className={selected ? 'console-cron-dropdown-option is-selected' : 'console-cron-dropdown-option'}
+                                          onClick={() => selectAccount(ep)}
+                                        >
+                                          <span className={ep.connected ? 'console-cron-status-dot is-online' : 'console-cron-status-dot'} aria-hidden="true" />
+                                          <span className="min-w-0 flex-1 truncate text-left text-xs">
+                                            <span className="font-medium text-foreground">{ep.label}</span>
+                                            {ep.label !== ep.accountId && (
+                                              <span className="ml-1.5 font-mono text-[11px] text-muted-foreground">({ep.accountId})</span>
+                                            )}
+                                          </span>
+                                          {selected && <Check className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />}
+                                        </button>
+                                      )
+                                    })}
+                                  </div>
+                                ))
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Level 2 & Level 3: Scene Type + Cascade ComboBox Scene ID */}
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <div>
+                        <label className="console-form-field-label mb-1 block text-xs">{i18n.t("场景类型")}</label>
+                        <SelectField
+                          aria-label={i18n.t("场景类型")}
+                          value={form.sceneType}
+                          onValueChange={(value) => {
+                            setForm((p) => ({ ...p, sceneType: value }))
+                            setSceneMenuOpen(false)
+                          }}
+                          options={[
+                            { value: 'group', label: i18n.t("群聊") },
+                            { value: 'private', label: i18n.t("私聊") },
+                            { value: 'channel', label: i18n.t("频道") },
+                          ]}
+                        />
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <label className="console-form-field-label mb-1 block text-xs">{i18n.t("会话 ID")}</label>
+                        <div className="console-cron-dropdown-wrap">
+                          <div className="console-cron-combobox">
+                            <Input
+                              aria-label={i18n.t("会话 ID")}
+                              placeholder={form.platform && form.accountId ? i18n.t("选择候选会话或直接输入 ID") : i18n.t("群号或用户 ID")}
+                              value={form.sceneId}
+                              onFocus={() => {
+                                if (form.platform && form.accountId) {
+                                  setSceneMenuOpen(true)
+                                  setAccountMenuOpen(false)
+                                  setToolsMenuOpen(false)
+                                }
+                              }}
+                              onChange={(e) => {
+                                setForm((p) => ({ ...p, sceneId: e.target.value }))
+                                if (form.platform && form.accountId) setSceneMenuOpen(true)
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Escape') setSceneMenuOpen(false)
+                              }}
+                              className="pr-9"
+                            />
+                            {form.platform && form.accountId && (
+                              <button
+                                type="button"
+                                aria-label={i18n.t("展开候选会话")}
+                                aria-expanded={sceneMenuOpen}
+                                className="console-cron-combobox-toggle"
+                                onClick={() => {
+                                  setSceneMenuOpen((open) => !open)
+                                  setAccountMenuOpen(false)
+                                  setToolsMenuOpen(false)
+                                }}
+                              >
+                                {scenesLoading ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" aria-hidden="true" />
+                                ) : (
+                                  <ChevronDown className={sceneMenuOpen ? 'h-4 w-4 text-muted-foreground rotate-180 transition-transform' : 'h-4 w-4 text-muted-foreground transition-transform'} aria-hidden="true" />
+                                )}
+                              </button>
+                            )}
+                          </div>
+
+                          {sceneMenuOpen && form.platform && form.accountId && (
+                            <div className="console-cron-dropdown-panel" role="listbox" aria-label={i18n.t("候选会话列表")}>
+                              <div className="console-cron-dropdown-list">
+                                {scenesLoading ? (
+                                  <div className="console-cron-dropdown-empty">
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                                    <span>{i18n.t("正在加载会话列表…")}</span>
+                                  </div>
+                                ) : filteredSceneCandidates.length === 0 ? (
+                                  <div className="console-cron-dropdown-empty">
+                                    <span>{i18n.t("未获取到候选会话，可直接手动输入 ID")}</span>
+                                  </div>
+                                ) : (
+                                  filteredSceneCandidates.map((item) => {
+                                    const selected = form.sceneId === item.id
+                                    return (
+                                      <button
+                                        key={item.id}
+                                        type="button"
+                                        role="option"
+                                        aria-selected={selected}
+                                        className={selected ? 'console-cron-dropdown-option is-selected' : 'console-cron-dropdown-option'}
+                                        onClick={() => {
+                                          setForm((p) => ({ ...p, sceneId: item.id }))
+                                          setSceneMenuOpen(false)
+                                        }}
+                                      >
+                                        <span className="min-w-0 flex-1 truncate text-left text-xs">
+                                          <span className="font-medium text-foreground">{item.name}</span>
+                                          {item.name !== item.id && (
+                                            <span className="ml-1.5 font-mono text-[11px] text-muted-foreground">({item.id})</span>
+                                          )}
+                                        </span>
+                                        {selected && <Check className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />}
+                                      </button>
+                                    )
+                                  })
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <DialogFooter className="adapter-account-dialog-footer">
+              <DialogClose asChild>
+                <Button variant="outline" disabled={submitting}>{i18n.t("取消")}</Button>
+              </DialogClose>
+              <Button
+                onClick={handleSave}
+                disabled={submitting || !canSubmit}
+              >
+                {submitting
+                  ? (editingJob ? i18n.t("保存中...") : i18n.t("创建中..."))
+                  : (editingJob ? i18n.t("保存修改") : i18n.t("创建"))}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {/* Delete Confirm Dialog */}
+      {!readOnly && persistentAvailable && (
+        <Dialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+          <DialogContent className="console-dialog adapter-account-dialog sm:max-w-[440px]">
+            <DialogHeader className="adapter-account-dialog-header">
+              <DialogTitle>{i18n.t("确认删除")}</DialogTitle>
+              <DialogDescription>
+                {i18n.t("确定要删除任务「")}{deleteTarget?.label || deleteTarget?.id}{i18n.t("」吗？此操作不可撤销。")}
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter className="adapter-account-dialog-footer">
+              <DialogClose asChild>
+                <Button variant="outline" disabled={submitting}>{i18n.t("取消")}</Button>
+              </DialogClose>
+              <Button variant="destructive" onClick={handleDelete} disabled={submitting}>
+                {submitting ? i18n.t("删除中...") : i18n.t("删除")}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
+    </PageShell>
+  )
+}

@@ -60,6 +60,10 @@ test('only the actual Sandbox element receives a lazy optional reader without ch
   const details = wrapped.element.props.renderConversationDetails({ sessionKey: 'sandbox:bot:group:room', canExecute: true, connectionId: 'live-connection' })
   assert.equal(details.type, Reader)
   assert.deepEqual(details.props, { sessionKey: 'sandbox:bot:group:room', canExecute: true, connectionId: 'live-connection' })
+  const chatRoute = { ...route, path: '/chat' }
+  const wrappedChat = withSandboxConversationDetails(chatRoute)
+  assert.notEqual(wrappedChat, chatRoute)
+  assert.equal(typeof wrappedChat.element.props.renderConversationDetails, 'function')
   for (const unchanged of [{ ...route, path: '/calendar' }, { ...route, element: null }]) {
     assert.equal(withSandboxConversationDetails(unchanged), unchanged)
   }

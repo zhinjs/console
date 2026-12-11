@@ -9,11 +9,17 @@ test('hosts without Sandbox keep the management home, including failed or empty 
   assert.equal(resolveConsoleEntry([{ path: '/sandbox/settings' }]), '/dashboard')
 })
 
-test('a registered Sandbox becomes the entry without replacing explicit management routes', () => {
-  const routes = [{ path: '/dashboard' }, { path: '/sandbox', requiredPermissions: ['existing-permission'] }]
-  assert.equal(resolveConsoleEntry(routes), '/sandbox')
-  assert.deepEqual(routes[1].requiredPermissions, ['existing-permission'])
-  assert.equal(routes[0].path, '/dashboard')
+test('a registered Chat or legacy Sandbox becomes the entry without replacing explicit management routes', () => {
+  const chatRoutes = [{ path: '/dashboard' }, { path: '/chat', requiredPermissions: ['existing-permission'] }]
+  assert.equal(resolveConsoleEntry(chatRoutes), '/chat')
+  assert.deepEqual(chatRoutes[1].requiredPermissions, ['existing-permission'])
+  assert.equal(chatRoutes[0].path, '/dashboard')
+
+  const bothRoutes = [{ path: '/dashboard' }, { path: '/sandbox' }, { path: '/chat' }]
+  assert.equal(resolveConsoleEntry(bothRoutes), '/chat')
+
+  const legacyRoutes = [{ path: '/dashboard' }, { path: '/sandbox', requiredPermissions: ['existing-permission'] }]
+  assert.equal(resolveConsoleEntry(legacyRoutes), '/sandbox')
 })
 
 test('entry follows the active Host registration and ignores pages arriving from an old Host', () => {
@@ -26,13 +32,13 @@ test('entry follows the active Host registration and ignores pages arriving from
   })
   const oldHost = registration.capture()
   assert.equal(resolveConsoleEntry(routes), '/dashboard')
-  oldHost.addRoute({ path: '/sandbox' })
-  assert.equal(resolveConsoleEntry(routes), '/sandbox')
+  oldHost.addRoute({ path: '/chat' })
+  assert.equal(resolveConsoleEntry(routes), '/chat')
 
   registration.reset()
   assert.equal(resolveConsoleEntry(routes), '/dashboard')
-  oldHost.addRoute({ path: '/sandbox' })
+  oldHost.addRoute({ path: '/chat' })
   assert.equal(resolveConsoleEntry(routes), '/dashboard')
-  registration.capture().addRoute({ path: '/sandbox' })
-  assert.equal(resolveConsoleEntry(routes), '/sandbox')
+  registration.capture().addRoute({ path: '/chat' })
+  assert.equal(resolveConsoleEntry(routes), '/chat')
 })

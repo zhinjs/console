@@ -230,11 +230,49 @@ function FileManageSession() {
                   onDraftChange={updateDraft}
                 />
               ) : (
-                <div className="flex items-center justify-center h-full text-muted-foreground">
-                  <div className="text-center">
-                    <FolderOpen className="w-12 h-12 mx-auto mb-3 opacity-30" />
-                    <p className="text-sm">{error || !loaded ? i18n.t("文件列表尚未读取成功，请先重试或使用有权限的身份连接。") : readOnly ? i18n.t("选择左侧文件查看内容") : i18n.t("选择左侧文件开始编辑")}</p>
-                  </div>
+                <div className="flex h-full flex-col items-center justify-center p-8 text-center">
+                  <span className="mb-3 inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#E2EBF0] bg-[#F6F9FB] text-[#0891B2] dark:border-white/[0.08] dark:bg-[#16212C] dark:text-[#22D3EE]">
+                    <FolderOpen className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <h3 className="text-[15px] font-semibold text-foreground">
+                    {error || !loaded
+                      ? i18n.t("等待加载工作区文件")
+                      : i18n.t("选择文件开始查看或编辑")}
+                  </h3>
+                  <p className="mt-1 max-w-md text-xs text-muted-foreground">
+                    {error || !loaded
+                      ? i18n.t("文件列表尚未读取成功，请先重试或使用有权限的身份连接。")
+                      : readOnly
+                        ? i18n.t("从左侧目录树选择文件查看源码，或点击下方常用核心入口快速打开。")
+                        : i18n.t("从左侧目录树选择文件编辑，或点击下方常用核心入口快速打开。")}
+                  </p>
+                  {loaded && !error && tree.length > 0 ? (
+                    <div className="mt-6 grid w-full max-w-lg grid-cols-1 gap-2.5 text-left sm:grid-cols-2">
+                      {tree
+                        .filter((node) => node.type === 'file')
+                        .sort((a, b) => {
+                          const priority = ['zhin.config.yml', 'plugin.ts', 'package.json', 'README.md', 'tsconfig.json']
+                          const ia = priority.indexOf(a.name)
+                          const ib = priority.indexOf(b.name)
+                          return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib)
+                        })
+                        .slice(0, 4)
+                        .map((node) => (
+                          <button
+                            key={node.path}
+                            type="button"
+                            onClick={() => selectFile(node.path)}
+                            className="flex items-center gap-2.5 rounded-[10px] border border-[#E2EBF0] bg-white px-3.5 py-2.5 text-left transition-colors hover:border-[#0891B2]/40 hover:bg-[#ECFEFF]/40 cursor-pointer dark:border-white/[0.08] dark:bg-[#16212C]/60 dark:hover:border-cyan-400/40"
+                          >
+                            {getFileIcon(node.name)}
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-xs font-semibold text-foreground">{node.name}</span>
+                              <span className="block truncate text-[11px] text-muted-foreground">{node.path}</span>
+                            </span>
+                          </button>
+                        ))}
+                    </div>
+                  ) : null}
                 </div>
               )}
             </div>

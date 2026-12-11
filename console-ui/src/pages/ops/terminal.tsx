@@ -164,6 +164,27 @@ export default function OpsTerminalPage() {
             </div>
           ))}
         </Card>
+      ) : targets.length ? (
+        <div className="console-glass-card flex min-h-[320px] flex-col items-center justify-center gap-3 rounded-[14px] p-8 text-center">
+          <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <SquareTerminal className="h-6 w-6" aria-hidden="true" />
+          </span>
+          <div className="max-w-md space-y-1">
+            <h2 className="text-base font-semibold text-foreground">{i18n.t("准备就绪，打开一个终端会话")}</h2>
+            <p className="text-sm text-muted-foreground">
+              {i18n.t("支持多标签页并行操作宿主机 Shell 与 SSH 目标；断开页面后会自动结束会话，不留僵尸进程。")}
+            </p>
+          </div>
+          <Button
+            size="sm"
+            className="mt-1 gap-1.5"
+            onClick={open}
+            disabled={!targets.some(item => item.id === selected && item.available)}
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>{selectedTarget ? i18n.t("打开 {0}", [selectedTarget.label]) : i18n.t("打开终端")}</span>
+          </Button>
+        </div>
       ) : null}
     </PageShell>
   )

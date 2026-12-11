@@ -20,6 +20,8 @@
   .console-notice-copy { flex: 1; min-width: 0; padding-top: var(--console-space-1); overflow-wrap: anywhere; font-size: var(--console-text-md); line-height: var(--console-leading-md); }
   .console-notice-copy strong { display: block; font-weight: var(--console-weight-medium); margin-bottom: var(--console-space-1); }
   .console-notice-copy p { margin: 0; }
+  .console-notice-action { display: inline-flex; align-items: center; margin-top: var(--console-space-1); padding: 0; border: 0; background: transparent; color: hsl(var(--primary)); font-size: var(--console-text-xs); font-weight: var(--console-weight-medium); cursor: pointer; }
+  .console-notice-action:hover { text-decoration: underline; }
   .console-notice-close { display: grid; place-items: center; flex: none; width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: var(--console-radius-full); background: transparent; color: hsl(var(--console-muted)); cursor: pointer; }
   .console-notice-close:hover { background: hsl(var(--console-sunken)); color: hsl(var(--console-ink)); }
   .console-notice-close:focus-visible { outline: var(--console-focus-ring); outline-offset: var(--console-focus-ring-offset); }

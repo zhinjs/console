@@ -20,10 +20,13 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { MIN_RATIO_SAMPLE, observationCoverage, countReading, ratioReading, type Reading } from './dashboard-basis-model.mjs'
 import { CONVERSATION_KINDS, type ConversationKind } from './features/feature-model.mjs'
-import { conversationHref, CONSOLE_PATHS } from '../console-routes.mjs'
+import { conversationHref, CONSOLE_PATHS, endpointHref } from '../console-routes.mjs'
 import { instanceSectionHref } from './ops/instance-sections.mjs'
 import { VersionHintRow } from './ops/version-panel'
-import { Alert, AlertDescription, Badge, Button, Card, HeroCard, InfoHint, ListCaption, ListGroup, ListItemButton, ListRow, MiniRingGauge, PageHeader, PageShell, Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, Skeleton, StatCard, StatGrid, StatusDot, Tile, useConfirm } from '@zhin.js/console-ui'
+import { Alert, AlertDescription, Badge, Button, Card, cn, HeroCard, InfoHint, ListCaption, ListGroup, ListItemButton, ListRow, MiniRingGauge, PageHeader, PageShell, Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, Skeleton, StatCard, StatGrid, StatusDot, Tile, useConfirm } from '@zhin.js/console-ui'
+import { FirstRunChecklist } from '../components/FirstRunChecklist'
+import { BotAccountCard, type BotAccountCardEndpoint } from '../components/BotAccountCard'
+import { SystemRingGauges, type TelemetrySample } from '../components/SystemRingGauges'
 import { StatusState } from '../components/StatusState'
 import './insights/insights.css'
 import type { LucideIcon } from 'lucide-react'
@@ -35,6 +38,7 @@ import {
   AtSign,
   Bot,
   Brain,
+  Clock,
   Command,
   Copy,
   Eye,
@@ -46,6 +50,7 @@ import {
   Reply,
   Server,
   ShieldAlert,
+  Sparkles,
   VolumeX,
   Wrench,
 } from 'lucide-react'
@@ -145,6 +150,7 @@ const DASHBOARD_REQUEST_TIMEOUT_MS = 8_000
 const DAY_MS = 24 * 60 * 60 * 1000
 const MESSAGE_EVENT_LIMIT = 1000
 const MESSAGE_HISTORY_LIMIT = 500
+const MAX_TELEMETRY_SAMPLES = 24
 // 首页只看最近几条；完整记录在「查看明细」。
 const FEED_LIMIT = 8
 
@@ -430,6 +436,8 @@ export default function HomePage() {
   const navigate = useNavigate()
   const [stats, setStats] = useState<Stats | null>(null)
   const [systemStatus, setSystemStatus] = useState<SystemStatus | null>(null)
+  const [telemetryHistory, setTelemetryHistory] = useState<TelemetrySample[]>([])
+  const [showAllEndpoints, setShowAllEndpoints] = useState(false)
   const [cpuRate, setCpuRate] = useState<number | null>(null)
   const cpuSampleRef = useRef<CpuSample | null>(null)
   const [optional, setOptional] = useState<OptionalOverview>(EMPTY_OPTIONAL)
@@ -538,6 +546,13 @@ export default function HomePage() {
 
       setStats(statsBody.data)
       setSystemStatus(statusBody.data)
+      if (statusBody.data?.memory) {
+        const rssMb = Number.isFinite(statusBody.data.memory.rss) ? Math.max(0, Math.round(statusBody.data.memory.rss / (1024 * 1024))) : 0
+        const heapMb = Number.isFinite(statusBody.data.memory.heapUsed) ? Math.max(0, Math.round(statusBody.data.memory.heapUsed / (1024 * 1024))) : 0
+        const now = new Date()
+        const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`
+        setTelemetryHistory(previous => [...previous.slice(-(MAX_TELEMETRY_SAMPLES - 1)), { rssMb, heapMb, time }])
+      }
       const cpuSample = readCpuSample(statusBody.data)
       setCpuRate(cpuUsagePercent(cpuSampleRef.current, cpuSample))
       cpuSampleRef.current = cpuSample
@@ -735,8 +750,14 @@ export default function HomePage() {
   }
 
   const heroTitle = !hostAvailable ? i18n.t("Host 暂时不可达") : healthy ? i18n.t("实例运行正常") : i18n.t("有事项需要处理")
-  const accountRows = accounts.endpoints.slice(0, 6)
+  const accountRows = showAllEndpoints ? accounts.endpoints : accounts.endpoints.slice(0, 6)
   const attentionCount = attention.allowed ? attention.active.length : null
+  const quickLaunchItems: Array<{ title: string; path: string; icon: LucideIcon; accentClass: string }> = [
+    { title: i18n.t("进入会话"), path: CONSOLE_PATHS.sandbox, icon: MessageSquare, accentClass: 'bg-[#ECFEFF] text-[#0891B2] dark:bg-[#0891B2]/20 dark:text-cyan-300' },
+    { title: i18n.t("AI 中心"), path: '/ai', icon: Sparkles, accentClass: 'bg-[#ECFDF5] text-[#059669] dark:bg-emerald-500/20 dark:text-emerald-300' },
+    { title: i18n.t("插件"), path: CONSOLE_PATHS.plugins, icon: Package, accentClass: 'bg-[#F0FDFA] text-[#0D9488] dark:bg-teal-500/20 dark:text-teal-300' },
+    { title: i18n.t("定时任务"), path: '/schedules', icon: Clock, accentClass: 'bg-[#FFFBEB] text-[#D97706] dark:bg-amber-500/20 dark:text-amber-300' },
+  ]
 
   return (
     <PageShell className="console-dashboard console-overview-page">
@@ -826,6 +847,34 @@ export default function HomePage() {
         ) : null}
       </div>
 
+      {/* Dismissible First-Run Checklist & Quick Launch */}
+      {hostAvailable ? (
+        <FirstRunChecklist
+          hasOnlineEndpoint={accounts.endpoints.some(ep => ep.adapter !== 'sandbox' && (ep.connected || ep.status === 'online'))}
+          hasAiReady={optional.agentStatus === 'available' && (optional.agents ?? 0) > 0}
+          hasPlugins={(stats?.plugins.active ?? 0) > 0}
+        />
+      ) : null}
+
+      <nav aria-label={i18n.t("快捷入口")} className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        {quickLaunchItems.map((item) => {
+          const Icon = item.icon
+          return (
+            <Link
+              key={item.path}
+              to={item.path}
+              className="console-glass-card group flex min-w-0 items-center gap-2.5 px-3.5 py-2.5 text-foreground no-underline transition-all hover:border-primary/40"
+            >
+              <span className={cn('flex h-7 w-7 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105', item.accentClass)} aria-hidden="true">
+                <Icon className="h-3.5 w-3.5" />
+              </span>
+              <span className="min-w-0 flex-1 truncate text-xs font-medium">{item.title}</span>
+              <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-60 transition-opacity group-hover:opacity-100" aria-hidden="true" />
+            </Link>
+          )
+        })}
+      </nav>
+
       <StatGrid label={i18n.t("关键指标")}>
         <StatCard
           icon={MessageSquare}
@@ -888,25 +937,39 @@ export default function HomePage() {
         <div className="console-overview-column">
           {accounts.allowed ? (
             <section className="console-overview-list" aria-labelledby="accounts-title">
-              <ListCaption id="accounts-title" level={2}>{i18n.t("聊天账号")}</ListCaption>
+              <div className="flex items-center justify-between gap-2">
+                <ListCaption id="accounts-title" level={2}>{i18n.t("聊天账号")}</ListCaption>
+                {accounts.endpoints.length > 6 ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllEndpoints(prev => !prev)}
+                    aria-expanded={showAllEndpoints}
+                    className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  >
+                    {showAllEndpoints ? i18n.t("收起") : i18n.t("展开全部 ({0})", [accounts.endpoints.length])}
+                  </button>
+                ) : null}
+              </div>
               {accountRows.length > 0 ? (
-                <ListGroup>
+                <div className={accountRows.length === 1 ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-1 gap-3 sm:grid-cols-2'}>
                   {accountRows.map((endpoint) => {
                     const tone = endpointStatusTone(endpoint, accounts.tasks)
+                    const label = endpointStatusLabel(endpoint, i18n.t, accounts.tasks)
+                    const cardEndpoint: BotAccountCardEndpoint = {
+                      ...endpoint,
+                      status: tone === 'ok' ? 'online' : 'offline',
+                      pendingLogin: tone === 'warn',
+                    }
                     return (
-                      <ListRow key={`${endpoint.adapter}/${endpoint.name}`} asChild title={null}>
-                        <Link to={`/scope/${encodeURIComponent(endpoint.adapter)}/${encodeURIComponent(endpoint.name)}`}>
-                          <Tile tone={1}><AtSign /></Tile>
-                          <span className="console-list-row-body">
-                            <span className="console-list-row-title">{endpoint.name}</span>
-                            <span className="console-list-row-description">{endpoint.transportLabel ? `${endpoint.adapter} · ${endpoint.transportLabel}` : endpoint.adapter}</span>
-                          </span>
-                          <span className="console-list-row-end"><StatusDot tone={tone}>{endpointStatusLabel(endpoint, i18n.t, accounts.tasks)}</StatusDot></span>
-                        </Link>
-                      </ListRow>
+                      <BotAccountCard
+                        key={`${endpoint.adapter}/${endpoint.name}`}
+                        endpoint={cardEndpoint}
+                        href={endpointHref(endpoint.adapter, endpoint.name)}
+                        statusLabelOverride={label}
+                      />
                     )
                   })}
-                </ListGroup>
+                </div>
               ) : accounts.error && !accounts.loaded ? (
                 <Card><StatusState compact error={accounts.error} onRetry={accounts.refresh} /></Card>
               ) : accounts.loaded ? (
@@ -946,6 +1009,16 @@ export default function HomePage() {
         </div>
 
         <div className="console-overview-column">
+          {systemStatus ? (
+            <SystemRingGauges
+              status={systemStatus}
+              onlineSummary={stats ? `${stats.endpoints.online}/${stats.endpoints.total}` : undefined}
+              pluginSummary={stats ? `${stats.plugins.active}/${stats.plugins.total}` : undefined}
+              commandCount={stats?.commands ?? null}
+              uptimeText={formatUptime(systemStatus.uptime, i18n.locale)}
+              history={telemetryHistory}
+            />
+          ) : null}
           <section className="console-dashboard-panel console-volume-panel" aria-labelledby="volume-title">
             <div className="console-card-heading">
               <h2 id="volume-title">{i18n.t("最近 24 小时消息量")}</h2>

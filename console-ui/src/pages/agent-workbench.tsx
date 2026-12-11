@@ -111,7 +111,7 @@ function SessionCard({ session }: { session: RecentAgentSession }) {
   )
 }
 
-export default function AgentWorkbenchPage() {
+export default function AgentWorkbenchPage({ embedded = false }: { embedded?: boolean } = {}) {
   const i18n = useI18n()
   const [bindings, setBindings] = useState<BindingItem[]>([])
   const [bindingTotal, setBindingTotal] = useState(0)
@@ -215,18 +215,29 @@ export default function AgentWorkbenchPage() {
     )
   }
 
-  return (
-    <PageShell className="console-agent-workbench">
-      <PageHeader
-        title={i18n.t("机器人状态")}
-        description={i18n.t("AI 是否就绪、Agent 绑定了哪些模型与服务、下一步做什么。进程与实例的运行状态在「实例」页。")}
-        actions={<>
-          <Button variant="ghost" size="sm" asChild><Link to={instanceSectionHref('status', CONSOLE_PATHS.opsInstance)}><Server />{i18n.t("实例运行状态")}<ArrowUpRight /></Link></Button>
-          <Button variant="secondary" size="sm" onClick={() => void loadWorkbench(true)} disabled={refreshing}>
-            <RefreshCw className={refreshing ? 'animate-spin' : ''} />
-            {i18n.t("刷新")}</Button>
-        </>}
-      />
+  const headerActions = (
+    <>
+      <Button variant="ghost" size="sm" asChild><Link to={instanceSectionHref('status', CONSOLE_PATHS.opsInstance)}><Server />{i18n.t("实例运行状态")}<ArrowUpRight /></Link></Button>
+      <Button variant="secondary" size="sm" onClick={() => void loadWorkbench(true)} disabled={refreshing}>
+        <RefreshCw className={refreshing ? 'animate-spin' : ''} />
+        {i18n.t("刷新")}</Button>
+    </>
+  )
+
+  const content = (
+    <>
+      {embedded ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-muted-foreground">{i18n.t("AI 是否就绪、Agent 绑定了哪些模型与服务、下一步做什么。进程与实例的运行状态在「实例」页。")}</p>
+          <div className="flex items-center gap-2">{headerActions}</div>
+        </div>
+      ) : (
+        <PageHeader
+          title={i18n.t("机器人状态")}
+          description={i18n.t("AI 是否就绪、Agent 绑定了哪些模型与服务、下一步做什么。进程与实例的运行状态在「实例」页。")}
+          actions={headerActions}
+        />
+      )}
 
       <section className="console-agent-hero" aria-label={i18n.t("Agent 就绪状态")}>
         <div className="console-agent-summary-row">
@@ -376,8 +387,14 @@ export default function AgentWorkbenchPage() {
         <Link to="/introspection?tab=mcp"><Server /><span><strong>{i18n.t("MCP 服务")}</strong><small>{i18n.t("检查连接健康度")}</small></span><ArrowUpRight /></Link>
         <Link to="/agent/replay"><History /><span><strong>{i18n.t("决策回放")}</strong><small>{i18n.t("每次回或不回的原因")}</small></span><ArrowUpRight /></Link>
         <Link to="/agent/sessions"><GitBranch /><span><strong>{i18n.t("聊天记录")}</strong><small>{i18n.t("继续最近上下文")}</small></span><ArrowUpRight /></Link>
-        <Link to="/features/ai/workrooms"><Workflow /><span><strong>{i18n.t("Workroom 看板")}</strong><small>{i18n.t("按 Project 查看 Run、Task 与 Assignment")}</small></span><ArrowUpRight /></Link>
+        <Link to={embedded ? '/ai?tab=status&view=workrooms' : '/features/ai/workrooms'}><Workflow /><span><strong>{i18n.t("Workroom 看板")}</strong><small>{i18n.t("按 Project 查看 Run、Task 与 Assignment")}</small></span><ArrowUpRight /></Link>
       </section>
-    </PageShell>
+    </>
+  )
+
+  return embedded ? (
+    <div className="console-agent-workbench min-w-0 w-full space-y-5">{content}</div>
+  ) : (
+    <PageShell className="console-agent-workbench">{content}</PageShell>
   )
 }

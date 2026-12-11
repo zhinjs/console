@@ -2,7 +2,7 @@ import { useI18n } from '../i18n'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import {
-  Activity, Package, Settings, Terminal, Box as IconBox, Layers, Clock, Database, Brain, Wrench, Shield, Plug, Server, RefreshCw,
+  Activity, Package, Settings, Terminal, Box as IconBox, Layers, Clock, Database, Brain, KeyRound, Wrench, Shield, Plug, Server, RefreshCw,
   Stethoscope, Trash2, ArrowUpCircle, ToggleLeft, Blocks, ArrowLeft, type LucideIcon,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -676,7 +676,21 @@ function PluginDiagnostic({ value }: { value: unknown }) {
   return <section aria-label={i18n.t("插件诊断结果")} className="space-y-3 rounded-md bg-muted/40 p-3 text-sm">
     <Badge variant={status === 'valid' ? 'outline' : status === 'unknown' ? 'secondary' : 'warning'}>{title}</Badge>
     {errors.length > 0 && <div><p className="mb-1 font-medium">{i18n.t("配置错误")}</p><ul className="list-disc space-y-1 pl-5">{errors.map((error, index) => <li key={index} className="break-words">{error}</li>)}</ul></div>}
-    {missingEnv.length > 0 && <div><p className="mb-1 font-medium">{i18n.t("缺少环境变量")}</p><div className="flex flex-wrap gap-1">{missingEnv.map(name => <code key={name} className="break-all rounded bg-muted px-2 py-1 text-xs">{name}</code>)}</div></div>}
+    {missingEnv.length > 0 && (
+      <div>
+        <div className="mb-1.5 flex flex-wrap items-center gap-2">
+          <p className="font-medium">{i18n.t("缺少环境变量")}</p>
+          <Link
+            to={CONSOLE_PATHS.opsEnv}
+            className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-0.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+          >
+            <KeyRound className="h-3 w-3 shrink-0" aria-hidden="true" />
+            {i18n.t("前往配置环境变量")}
+          </Link>
+        </div>
+        <div className="flex flex-wrap gap-1">{missingEnv.map(name => <code key={name} className="break-all rounded bg-muted px-2 py-1 text-xs">{name}</code>)}</div>
+      </div>
+    )}
     {warnings.length > 0 && <div><p className="mb-1 font-medium">{i18n.t("提示")}</p><ul className="list-disc space-y-1 pl-5">{warnings.map((warning, index) => <li key={index} className="break-words">{warning}</li>)}</ul></div>}
     <details className="text-xs text-muted-foreground"><summary className="cursor-pointer">{i18n.t("原始诊断数据")}</summary><div className="mt-2"><JsonViewer value={value} /></div></details>
   </section>

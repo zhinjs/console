@@ -36,7 +36,7 @@ function StatusMark({ status, label }: { status: EngagementStatus; label: string
   return <Badge variant={status === 'failed' ? 'destructive' : 'secondary'}>{label}</Badge>
 }
 
-function WorkroomBoardPage() {
+function WorkroomBoardPage({ embedded = false }: { embedded?: boolean } = {}) {
   const i18n = useI18n()
   const [searchParams, setSearchParams] = useSearchParams()
   // 手机上「列表 → 详情」：明细放底部抽屉，不和列表同屏。
@@ -74,19 +74,27 @@ function WorkroomBoardPage() {
   const statusLabel = (status: EngagementStatus) =>
     status === 'running' ? i18n.t("进行中") : status === 'completed' ? i18n.t("已完成") : status === 'cancelled' ? i18n.t("已取消") : i18n.t("失败")
 
-  return (
-    <PageShell>
-      <PageHeader
-        title={i18n.t("Workroom 协作记录")}
-        description={i18n.t("查看多 Agent 协作（Engagement）的参与方、预算消耗、共享黑板与事件。此页只读。")}
-        actions={
-          <div className="flex items-center gap-2">
-            <Button asChild variant="secondary" size="sm"><Link to="/features/ai/workrooms/catalog"><Settings2 />{i18n.t("配置 Workrooms")}</Link></Button>
-            <Button variant="secondary" size="sm" disabled={loading} onClick={refresh}><RefreshCw className={loading ? 'animate-spin' : ''} />{i18n.t("刷新")}</Button>
-          </div>
-        }
-      />
+  const headerActions = (
+    <div className="flex items-center gap-2">
+      <Button asChild variant="secondary" size="sm"><Link to="/features/ai/workrooms/catalog"><Settings2 />{i18n.t("配置 Workrooms")}</Link></Button>
+      <Button variant="secondary" size="sm" disabled={loading} onClick={refresh}><RefreshCw className={loading ? 'animate-spin' : ''} />{i18n.t("刷新")}</Button>
+    </div>
+  )
 
+  const content = (
+    <>
+      {embedded ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-muted-foreground">{i18n.t("查看多 Agent 协作（Engagement）的参与方、预算消耗、共享黑板与事件。此页只读。")}</p>
+          {headerActions}
+        </div>
+      ) : (
+        <PageHeader
+          title={i18n.t("Workroom 协作记录")}
+          description={i18n.t("查看多 Agent 协作（Engagement）的参与方、预算消耗、共享黑板与事件。此页只读。")}
+          actions={headerActions}
+        />
+      )}
 
       {venues.length ? (
         <section className="console-dashboard-panel p-4 sm:p-5" aria-labelledby="workroom-venues-title">
@@ -206,12 +214,18 @@ function WorkroomBoardPage() {
           </SheetContent>
         </Sheet>
       ) : null}
-    </PageShell>
+    </>
+  )
+
+  return embedded ? (
+    <div className="min-w-0 w-full space-y-5">{content}</div>
+  ) : (
+    <PageShell>{content}</PageShell>
   )
 }
 
-export default function WorkroomsPage() {
-  return <WorkroomBoardPage />
+export default function WorkroomsPage({ embedded = false }: { embedded?: boolean } = {}) {
+  return <WorkroomBoardPage embedded={embedded} />
 }
 
 function EngagementDetail({ detail, statusLabel }: {

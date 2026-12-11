@@ -7,7 +7,8 @@ import { ConfigurationLiveStatus } from '../components/PluginConfigForm/Configur
 import { configurationSupportsApply } from '../components/PluginConfigForm/config-live-status.mjs'
 import { parse as parseYaml } from 'yaml'
 import {
-  Settings, AlertCircle, ChevronRight, ArrowLeft, SlidersHorizontal, Bot, Blocks
+  Settings, AlertCircle, ChevronRight, ArrowLeft, SlidersHorizontal, Bot, Blocks,
+  Globe, LayoutGrid, FileText, Shield, Database, Brain, Package
 } from 'lucide-react'
 import { Alert, AlertDescription, Button, Card, Input, ListItemButton, PageHeader, Skeleton } from '@zhin.js/console-ui'
 import { StatusState } from '../components/StatusState'
@@ -25,6 +26,20 @@ import { setOwnerDirty } from '../utils/unsaved-changes-guard.mjs'
 
 /** `config:get-source` needs `ops.config.read` (`CONSOLE_RPC_PERMISSIONS`). */
 const CONFIG_READ_PERMISSIONS = ['ops.config.read']
+
+function getSettingsEntryIcon(entry: SettingsEntry, groupId: string) {
+  const id = entry.id.toLowerCase()
+  const key = entry.configKey.toLowerCase()
+  if (key.includes('locale') || key.includes('lang') || key.includes('i18n') || id.includes('locale')) return Globe
+  if (key.includes('menu') || id.includes('menu')) return LayoutGrid
+  if (key.includes('log') || id.includes('log')) return FileText
+  if (key.includes('http') || key.includes('network') || key.includes('access') || id.includes('http') || id.includes('responses')) return Shield
+  if (key.includes('database') || key.includes('db') || id.includes('database')) return Database
+  if (groupId === 'presets' || id.includes('agent') || key.includes('agent') || key === 'a2a' || key === 'assistant') return Bot
+  if (groupId === 'models' || id.startsWith('ai:') || key === 'ai' || key.includes('model')) return Brain
+  if (groupId === 'plugins' || key.includes('plugin') || entry.section === 'extensions') return Package
+  return SlidersHorizontal
+}
 
 function EditableConfigPage() {
   const i18n = useI18n()
@@ -147,10 +162,12 @@ function EditableConfigSession({ connectionScope }: { connectionScope: string })
           <div className="console-settings-nav-primary">
             {catalog.map(group => {
               const Icon = group.id === 'general' ? SlidersHorizontal : group.id === 'presets' ? Bot : Blocks
+              const count = group.entries.length
               return <ListItemButton key={group.id} type="button" className="console-settings-nav-item"
                 aria-current={activeGroup.id === group.id ? 'page' : undefined}
                 onClick={() => showLocation(group.id)}>
                 <Icon aria-hidden="true" /><span>{i18n.t(group.title)}</span>
+                {count > 0 ? <span className="console-settings-nav-count">{count}</span> : null}
                 {group.entries.some(entry => dirtyOwners.has(entry.configKey)) ? <small className="console-dirty-pill">{i18n.t("未保存")}</small> : null}
               </ListItemButton>
             })}
@@ -188,27 +205,33 @@ function EditableConfigSession({ connectionScope }: { connectionScope: string })
               aria-label={i18n.t("{0}中的搜索结果", [i18n.t(group.title)])}>
               <h3>{i18n.t(group.title)}</h3>
               <div className="console-settings-list">
-                {group.entries.map(entry => <ListItemButton key={entry.id} type="button"
+                {group.entries.map(entry => {
+                  const EntryIcon = getSettingsEntryIcon(entry, group.id)
+                  return <ListItemButton key={entry.id} type="button"
                   className="console-settings-entry" onClick={() => setActiveSection(entry.id)}>
-                  <span className="console-settings-entry-icon" aria-hidden="true"><Settings /></span>
+                  <span className="console-settings-entry-icon" aria-hidden="true"><EntryIcon /></span>
                   <span className="console-settings-entry-copy"><strong>{i18n.t(entry.title)}</strong><span>{i18n.t(entry.description)}</span>
                     <small>{entry.section === 'general' ? i18n.t(group.title) : i18n.t("{0} · {1}", [i18n.t(group.title), i18n.t(entry.sectionTitle)])}</small>
                     {!entry.writable ? <small>{i18n.t("只读")}</small> : null}
                     {dirtyOwners.has(entry.configKey) ? <small className="console-dirty-pill">{i18n.t("未保存")}</small> : null}</span>
                   <ChevronRight className="console-settings-entry-arrow" aria-hidden="true" />
-                </ListItemButton>)}
+                </ListItemButton>
+                })}
               </div>
             </section>) : sections.map(section => <section className="console-settings-section" key={section}>
               {section !== 'general' ? <h3>{i18n.t(section === 'builtin' ? '内置能力' : section === 'extensions' ? '已安装与自定义' : '未识别配置')}</h3> : null}
               <div className="console-settings-list">
-                {listEntries.filter(entry => (entry.section ?? 'general') === section).map(entry => <ListItemButton key={entry.id} type="button"
+                {listEntries.filter(entry => (entry.section ?? 'general') === section).map(entry => {
+                  const EntryIcon = getSettingsEntryIcon(entry, activeGroup.id)
+                  return <ListItemButton key={entry.id} type="button"
                   className="console-settings-entry" onClick={() => setActiveSection(entry.id)}>
-                  <span className="console-settings-entry-icon" aria-hidden="true"><Settings /></span>
+                  <span className="console-settings-entry-icon" aria-hidden="true"><EntryIcon /></span>
                   <span className="console-settings-entry-copy"><strong>{i18n.t(entry.title)}</strong><span>{i18n.t(entry.description)}</span>
                     {!entry.writable ? <small>{i18n.t("只读")}</small> : null}
                     {dirtyOwners.has(entry.configKey) ? <small className="console-dirty-pill">{i18n.t("未保存")}</small> : null}</span>
                   <ChevronRight className="console-settings-entry-arrow" aria-hidden="true" />
-                </ListItemButton>)}
+                </ListItemButton>
+                })}
               </div>
             </section>)}
             {(normalizedFilter ? !searchResults.length : !listEntries.length) ? <div className="console-settings-empty" role="status">

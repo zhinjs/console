@@ -5,7 +5,7 @@ import type * as React from 'react'
 import type { SetStateAction } from 'react'
 import type { ElementType, ReactNode } from 'react'
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ComposerAttachmentMenu } from './ComposerAttachmentMenu'
 import {
   ArrowLeft,
@@ -1181,5 +1181,19 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
       {ConfirmDialogHost}
     </div>
     </MessageDiagnosticsProvider>
+  )
+}
+
+export default function EndpointDetailPage() {
+  const { adapter = '', endpointId = '' } = useParams<{ adapter?: string; endpointId?: string }>()
+  const navigate = useNavigate()
+  return (
+    <EndpointWorkspaceView
+      target={{
+        adapter: decodeURIComponent(adapter),
+        endpointId: decodeURIComponent(endpointId),
+      }}
+      onBack={() => navigate(`/${encodeURIComponent(decodeURIComponent(adapter))}`)}
+    />
   )
 }

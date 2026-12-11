@@ -43,6 +43,10 @@ const builtinNames: Readonly<Record<string, string>> = {
   "/access/roles": "Console 角色",
   "/access/tokens": "API 令牌",
   "/access/audit": "审计日志",
+  "/chat": "会话",
+  "/ai": "AI 中心",
+  "/schedules": "定时任务",
+  "/terminal": "终端",
 }
 
 export function routeLabel(route: ConsoleRouteRecord, locale: Locale): string {

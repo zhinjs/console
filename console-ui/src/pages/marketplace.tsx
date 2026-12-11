@@ -100,12 +100,12 @@ function formatDownloads(n: number): string {
   return String(n)
 }
 
-export default function MarketplacePage() {
+export default function MarketplacePage({ embedded = false }: { embedded?: boolean } = {}) {
   const scope = useInboxCacheScope()
-  return <MarketplaceSession key={scope ?? 'public-market'} scope={scope} />
+  return <MarketplaceSession key={scope ?? 'public-market'} scope={scope} embedded={embedded} />
 }
 
-function MarketplaceSession({ scope }: { scope?: string }) {
+function MarketplaceSession({ scope, embedded = false }: { scope?: string; embedded?: boolean }) {
   const i18n = useI18n()
   const messages = useRef(i18n)
   messages.current = i18n
@@ -322,19 +322,21 @@ function MarketplaceSession({ scope }: { scope?: string }) {
   }) : []
   const actionIdle = receiptPhase === 'idle' && !packageAction.planning && !packageAction.needs.length
 
-  return (
-    <PageShell className="console-marketplace-page">
+  const content = (
+    <>
       {welcomeRequested && <Alert><AlertDescription className="space-y-2"><p>{welcomePackage ? i18n.t("群欢迎用途 · Host 指定包 {0}。这里只打开详情；请自行审阅版本与安装计划，尚未执行安装。", [welcomePackage]) : welcomeError ?? i18n.t("正在读取 Host 的群欢迎用途；不会按 URL 包名猜测插件。")}</p><Link className="underline" to={welcomeReturnUrl()}>{i18n.t("返回群欢迎流程并选择实例")}</Link></AlertDescription></Alert>}
-      <PageHeader
-        title={i18n.t("插件市场")}
-        description={i18n.t("探索 Zhin.js 生态中的插件。列表为发现索引，打开详情后核验注册表 latest；安装由管理网关作为依赖事务执行。")}
-        actions={<>
-          <Button variant="secondary" size="sm" asChild><Link to="/plugins"><Package />{i18n.t("插件")}</Link></Button>
-          <Button variant="secondary" size="sm" onClick={() => checkUpdates()} disabled={updatesLoading} aria-busy={updatesLoading || undefined}>
-            <RefreshCw className={updatesLoading ? 'animate-spin' : ''} />
-            {updatesLoading ? i18n.t("检查中…") : i18n.t("检查更新")}</Button>
-        </>}
-      />
+      {embedded ? null : (
+        <PageHeader
+          title={i18n.t("插件市场")}
+          description={i18n.t("探索 Zhin.js 生态中的插件。列表为发现索引，打开详情后核验注册表 latest；安装由管理网关作为依赖事务执行。")}
+          actions={<>
+            <Button variant="secondary" size="sm" asChild><Link to="/plugins"><Package />{i18n.t("插件")}</Link></Button>
+            <Button variant="secondary" size="sm" onClick={() => checkUpdates()} disabled={updatesLoading} aria-busy={updatesLoading || undefined}>
+              <RefreshCw className={updatesLoading ? 'animate-spin' : ''} />
+              {updatesLoading ? i18n.t("检查中…") : i18n.t("检查更新")}</Button>
+          </>}
+        />
+      )}
 
       {/* Updates banner */}
       {updates.length > 0 && !updatesDismissed && (
@@ -695,7 +697,13 @@ function MarketplaceSession({ scope }: { scope?: string }) {
           )}
         </DialogContent>
       </Dialog>
-    </PageShell>
+    </>
+  )
+
+  return embedded ? (
+    <div className="console-marketplace-page space-y-5">{content}</div>
+  ) : (
+    <PageShell className="console-marketplace-page">{content}</PageShell>
   )
 }
 

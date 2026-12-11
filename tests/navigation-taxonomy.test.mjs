@@ -88,19 +88,19 @@ test('builtin route regrouping preserves deep links, hidden detail ownership and
  const byPath = new Map(routes.map(route=>[route.path,route]))
  const expected = {
   '/dashboard':'OVERVIEW','/attention':'OVERVIEW','/logs':'OVERVIEW','/agent/workbench':'OVERVIEW','/agent/replay':'OVERVIEW','/agent/usage':'OVERVIEW',
-  '/scope':'WORK','/scope/:adapter':'WORK','/scope/:adapter/:endpoint':'WORK','/scope/:adapter/:endpoint/:conversation':'WORK','/agent/sessions':'WORK','/chat-members':'WORK',
+  '/scope':'WORK','/scope/:adapter':'WORK','/scope/:adapter/:endpoint':'WORK','/scope/:adapter/:endpoint/:conversation':'WORK','/agent/sessions':'WORK','/chat-members':'WORK','/chat':'WORK',
   '/features':'FEATURES','/features/global/:plugin':'FEATURES','/features/ai':'FEATURES','/features/ai/skills':'FEATURES','/features/ai/ambient':'FEATURES',
   '/features/ai/workrooms':'FEATURES','/features/ai/workrooms/catalog':'FEATURES','/introspection':'FEATURES','/permissions':'FEATURES',
-  '/use-cases/group-welcome':'FEATURES',
+  '/use-cases/group-welcome':'FEATURES','/ai':'FEATURES',
   '/plugins':'PLUGINS','/plugins/:name':'PLUGINS','/marketplace':'PLUGINS',
-  '/ops/database':'OPS','/ops/config':'OPS','/ops/env':'OPS','/ops/schedules':'OPS','/ops/files':'OPS','/ops/instance':'OPS','/ops/terminal':'OPS','/ops/self-check':'OPS','/scenario-lab':'OPS',
+  '/ops/database':'OPS','/ops/config':'OPS','/ops/env':'OPS','/ops/schedules':'OPS','/schedules':'OPS','/ops/files':'OPS','/ops/instance':'OPS','/ops/terminal':'OPS','/terminal':'OPS','/ops/self-check':'OPS','/scenario-lab':'OPS',
   '/onboarding':'OVERVIEW','/account':'OVERVIEW',
   '/access/users':'ACCESS','/access/roles':'ACCESS','/access/tokens':'ACCESS','/access/audit':'ACCESS',
  }
  const pages = routes.filter(route=>!Object.hasOwn(LEGACY_ROUTE_REDIRECTS,route.path))
  assert.deepEqual(pages.map(route=>route.path).sort(),Object.keys(expected).sort())
  for (const [path,group] of Object.entries(expected)) assert.equal(byPath.get(path).meta.group,NAV_GROUPS[group],path)
- for (const [path,parent] of [['/plugins/:name','/plugins'],['/agent/replay','/agent/workbench'],['/permissions','/introspection'],['/features/ai/workrooms/catalog','/features/ai/workrooms'],['/scope/:adapter','/scope'],['/use-cases/group-welcome','/features'],['/features/global/:plugin','/features'],['/scope/:adapter/:endpoint','/scope/:adapter'],['/scope/:adapter/:endpoint/:conversation','/scope/:adapter/:endpoint']]) {
+ for (const [path,parent] of [['/plugins/:name','/plugins'],['/agent/replay','/agent/workbench'],['/permissions','/introspection'],['/features/ai/workrooms/catalog','/features/ai/workrooms'],['/scope/:adapter','/scope'],['/use-cases/group-welcome','/features'],['/features/global/:plugin','/features'],['/scope/:adapter/:endpoint','/scope/:adapter'],['/scope/:adapter/:endpoint/:conversation','/scope/:adapter/:endpoint'],['/ai','/features/ai'],['/schedules','/ops/schedules'],['/terminal','/ops/terminal'],['/chat','/scope']]) {
   assert.equal(byPath.get(path).parent,parent,path)
   assert.equal(byPath.get(path).meta.hideInMenu,true,path)
  }

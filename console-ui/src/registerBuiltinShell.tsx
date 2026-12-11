@@ -49,6 +49,8 @@ const AccessRolesPage = lazyPage(() => import('./pages/access/roles'))
 const AccessTokensPage = lazyPage(() => import('./pages/access/tokens'))
 const AccessAuditPage = lazyPage(() => import('./pages/access/audit'))
 const ChatMembersPage = lazyPage(() => import('./pages/chat-members'))
+const AiHubPage = lazyPage(() => import('./pages/ai-hub'))
+const SchedulesPage = lazyPage(() => import('./pages/schedules'))
 
 let builtinPagesRegistered = false
 
@@ -167,4 +169,10 @@ export function registerBuiltinConsolePages() {
   for (const [path, rule] of Object.entries(LEGACY_ROUTE_REDIRECTS)) {
     app.addRoute({ path, name: path, parent: rule.to, element: <LegacyRedirect />, meta: { hideInMenu: true } })
   }
+
+  // Compatibility / redesign direct routes preserved across merge (lazy-loaded, out of top-bar menu).
+  app.addRoute({ path: '/ai', name: 'AI 中心', parent: P.ai, element: <AiHubPage />, requiredPermissions: ['feature.view'], meta: { group: NAV_GROUPS.FEATURES, hideInMenu: true } })
+  app.addRoute({ path: '/schedules', name: '定时任务', parent: P.opsSchedules, element: <SchedulesPage />, requiredPermissions: ['ops.schedule.read'], meta: { group: NAV_GROUPS.OPS, hideInMenu: true } })
+  app.addRoute({ path: '/terminal', name: '终端', parent: P.opsTerminal, element: <OpsTerminalPage />, requiredPermissions: ['ops.terminal'], meta: { group: NAV_GROUPS.OPS, hideInMenu: true, fullWidth: Boolean(1) } })
+  app.addRoute({ path: '/chat', name: '会话', parent: P.scope, element: <LegacyRedirect fallback={P.sandbox} />, meta: { group: NAV_GROUPS.WORK, hideInMenu: true } })
 }

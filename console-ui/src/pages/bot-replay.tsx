@@ -58,7 +58,7 @@ function outcomeVariant(code: string): 'outline' | 'secondary' | 'warning' | 'de
 type ListState = { rows: ReplayRow[]; nextBefore: number | null; persistent: boolean }
 
 /** 「机器人状态 → 决策回放」：机器人每次回 / 不回的原因（ADR 0036 切片 C）。只读，需要 decisions:read。 */
-export default function BotReplayPage() {
+export default function BotReplayPage({ embedded = false }: { embedded?: boolean } = {}) {
   const i18n = useI18n()
   // 范围参数（adapter / endpoint / conversation）预填平台与会话；页内筛选仍可改。
   const scopeFilter = useScopeFilter()
@@ -188,15 +188,29 @@ export default function BotReplayPage() {
     }
   }
 
-  return <PageShell>
-    <PageHeader
-      title={i18n.t("决策回放")}
-      description={i18n.t("机器人每一次回或不回、调没调模型、发没发消息，都记在这里。新的在前，点回合可以看完整过程。")}
-      actions={<div className="flex flex-wrap gap-2">
-        <Button variant="ghost" size="sm" asChild><Link to="/agent/workbench"><ArrowLeft />{i18n.t("机器人状态")}</Link></Button>
-        <Button variant="secondary" size="sm" onClick={() => void refresh(filter)} disabled={loading}><RefreshCw className={loading ? 'animate-spin' : ''} />{i18n.t("刷新")}</Button>
-      </div>}
-    />
+  const refreshActions = (
+    <div className="flex flex-wrap gap-2">
+      {!embedded ? <Button variant="ghost" size="sm" asChild><Link to="/agent/workbench"><ArrowLeft />{i18n.t("机器人状态")}</Link></Button> : null}
+      <Button variant="secondary" size="sm" onClick={() => void refresh(filter)} disabled={loading}><RefreshCw className={loading ? 'animate-spin' : ''} />{i18n.t("刷新")}</Button>
+    </div>
+  )
+
+  const content = (
+    <>
+      {embedded ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-muted-foreground">
+            {i18n.t("机器人每一次回或不回、调没调模型、发没发消息，都记在这里。新的在前，点回合可以看完整过程。")}
+          </p>
+          {refreshActions}
+        </div>
+      ) : (
+        <PageHeader
+          title={i18n.t("决策回放")}
+          description={i18n.t("机器人每一次回或不回、调没调模型、发没发消息，都记在这里。新的在前，点回合可以看完整过程。")}
+          actions={refreshActions}
+        />
+      )}
 
     <ScopeFilterBar
       filter={scopeFilter}
@@ -217,7 +231,6 @@ export default function BotReplayPage() {
           <SelectField aria-label={i18n.t("导出范围")} className="w-auto" value={windowChoice} onValueChange={setWindowChoice} options={EXPORT_WINDOWS.map(choice => ({ value: String(choice.value), label: i18n.t(choice.label) }))} />
           <Button size="sm" variant="secondary" onClick={() => void runExport()} disabled={exporting}><Download />{exporting ? i18n.t("导出中…") : i18n.t("导出 JSON")}</Button>
         </CardContent>
-        {exportNote ? <p className="px-6 pb-4 text-xs text-muted-foreground">{exportNote}</p> : null}
       </Card>
 
       {turn || turnError ? <Card>
@@ -278,7 +291,14 @@ export default function BotReplayPage() {
             </CardContent>
           </Card> : null}
     </>}
-  </PageShell>
+    </>
+  )
+
+  return embedded ? (
+    <div className="min-w-0 w-full space-y-5">{content}</div>
+  ) : (
+    <PageShell>{content}</PageShell>
+  )
 }
 
 /** The judge of an `ambient_decision` row (ADR 0066): model, fallback, tokens, error, compared verdict. */

@@ -1,13 +1,14 @@
 import { startVisiblePolling } from '../hooks/visible-polling.mjs'
 import { useI18n } from '../i18n'
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowDown, ArrowUp, ArrowUpDown, Blocks, Clock, Plug, Puzzle, RefreshCw, Sparkles, Search, Store, ToggleLeft } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, Blocks, Clock, Package, Plug, Puzzle, RefreshCw, Sparkles, Search, Store, ToggleLeft } from 'lucide-react'
 import { apiFetch } from '../utils/auth'
 import { hasConsolePermission } from '../utils/console-access.mjs'
 import { CONSOLE_PATHS, featureGlobalHref } from '../console-routes.mjs'
 import { Badge, Banner, Button, Card, cn, Input, PageHeader, PageShell, Segmented, SelectField, Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@zhin.js/console-ui'
 import { StatusState } from '../components/StatusState'
+import { UnderlineTabs } from '../components/UnderlineTabs'
 import { useConsoleRead } from '../hooks/use-console-read'
 import {
   applyInventorySort, INVENTORY_SORT_KEYS, groupInventory, inventoryCounts, matchesHealthFilter, needsStateLabel, pluginInventory, pluginsFirstReadPending, pluginIconType, pluginSource, pluginType, sortInventory, validatePluginList,
@@ -51,6 +52,8 @@ const SORT_KEYS = INVENTORY_SORT_KEYS
 const SORT_LABELS: Record<InventorySortKey, string> = { name: '名称', type: '类型', source: '来源', version: '版本', status: '状态' }
 
 type PackagesState = { status: 'loading' | 'skipped' } | { status: 'ready'; value: ReturnType<typeof readPackageList> } | { status: 'failed'; error: unknown }
+
+const EmbeddedMarketplacePage = lazy(() => import('./marketplace'))
 
 export default function PluginsPage() {
   const i18n = useI18n()
@@ -96,6 +99,11 @@ function PluginsPageSession({ connectionScope }: { connectionScope: string }) {
     await Promise.all([refresh().catch(() => {}), loadPackages()])
   }, [connectionScope, refresh, loadPackages])
   const [searchParams, setSearchParams] = useSearchParams()
+  const activeTab: 'installed' | 'marketplace' = searchParams.get('tab') === 'marketplace' ? 'marketplace' : 'installed'
+  const setActiveTab = (nextTab: 'installed' | 'marketplace') => updateParams(next => {
+    if (nextTab === 'marketplace') next.set('tab', 'marketplace')
+    else next.delete('tab')
+  })
   const search = searchParams.get('q') ?? ''
   const rawStatus = searchParams.get('status')
   const statusFilter: HealthFilter = rawStatus === 'healthy' || rawStatus === 'pending' || rawStatus === 'inactive' ? rawStatus : 'all'
@@ -161,6 +169,21 @@ function PluginsPageSession({ connectionScope }: { connectionScope: string }) {
           <Button variant="primary" size="sm" asChild><Link to={CONSOLE_PATHS.marketplace}><Store />{i18n.t("安装插件")}</Link></Button>
         </>}
       />
+      <UnderlineTabs
+        value={activeTab}
+        onChange={setActiveTab}
+        ariaLabel={i18n.t("插件")}
+        items={[
+          { id: 'installed', label: i18n.t("已安装"), count: loaded ? rows.length : null, icon: <Package className="h-4 w-4" aria-hidden="true" /> },
+          { id: 'marketplace', label: i18n.t("插件市场"), icon: <Store className="h-4 w-4" aria-hidden="true" /> },
+        ]}
+      />
+      {activeTab === 'marketplace' ? (
+        <Suspense fallback={<Skeleton className="h-64 rounded-[var(--console-radius-md)]" />}>
+          <EmbeddedMarketplacePage embedded />
+        </Suspense>
+      ) : (
+        <>
       {error && loaded ? <StatusState compact error={error} description={i18n.t("刷新失败，以下是上次读取的列表。")} onRetry={() => void refreshCurrent()} /> : null}
       {instanceDown ? (
         <StatusState compact error={error} description={rows.length
@@ -250,6 +273,8 @@ function PluginsPageSession({ connectionScope }: { connectionScope: string }) {
             actions={<Button size="sm" asChild><Link to={CONSOLE_PATHS.marketplace}><Store />{i18n.t("去插件市场")}</Link></Button>} />
         ) : null}
       </>}
+        </>
+      )}
     </PageShell>
   )
 }

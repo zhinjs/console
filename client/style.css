@@ -211,3 +211,213 @@
 /* ============================================
    Endpoint detail IM styles
    ============================================ */
+
+/* ============================================
+   Fresh Airy Cyan-Teal Final Override Layer
+   Overrides @zhin.js/console-ui warm-beige tokens,
+   28px soft cards, and dark-mode brand contrast.
+   ============================================ */
+:root,
+:root[data-palette] {
+  --primary: 187 85% 30%;
+  --primary-foreground: 0 0% 100%;
+  --primary-action: 187 85% 30%;
+  --primary-action-foreground: 0 0% 100%;
+  --primary-action-border: 187 85% 28%;
+  --console-bg: 204 33% 97.5%;
+  --console-surface: 0 0% 100%;
+  --console-sunken: 204 28% 95%;
+  --console-ink: 215 28% 12%;
+  --console-muted: 215 16% 42%;
+  --console-faint: 215 14% 52%;
+  --console-control: 215 16% 46%;
+  --console-focus: 187 85% 30%;
+  --console-brand: 187 85% 30%;
+  --console-brand-text: 187 85% 26%;
+  --console-brand-foreground: 0 0% 100%;
+  --console-brand-tint: 186 94% 94%;
+  --console-card-radius: 0.875rem;
+  --console-card-edge-radius: 0.875rem;
+  --console-card-border: 1px;
+  --console-card-elevation: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --console-card-hover-elevation: 0 4px 12px rgba(15, 23, 42, 0.06);
+  --console-elevation-1: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --console-elevation-2: 0 6px 18px rgba(15, 23, 42, 0.08);
+  --console-elevation-3: 0 16px 40px rgba(15, 23, 42, 0.12);
+  --console-dialog-radius: 1rem;
+  --console-control-radius: 0.5rem;
+  --console-danger-bg: 350 85% 96%;
+  --console-danger-solid: 350 78% 45%;
+  --console-danger: 350 78% 45%;
+}
+
+.dark,
+.dark[data-palette] {
+  --primary: 189 94% 48%;
+  --primary-foreground: 210 38% 7%;
+  --primary-action: 189 94% 43%;
+  --primary-action-foreground: 210 38% 7%;
+  --primary-action-border: 189 94% 48%;
+  --console-bg: 210 38% 7%;
+  --console-surface: 211 33% 10%;
+  --console-sunken: 210 28% 14%;
+  --console-ink: 210 40% 96%;
+  --console-muted: 215 20% 66%;
+  --console-faint: 215 16% 54%;
+  --console-control: 215 20% 60%;
+  --console-focus: 189 94% 48%;
+  --console-brand: 189 94% 48%;
+  --console-brand-text: 187 92% 60%;
+  --console-brand-foreground: 210 38% 7%;
+  --console-brand-tint: 192 55% 15%;
+  --console-card-radius: 0.875rem;
+  --console-card-edge-radius: 0.875rem;
+  --console-card-border: 1px;
+  --console-card-elevation: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --console-card-hover-elevation: 0 6px 18px rgba(0, 0, 0, 0.36);
+  --console-elevation-1: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --console-elevation-2: 0 8px 24px rgba(0, 0, 0, 0.42);
+  --console-elevation-3: 0 20px 56px rgba(0, 0, 0, 0.56);
+  --console-dialog-radius: 1rem;
+  --console-control-radius: 0.5rem;
+  --console-danger-bg: 350 45% 15%;
+  --console-danger-solid: 350 78% 58%;
+  --console-danger: 352 86% 68%;
+}
+
+.dark .console-brand-mark {
+  background: #111922 !important;
+  color: #22d3ee !important;
+  border: var(--console-border-hairline) solid rgba(34, 211, 238, 0.35) !important;
+}
+
+.console-glass-card {
+  background: hsl(var(--card));
+  border: var(--console-border-hairline) solid hsl(var(--border));
+  border-radius: var(--console-radius-3);
+  box-shadow: var(--console-elevation-1);
+  transition: border-color var(--console-motion-fast) var(--console-ease-out), box-shadow var(--console-motion-fast) var(--console-ease-out);
+}
+
+.console-glass-card:hover {
+  border-color: var(--console-border-strong);
+}
+
+.console-glass-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--console-radius-full);
+  background: hsl(var(--card));
+  border: var(--console-border-hairline) solid hsl(var(--border));
+  box-shadow: var(--console-elevation-1);
+}
+
+.console-stat-card,
+.console-record-card,
+.zhin-stat-card,
+.zhin-card {
+  border-radius: var(--console-radius-3) !important;
+  border: var(--console-border-hairline) solid #e2ebf0 !important;
+  background: #ffffff !important;
+  box-shadow: var(--console-elevation-1) !important;
+}
+
+.dark .console-stat-card,
+.dark .console-record-card,
+.dark .zhin-stat-card,
+.dark .zhin-card {
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  background: #111922 !important;
+  box-shadow: var(--console-elevation-1) !important;
+}
+
+.console-stat-card::before,
+.console-stat-card.is-pressed::before,
+.console-stat-card[aria-pressed="true"]::before,
+.console-stat-card::after {
+  display: none !important;
+  content: none !important;
+}
+
+.console-stat-card.is-pressed,
+.console-stat-card[aria-pressed="true"] {
+  border-color: #0891b2 !important;
+  background: #ecfeff !important;
+  /* stylelint-disable-next-line console/scale-values -- crisp 1px focus-style pressed outline matching cyan accent */
+  box-shadow: 0 0 0 1px rgba(8, 145, 178, 0.16) !important;
+}
+
+.dark .console-stat-card.is-pressed,
+.dark .console-stat-card[aria-pressed="true"] {
+  border-color: rgba(34, 211, 238, 0.5) !important;
+  background: rgba(34, 211, 238, 0.1) !important;
+  /* stylelint-disable-next-line console/scale-values -- crisp 1px focus-style pressed outline matching dark cyan accent */
+  box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.18) !important;
+}
+
+.console-stat-card[data-tone="danger"],
+.console-stat-card.is-danger {
+  border-color: rgba(225, 29, 72, 0.3) !important;
+  background: #ffffff !important;
+}
+
+.dark .console-stat-card[data-tone="danger"],
+.dark .console-stat-card.is-danger {
+  border-color: rgba(251, 113, 133, 0.32) !important;
+  background: #111922 !important;
+}
+
+.console-stat-card[data-tone="warning"],
+.console-stat-card.is-warning {
+  border-color: rgba(217, 119, 6, 0.3) !important;
+  background: #ffffff !important;
+}
+
+.dark .console-stat-card[data-tone="warning"],
+.dark .console-stat-card.is-warning {
+  border-color: rgba(251, 191, 36, 0.3) !important;
+  background: #111922 !important;
+}
+
+/* Override @zhin.js/console-ui soft buttons, disclosures, and surface pills from warm-beige to crisp cool cyan-slate */
+[data-console-ui] button[data-variant="soft"],
+.zhin-ui-btn-soft,
+[data-console-ui] details > summary,
+[data-console-ui] [data-disclosure-trigger] {
+  background: #f1f6f9 !important;
+  color: #0f172a !important;
+  border-color: #e2ebf0 !important;
+  border-radius: var(--console-radius-1) !important;
+  box-shadow: none !important;
+}
+
+.dark [data-console-ui] button[data-variant="soft"],
+.dark .zhin-ui-btn-soft,
+.dark [data-console-ui] details > summary,
+.dark [data-console-ui] [data-disclosure-trigger] {
+  background: #16212c !important;
+  color: #f1f5f9 !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* High-density log stream & anti-word-break inspector labels */
+.console-log-row {
+  padding-top: var(--console-space-1) !important;
+  padding-bottom: var(--console-space-1) !important;
+  /* stylelint-disable-next-line console/scale-values -- compact 34px row height for dense log stream */
+  min-height: 2.125rem !important;
+  font-size: var(--console-text-sm) !important;
+}
+
+.console-inspector-props dt {
+  min-width: 5.5rem !important;
+  white-space: nowrap !important;
+  overflow-wrap: normal !important;
+  word-break: keep-all !important;
+}
+
+.console-inspector-section code {
+  white-space: pre-wrap !important;
+  word-break: break-word !important;
+  overflow-wrap: anywhere !important;
+}
