@@ -414,6 +414,18 @@
     padding: 0 var(--console-space-5);
   }
 
+  @media (width >= 48rem) {
+    .console-topbar {
+      margin: var(--console-space-3) var(--console-space-3) 0;
+      border: var(--console-border-hairline) solid hsl(var(--console-line));
+      border-radius: var(--console-radius-4);
+      background: hsl(var(--console-surface) / 0.92);
+      box-shadow: var(--console-elevation-2);
+      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(12px);
+    }
+  }
+
   .console-topbar-location {
     flex: 0 1 auto;
     max-width: 18rem;

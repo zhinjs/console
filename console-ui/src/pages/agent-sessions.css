@@ -14,7 +14,7 @@
   @container (width >= 48rem) {
     .console-session-workspace {
       /* stylelint-disable-next-line console/scale-values -- viewport-fitted split workspace height below PageHeader */
-      height: calc(100dvh - 11.5rem);
+      height: calc(100dvh - 12.25rem);
       /* stylelint-disable-next-line console/scale-values -- minimum usable workspace height for split reading */
       min-height: 32rem;
     }
