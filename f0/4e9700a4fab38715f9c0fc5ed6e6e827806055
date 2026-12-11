@@ -1,0 +1,42 @@
+client/style.css
+  h_b680f75345178a 217-219,222-224,229-230,233-237,241-246,248-250,252-271,274-337,341,347,350-354,358-363,365,367,370-387,389-581,584-587,592,599,607,611,613-617,620-623,630-631,636-637,639,644-645,650-702,705-709,712-715,718-723,728-729,731-732,736-740,744-746
+console-ui/src/components/status-surfaces.css
+  h_b680f75345178a 30
+console-ui/src/components/toast.css
+  h_b680f75345178a 14
+console-ui/src/design-system.css
+  h_b680f75345178a 480-481,570,579-580,779,976,984,1153,1224,1231,1440,1442,2525,2536-2537
+console-ui/src/im-workspace.css
+  h_b680f75345178a 28,68,77-78,190,206
+console-ui/src/pages/agent-sessions.css
+  h_b680f75345178a 8-9,11-34,40-44,57,65,67-79,172,174-178,217-220,228-230,284-290
+console-ui/src/pages/dashboard.css
+  h_b680f75345178a 323-328,405
+console-ui/src/pages/insights/insights.css
+  h_b680f75345178a 51
+console-ui/src/pages/login.css
+  h_b680f75345178a 15,20
+console-ui/src/pages/onboarding/onboarding.css
+  h_b680f75345178a 3
+console-ui/src/pages/ops/self-check.css
+  h_b680f75345178a 11,26
+console-ui/src/pages/resource-pages.css
+  h_b680f75345178a 135-136,154,164,170-171,236-237,305-306,400,408
+console-ui/src/scope/object-page.css
+  h_b680f75345178a 51
+console-ui/src/settings.css
+  h_b680f75345178a 34,44
+console-ui/src/shell.css
+  h_b680f75345178a 14-17,90,103-106,224-225,331,508,575,584
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f04e9700a4fab38715f9c0fc5ed6e6e827806055",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
