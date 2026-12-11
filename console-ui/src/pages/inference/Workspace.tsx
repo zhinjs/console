@@ -223,16 +223,18 @@ function InferencePages({ management: m, connectionScope }: { management: Infere
         ) : null}
         <Tabs value={tab} onValueChange={setTab}>
           {leaveTabDialog}
-          <TabsList>
-            <TabsTrigger value="profiles">{i18n.t("模型", undefined, 'plural')}</TabsTrigger>
-            <TabsTrigger value="accounts">{i18n.t("账号", undefined, 'plural')}</TabsTrigger>
-            <TabsTrigger value="services">{i18n.t("服务")}</TabsTrigger>
-            {m.view.hostAdministrator ? (
-              <TabsTrigger value="purposes">{i18n.t("用途")}</TabsTrigger>
-            ) : (
-              <TabsTrigger value="sessions">{i18n.t("会话", undefined, 'plural')}</TabsTrigger>
-            )}
-          </TabsList>
+          <div className="console-sticky-tablist">
+            <TabsList>
+              <TabsTrigger value="profiles">{i18n.t("模型", undefined, 'plural')}</TabsTrigger>
+              <TabsTrigger value="accounts">{i18n.t("账号", undefined, 'plural')}</TabsTrigger>
+              <TabsTrigger value="services">{i18n.t("服务")}</TabsTrigger>
+              {m.view.hostAdministrator ? (
+                <TabsTrigger value="purposes">{i18n.t("用途")}</TabsTrigger>
+              ) : (
+                <TabsTrigger value="sessions">{i18n.t("会话", undefined, 'plural')}</TabsTrigger>
+              )}
+            </TabsList>
+          </div>
           <TabsContent value="profiles">
             <Profiles management={m} onCreateAccount={() => setTab('accounts')} addModelFor={addModelFor} onAddModelOpened={() => setAddModelFor(null)}
               onOpenPurpose={m.view.hostAdministrator ? (focus) => setSearchParams(current => inferencePurposeParams(current, focus), { replace: true }) : undefined} />

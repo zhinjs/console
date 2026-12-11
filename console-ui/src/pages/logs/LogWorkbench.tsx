@@ -110,92 +110,94 @@ export function LogWorkbench({ state, actions, endRef }: LogWorkbenchProps) {
 
   return (
     <section className="console-log-workbench" aria-label={i18n.t("日志诊断工作台")}>
-      {state.stats && state.stats.total > 0 ? (
-        <div className="console-severity-strip" aria-hidden="true">
-          <span style={{ width: `${(levelCount('info') / state.stats.total) * 100}%`, background: 'hsl(var(--muted-foreground) / 0.45)' }} />
-          <span style={{ width: `${(levelCount('warn') / state.stats.total) * 100}%`, background: 'hsl(var(--warning-fill))' }} />
-          <span style={{ width: `${(levelCount('error') / state.stats.total) * 100}%`, background: 'hsl(var(--destructive-fill))' }} />
-          <span style={{ width: `${(levelCount('debug') / state.stats.total) * 100}%`, background: 'hsl(var(--muted-foreground) / 0.2)' }} />
-        </div>
-      ) : null}
+      <div className="console-log-sticky-head">
+        {state.stats && state.stats.total > 0 ? (
+          <div className="console-severity-strip" aria-hidden="true">
+            <span style={{ width: `${(levelCount('info') / state.stats.total) * 100}%`, background: 'hsl(var(--muted-foreground) / 0.45)' }} />
+            <span style={{ width: `${(levelCount('warn') / state.stats.total) * 100}%`, background: 'hsl(var(--warning-fill))' }} />
+            <span style={{ width: `${(levelCount('error') / state.stats.total) * 100}%`, background: 'hsl(var(--destructive-fill))' }} />
+            <span style={{ width: `${(levelCount('debug') / state.stats.total) * 100}%`, background: 'hsl(var(--muted-foreground) / 0.2)' }} />
+          </div>
+        ) : null}
 
-      {/* Compact inline level filter pills — replaces bulky 140px KPI card wall */}
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-border/70 px-3.5 py-2" role="group" aria-label={i18n.t("日志概况")}>
-        <button
-          type="button"
-          onClick={() => actions.selectLevel('all')}
-          aria-pressed={state.level === 'all'}
-          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer tabular-nums ${
-            state.level === 'all'
-              ? 'border-[#0891B2]/40 bg-[#ECFEFF] text-[#0891B2] dark:border-cyan-400/40 dark:bg-cyan-400/15 dark:text-cyan-300'
-              : 'border-border/80 bg-card text-muted-foreground hover:text-foreground'
-          }`}
-        >
-          <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>{i18n.t("总日志")}</span>
-          <strong className="font-semibold">{state.stats?.total ?? '—'}</strong>
-        </button>
-        {OVERVIEW_LEVELS.map((level) => {
-          const meta = LEVEL_META[level]
-          const Icon = meta.icon
-          const count = levelCount(level)
-          const active = state.level === level
-          const toneClass = level === 'error' && count > 0
-            ? active
-              ? 'border-destructive/50 bg-destructive/10 text-destructive'
-              : 'border-destructive/25 bg-card text-destructive hover:bg-destructive/5'
-            : level === 'warn' && count > 0
-              ? active
-                ? 'border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300'
-                : 'border-amber-500/25 bg-card text-amber-700 dark:text-amber-300 hover:bg-amber-500/5'
-              : active
+        {/* Compact inline level filter pills — replaces bulky 140px KPI card wall */}
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-border/70 px-3.5 py-2" role="group" aria-label={i18n.t("日志概况")}>
+          <button
+            type="button"
+            onClick={() => actions.selectLevel('all')}
+            aria-pressed={state.level === 'all'}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer tabular-nums ${
+              state.level === 'all'
                 ? 'border-[#0891B2]/40 bg-[#ECFEFF] text-[#0891B2] dark:border-cyan-400/40 dark:bg-cyan-400/15 dark:text-cyan-300'
                 : 'border-border/80 bg-card text-muted-foreground hover:text-foreground'
-          return (
-            <button
-              key={level}
-              type="button"
-              onClick={() => actions.selectLevel(level)}
-              aria-pressed={active}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer tabular-nums ${toneClass}`}
-            >
-              <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{meta.label}</span>
-              <strong className="font-semibold">{state.stats ? levelCount(level) : '—'}</strong>
-            </button>
-          )
-        })}
-        {state.stats?.oldestTimestamp ? (
-          <span className="ml-auto hidden text-[11px] text-muted-foreground tabular-nums md:inline">
-            {i18n.t("最早 {0}", [new Date(state.stats.oldestTimestamp).toLocaleString(i18n.locale)])}
-          </span>
-        ) : null}
-      </div>
-
-      <div className="console-log-toolbar">
-        <div className="relative min-w-0 flex-1 sm:max-w-md">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input type="search" aria-label={i18n.t("搜索日志消息或来源")} placeholder={i18n.t("搜索消息、来源…")} value={state.query} onChange={(event) => actions.changeQuery(event.target.value)} className="pl-10" />
+            }`}
+          >
+            <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{i18n.t("总日志")}</span>
+            <strong className="font-semibold">{state.stats?.total ?? '—'}</strong>
+          </button>
+          {OVERVIEW_LEVELS.map((level) => {
+            const meta = LEVEL_META[level]
+            const Icon = meta.icon
+            const count = levelCount(level)
+            const active = state.level === level
+            const toneClass = level === 'error' && count > 0
+              ? active
+                ? 'border-destructive/50 bg-destructive/10 text-destructive'
+                : 'border-destructive/25 bg-card text-destructive hover:bg-destructive/5'
+              : level === 'warn' && count > 0
+                ? active
+                  ? 'border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                  : 'border-amber-500/25 bg-card text-amber-700 dark:text-amber-300 hover:bg-amber-500/5'
+                : active
+                  ? 'border-[#0891B2]/40 bg-[#ECFEFF] text-[#0891B2] dark:border-cyan-400/40 dark:bg-cyan-400/15 dark:text-cyan-300'
+                  : 'border-border/80 bg-card text-muted-foreground hover:text-foreground'
+            return (
+              <button
+                key={level}
+                type="button"
+                onClick={() => actions.selectLevel(level)}
+                aria-pressed={active}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer tabular-nums ${toneClass}`}
+              >
+                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{meta.label}</span>
+                <strong className="font-semibold">{state.stats ? levelCount(level) : '—'}</strong>
+              </button>
+            )
+          })}
+          {state.stats?.oldestTimestamp ? (
+            <span className="ml-auto hidden text-[11px] text-muted-foreground tabular-nums md:inline">
+              {i18n.t("最早 {0}", [new Date(state.stats.oldestTimestamp).toLocaleString(i18n.locale)])}
+            </span>
+          ) : null}
         </div>
-        <SelectField value={state.level} onValueChange={actions.selectLevel} className="w-32" aria-label={i18n.t("日志级别")}
-          options={[{ value: 'all', label: i18n.t("所有级别") }, ...['debug', 'info', 'warn', 'error'].map(value => ({ value, label: LEVEL_META[value as KnownLogLevel].label }))]} />
-        <label className="console-log-autoscroll">
-          <Checkbox checked={state.autoScroll} onCheckedChange={(checked) => actions.changeAutoScroll(checked === true)} />
-          <span>{i18n.t("跟随最新")}</span>
-        </label>
-        <div className="console-log-toolbar-actions">
-          <Button variant="ghost" size="sm" onClick={actions.refresh}><RefreshCw />{i18n.t("刷新")}</Button>
-          <Button variant="secondary" size="sm" aria-expanded={sourcesOpen} aria-controls="log-source-directory" onClick={() => setSourcesOpen(open => !open)}><Filter />{state.source ? i18n.t("来源：{0}", [state.source]) : i18n.t("来源筛选")}</Button>
-          {!state.readOnly ? <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button variant="ghost" size="sm" disabled={!state.canManage} aria-label={i18n.t("日志维护操作")}><MoreHorizontal />{i18n.t("维护")}</Button></DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuLabel>{i18n.t("日志维护")}</DropdownMenuLabel>
-              <DropdownMenuItem disabled={!state.canManage} onSelect={() => actions.cleanup(7)}>{i18n.t("清理 7 天前的日志")}</DropdownMenuItem>
-              <DropdownMenuItem disabled={!state.canManage} onSelect={() => actions.cleanup(undefined, 5000)}>{i18n.t("仅保留最近 5000 条")}</DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem disabled={!state.canManage} className="text-destructive" onSelect={actions.clearAll}>{i18n.t("清空全部日志")}</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu> : null}
+
+        <div className="console-log-toolbar">
+          <div className="relative min-w-0 flex-1 sm:max-w-md">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input type="search" aria-label={i18n.t("搜索日志消息或来源")} placeholder={i18n.t("搜索消息、来源…")} value={state.query} onChange={(event) => actions.changeQuery(event.target.value)} className="pl-10" />
+          </div>
+          <SelectField value={state.level} onValueChange={actions.selectLevel} className="w-32" aria-label={i18n.t("日志级别")}
+            options={[{ value: 'all', label: i18n.t("所有级别") }, ...['debug', 'info', 'warn', 'error'].map(value => ({ value, label: LEVEL_META[value as KnownLogLevel].label }))]} />
+          <label className="console-log-autoscroll">
+            <Checkbox checked={state.autoScroll} onCheckedChange={(checked) => actions.changeAutoScroll(checked === true)} />
+            <span>{i18n.t("跟随最新")}</span>
+          </label>
+          <div className="console-log-toolbar-actions">
+            <Button variant="ghost" size="sm" onClick={actions.refresh}><RefreshCw />{i18n.t("刷新")}</Button>
+            <Button variant="secondary" size="sm" aria-expanded={sourcesOpen} aria-controls="log-source-directory" onClick={() => setSourcesOpen(open => !open)}><Filter />{state.source ? i18n.t("来源：{0}", [state.source]) : i18n.t("来源筛选")}</Button>
+            {!state.readOnly ? <DropdownMenu>
+              <DropdownMenuTrigger asChild><Button variant="ghost" size="sm" disabled={!state.canManage} aria-label={i18n.t("日志维护操作")}><MoreHorizontal />{i18n.t("维护")}</Button></DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel>{i18n.t("日志维护")}</DropdownMenuLabel>
+                <DropdownMenuItem disabled={!state.canManage} onSelect={() => actions.cleanup(7)}>{i18n.t("清理 7 天前的日志")}</DropdownMenuItem>
+                <DropdownMenuItem disabled={!state.canManage} onSelect={() => actions.cleanup(undefined, 5000)}>{i18n.t("仅保留最近 5000 条")}</DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem disabled={!state.canManage} className="text-destructive" onSelect={actions.clearAll}>{i18n.t("清空全部日志")}</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu> : null}
+          </div>
         </div>
       </div>
 

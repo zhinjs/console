@@ -395,20 +395,6 @@ export default function AgentSessionsPage() {
         >
           {selectedKey ? (
             <>
-              <header className="console-session-heading">
-                <div className="min-w-0">
-                  {/* The full key only in the tooltip: a hashed key names no conversation. */}
-                  <h2 title={selectedKey}>{selected ? selectedRecent?.sceneLabel || selected.sceneId : sessionLabel({ ...selectedRecent, sessionKey: selectedKey }, i18n.locale)}</h2>
-                  {selected ? <p>{selected.platform} · {selected.endpointId}</p> : personal ? <p>{i18n.t('个人会话')}</p> : null}
-                </div>
-                {/* A conversation session can be continued in its chat; anything else is history only. */}
-                {continueScope ? (
-                  <Button asChild variant="secondary" size="sm">
-                    <Link to={scopeHref(continueScope, 'chat')}><MessageSquare />{i18n.t('在会话中继续聊天')}</Link>
-                  </Button>
-                ) : <span className="console-session-readonly">{i18n.t('仅可查看')}</span>}
-              </header>
-              {personal ? <PersonalSessionPanel key={`${scope}:${selectedKey}`} sessionKey={selectedKey} connectionScope={scope} preferredOwnerId={searchParams.get('personalOwner')} /> : null}
               <Tabs
                 className="console-session-tabs"
                 value={view}
@@ -419,11 +405,27 @@ export default function AgentSessionsPage() {
                   }
                 }}
               >
-                <TabsList aria-label={i18n.t('记录视图')}>
-                  <TabsTrigger value="conversation">{i18n.t('对话')}</TabsTrigger>
-                  <TabsTrigger value="trace">{i18n.t('轨迹')}</TabsTrigger>
-                  <TabsTrigger value="branches">{i18n.t('会话分支')}</TabsTrigger>
-                </TabsList>
+                <div className="console-session-reading-head">
+                  <header className="console-session-heading">
+                    <div className="min-w-0">
+                      {/* The full key only in the tooltip: a hashed key names no conversation. */}
+                      <h2 title={selectedKey}>{selected ? selectedRecent?.sceneLabel || selected.sceneId : sessionLabel({ ...selectedRecent, sessionKey: selectedKey }, i18n.locale)}</h2>
+                      {selected ? <p>{selected.platform} · {selected.endpointId}</p> : personal ? <p>{i18n.t('个人会话')}</p> : null}
+                    </div>
+                    {/* A conversation session can be continued in its chat; anything else is history only. */}
+                    {continueScope ? (
+                      <Button asChild variant="secondary" size="sm">
+                        <Link to={scopeHref(continueScope, 'chat')}><MessageSquare />{i18n.t('在会话中继续聊天')}</Link>
+                      </Button>
+                    ) : <span className="console-session-readonly">{i18n.t('仅可查看')}</span>}
+                  </header>
+                  <TabsList aria-label={i18n.t('记录视图')}>
+                    <TabsTrigger value="conversation">{i18n.t('对话')}</TabsTrigger>
+                    <TabsTrigger value="trace">{i18n.t('轨迹')}</TabsTrigger>
+                    <TabsTrigger value="branches">{i18n.t('会话分支')}</TabsTrigger>
+                  </TabsList>
+                </div>
+                {personal ? <PersonalSessionPanel key={`${scope}:${selectedKey}`} sessionKey={selectedKey} connectionScope={scope} preferredOwnerId={searchParams.get('personalOwner')} /> : null}
                 <TabsContent value="conversation" forceMount className="data-[state=inactive]:hidden">
                   {keyOnly && !personal ? (
                     <EmptyState

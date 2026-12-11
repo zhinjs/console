@@ -1,4 +1,4 @@
-import type React from 'react'
+import { useCallback, useRef, type ReactElement } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
   Activity,
@@ -76,7 +76,7 @@ function resolveSection(params: URLSearchParams): AiSectionId {
   return 'policy'
 }
 
-export default function AiHubPage(): React.ReactElement {
+export default function AiHubPage(): ReactElement {
   const i18n = useI18n()
   const [developerMode] = useDeveloperMode()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -134,8 +134,21 @@ export default function AiHubPage(): React.ReactElement {
 
   const allVisibleItems = visibleGroups.flatMap((g) => g.items)
 
+  const mobileNavObserver = useRef<ResizeObserver | null>(null)
+  const mobileNavRef = useCallback((node: HTMLElement | null) => {
+    mobileNavObserver.current?.disconnect()
+    mobileNavObserver.current = null
+    if (!node) return
+    const syncOffset = () => node.parentElement?.style.setProperty('--zc-sticky-offset', `${node.offsetHeight}px`)
+    syncOffset()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(syncOffset)
+    observer.observe(node)
+    mobileNavObserver.current = observer
+  }, [])
+
   return (
-    <PageShell className="min-w-0 w-full overflow-x-hidden">
+    <PageShell className="min-w-0 w-full overflow-x-clip">
       <PageHeader
         title={i18n.t('AI 中心')}
         description={i18n.t('统一管理模型池、用途分配、群聊插话、技能与运行观测。')}
@@ -143,8 +156,9 @@ export default function AiHubPage(): React.ReactElement {
 
       {/* Mobile compact horizontal pills (< 1024px) */}
       <nav
+        ref={mobileNavRef}
         aria-label={i18n.t('AI 中心导航')}
-        className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:hidden [scrollbar-width:none]"
+        className="console-aihub-mobile-nav flex items-center gap-1.5 overflow-x-auto lg:hidden [scrollbar-width:none]"
       >
         {allVisibleItems.map((item) => {
           const Icon = item.icon
@@ -173,7 +187,7 @@ export default function AiHubPage(): React.ReactElement {
       <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:items-start">
         <aside
           aria-label={i18n.t('AI 中心导航')}
-          className="hidden lg:sticky lg:top-4 lg:flex lg:flex-col lg:gap-4"
+          className="console-aihub-aside hidden lg:sticky lg:top-4 lg:flex lg:flex-col lg:gap-4"
         >
           {visibleGroups.map((group) => (
             <div key={group.id} className="space-y-1">
@@ -209,7 +223,7 @@ export default function AiHubPage(): React.ReactElement {
 
         <section
           aria-label={allVisibleItems.find((i) => i.id === activeSection)?.label ?? i18n.t('AI 中心')}
-          className="min-w-0 w-full max-w-full overflow-x-hidden [&_.console-page]:min-w-0 [&_.console-page]:max-w-full [&_.console-page]:gap-5 [&_header.console-page-header]:items-center [&_header.console-page-header]:gap-3 [&_header.console-page-header_h1]:hidden [&_.console-page-description]:mt-0 [&_.console-page-description]:text-xs"
+          className="min-w-0 w-full max-w-full overflow-x-clip [&_.console-page]:min-w-0 [&_.console-page]:max-w-full [&_.console-page]:gap-5 [&_header.console-page-header]:items-center [&_header.console-page-header]:gap-3 [&_header.console-page-header_h1]:hidden [&_.console-page-description]:mt-0 [&_.console-page-description]:text-xs"
         >
           {activeSection === 'policy' ? (
             !scope || !isInboxCacheScopeActive(scope) ? (

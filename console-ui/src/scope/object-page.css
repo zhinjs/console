@@ -25,8 +25,22 @@
 
 .console-object-body { display: flex; min-width: 0; flex-direction: column; gap: var(--console-space-4); }
 .console-object-tabs { min-width: 0; }
-/* Tabs scroll sideways on narrow screens instead of wrapping into two rows. */
-.console-object-tablist-scroll { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; margin-inline: calc(var(--console-space-1) * -1); padding-inline: var(--console-space-1); }
+/* Tabs scroll sideways on narrow screens instead of wrapping into two rows, and stick to the top while scrolling. */
+.console-object-tablist-scroll {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  margin-top: calc(var(--console-space-2) * -1);
+  margin-inline: calc(var(--console-space-2) * -1);
+  padding: var(--console-space-2);
+  border-bottom: var(--console-border-hairline) solid hsl(var(--console-line) / 0.8);
+  background: hsl(var(--console-bg) / 0.88);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
 .console-object-tablist-scroll::-webkit-scrollbar { display: none; }
 .console-object-tablist-scroll [role="tablist"] { justify-content: flex-start; }
 .console-object-tab { gap: var(--console-space-2); }
@@ -53,10 +67,11 @@
 
 @media (width >= 90rem) {
   .console-object-page.has-aside .console-object-body { display: grid; grid-template-columns: 18rem minmax(0, 1fr); align-items: start; gap: var(--console-space-5); }
-  .console-object-aside { position: sticky; top: calc(var(--zc-header-h, 4.5rem) + 1rem); }
+  .console-object-aside { position: sticky; top: calc(var(--zc-header-h, 0rem) + var(--console-space-4)); z-index: 10; }
 }
 @media (width < 48rem) {
   .console-object-page { gap: var(--console-space-3); }
+  .console-object-tablist-scroll { margin-top: calc(var(--console-space-1) * -1); padding-block: var(--console-space-1); }
   .console-object-avatar { width: 2.25rem; height: 2.25rem; }
   .console-object-actions { width: 100%; }
   .console-object-actions > * { flex: 1 1 auto; }

@@ -235,7 +235,7 @@ export default function BotReplayPage({ embedded = false }: { embedded?: boolean
     />
 
     {denied ? <StatusState kind="forbidden" permissions={[REPLAY_PERMISSION]} /> : <>
-      <Card className="console-glass-card rounded-[20px]">
+      <Card className="console-glass-card console-sticky-filterbar rounded-[20px]">
         <CardContent className="flex flex-col gap-2.5 p-3.5 sm:p-4">
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
             <Input className="h-9 w-full sm:w-36" aria-label={i18n.t("平台")} placeholder={i18n.t("平台，如 icqq")} value={draft.platform ?? ''} onChange={event => setDraft({ ...draft, platform: event.target.value })} />

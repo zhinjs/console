@@ -379,33 +379,35 @@ function MarketplaceSession({ scope, embedded = false }: { scope?: string; embed
       )}
 
       {/* Search & Filters */}
-      <div className="console-plugin-catalog-toolbar">
-        <div className="console-plugin-catalog-search">
-          <Search aria-hidden="true" />
-          <Input
-            placeholder={i18n.t("搜索插件名称、描述...")}
-            aria-label={i18n.t("搜索插件名称、描述...")}
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            className="pl-10"
-          />
+      <div className="console-marketplace-sticky-bar">
+        <div className="console-plugin-catalog-toolbar">
+          <div className="console-plugin-catalog-search">
+            <Search aria-hidden="true" />
+            <Input
+              placeholder={i18n.t("搜索插件名称、描述...")}
+              aria-label={i18n.t("搜索插件名称、描述...")}
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              className="pl-10"
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant={officialOnly ? 'soft' : 'outline'} size="sm" aria-pressed={officialOnly} onClick={() => setOfficialOnly(!officialOnly)}>
+              <Package />{i18n.t("仅 @zhin.js")}</Button>
+            <SelectField
+              value={sortKey}
+              onValueChange={value => setSortKey(value as SortKey)}
+              className="w-auto"
+              aria-label={i18n.t("排序")}
+              options={SORT_OPTIONS.map(opt => ({ value: opt.value, label: i18n.t(opt.label) }))}
+            />
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant={officialOnly ? 'soft' : 'outline'} size="sm" aria-pressed={officialOnly} onClick={() => setOfficialOnly(!officialOnly)}>
-            <Package />{i18n.t("仅 @zhin.js")}</Button>
-          <SelectField
-            value={sortKey}
-            onValueChange={value => setSortKey(value as SortKey)}
-            className="w-auto"
-            aria-label={i18n.t("排序")}
-            options={SORT_OPTIONS.map(opt => ({ value: opt.value, label: i18n.t(opt.label) }))}
-          />
+        <div className="console-marketplace-categories flex flex-wrap gap-2" role="group" aria-label={i18n.t("分类")}>
+          {CATEGORIES.map(c => (
+            <Chip key={c.value || 'all'} pressed={category === c.value} onPressedChange={() => setCategory(c.value)}>{i18n.t(c.label)}</Chip>
+          ))}
         </div>
-      </div>
-      <div className="console-marketplace-categories flex flex-wrap gap-2" role="group" aria-label={i18n.t("分类")}>
-        {CATEGORIES.map(c => (
-          <Chip key={c.value || 'all'} pressed={category === c.value} onPressedChange={() => setCategory(c.value)}>{i18n.t(c.label)}</Chip>
-        ))}
       </div>
 
       {/* Results info */}

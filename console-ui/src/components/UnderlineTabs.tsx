@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { cn } from '@zhin.js/client'
 
 export interface UnderlineTabItem<T extends string = string> {
@@ -14,6 +14,8 @@ export interface UnderlineTabsProps<T extends string = string> {
   onChange: (value: T) => void
   ariaLabel?: string
   trailing?: ReactNode
+  sticky?: boolean
+  rootRef?: Ref<HTMLDivElement>
   className?: string
 }
 
@@ -26,12 +28,16 @@ export function UnderlineTabs<T extends string = string>({
   onChange,
   ariaLabel,
   trailing,
+  sticky = true,
+  rootRef,
   className,
 }: UnderlineTabsProps<T>) {
   return (
     <div
+      ref={rootRef}
       className={cn(
-        'flex items-center justify-between gap-4 border-b border-[#E2EBF0] dark:border-white/[0.08]',
+        'console-underline-tabs flex items-center justify-between gap-4 border-b border-[#E2EBF0] dark:border-white/[0.08]',
+        sticky && 'is-sticky',
         className,
       )}
     >
