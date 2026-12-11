@@ -1,0 +1,44 @@
+client/tailwind.config.js
+  h_b680f75345178a 16-17
+console-ui/src/bootstrap/loadConsoleEntries.ts
+  h_b680f75345178a 19-30,118-125,140-143,224
+console-ui/src/components/sidebarMenuIcons.ts
+  h_b680f75345178a 9,12,14-19,21,24,26,28,30,35-41,44-48,52,54,57-58,60,65,70-71,92,94,96-100,102,104-111,113,117
+console-ui/src/i18n/messages.en.scope.mjs
+  h_b680f75345178a 201-209
+console-ui/src/layouts/dashboard.tsx
+  h_b680f75345178a 46,162-167,177-197,213-220,318-319,321-330,335
+console-ui/src/navigation-taxonomy.ts
+  h_b680f75345178a 3-12,130,138,150-151,169,204-213,216-268,270
+console-ui/src/pages/dashboard.tsx
+  h_b680f75345178a 9,44-46,329-336,850,1253,1274
+console-ui/src/pages/scope/adapter-page.tsx
+  h_b680f75345178a 1-2,6,8,10-12,24,29-31,39-45,50,56-58,67-104,106-107,113,117,121,123,138-139,141,143,150
+console-ui/src/pages/scope/endpoint-access.tsx
+  h_b680f75345178a 1,10-11,108-113,128-146
+console-ui/src/pages/scope/overview-panels.tsx
+  h_b680f75345178a 8,34,190-191,194-196,206,212,234-235,308-311,373
+console-ui/src/pages/scope/scope-pages.css
+  h_b680f75345178a 81,85,93,95,99-104
+console-ui/src/plugin-pages.d.mts
+  h_b680f75345178a 19,34-46,59-69
+console-ui/src/plugin-pages.mjs
+  h_b680f75345178a 21-30,113-126,135,138-139,148-253
+console-ui/src/utils/plugin-pages.ts
+  h_b680f75345178a 3-4,125,127,129,133-140,142-143,145-161
+tests/adapter-workbench.test.mjs
+  h_b680f75345178a 1-221
+tests/sidebar-icons.test.mjs
+  h_b680f75345178a 4-5,18-39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b5850fdadfe2dd5e66530c4e817fcddb34f615c4",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
