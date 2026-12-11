@@ -2,7 +2,7 @@ import type * as React from 'react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowDown, ArrowUp, Bot } from 'lucide-react'
-import { cn } from '@zhin.js/client'
+import { cn } from '@zhin.js/console-ui'
 import { useI18n } from '../i18n'
 import { endpointLifecycleLabel } from '../pages/endpoint-presentation.mjs'
 
@@ -176,18 +176,29 @@ export function BotAccountCard({
   const palette = resolveCardPalette(endpoint.adapter, endpoint.name)
   const barColor = endpoint.pendingLogin ? '#D97706' : palette.barColor
 
-  const statusLabel = statusLabelOverride
-    ?? (endpoint.pendingLogin
-      ? i18n.t('等待登录')
-      : endpoint.status === 'online'
-        ? i18n.t('在线')
-        : i18n.t('离线'))
+  const isPendingLogin = Boolean(endpoint.pendingLogin)
+  const isOnline = !isPendingLogin && endpoint.status === 'online'
+  const isConnecting =
+    !isPendingLogin &&
+    !isOnline &&
+    (endpoint.transportState === 'connecting' || endpoint.transportState === 'reconnecting')
 
-  const dotClass = endpoint.pendingLogin
+  const statusLabel = statusLabelOverride
+    ?? (isPendingLogin
+      ? i18n.t('等待登录')
+      : isOnline
+        ? i18n.t('在线')
+        : isConnecting
+          ? i18n.t('连接中')
+          : i18n.t('离线'))
+
+  const dotClass = isPendingLogin
     ? 'bg-amber-400 shadow-[0_0_8px_rgba(245,158,11,0.65)]'
-    : endpoint.status === 'online'
+    : isOnline
       ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]'
-      : 'bg-muted-foreground/45'
+      : isConnecting
+        ? 'bg-cyan-500 animate-pulse shadow-[0_0_8px_rgba(6,182,212,0.55)]'
+        : 'bg-muted-foreground/45'
 
   const connectionLabel =
     endpoint.transportLabel?.trim() || i18n.t(endpointLifecycleLabel(endpoint))
@@ -233,30 +244,32 @@ export function BotAccountCard({
   }
   const contactsSummary = contactParts.length > 0 ? contactParts.join(' · ') : null
 
-  const statusBadgeText = endpoint.pendingLogin
-    ? i18n.t('等待登录')
-    : endpoint.status === 'online'
+  const statusBadgeText = isPendingLogin
+    ? statusLabel
+    : isOnline
       ? onlineDuration
-        ? `${i18n.t('在线')} ${onlineDuration}`
-        : i18n.t('在线')
-      : i18n.t('离线')
+        ? `${statusLabel} ${onlineDuration}`
+        : statusLabel
+      : statusLabel
 
-  const statusBadgeClass = endpoint.pendingLogin
+  const statusBadgeClass = isPendingLogin
     ? 'border-amber-500/25 bg-amber-500/15 text-amber-700 dark:text-amber-300'
-    : endpoint.status === 'online'
+    : isOnline
       ? 'border-emerald-500/25 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
-      : 'border-foreground/10 bg-foreground/[0.04] text-muted-foreground dark:border-white/10 dark:bg-white/[0.05]'
+      : isConnecting
+        ? 'border-cyan-500/25 bg-cyan-500/12 text-cyan-700 dark:text-cyan-300'
+        : 'border-foreground/10 bg-foreground/[0.04] text-muted-foreground dark:border-white/10 dark:bg-white/[0.05]'
 
   const transportText = i18n.t('传输：{0}', [connectionLabel])
-  const fallbackStatusSummary = endpoint.pendingLogin
-    ? i18n.t('等待登录')
-    : endpoint.status === 'online'
+  const fallbackStatusSummary = isPendingLogin
+    ? statusLabel
+    : isOnline
       ? i18n.t('连接正常')
-      : i18n.t('当前离线')
+      : statusLabelOverride ?? i18n.t('当前离线')
 
   const href = hrefProp ?? (endpoint.adapter === 'sandbox'
-    ? '/sandbox'
-    : `/scope/${encodeURIComponent(endpoint.adapter)}/${encodeURIComponent(endpoint.name)}`)
+    ? '/chat'
+    : `/${encodeURIComponent(endpoint.adapter)}/${encodeURIComponent(endpoint.name)}`)
 
   const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (onInspect) {

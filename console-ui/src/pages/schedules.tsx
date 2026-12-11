@@ -54,8 +54,6 @@ import {
   Skeleton,
   Tabs,
   TabsContent,
-  TabsList,
-  TabsTrigger,
   Textarea,
   Tooltip,
   TooltipContent,
@@ -972,13 +970,6 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label={i18n.t("定时任务概览")}>
           {kpiCards.map((item) => {
             const Icon = item.icon
-            const barColor = item.tone === 'coral'
-              ? '#0891B2'
-              : item.tone === 'active'
-                ? '#10B981'
-                : item.tone === 'amber'
-                  ? '#F59E0B'
-                  : '#F43F5E'
             const iconBoxClass = item.tone === 'coral'
               ? 'bg-[#ECFEFF] text-[#0E7490] dark:bg-[#06B6D4]/15 dark:text-cyan-300'
               : item.tone === 'active'

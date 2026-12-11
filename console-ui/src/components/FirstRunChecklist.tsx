@@ -2,7 +2,7 @@ import type * as React from "react"
 import { useCallback, useState } from "react"
 import { Link } from "react-router-dom"
 import { ArrowRight, CheckCircle2, Circle, X } from "lucide-react"
-import { cn } from "@zhin.js/client"
+import { cn } from "@zhin.js/console-ui"
 import { useI18n } from "../i18n"
 
 const DISMISSED_KEY = "zhin.console.onboarding.dismissed"

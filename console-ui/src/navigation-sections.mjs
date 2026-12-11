@@ -102,6 +102,21 @@ export const ROUTE_PERMISSIONS = Object.freeze({
   // 「我的聊天身份」 needs self.chat-identity (every built-in role has it); the member list iam.manage,
   // filtered by the Host. Without either the page has nothing to show.
   '/chat-members': ['self.chat-identity', 'iam.manage'],
+  // Compatibility direct routes exposed by the restored sidebar/header layout
+  '/config': ['ops.config.read', 'ops.config.write'],
+  '/env': ['ops.env.read', 'ops.env.write'],
+  '/files': ['ops.files.read', 'ops.files.write'],
+  '/database': ['ops.database.read', 'ops.database.write'],
+  '/terminal': ['ops.terminal'],
+  '/schedules': ['ops.schedule.read'],
+  '/cron': ['ops.schedule.read'],
+  '/assistant/jobs': ['ops.schedule.read'],
+  '/tasks': ['feature.view'],
+  '/ai': ['feature.view', 'agent.view', 'agent.configure'],
+  '/endpoints': ['endpoint.view', 'endpoint.operate'],
+  '/endpoints/:adapter/:endpointId': ['endpoint.view', 'endpoint.operate'],
+  '/:adapter/:endpointId': ['endpoint.view', 'endpoint.operate'],
+  '/chat': ['endpoint.view', 'endpoint.operate'],
 })
 
 /**

@@ -1,134 +1,537 @@
 /*
- * Console app shell (console-ui 1.3.0 「柔光卡片」, the Main design): the top bar sits in the page
- * flow over the Aurora of a first-level page — brand, the section NavPill / NavIcons, the actions —
- * and the content column is at most 1280 wide (--console-content-max, the library's `data` width).
- * Phones (< 48rem) get the floating TabBar; 「更多」 opens the drawer with every page. No blur, no
- * translucent glass: surfaces are the library's opaque soft-card colors.
+ * Console app shell: floating collapsible left sidebar, crisp topbar, and shared form/drawer
+ * styles over PR #235 Fresh Airy Cyan-Teal design tokens.
  */
 @layer components {
   .console-app-shell {
-    /* The bar scrolls with the page, so sticky elements start at the top edge. */
+    --zc-sidebar-width: 15.25rem;
+    --zc-sidebar-collapsed-width: 4rem;
+    --zc-topbar-height: 3.5rem;
     --zc-header-h: 0rem;
-    position: relative;
-    min-height: 100dvh;
     background-color: hsl(var(--console-bg));
     background-image:
       radial-gradient(circle at 18% 0%, hsl(var(--console-primary) / 0.065), transparent 44%),
       radial-gradient(circle at 86% 8%, hsl(var(--console-ok) / 0.05), transparent 40%);
   }
 
-  /* The Aurora (library) fills the top of a first-level page, behind the bar and the page header. */
-  .console-shell-aurora { z-index: 0; }
-  .console-app-shell > :is(.console-topnav, .console-main-scroll) { position: relative; z-index: 1; }
-
-  /* ---------- Top bar ---------- */
-  .console-topnav {
-    padding: var(--console-page-padding-block) var(--console-page-padding-inline) 0;
+  /* ---------- Sidebar ---------- */
+  .console-sidebar {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    width: var(--zc-sidebar-width);
+    border-right: var(--console-border-hairline) solid hsl(var(--console-line));
+    background: hsl(var(--console-surface));
+    transition: width var(--console-motion-base) var(--console-ease-out);
   }
 
-  .console-topnav-bar {
+  @media (width >= 48rem) {
+    .console-sidebar:not(.is-mobile) {
+      margin: var(--console-space-3) 0 var(--console-space-3) var(--console-space-3);
+      border: var(--console-border-hairline) solid hsl(var(--console-line));
+      border-radius: var(--console-radius-4);
+      background: hsl(var(--console-surface));
+      box-shadow: var(--console-elevation-2);
+    }
+  }
+
+  .console-sidebar.is-collapsed {
+    width: var(--zc-sidebar-collapsed-width);
+  }
+
+  .console-sidebar.is-mobile {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 50;
+    width: min(17rem, 86vw);
+    margin: 0;
+    border-radius: 0;
+    border-right: var(--console-border-hairline) solid hsl(var(--console-line));
+    background: hsl(var(--console-surface));
+    transform: translateX(-100%);
+    box-shadow: none;
+    transition: transform var(--console-motion-slow) var(--console-ease-out), box-shadow var(--console-motion-slow) var(--console-ease-out);
+    pointer-events: none;
+  }
+
+  .console-sidebar.is-mobile.is-open {
+    transform: translateX(0);
+    box-shadow: var(--console-elevation-3);
+    pointer-events: auto;
+  }
+
+  .console-nav-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    border: 0;
+    background: var(--console-scrim);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--console-motion-base) var(--console-ease-out);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+  }
+
+  .console-nav-scrim.is-open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .console-sidebar-header {
     display: flex;
-    flex-wrap: wrap;
+    height: var(--zc-topbar-height);
+    flex-shrink: 0;
     align-items: center;
     justify-content: space-between;
-    gap: var(--console-space-4);
-    margin-inline: auto;
+    gap: var(--console-space-2);
+    padding: 0 var(--console-space-4);
   }
 
-  .console-topnav-bar[data-wide="true"] { max-width: none; }
+  .console-sidebar.is-collapsed .console-sidebar-header {
+    justify-content: center;
+    padding: 0;
+  }
 
-  /* The link around the component library's BrandMark (mark + 「Zhin Console」). */
-  .console-brand-link {
+  .console-sidebar-brand {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: var(--console-space-3);
+    border-radius: var(--console-radius-2);
+    color: hsl(var(--foreground));
+    text-decoration: none;
+  }
+
+  .console-sidebar-brand-text {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    line-height: 1.4;
+  }
+
+  .console-sidebar-brand-text strong {
+    overflow: hidden;
+    font-size: var(--console-text-lg);
+    font-weight: var(--console-weight-strong);
+    letter-spacing: -0.01em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .console-sidebar-brand-text small {
+    overflow: hidden;
+    color: hsl(var(--muted-foreground));
+    font-size: var(--console-text-label);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .console-sidebar-brand .console-brand-mark {
+    display: grid;
+    width: var(--console-size-tile-sm);
+    height: var(--console-size-tile-sm);
+    min-width: var(--console-size-tile-sm);
+    place-items: center;
+    border-radius: var(--console-radius-2);
+    background: hsl(var(--console-inverse));
+    color: hsl(var(--console-on-inverse));
+  }
+
+  .dark .console-sidebar-brand .console-brand-mark {
+    background: hsl(var(--console-surface));
+    color: hsl(var(--console-brand-text));
+    border: var(--console-border-hairline) solid hsl(var(--console-primary-line));
+  }
+
+  .console-sidebar-brand .console-brand-mark span {
+    font-size: var(--console-text-lg);
+    font-weight: var(--console-weight-strong);
+    letter-spacing: -0.04em;
+  }
+
+  .console-sidebar-nav {
+    display: flex;
+    flex-direction: column;
+    gap: var(--console-space-3);
+    padding: var(--console-space-2) var(--console-space-3) var(--console-space-5);
+  }
+
+  .console-sidebar-dev-nav {
+    border-top: var(--console-border-hairline) solid hsl(var(--console-line));
+    padding-top: var(--console-space-3);
+  }
+
+  .console-sidebar.is-collapsed .console-sidebar-nav {
+    gap: var(--console-space-1);
+    padding-inline: var(--console-space-2);
+  }
+
+  .console-nav-group {
+    display: flex;
+    flex-direction: column;
+    /* stylelint-disable-next-line console/scale-values -- compact 2px gap between sidebar nav items */
+    gap: 0.125rem;
+  }
+
+  .console-nav-group-label {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--console-space-1);
+    border: 0;
+    border-radius: var(--console-radius-1);
+    background: transparent;
+    padding: var(--console-space-1) var(--console-space-3) var(--console-space-1);
+    color: hsl(var(--muted-foreground));
+    font-size: var(--console-text-xs);
+    font-weight: var(--console-weight-medium);
+    letter-spacing: 0.01em;
+    text-align: left;
+  }
+
+  .console-nav-group-label.is-toggle {
+    cursor: pointer;
+    transition: color var(--console-motion-fast) var(--console-ease-fast);
+  }
+
+  .console-nav-group-label.is-toggle:hover {
+    color: hsl(var(--foreground));
+  }
+
+  .console-nav-group-chevron {
+    width: 0.875rem;
+    height: 0.875rem;
+    opacity: 0.65;
+    transition: transform var(--console-motion-base) var(--console-ease-out);
+  }
+
+  .console-nav-group-chevron.is-open {
+    transform: rotate(90deg);
+  }
+
+  .console-nav-more-chevron {
+    transition: transform var(--console-motion-base) var(--console-ease-out);
+  }
+
+  .console-nav-more-chevron.is-open {
+    transform: rotate(180deg);
+  }
+
+  .console-nav-collapse {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition:
+      grid-template-rows var(--console-motion-base) var(--console-ease-out),
+      opacity var(--console-motion-base) var(--console-ease-fast);
+  }
+
+  .console-nav-collapse.is-open {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+
+  .console-nav-collapse > * {
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  .console-nav-collapse-panel {
+    display: flex;
+    flex-direction: column;
+    /* stylelint-disable-next-line console/scale-values -- compact 2px gap matching .console-nav-group */
+    gap: 0.125rem;
+    transform-origin: top center;
+    animation: console-nav-expand var(--console-motion-base) var(--console-ease-out) both;
+  }
+
+  @keyframes console-nav-expand {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .console-nav-group-rule,
+  .console-nav-section-divider {
+    height: var(--console-border-hairline);
+    margin: var(--console-space-2) var(--console-space-2);
+    background: hsl(var(--console-line));
+    border: 0;
+  }
+
+  .console-nav-group:first-child .console-nav-group-rule {
+    display: none;
+  }
+
+  .console-nav-item {
+    position: relative;
+    display: flex;
+    /* stylelint-disable-next-line console/scale-values -- compact 34px desktop sidebar item height */
+    min-height: 2.125rem;
+    align-items: center;
+    gap: var(--console-space-3);
+    border: var(--console-border-hairline) solid transparent;
+    border-radius: var(--console-radius-2);
+    padding: var(--console-space-1) var(--console-space-3);
+    color: hsl(var(--sidebar-foreground));
+    font-size: var(--console-text-body);
+    font-weight: var(--console-weight-regular);
+    text-decoration: none;
+    transition: background-color var(--console-motion-fast) var(--console-ease-fast), color var(--console-motion-fast) var(--console-ease-fast), border-color var(--console-motion-fast) var(--console-ease-fast);
+  }
+
+  .console-sidebar.is-collapsed .console-nav-item {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .console-nav-item:hover {
+    background: hsl(var(--console-sunken));
+    color: hsl(var(--console-ink));
+  }
+
+  .console-nav-item.is-active {
+    border-color: hsl(var(--console-primary-line) / 0.55);
+    background: hsl(var(--console-primary-soft));
+    color: hsl(var(--console-brand-text));
+    font-weight: var(--console-weight-strong);
+    box-shadow: none;
+  }
+
+  .console-nav-icon {
     display: inline-flex;
     flex-shrink: 0;
     align-items: center;
-    gap: var(--console-space-3);
-    min-width: var(--console-touch-target);
-    min-height: var(--console-touch-target);
-    border-radius: var(--console-radius-full);
+    justify-content: center;
+    color: hsl(var(--muted-foreground));
+    transition: color var(--console-motion-fast) var(--console-ease-fast);
+  }
+
+  /* Navigation icons are 18px (console#125). */
+  .console-nav-icon svg {
+    width: 1.125rem;
+    height: 1.125rem;
+    stroke-width: 1.75;
+  }
+
+  .console-nav-item:hover .console-nav-icon {
     color: hsl(var(--console-ink));
   }
 
-  .console-brand-link:focus-visible {
-    outline: var(--console-focus-ring);
-    outline-offset: var(--console-focus-ring-offset);
+  .console-nav-item.is-active .console-nav-icon {
+    color: hsl(var(--console-brand-text));
   }
 
-  .console-brand-link .console-brand-mark {
-    width: var(--console-size-tile-md);
-    height: var(--console-size-tile-md);
-  }
-
-  .console-brand-link .console-brand-name { white-space: nowrap; font-size: var(--console-text-xl); line-height: var(--console-leading-xl); font-weight: var(--console-weight-medium); }
-
-  /* Sections: the current one is the library's black NavPill, the others its round NavIcons. */
-  .console-topnav-nav {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--console-space-2);
-  }
-
-  .console-topnav-actions {
+  .console-sidebar-footer {
     display: flex;
     flex-shrink: 0;
     align-items: center;
+    justify-content: space-between;
     gap: var(--console-space-2);
+    padding: var(--console-space-3) var(--console-space-3);
   }
 
-  /* Round white icon buttons, like the design's 搜索 and account buttons (library IconButton look). */
-  .console-topnav-actions .console-command-trigger,
-  .console-topnav-actions .console-log-panel-trigger {
-    display: inline-grid;
-    width: var(--console-size-icon-button);
-    height: var(--console-size-icon-button);
+  .console-sidebar.is-collapsed .console-sidebar-footer {
+    flex-direction: column;
+    padding-inline: 0;
+  }
+
+  .console-connection-state {
+    display: inline-flex;
     min-width: 0;
-    min-height: 0;
+    height: 1.75rem;
+    align-items: center;
+    gap: var(--console-space-2);
+    padding: 0 var(--console-space-1);
+    color: hsl(var(--muted-foreground));
+    font-size: var(--console-text-label);
+    font-weight: var(--console-weight-medium);
+    white-space: nowrap;
+  }
+
+  .console-connection-state > span:first-child {
+    position: relative;
+    width: 0.5rem;
+    height: 0.5rem;
+    flex-shrink: 0;
+    border-radius: var(--console-radius-full);
+    background: hsl(var(--warning-fill));
+  }
+
+  .console-connection-state.is-online > span:first-child {
+    background: hsl(var(--console-faint));
+  }
+
+  .console-connection-state > span:last-child:not(:first-child) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .console-sidebar-collapse {
+    display: inline-grid;
+    width: 1.75rem;
+    height: 1.75rem;
     flex-shrink: 0;
     place-items: center;
-    padding: 0;
-    border: var(--console-border-hairline) solid hsl(var(--console-line));
-    border-radius: var(--console-radius-full);
-    background: hsl(var(--console-surface));
-    color: hsl(var(--console-ink));
-    box-shadow: var(--console-elevation-1);
+    border: 0;
+    border-radius: var(--console-radius-1);
+    background: transparent;
+    color: hsl(var(--muted-foreground));
+    cursor: pointer;
+    transition: background-color var(--console-motion-fast) var(--console-ease-fast), color var(--console-motion-fast) var(--console-ease-fast);
   }
 
-  .console-topnav-actions .console-command-trigger > span,
-  .console-topnav-actions .console-command-trigger > kbd { display: none; }
-  .console-topnav-actions .console-command-trigger > svg,
-  .console-topnav-actions .console-log-panel-trigger > svg { width: var(--console-size-icon); height: var(--console-size-icon); }
+  .console-sidebar-collapse:hover {
+    background: hsl(var(--console-sunken));
+    color: hsl(var(--foreground));
+  }
 
-  .console-topnav-actions .console-command-trigger:hover,
-  .console-topnav-actions .console-log-panel-trigger:hover {
-    border-color: hsl(var(--console-primary-line));
-    background: hsl(var(--console-primary-soft) / 0.45);
+  .console-sidebar-collapse svg {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  /* ---------- Top bar ---------- */
+  .console-topbar {
+    position: relative;
+    z-index: 20;
+    display: flex;
+    height: var(--zc-topbar-height);
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--console-space-3);
+    border-bottom: var(--console-border-hairline) solid hsl(var(--console-line));
+    background: hsl(var(--console-surface) / 0.88);
+    padding: 0 var(--console-space-5);
+  }
+
+  .console-topbar-location {
+    flex: 0 1 auto;
+    max-width: 18rem;
+  }
+
+  .console-breadcrumb {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: var(--console-space-1);
+    font-size: var(--console-text-sm);
+  }
+
+  .console-breadcrumb-group {
+    flex-shrink: 0;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .console-breadcrumb-sep {
+    width: 0.875rem;
+    height: 0.875rem;
+    flex-shrink: 0;
+    color: hsl(var(--muted-foreground) / 0.5);
+  }
+
+  .console-breadcrumb-link {
+    overflow: hidden;
+    border-radius: var(--console-radius-1);
+    color: hsl(var(--muted-foreground));
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: color var(--console-motion-fast) var(--console-ease-fast);
+  }
+
+  .console-breadcrumb-link:hover {
+    color: hsl(var(--foreground));
+  }
+
+  .console-breadcrumb-current {
+    overflow: hidden;
+    color: hsl(var(--foreground));
+    font-weight: var(--console-weight-strong);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .console-topbar-search {
+    display: flex;
+    flex: 0 1 20rem;
+    min-width: 10rem;
+    max-width: 24rem;
+    justify-content: center;
+  }
+
+  .console-topbar-actions {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: var(--console-space-1);
+  }
+
+  .console-topbar-actions .console-icon-button,
+  .console-topbar-actions .console-log-panel-trigger,
+  .console-topbar-actions .console-attention-badge {
+    border-radius: var(--console-radius-2);
+    box-shadow: none;
+    border-color: transparent;
+    background: transparent;
+    /* stylelint-disable-next-line console/scale-values -- compact 32px topbar icon button */
+    height: 2rem;
+    /* stylelint-disable-next-line console/scale-values -- compact 32px topbar icon button */
+    min-height: 2rem;
+    width: 2rem;
+    padding: 0;
+  }
+
+  .console-topbar-actions .console-icon-button:hover,
+  .console-topbar-actions .console-log-panel-trigger:hover,
+  .console-topbar-actions .console-attention-badge:hover {
+    background: hsl(var(--console-sunken));
+  }
+
+  .console-topbar-actions .console-user-menu-trigger {
+    border-radius: var(--console-radius-2);
+    box-shadow: none;
+    border: var(--console-border-hairline) solid transparent;
+    background: transparent;
+  }
+
+  .console-topbar-actions .console-user-menu-trigger:hover {
+    background: hsl(var(--console-sunken));
   }
 
   .console-connection-dot {
+    position: relative;
     width: 0.5rem;
     height: 0.5rem;
     flex-shrink: 0;
     margin: 0 var(--console-space-1);
     border-radius: var(--console-radius-full);
     background: hsl(var(--warning-fill));
+    cursor: default;
   }
 
-  /* Connected (and the first-connect grace period) is the steady state: a quiet neutral dot that still carries the
-     tooltip; color appears only once the stream is lost (the pill in ConnectionIndicator). console#125. */
   .console-connection-dot.is-online,
   .console-connection-dot.is-offline {
     background: hsl(var(--console-faint));
   }
 
-  .console-connection-dot { position: relative; cursor: default; }
+  /* Top-bar tooltips: instant keyboard/hover labels from data-tooltip. */
+  .console-topbar-actions [data-tooltip],
+  .console-topbar-search [data-tooltip] {
+    position: relative;
+  }
 
-  /*
-   * Top-bar tooltips: every icon-only control names itself on hover and keyboard focus at once
-   * (no native-title delay). Text comes from data-tooltip, already localized.
-   */
-  .console-topnav-actions [data-tooltip] { position: relative; }
-  .console-topnav-actions [data-tooltip]::after {
+  .console-topbar-actions [data-tooltip]::after,
+  .console-topbar-search [data-tooltip]::after {
     content: attr(data-tooltip);
     position: absolute;
     top: calc(100% + 0.5rem);
@@ -151,17 +554,27 @@
     transform: translateY(-2px);
     transition: opacity var(--console-motion-fast) var(--console-ease-fast) var(--console-motion-slow), transform var(--console-motion-fast) var(--console-ease-fast) var(--console-motion-slow);
   }
-  .console-topnav-actions [data-tooltip]:focus-visible::after {
+
+  .console-topbar-actions [data-tooltip]:focus-visible::after,
+  .console-topbar-search [data-tooltip]:focus-visible::after {
     opacity: 1;
     transform: none;
   }
-  @media (hover: hover) {
-    .console-topnav-actions [data-tooltip]:hover::after { opacity: 1; transform: none; }
-  }
-  .console-topnav-actions [data-tooltip][aria-expanded="true"]::after,
-  .console-topnav-actions [data-tooltip][data-state="open"]::after { display: none; }
 
-  /* ---------- Account menu (identity, language, display mode, sign out) ---------- */
+  @media (hover: hover) {
+    .console-topbar-actions [data-tooltip]:hover::after,
+    .console-topbar-search [data-tooltip]:hover::after {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  .console-topbar-actions [data-tooltip][aria-expanded="true"]::after,
+  .console-topbar-actions [data-tooltip][data-state="open"]::after {
+    display: none;
+  }
+
+  /* ---------- Account menu ---------- */
   .console-user-menu { display: inline-flex; flex-shrink: 0; }
   .console-user-menu-initial { font-size: var(--console-text-md); font-weight: var(--console-weight-strong); line-height: 1; }
   .console-user-menu-content { min-width: 15rem; }
@@ -174,272 +587,92 @@
   }
   .console-user-menu-heading > strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--console-weight-medium); }
   .console-user-menu-section { padding-bottom: var(--console-space-1); }
-
-  /* ---------- Section pages (Chips under the bar) ---------- */
-  .console-section-nav {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--console-space-2) var(--console-space-4);
-  }
-
-  .console-section-nav-group {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--console-space-2);
-    min-width: 0;
-  }
-
-  .console-section-nav-label {
-    color: hsl(var(--console-muted));
-    font-size: var(--console-text-xs);
-    line-height: var(--console-leading-xs);
-  }
-
-  /* ---------- Drawer navigation (phones: 「更多」) ---------- */
-  .console-nav-scrim {
-    position: fixed;
-    inset: 0;
-    z-index: 45;
-    border: 0;
-    background: var(--console-scrim);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity var(--console-motion-base) var(--console-ease-out);
-  }
-
-  .console-nav-scrim.is-open {
-    opacity: 1;
-    pointer-events: auto;
-  }
-
-  .console-nav-drawer {
-    position: fixed;
-    inset: var(--console-space-3) auto var(--console-space-3) var(--console-space-3);
-    z-index: 50;
-    display: flex;
-    width: min(20rem, calc(100vw - 1.5rem));
-    flex-direction: column;
-    border: var(--console-border-hairline) solid var(--console-border-default);
-    border-radius: var(--console-radius-4);
-    background: hsl(var(--console-raised));
-    color: hsl(var(--console-ink));
-    box-shadow: var(--console-elevation-3);
-    transform: translateX(calc(-100% - 1rem));
-    transition: transform var(--console-motion-slow) var(--console-ease-out);
-  }
-
-  .console-nav-drawer.is-open {
-    transform: none;
-  }
-
-  .console-nav-drawer-header {
-    display: flex;
-    height: 4.5rem;
-    flex-shrink: 0;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--console-space-2);
-    padding: 0 var(--console-space-3) 0 var(--console-space-4);
-  }
-
-  .console-drawer-nav {
-    display: flex;
-    flex-direction: column;
-    gap: var(--console-space-4);
-    padding: var(--console-space-1) var(--console-space-3) var(--console-space-4);
-  }
-
-  .console-drawer-nav .console-nav-tier {
-    display: flex;
-    flex-direction: column;
-    gap: var(--console-space-3);
-  }
-
-  .console-drawer-nav .console-nav-tier + .console-nav-tier {
-    border-top: var(--console-border-hairline) solid hsl(var(--console-line));
-    padding-top: var(--console-space-4);
-  }
-
-  .console-nav-tier-label {
-    padding: 0 var(--console-space-4);
-    color: hsl(var(--console-muted));
-    font-size: var(--console-text-xs);
-    font-weight: var(--console-weight-medium);
-  }
-
-  .console-nav-group {
-    display: flex;
-    flex-direction: column;
-    gap: var(--console-space-1);
-  }
-
-  .console-nav-group-label,
-  .console-nav-subgroup-label {
-    padding: var(--console-space-1) var(--console-space-4);
-    color: hsl(var(--console-muted));
-    font-size: var(--console-text-xs);
-    font-weight: var(--console-weight-medium);
-  }
-
-  .console-nav-subgroup { display: flex; flex-direction: column; gap: var(--console-space-1); }
-  .console-nav-subgroup + .console-nav-subgroup { margin-top: var(--console-space-2); }
-
-  .console-nav-item {
-    display: flex;
-    min-height: var(--console-touch-target);
-    align-items: center;
-    gap: var(--console-space-3);
-    border-radius: var(--console-radius-3);
-    padding: 0 var(--console-space-4);
-    color: hsl(var(--console-ink));
-    font-size: var(--console-text-lg);
-    transition: background-color var(--console-motion-fast) var(--console-ease-fast);
-  }
-
-  .console-nav-item:hover {
-    background: var(--console-surface-hover);
-  }
-
-  /* Selected row: primary-soft with the 3px primary bar (soft cards). */
-  .console-nav-item.is-active {
-    background: hsl(var(--console-primary-soft));
-    box-shadow: var(--console-selected-bar);
-    font-weight: var(--console-weight-medium);
-  }
-
-  .console-nav-item:focus-visible {
-    outline: var(--console-focus-ring);
-    outline-offset: calc(var(--console-focus-ring-width) * -1);
-  }
-
-  .console-nav-icon {
+  .console-user-menu-hint {
+    margin-left: auto;
     display: inline-flex;
-    flex-shrink: 0;
     align-items: center;
-    justify-content: center;
     color: hsl(var(--console-muted));
   }
-
-  /* Navigation icons are 18px; icons inside controls stay 16px (console#125). */
-  .console-nav-icon svg {
-    width: 1.125rem;
-    height: 1.125rem;
-  }
-
-  .console-nav-item.is-active .console-nav-icon { color: hsl(var(--console-primary)); }
-
-  .console-nav-drawer-footer {
-    display: flex;
-    flex-shrink: 0;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--console-space-2);
-    border-top: var(--console-border-hairline) solid hsl(var(--console-line));
-    padding: var(--console-space-3) var(--console-space-4);
-  }
-
-  /* ---------- Phone tab bar (library TabBar, floating) ---------- */
-  .console-shell-tabbar { z-index: 40; }
-  /* The current section on another of its pages carries aria-current="true" (the library styles only "page"). */
-  .console-shell-tabbar .console-tabbar-item[data-active="true"],
-  .console-shell-tabbar .console-tabbar-item[aria-current="true"] { background: hsl(var(--console-primary-soft)); color: hsl(var(--console-ink)); }
+  .console-user-menu-hint svg { width: 0.875rem; height: 0.875rem; }
 
   /* ---------- Content column ---------- */
-  /* The docked log panel sets --zc-log-panel-reserve on <html>; the page keeps its last rows reachable above it. */
-  .console-main-scroll {
-    display: block;
+  .console-main {
+    padding: var(--console-page-padding-block) var(--console-page-padding-inline);
+    padding-bottom: calc(var(--console-page-padding-block) + var(--zc-log-panel-reserve, 0px));
+    max-width: 100%;
     min-width: 0;
-    overflow-x: clip;
-    /* Same frame as the top bar: the page padding outside, the 1280 content column inside. */
-    padding-inline: var(--console-page-padding-inline);
-    padding-bottom: calc(var(--zc-log-panel-reserve, 0px) + var(--zc-tabbar-reserve, 0px));
   }
+
+  .console-main.p-0 {
+    padding: 0;
+    padding-bottom: var(--zc-log-panel-reserve, 0px);
+  }
+
+  .console-main .console-page-frame { padding: 0; }
 
   html:has(.console-app-shell) {
     scroll-padding-top: var(--console-space-3);
-    scroll-padding-bottom: calc(var(--zc-log-panel-reserve, 0px) + var(--zc-tabbar-reserve, 0px));
+    scroll-padding-bottom: var(--zc-log-panel-reserve, 0px);
   }
 
-  /* Banners, section pages, breadcrumb and the page stack in one column. */
-  .console-main.console-main {
-    display: flex;
-    flex-direction: column;
-    gap: var(--console-section-gap);
-    padding-inline: 0;
-    padding-bottom: var(--console-space-8);
-  }
-
-  /*
-   * The Console's main area already pads the page, so the component library's PageShell (which pads
-   * itself since console-ui 1.1, ADR 0063 P1b) does not add a second inset: as `inset={false}` for
-   * every page, built-in or plugin, rendered in the shell.
-   */
-  .console-main .console-page-frame { padding: 0; }
-
-  /* ---------- Breadcrumb (pages below a menu page) ---------- */
-  .console-breadcrumb {
-    display: flex;
-    min-width: 0;
-    align-items: center;
-    gap: var(--console-space-1);
-    color: hsl(var(--console-muted));
-    font-size: var(--console-text-sm);
-  }
-
-  .console-breadcrumb-group {
-    flex-shrink: 0;
-  }
-
-  .console-breadcrumb-sep {
-    width: 0.875rem;
-    height: 0.875rem;
-    flex-shrink: 0;
-  }
-
-  .console-breadcrumb-link {
-    border-radius: var(--console-radius-1);
-    color: hsl(var(--console-muted));
-    text-decoration: underline;
-    text-underline-offset: 0.1875rem;
-    transition: color var(--console-motion-fast) var(--console-ease-fast);
-  }
-
-  .console-breadcrumb-link:hover {
-    color: hsl(var(--console-ink));
-  }
-
-  .console-breadcrumb-current {
-    overflow: hidden;
-    min-width: 0;
-    color: hsl(var(--console-ink));
-    font-weight: var(--console-weight-medium);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  /* ---------- Narrow layouts ---------- */
-  /* Tablets: the brand keeps its mark; the section icons and actions share the row. */
+  /* ---------- Responsive topbar ---------- */
   @media (width < 64rem) {
-    .console-topnav .console-brand-name { display: none; }
+    .console-breadcrumb-group,
+    .console-breadcrumb-group + .console-breadcrumb-sep,
+    .console-breadcrumb-link,
+    .console-breadcrumb-link + .console-breadcrumb-sep {
+      display: none;
+    }
+
+    .console-topbar-location { max-width: 9rem; }
+    .console-topbar-search { flex: 0 0 2.25rem; min-width: 0; margin-left: auto; }
+    .console-topbar-search .console-command-trigger {
+      width: 2.25rem;
+      min-width: 2.25rem;
+      height: 2.25rem;
+      justify-content: center;
+      padding: 0;
+    }
+    .console-topbar-search .console-command-trigger > span,
+    .console-topbar-search .console-command-trigger > kbd { display: none; }
   }
 
-  /*
-   * Phones: brand and actions on top, the sections in the floating TabBar at the bottom.
-   * --zc-tabbar-reserve is the TabBar's whole extent from the bottom edge (library `.console-tabbar`:
-   * 4.25rem high, floating max(0.875rem, safe area) above the edge). It lives on <html>, so the page
-   * padding, html's own scroll-padding and the notice stack / Toaster (siblings of the shell) all read it.
-   */
   @media (width < 48rem) {
-    html:has(.console-app-shell) { --zc-tabbar-reserve: calc(4.25rem + max(0.875rem, env(safe-area-inset-bottom))); }
-    .console-topnav-bar { flex-wrap: nowrap; gap: var(--console-space-2); }
-    .console-topnav-actions { min-width: 0; gap: var(--console-space-1); }
+    .console-topbar {
+      padding: 0 var(--console-space-2);
+      gap: var(--console-space-1);
+    }
+
+    .console-topbar-location {
+      flex: 1 1 auto;
+      min-width: 0;
+      max-width: none;
+    }
+
+    .console-topbar-search {
+      flex: 0 0 2rem;
+      min-width: 0;
+      margin-left: 0;
+    }
+
+    .console-topbar-search .console-command-trigger {
+      width: 2rem;
+      min-width: 2rem;
+      height: 2rem;
+      min-height: 2rem;
+      justify-content: center;
+      padding: 0;
+      border-radius: var(--console-radius-2);
+      border-color: transparent;
+      background: transparent;
+      box-shadow: none;
+    }
+
     .console-connection-dot { display: none; }
-    .console-breadcrumb-group, .console-breadcrumb-group + .console-breadcrumb-sep { display: none; }
+    .console-sidebar.is-mobile .console-nav-item { min-height: var(--console-touch-target); }
   }
 
-  /* ---------- Route transitions: 200ms fade and short rise ---------- */
+  /* ---------- Route transitions ---------- */
   .console-route-view {
     display: flex;
     flex-direction: column;
@@ -456,8 +689,13 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .console-route-view { animation: none; }
-    .console-nav-drawer, .console-nav-scrim { transition: none; }
+    .console-route-view,
+    .console-nav-collapse-panel { animation: none; }
+    .console-sidebar,
+    .console-nav-scrim,
+    .console-nav-collapse,
+    .console-nav-more-chevron,
+    .console-nav-group-chevron { transition: none; }
   }
 }
 
@@ -490,7 +728,6 @@
 }
 
 @layer components {
-
   .console-choice-card {
     display: flex;
     cursor: pointer;
@@ -511,15 +748,14 @@
   .console-choice-card:has([role="radio"][data-state="checked"]) {
     border-color: hsl(var(--primary) / 0.5);
     background: hsl(var(--primary) / 0.05);
-    outline: var(--console-border-hairline) solid hsl(var(--primary) / 0.25); outline-offset: 0;
+    outline: var(--console-border-hairline) solid hsl(var(--primary) / 0.25);
+    outline-offset: 0;
   }
 
   .console-choice-card [role="radio"] {
     margin-top: var(--console-space-1);
   }
 
-  /* A choice that cannot be picked right now (e.g. the interjection mode while the instance state is
-     unknown): the whole card reads as unavailable, not only its dot. Text keeps muted-foreground. */
   .console-choice-card[aria-disabled="true"] {
     cursor: not-allowed;
     border-style: dashed;
@@ -602,7 +838,6 @@
     white-space: nowrap;
   }
 
-  /* Outcomes are categories, not health: 发言 reads in full foreground, 只观察 stays muted. console#125. */
   .console-outcome-chip.is-spoke {
     color: hsl(var(--foreground));
   }
@@ -617,8 +852,7 @@
   /* Config form actions stay reachable while scrolling long field lists. */
   .console-config-actionbar {
     position: sticky;
-    top: var(--zc-header-h, 4.5rem);
-    /* Above field-group headers (z 3–5) and the fields' own controls. */
+    top: var(--zc-header-h, 0rem);
     z-index: 20;
     display: flex;
     flex-wrap: wrap;
@@ -628,16 +862,11 @@
     margin: 0 calc(var(--console-space-4) * -1);
     border-bottom: var(--console-border-hairline) solid var(--console-border-default);
     border-radius: var(--console-radius-3) var(--console-radius-3) 0 0;
-    /* Opaque: fields scrolling underneath must not show through the bar. */
     background: hsl(var(--card));
     padding: var(--console-space-3) var(--console-space-4);
     box-shadow: var(--console-elevation-1);
   }
 
-  /*
-   * The strip between the floating nav capsule and the bar is canvas: paint it, so content scrolled
-   * under the bar does not peek out above it.
-   */
   .console-config-actionbar::before {
     content: "";
     position: absolute;
@@ -647,7 +876,6 @@
     pointer-events: none;
   }
 
-  /* Config form body: groups, a two-column grid of scalar fields, number inputs with units. */
   .console-config-group { display: grid; gap: var(--console-space-3); }
   .console-config-group + .console-config-group { border-top: var(--console-border-hairline) solid var(--console-border-subtle); padding-top: var(--console-space-4); }
   .console-config-group-title { font-size: var(--console-text-section); font-weight: var(--console-weight-strong); }
@@ -697,10 +925,9 @@
     background: hsl(var(--card));
   }
 
-  /* Group headers stay visible while a long object scrolls, just below the form action bar. */
   #console-main-content .console-field-group > summary {
     position: sticky;
-    top: calc(var(--zc-header-h, 4.5rem) + var(--config-sticky-top, 3.5rem));
+    top: calc(var(--zc-header-h, 0rem) + var(--config-sticky-top, 3.5rem));
     z-index: 5;
     width: 100%;
     flex-wrap: wrap;
@@ -716,12 +943,12 @@
   }
 
   .console-field-group .console-field-group > summary {
-    top: calc(var(--zc-header-h, 4.5rem) + var(--config-sticky-top, 3.5rem) + 2.5rem);
+    top: calc(var(--zc-header-h, 0rem) + var(--config-sticky-top, 3.5rem) + 2.5rem);
     z-index: 4;
   }
 
   .console-field-group .console-field-group .console-field-group > summary {
-    top: calc(var(--zc-header-h, 4.5rem) + var(--config-sticky-top, 3.5rem) + 5rem);
+    top: calc(var(--zc-header-h, 0rem) + var(--config-sticky-top, 3.5rem) + 5rem);
     z-index: 3;
   }
 
@@ -733,11 +960,9 @@
   .console-field-group-body {
     padding: var(--console-space-3);
   }
-
 }
 
 @layer components {
-  /* A field's key and its buttons (add, undo, clear, delete) share one title row; switches and choice groups sit below it. */
   .console-field-head {
     display: flex;
     flex-wrap: wrap;
@@ -802,6 +1027,63 @@
       border-right: 0;
       border-bottom: 0;
     }
+  }
+
+  /* Dialogs with Sticky Header / Scrollable Body / Sticky Footer (e.g. schedules create/edit modal) */
+  .console-dialog.adapter-account-dialog {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 0;
+    max-height: min(85vh, calc(100dvh - 2.5rem));
+    overflow: hidden;
+  }
+
+  @media (width < 40rem) {
+    .console-dialog.adapter-account-dialog {
+      left: 0;
+      right: 0;
+      top: auto;
+      bottom: var(--console-space-3);
+      margin-inline: auto;
+      translate: none;
+      max-height: calc(100dvh - 1.5rem);
+    }
+  }
+
+  .console-dialog .adapter-account-dialog-header {
+    flex-shrink: 0;
+    padding: var(--console-space-4-5) var(--console-space-7) var(--console-space-4) var(--console-space-5);
+    border-bottom: var(--console-border-hairline) solid hsl(var(--console-line));
+    background: hsl(var(--console-sunken));
+    gap: var(--console-space-1);
+  }
+
+  .console-dialog .adapter-account-dialog-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--console-space-4-5) var(--console-space-5) var(--console-space-5);
+    overscroll-behavior: contain;
+  }
+
+  .console-dialog .adapter-account-dialog-footer {
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--console-space-2);
+    padding: var(--console-space-3) var(--console-space-4-5);
+    border-top: var(--console-border-hairline) solid hsl(var(--console-line));
+    background: hsl(var(--console-sunken));
+  }
+
+  .console-dialog .adapter-account-dialog-footer > button {
+    width: auto;
+    flex-shrink: 0;
+    white-space: nowrap;
   }
 
   @media (prefers-reduced-motion: no-preference) {

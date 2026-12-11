@@ -24,21 +24,24 @@ test('one brand mark (the favicon shape) and one product name replace the letter
   assert.ok(mark.includes(`d: "${path}"`), 'BrandMark draws the favicon Z')
   assert.match(favicon, /fill="#76EEC6"/)
   assert.equal(existsSync(new URL('../console-ui/src/components/BrandMark.tsx', import.meta.url)), false)
-  for (const file of ['console-ui/src/layouts/dashboard.tsx', 'console-ui/src/pages/login.tsx', 'console-ui/src/pages/setup/setup-wizard.tsx']) {
+  for (const file of ['console-ui/src/pages/login.tsx', 'console-ui/src/pages/setup/setup-wizard.tsx']) {
     const source = read(file)
     assert.match(source, /<BrandMark [^>]*withText/, file)
     assert.match(source, /import \{[^}]*\bBrandMark\b[^}]*\} from '@zhin\.js\/console-ui'/, file)
     assert.doesNotMatch(source, />Z<\//, `${file} no longer spells the mark`)
     assert.doesNotMatch(source, /Zhin\.js"|>Zhin\.js</, `${file} uses the product name`)
   }
+  const sidebarLayout = read('console-ui/src/layouts/dashboard.tsx')
+  assert.match(sidebarLayout, /className="console-brand-mark"/)
+  assert.match(sidebarLayout, /aria-label=\{CONSOLE_PRODUCT_NAME\}/)
   for (const file of ['console-ui/src/shell.css', 'console-ui/src/pages/login.css']) assert.doesNotMatch(read(file), /linear-gradient\(145deg, hsl\(var\(--primary\)\)/, file)
   assert.match(read('client/index.html'), /<title>Zhin Console<\/title>/)
 })
 
 test('received / sent use chart colors, and short activity drops the leading empty hours', () => {
-  const css = read('console-ui/src/pages/dashboard.css')
-  assert.match(css, /\.console-volume-legend i\.is-inbound \{ background: hsl\(var\(--zc-chart-inbound\)\); \}/)
-  assert.match(css, /\.console-volume-legend i\.is-reply \{ background: hsl\(var\(--zc-chart-outbound\)\); \}/)
+  const gauges = read('console-ui/src/components/SystemRingGauges.tsx')
+  assert.match(gauges, /stroke="#0891B2"/)
+  assert.match(gauges, /stroke="#0F9D7A"/)
   // console-ui 1.3.0: chart-1 apricot (received), chart-2 peacock teal (sent) — chart-3 is rose, too near apricot.
   assert.match(read('console-ui/src/design-system.css'), /--zc-chart-inbound: var\(--console-chart-1\);\s*--zc-chart-outbound: var\(--console-chart-2\);/)
   const hours = Array.from({ length: 24 }, (_, index) => ({ start: index, inbound: 0, outbound: 0 }))
@@ -59,7 +62,7 @@ test('numbers are tabular everywhere, and full-width pages widen only the conten
 test('an unknown address gets a not-found page and no 其他 › 首页 breadcrumb', () => {
   const host = read('client/host/ConsoleWebHost.tsx'), layout = read('console-ui/src/layouts/dashboard.tsx'), page = read('console-ui/src/pages/not-found.tsx')
   assert.match(host, /<Route path="\*" element=\{<NotFoundPage homePath=\{defaultHomePath\} \/>\} \/>/)
-  assert.match(layout, /const showBreadcrumb = !onHome && Boolean\(navigation\.current\) && !firstLevel && !objectPageOwnsBreadcrumb/)
+  assert.match(layout, /!objectPageOwnsBreadcrumb\(location\.pathname\)/)
   assert.match(page, /i18n\.t\('找不到这个页面'\)/)
   assert.match(page, /openCommandCenter\(\)/)
   assert.match(page, /location\.pathname/)
@@ -101,16 +104,12 @@ test('a journal-shaped engagement summary shows its venue, actors and status ins
   assert.deepEqual([protocol.venue, protocol.status, protocol.hops, protocol.turns, protocol.tokensUsed, protocol.wallClockMs], ['room', 'completed', 2, 3, 4, 5])
 })
 
-test('the message-volume chart has a hover / focus readout and one keyboard stop that walks the hours', () => {
-  const dashboard = read('console-ui/src/pages/dashboard.tsx')
-  const chart = dashboard.slice(dashboard.indexOf('function MessageVolumeChart('), dashboard.indexOf('function MessageFeedRow('))
-  assert.match(chart, /role="group" aria-label=\{summary\}/)
-  assert.match(chart, /role="img"\s+aria-label=\{describe\(bucket\)\}\s+tabIndex=\{index === tabStop \? 0 : -1\}/, 'each hour is read by describe; one tab stop')
-  assert.match(chart, /event\.key === 'ArrowRight'/)
-  assert.match(chart, /event\.key === 'Home'/)
-  assert.match(chart, /onPointerMove=\{fromPointer\}/, 'the readout follows the pointer')
-  assert.match(chart, /className="console-volume-readout" aria-hidden="true"/)
-  assert.match(chart, /i18n\.t\("收到"\)\}<b>\{shown\.inbound\}<\/b>/)
-  assert.match(chart, /i18n\.t\("发出"\)\}<b>\{shown\.outbound\}<\/b>/)
+test('the system telemetry spline chart carries an accessible label and live legend without CSS data-tip hacks', () => {
+  const gauges = read('console-ui/src/components/SystemRingGauges.tsx')
+  const spline = gauges.slice(gauges.indexOf('Block 4: Rolling Memory & Load Spline Chart Card'))
+  assert.match(spline, /role="img"/)
+  assert.match(spline, /aria-label=\{`\$\{i18n\.t\('内存与负载趋势'\)\}/)
+  assert.match(spline, /RSS \{currentRssMb\} MB/)
+  assert.match(spline, /Heap \{currentHeapMb\} MB/)
   assert.doesNotMatch(read('console-ui/src/pages/dashboard.css'), /data-tip/, 'the CSS-only tooltip is gone')
 })

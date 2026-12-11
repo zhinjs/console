@@ -7,13 +7,13 @@ import { useConversationTraces } from './useConversationTraces'
 import './conversation-trace.css'
 import type { DiagnosticConversation } from './endpoint-detail/types'
 import './agent-sessions.css'
-import { Alert, AlertDescription, Badge, Button, cn, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState, ErrorAlert, PageHeader, Skeleton, StatCard, StatGrid, Tabs, TabsContent, TabsList, TabsTrigger } from '@zhin.js/console-ui'
+import { Alert, AlertDescription, Badge, Button, cn, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState, ErrorAlert, PageHeader, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from '@zhin.js/console-ui'
 import { SessionMessageDetails } from './SessionMessageDetails'
 import { useInboxCacheScope } from '../utils/useInboxCacheScope'
 import { isInboxCacheScopeActive } from '../utils/inbox-cache'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { CheckCircle, Loader2, MessageSquare, MessagesSquare, Repeat2, Users, AlertTriangle, X } from 'lucide-react'
+import { CheckCircle, Loader2, MessageSquare, MessagesSquare, AlertTriangle, X } from 'lucide-react'
 import { apiFetch } from '../utils/auth'
 import { isLikelySessionKey, parseSessionKeyFromQuery, parseImSessionKey } from '../utils/agent-session'
 import { isKeyOnlySessionKey, scheduleIdOfKey, sessionLabel } from '../utils/session-label.mjs'
@@ -284,6 +284,20 @@ export default function AgentSessionsPage() {
   }, [scope, personal])
 
   useEffect(() => {
+    if (sessionKeyFromUrl || switchInFlight.current) return
+    if (isInboxCacheScopeActive(scope) && recent === null) return
+    const filteredHistory = scopeFilter ? history.filter(key => sessionKeyInScope(key, scopeFilter)) : history
+    const candidate =
+      recent?.find((row) => isLikelySessionKey(row.sessionKey))?.sessionKey ??
+      filteredHistory.find((key) => isLikelySessionKey(key))
+    if (!candidate) return
+    const next = new URLSearchParams(searchParams)
+    next.set('sessionKey', candidate)
+    setSearchParams(next, { replace: true })
+    setDirectoryOpen(false)
+  }, [sessionKeyFromUrl, scope, recent, history, scopeFilter, searchParams, setSearchParams])
+
+  useEffect(() => {
     if (!sessionKeyFromUrl) return
     setSessionKey(sessionKeyFromUrl)
     if (isLikelySessionKey(sessionKeyFromUrl)) {
@@ -300,47 +314,27 @@ export default function AgentSessionsPage() {
   }, [sessionKeyFromUrl, fetchTree, view])
 
   return (
-    <div className="console-page console-conversations-page">
+    <div className="console-page console-conversations-page mx-auto w-full max-w-[1280px]">
       <PageHeader
         title={i18n.t('聊天记录')}
         description={i18n.t(sessionsPageDescription({ canChat: !readOnly, canBranch: canSwitchLeaf }))}
+        actions={
+          !personal && sessionSummary && sessionSummary.sessions > 0 ? (
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-card px-2.5 py-1 tabular-nums">
+                <MessagesSquare className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                {i18n.t('{0} 会话 · {1} 轮', [sessionSummary.sessions, sessionSummary.turns])}
+              </span>
+              {sessionSummary.failed > 0 ? (
+                <span className="inline-flex items-center gap-1 rounded-lg border border-destructive/30 bg-destructive/5 px-2.5 py-1 font-medium text-destructive tabular-nums">
+                  <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                  {i18n.t('{0} 出错', [sessionSummary.failed])}
+                </span>
+              ) : null}
+            </div>
+          ) : undefined
+        }
       />
-
-      {!personal && recentResult ? (
-        <StatGrid label={i18n.t('会话概况')}>
-          <StatCard
-            icon={MessagesSquare}
-            label={i18n.t('Agent 会话')}
-            value={sessionSummary?.sessions ?? '—'}
-            sub={sessionSummary ? i18n.t('近 24 小时活跃 {0} 个', [sessionSummary.active]) : recentAgentOff ? i18n.t('AI 智能体未启用') : i18n.t('未启用或暂时无法读取')}
-          />
-          <StatCard
-            icon={Repeat2}
-            label={i18n.t('对话轮次')}
-            value={sessionSummary?.turns ?? '—'}
-            sub={sessionSummary && sessionSummary.sessions > 0
-              ? i18n.t('平均每个会话 {0} 轮', [Math.round((sessionSummary.turns / sessionSummary.sessions) * 10) / 10])
-              : i18n.t('Agent 处理过的消息轮次')}
-          />
-          <StatCard
-            icon={Users}
-            label={i18n.t('群聊与频道')}
-            value={sessionSummary?.groups ?? '—'}
-            sub={sessionSummary
-              ? sessionSummary.others > 0
-                ? `${i18n.t('私聊 {0} 个', [sessionSummary.privates])} · ${i18n.t('其他 {0} 个', [sessionSummary.others])}`
-                : i18n.t('私聊 {0} 个', [sessionSummary.privates])
-              : i18n.t('按会话类型统计')}
-          />
-          <StatCard
-            icon={AlertTriangle}
-            label={i18n.t('最后一轮出错')}
-            value={sessionSummary?.failed ?? '—'}
-            sub={sessionSummary ? sessionSummary.failed > 0 ? i18n.t('打开会话查看对话追踪') : i18n.t('没有出错的会话') : i18n.t('按会话最后一轮的结果统计')}
-            tone={sessionSummary && sessionSummary.failed > 0 ? 'danger' : undefined}
-          />
-        </StatGrid>
-      ) : null}
 
       <div className="console-session-workspace">
         <aside className={cn('console-session-directory', directoryOpen && 'is-open')}>
@@ -392,7 +386,13 @@ export default function AgentSessionsPage() {
             />
           </div>
         </aside>
-        <section className="console-session-reading" aria-label={i18n.t('当前对话')}>
+        <section
+          className={cn(
+            'console-session-reading',
+            !selectedKey && !sessionKeyFromUrl && 'flex min-h-[300px] items-center justify-center',
+          )}
+          aria-label={i18n.t('当前对话')}
+        >
           {selectedKey ? (
             <>
               <header className="console-session-heading">
@@ -410,6 +410,7 @@ export default function AgentSessionsPage() {
               </header>
               {personal ? <PersonalSessionPanel key={`${scope}:${selectedKey}`} sessionKey={selectedKey} connectionScope={scope} preferredOwnerId={searchParams.get('personalOwner')} /> : null}
               <Tabs
+                className="console-session-tabs"
                 value={view}
                 onValueChange={(value) => {
                   if (!switchInFlight.current) {

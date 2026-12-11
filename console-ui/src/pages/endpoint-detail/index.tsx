@@ -648,6 +648,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
     <div className={cn('sandbox-container im-layout', `im-layout--${mode}`, `is-${pane}-pane`)}>
       {mode === 'account' ? (
         <ConversationSidebar
+          adapter={adapter}
           loadErr={loadErr}
           onRetryInfo={() => void reloadInfo()}
           listLoading={listLoading}
@@ -1184,7 +1185,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
   )
 }
 
-export default function EndpointDetailPage() {
+export function EndpointDetailPage() {
   const { adapter = '', endpointId = '' } = useParams<{ adapter?: string; endpointId?: string }>()
   const navigate = useNavigate()
   return (
@@ -1193,7 +1194,9 @@ export default function EndpointDetailPage() {
         adapter: decodeURIComponent(adapter),
         endpointId: decodeURIComponent(endpointId),
       }}
-      onBack={() => navigate(`/${encodeURIComponent(decodeURIComponent(adapter))}`)}
+      onBack={() => navigate(`/scope/${encodeURIComponent(decodeURIComponent(adapter))}`)}
     />
   )
 }
+
+export default EndpointDetailPage

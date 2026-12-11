@@ -411,7 +411,7 @@ test('pages where staying put is better open the panel; the /logs?q= link stays 
   assert.match(welcome, /logPanel\.open\(\{ q: selected\.instanceKey \}\)/)
   assert.match(welcome, /to=\{`\/logs\?q=\$\{encodeURIComponent\(selected\.instanceKey\)\}`\}/)
   const dashboard = await source('pages/dashboard.tsx')
-  assert.match(dashboard, /navigate\(.*'\/logs\?level=error'/, 'dashboard alerts still go to the full page')
+  assert.match(dashboard, /to="\/logs"|navigate\('\/logs'\)/, 'dashboard activity links go to the full logs page')
 })
 
 // ---------- Panel variant structure ----------

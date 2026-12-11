@@ -79,7 +79,6 @@ export const pluginsMessages = Object.freeze({
   "还没有安装插件": "No plugins installed yet",
   "从插件市场安装，网关会停止实例、安装、校验并重新启动。": "Install from the marketplace; the gateway stops the instance, installs, checks and starts it again.",
   "去插件市场": "Go to the marketplace",
-  "{0} 的功能配置": "Feature settings of {0}",
   // Package transactions (and the shared receipt's Host-reported failure)
   "操作没有完成": "Not completed",
   "没有要执行的依赖事务。": "There is no dependency transaction to run.",

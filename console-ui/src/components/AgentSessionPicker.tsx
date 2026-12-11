@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   Bot,
   Check,
@@ -813,6 +813,7 @@ export function AgentSessionPicker({
                 key={key}
                 type="button"
                 className={cn('console-session-candidate', active && 'is-active')}
+                aria-current={active ? 'true' : undefined}
                 onClick={() => {
                   onChange(key)
                   onLoad(key)

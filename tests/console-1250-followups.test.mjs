@@ -43,11 +43,14 @@ function margin({ inner }, width, height) {
   return (chord - width) / 2
 }
 
-test('the overview ring names its digit count so the label can fit inside the ring', () => {
+test('the overview ring clamps percentages to 0-100 and centers its value inside the ring', () => {
   const dashboard = read('console-ui/src/pages/dashboard.tsx')
-  assert.match(dashboard, /<span className="console-ring-fit" data-digits=\{String\(endpointRate\)\.length\}>\s*<MiniRingGauge percent=\{endpointRate\}/)
-  // endpointRate is a whole percentage 0–100: one to three digits.
-  assert.match(dashboard, /Math\.min\(100, Math\.max\(0, Math\.round\(/)
+  assert.match(dashboard, /<SystemRingGauges\b/)
+  const gauges = read('console-ui/src/components/SystemRingGauges.tsx')
+  // Percent values inside the ring are rounded and clamped 0–100.
+  assert.match(gauges, /const clamped = percent === null \? 0 : Math\.min\(100, Math\.max\(0, percent\)\)/)
+  assert.match(gauges, /Math\.min\(100, Math\.max\(0, Math\.round\(/)
+  assert.match(gauges, /\{percent !== null \? `\$\{percent\}%` : '—'\}/)
 })
 
 test('「100%」 and two-digit rates fit inside the ring with room to the stroke; the library default did not', () => {

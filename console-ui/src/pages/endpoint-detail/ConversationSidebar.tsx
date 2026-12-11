@@ -1,6 +1,7 @@
 import { useI18n } from '../../i18n'
+import { Link } from 'react-router-dom'
 import type { ConversationListNotice } from './conversation-list-notice.mjs'
-import { RefreshCw, Search } from 'lucide-react'
+import { ArrowLeft, RefreshCw, Search } from 'lucide-react'
 import { Button, cn, Input } from '@zhin.js/console-ui'
 import { StatusState } from '../../components/StatusState'
 import type { SidebarSelection } from './types'
@@ -9,6 +10,8 @@ import { ConversationSection } from './ConversationSection'
 import { SystemInboxSection } from './SystemInboxSection'
 
 interface ConversationSidebarProps {
+  /** Adapter identifier used for the back-to-adapter link. */
+  adapter?: string
   /** Why the account status could not be read (the failure itself; classified by StatusState). */
   loadErr: unknown
   listLoading: boolean
@@ -38,6 +41,7 @@ interface ConversationSidebarProps {
  * the 接入 tab, not here.
  */
 export function ConversationSidebar({
+  adapter,
   loadErr,
   listLoading,
   listNotice,
@@ -68,10 +72,19 @@ export function ConversationSidebar({
   return (
     <nav className="channel-sidebar im-sidebar" aria-label={i18n.t('会话列表')}>
       <div className="im-sidebar-header">
-        <h2 className="im-sidebar-title">
-          {i18n.t('会话')}
-          {!listLoading ? <span className="im-sidebar-count">{total}</span> : null}
-        </h2>
+        <div className="flex min-w-0 items-center gap-1.5">
+          {adapter ? (
+            <Button variant="ghost" size="icon" className="im-header-icon-button h-8 w-8 shrink-0" asChild>
+              <Link to={`/scope/${encodeURIComponent(adapter)}`} aria-label={i18n.t("返回适配器页")} title={i18n.t("返回适配器页")}>
+                <ArrowLeft className="h-4 w-4" />
+              </Link>
+            </Button>
+          ) : null}
+          <h2 className="im-sidebar-title">
+            {i18n.t('会话')}
+            {!listLoading ? <span className="im-sidebar-count">{total}</span> : null}
+          </h2>
+        </div>
         <Button variant="ghost" size="icon" className="im-header-icon-button h-8 w-8" onClick={onRefresh} disabled={listLoading}
           aria-label={i18n.t('刷新列表')} title={i18n.t('刷新列表')}>
           <RefreshCw className={cn('h-4 w-4', listLoading && 'animate-spin')} />

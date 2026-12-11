@@ -33,11 +33,11 @@ export function SlideOverDrawer({
         <DialogPrimitive.Overlay className="console-drawer-overlay" />
         <DialogPrimitive.Content
           className={cn(
-            "console-drawer-panel console-glass-card w-full max-w-[100vw] overflow-hidden sm:max-w-lg sm:rounded-[22px]",
+            "console-drawer-panel console-glass-card flex w-full max-w-[100vw] flex-col overflow-hidden sm:max-w-lg sm:rounded-[22px]",
             widthClassName,
           )}
         >
-          <div className="flex shrink-0 items-start justify-between gap-4 border-b border-border/50 px-6 py-4">
+          <div className="sticky top-0 z-10 flex shrink-0 items-start justify-between gap-4 border-b border-border/50 bg-background/85 px-6 py-4 backdrop-blur-md">
             <div className="min-w-0 space-y-1">
               <DialogPrimitive.Title className="text-[0.9375rem] font-semibold leading-snug tracking-[-0.01em] text-foreground">
                 {title}
@@ -66,7 +66,7 @@ export function SlideOverDrawer({
           </div>
 
           {footer ? (
-            <div className="sticky bottom-0 flex shrink-0 items-center justify-end gap-2 border-t border-border/50 bg-background/80 px-6 py-3.5 backdrop-blur-md">
+            <div className="sticky bottom-0 z-10 flex shrink-0 items-center justify-end gap-2 border-t border-border/50 bg-background/85 px-6 py-3.5 backdrop-blur-md">
               {footer}
             </div>
           ) : null}

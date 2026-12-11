@@ -1,8 +1,63 @@
-/* Shell navigation details for the phone drawer. */
+/* Workspace navigation shares the shell tokens; secondary footer items and focus styles. */
 @layer components {
+  .console-sidebar-secondary {
+    display: flex;
+    flex-shrink: 0;
+    flex-direction: column;
+    /* stylelint-disable-next-line console/scale-values -- compact 2px gap matching .console-nav-group */
+    gap: 0.125rem;
+    border-top: var(--console-border-hairline) solid hsl(var(--console-line));
+    padding: var(--console-space-2) var(--console-space-3) 0;
+  }
+
+  .console-secondary-trigger {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .console-secondary-trigger[data-state="open"] {
+    background: hsl(var(--console-sunken));
+    color: hsl(var(--console-ink));
+  }
+
+  .console-secondary-chevron {
+    width: 0.875rem;
+    height: 0.875rem;
+    flex-shrink: 0;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .console-secondary-menu {
+    width: min(17rem, calc(100vw - 1.5rem));
+    max-height: min(70dvh, var(--radix-dropdown-menu-content-available-height));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .console-secondary-menu a {
+    min-height: 2.5rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .console-secondary-menu a[aria-current="page"] {
+    background: hsl(var(--accent));
+    color: hsl(var(--accent-foreground));
+    font-weight: var(--console-weight-strong);
+  }
+
+  .console-sidebar .console-nav-item:focus-visible,
+  .console-sidebar-brand:focus-visible,
+  .console-sidebar-collapse:focus-visible {
+    outline: var(--console-focus-ring);
+    outline-offset: var(--console-focus-ring-offset);
+  }
+
   @media (width < 48rem) {
-    .console-drawer-nav .console-nav-item {
-      min-height: 2.75rem;
+    .console-sidebar-secondary .console-nav-item {
+      min-height: var(--console-touch-target);
     }
   }
 }

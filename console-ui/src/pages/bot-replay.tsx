@@ -8,7 +8,7 @@ import { useInboxCacheScope } from '../utils/useInboxCacheScope'
 import { hasConsolePermission } from '../utils/console-access.mjs'
 import { useConsoleAccess } from '../hooks/use-console-access'
 import { useConsoleSession } from '../hooks/use-console-session'
-import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, ErrorAlert, Input, PageHeader, PageShell, SelectField, Skeleton } from '@zhin.js/console-ui'
+import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, ErrorAlert, Input, PageHeader, PageShell, SelectField, Skeleton, Tooltip, TooltipContent, TooltipTrigger } from '@zhin.js/console-ui'
 import { StatusState } from '../components/StatusState'
 import { ScopeFilterBar, useScopeFilter } from './insights/ScopeFilterBar'
 import { useAmbientGroupCatalog } from './AmbientGroupPicker'
@@ -188,11 +188,23 @@ export default function BotReplayPage({ embedded = false }: { embedded?: boolean
     }
   }
 
-  const refreshActions = (
-    <div className="flex flex-wrap gap-2">
-      {!embedded ? <Button variant="ghost" size="sm" asChild><Link to="/agent/workbench"><ArrowLeft />{i18n.t("机器人状态")}</Link></Button> : null}
-      <Button variant="secondary" size="sm" onClick={() => void refresh(filter)} disabled={loading}><RefreshCw className={loading ? 'animate-spin' : ''} />{i18n.t("刷新")}</Button>
-    </div>
+  const refreshButton = (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          className="console-glass-pill h-9 w-9 rounded-full p-0"
+          onClick={() => void refresh(filter)}
+          disabled={loading}
+          aria-label={i18n.t("刷新")}
+        >
+          <RefreshCw className={loading ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} aria-hidden="true" />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{i18n.t("刷新")}</TooltipContent>
+    </Tooltip>
   )
 
   const content = (
@@ -202,13 +214,16 @@ export default function BotReplayPage({ embedded = false }: { embedded?: boolean
           <p className="text-xs text-muted-foreground">
             {i18n.t("机器人每一次回或不回、调没调模型、发没发消息，都记在这里。新的在前，点回合可以看完整过程。")}
           </p>
-          {refreshActions}
+          {refreshButton}
         </div>
       ) : (
         <PageHeader
           title={i18n.t("决策回放")}
           description={i18n.t("机器人每一次回或不回、调没调模型、发没发消息，都记在这里。新的在前，点回合可以看完整过程。")}
-          actions={refreshActions}
+          actions={<div className="flex items-center gap-2">
+            <Button variant="ghost" size="sm" className="rounded-full" asChild><Link to="/agent/workbench"><ArrowLeft />{i18n.t("机器人状态")}</Link></Button>
+            {refreshButton}
+          </div>}
         />
       )}
 
@@ -220,16 +235,36 @@ export default function BotReplayPage({ embedded = false }: { embedded?: boolean
     />
 
     {denied ? <StatusState kind="forbidden" permissions={[REPLAY_PERMISSION]} /> : <>
-      <Card>
-        <CardContent className="flex flex-wrap items-end gap-3 pt-6">
-          <Input className="w-36" aria-label={i18n.t("平台")} placeholder={i18n.t("平台，如 icqq")} value={draft.platform ?? ''} onChange={event => setDraft({ ...draft, platform: event.target.value })} />
-          <Input className="w-48" aria-label={i18n.t("会话")} placeholder={i18n.t("会话，如 group:123")} value={draft.sceneId ?? ''} onChange={event => setDraft({ ...draft, sceneId: event.target.value })} />
-          <SelectField aria-label={i18n.t("类型")} className="w-auto" value={draft.kind ?? ''} onValueChange={value => setDraft({ ...draft, kind: value })} options={[{ value: '', label: i18n.t("全部类型") }, ...REPLAY_KINDS.map(kind => ({ value: kind, label: kindLabel(kind, i18n.locale) }))]} />
-          <SelectField aria-label={i18n.t("结果")} className="w-auto" value={draft.outcome ?? ''} onValueChange={value => setDraft({ ...draft, outcome: value })} options={[{ value: '', label: i18n.t("全部结果") }, ...REPLAY_OUTCOMES.map(outcome => ({ value: outcome, label: outcomeLabel(outcome, i18n.locale) }))]} />
-          <Button size="sm" onClick={() => setFilter(buildReplayFilter(draft))}>{i18n.t("筛选")}</Button>
-          <span className="flex-1" />
-          <SelectField aria-label={i18n.t("导出范围")} className="w-auto" value={windowChoice} onValueChange={setWindowChoice} options={EXPORT_WINDOWS.map(choice => ({ value: String(choice.value), label: i18n.t(choice.label) }))} />
-          <Button size="sm" variant="secondary" onClick={() => void runExport()} disabled={exporting}><Download />{exporting ? i18n.t("导出中…") : i18n.t("导出 JSON")}</Button>
+      <Card className="console-glass-card rounded-[20px]">
+        <CardContent className="flex flex-col gap-2.5 p-3.5 sm:p-4">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+            <Input className="h-9 w-full sm:w-36" aria-label={i18n.t("平台")} placeholder={i18n.t("平台，如 icqq")} value={draft.platform ?? ''} onChange={event => setDraft({ ...draft, platform: event.target.value })} />
+            <Input className="h-9 w-full sm:w-44" aria-label={i18n.t("会话")} placeholder={i18n.t("会话，如 group:123")} value={draft.sceneId ?? ''} onChange={event => setDraft({ ...draft, sceneId: event.target.value })} />
+            <SelectField aria-label={i18n.t("类型")} className="h-9 w-full sm:w-32" value={draft.kind ?? ''} onValueChange={value => setDraft({ ...draft, kind: value })} options={[{ value: '', label: i18n.t("全部类型") }, ...REPLAY_KINDS.map(kind => ({ value: kind, label: kindLabel(kind, i18n.locale) }))]} />
+            <SelectField aria-label={i18n.t("结果")} className="h-9 w-full sm:w-32" value={draft.outcome ?? ''} onValueChange={value => setDraft({ ...draft, outcome: value })} options={[{ value: '', label: i18n.t("全部结果") }, ...REPLAY_OUTCOMES.map(outcome => ({ value: outcome, label: outcomeLabel(outcome, i18n.locale) }))]} />
+            <div className="col-span-2 flex flex-wrap items-center justify-end gap-2 pt-0.5 sm:ml-auto sm:pt-0">
+              <Button size="sm" className="h-8 rounded-full px-4 text-xs" onClick={() => setFilter(buildReplayFilter(draft))}>{i18n.t("筛选")}</Button>
+              <div className="flex items-center gap-1.5">
+                <SelectField aria-label={i18n.t("导出范围")} className="h-8 w-28 text-xs" value={windowChoice} onValueChange={setWindowChoice} options={EXPORT_WINDOWS.map(choice => ({ value: String(choice.value), label: i18n.t(choice.label) }))} />
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      size="icon"
+                      variant="outline"
+                      className="console-glass-pill h-8 w-8 rounded-full p-0"
+                      onClick={() => void runExport()}
+                      disabled={exporting}
+                      aria-label={exporting ? i18n.t("导出中…") : i18n.t("导出 JSON")}
+                    >
+                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>{exporting ? i18n.t("导出中…") : i18n.t("导出 JSON")}</TooltipContent>
+                </Tooltip>
+              </div>
+            </div>
+          </div>
+          {exportNote ? <p className="text-xs text-muted-foreground">{exportNote}</p> : null}
         </CardContent>
       </Card>
 
@@ -297,7 +332,7 @@ export default function BotReplayPage({ embedded = false }: { embedded?: boolean
   return embedded ? (
     <div className="min-w-0 w-full space-y-5">{content}</div>
   ) : (
-    <PageShell>{content}</PageShell>
+    <PageShell className="mx-auto w-full max-w-[1260px]">{content}</PageShell>
   )
 }
 

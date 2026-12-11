@@ -427,7 +427,7 @@ test('the self-check page is a 运维 route every principal may open, linked fro
   assert.deepEqual(ROUTE_PERMISSIONS['/ops/self-check'], [])
   assert.equal(canSeeRoute({ path: '/ops/self-check', meta: { group: '运维' } }, { unrestricted: false, permissions: [] }), true)
   const shell = readFileSync(new URL('../console-ui/src/registerBuiltinShell.tsx', import.meta.url), 'utf8')
-  assert.match(shell, /path: P\.opsSelfCheck, name: '连接自检'/u)
+  assert.match(shell, /path: P\.opsSelfCheck,\s*\n\s*name: '连接自检'/u)
   const indicator = readFileSync(new URL('../console-ui/src/components/ConnectionIndicator.tsx', import.meta.url), 'utf8')
   assert.match(indicator, /CONSOLE_PATHS\.opsSelfCheck/)
   // No new Host route or RPC: only the existing public health route, /auth/me, the event stream and the terminal socket.

@@ -4,74 +4,66 @@ import { useI18n } from '../i18n'
 import { readErrorSummary } from '../utils/read-error.mjs'
 import { logPayloadAvailability } from './logs/read-state.mjs'
 import { summarizeOptional } from './dashboard-health'
-import { cpuMeterWidth, cpuUsagePercent, readCpuSample, type CpuSample } from './dashboard-cpu-model.mjs'
 import { controlSwitchConfirm } from './dashboard-control-model.mjs'
-import {
-  buildMessageFeed,
-  hourlyMessageActivity,
-  visibleActivityRange,
-  messageRecords,
-  replyLatencySeconds,
-  visibleReplies,
-  summarizeMessages,
-  type HourlyActivityBucket,
-  type MessageFeedItem,
-} from './dashboard-activity-model.mjs'
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
-import { MIN_RATIO_SAMPLE, observationCoverage, countReading, ratioReading, type Reading } from './dashboard-basis-model.mjs'
-import { CONVERSATION_KINDS, type ConversationKind } from './features/feature-model.mjs'
-import { conversationHref, CONSOLE_PATHS, endpointHref } from '../console-routes.mjs'
-import { instanceSectionHref } from './ops/instance-sections.mjs'
 import { VersionHintRow } from './ops/version-panel'
-import { Alert, AlertDescription, Badge, Button, Card, cn, HeroCard, InfoHint, ListCaption, ListGroup, ListItemButton, ListRow, MiniRingGauge, PageHeader, PageShell, Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, Skeleton, StatCard, StatGrid, StatusDot, Tile, useConfirm } from '@zhin.js/console-ui'
-import { FirstRunChecklist } from '../components/FirstRunChecklist'
-import { BotAccountCard, type BotAccountCardEndpoint } from '../components/BotAccountCard'
-import { SystemRingGauges, type TelemetrySample } from '../components/SystemRingGauges'
-import { StatusState } from '../components/StatusState'
-import './insights/insights.css'
-import type { LucideIcon } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import type { LucideIcon } from 'lucide-react'
 import {
   AlertCircle,
   AlertTriangle,
+  ArrowRight,
   ArrowUpRight,
   AtSign,
-  Bot,
+  Bell,
+  Blocks,
   Brain,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Clock,
   Command,
-  Copy,
+  Cpu,
   Eye,
+  FileText,
+  Loader2,
+  MemoryStick,
   MessageSquare,
   Package,
-  Power,
   Radio,
   RefreshCw,
-  Reply,
+  RotateCw,
   Server,
+  ServerOff,
   ShieldAlert,
   Sparkles,
   VolumeX,
   Wrench,
 } from 'lucide-react'
-import { fetchConsoleEventHistory, SIDE_EVENT_PUSH } from '@zhin.js/client'
-import { useConsoleConnected } from '../hooks/use-console-connected'
-import { useHostRestart } from '../hooks/use-host-restart'
-import { RestartProgress } from '../components/ApplyFeedback'
-import { getConsoleTransport } from '../utils/console-client'
+import { Alert, AlertDescription, Button, Card, cn, PageShell, Skeleton, useConfirm } from '@zhin.js/console-ui'
 import { apiFetch } from '../utils/auth'
 import { CONSOLE_REST } from '../contracts/zhin-console'
 import { pluginRpc } from '../utils/plugin-rpc'
 import { hasConsolePermission } from '../utils/console-access.mjs'
 import { useToast } from '../components/toast'
-import './dashboard.css'
-import { ATTENTION_PATH, DASHBOARD_ATTENTION_LIMIT } from './attention/attention-model.mjs'
+import { FirstRunChecklist } from '../components/FirstRunChecklist'
+import { SystemRingGauges, type TelemetrySample } from '../components/SystemRingGauges'
+import { BotAccountCard, type BotAccountCardEndpoint } from '../components/BotAccountCard'
+import { SlideOverDrawer } from '../components/SlideOverDrawer'
+import { StatusState } from '../components/StatusState'
+import { RestartProgress } from '../components/ApplyFeedback'
+import { useDeveloperMode } from '../hooks/useDeveloperMode'
+import { useConsoleAccess } from '../hooks/use-console-access'
+import { useHostRestart } from '../hooks/use-host-restart'
+import { useInboxCacheScope } from '../utils/useInboxCacheScope'
+import { ATTENTION_PATH, DASHBOARD_ATTENTION_LIMIT, attentionInstanceNotice } from './attention/attention-model.mjs'
 import { AttentionSummaryList } from './attention/AttentionSummaryList'
 import { useAttention } from './attention/use-attention'
-import { endpointStatusLabel, endpointStatusTone, latestConversations } from './dashboard-overview-model.mjs'
-import { useEndpointsAndLogin } from './scope/login-tasks'
+import { endpointStatusLabel, endpointStatusTone } from './dashboard-overview-model.mjs'
+import { useEndpointsAndLogin, useLoginTaskTypeLabel, WaitingLoginBadge } from './scope/login-tasks'
 import { mcpDashboardDetail, summarizeMcp, type McpSummary } from './introspection/mcp-status-model.mjs'
 import './attention/attention.css'
+import './dashboard.css'
 
 interface Stats {
   plugins: { total: number; active: number }
@@ -84,24 +76,26 @@ interface Stats {
 interface SystemStatus {
   uptime: number
   memory: { rss: number; heapTotal: number; heapUsed: number; external: number }
-  /** Cumulative `process.cpuUsage()` in microseconds; absent on non-Node hosts. */
   cpu?: { user: number; system: number }
-  osMemory?: { freeMem: number; totalMem: number }
   platform: string
-  nodeVersion: string
+  arch?: string
   pid?: number
+  nodeVersion: string
+  osMemory?: { freeMem: number; totalMem: number }
+  hostname?: string
+  cpuCount?: number
+  cpuModel?: string
+  loadavg?: readonly [number, number, number]
+  disk?: { totalBytes: number; freeBytes: number; usedBytes: number; mount?: string }
 }
 
 interface OptionalOverview {
   logReadError: string | null
-  /** Oldest row in the persistent log store (ISO), when the Host reports it. */
-  logSince: string | null
   errorLogs: number | null
   warningLogs: number | null
   agentStatus: 'unknown' | 'unavailable' | 'available'
   tools: number | null
   agents: number | null
-  /** null when the MCP list is unreadable or not wired. */
   mcp: McpSummary | null
 }
 
@@ -110,20 +104,19 @@ interface IntrospectionEnvelope {
   items?: Array<Record<string, unknown>>
 }
 
-interface CapabilityItem {
-  label: string
-  value: number | null
-  detail: string
-  icon: LucideIcon
+interface QuickLaunchItem {
+  title: string
   path: string
+  icon: typeof MessageSquare
+  accentClass: string
 }
 
-interface RecentLogEvent {
+interface RecentLogEntry {
   id: string
-  timestamp: string
-  level: 'info' | 'warn' | 'error' | 'debug'
+  level: string
   source: string
   message: string
+  timestamp: string
 }
 
 type ControlSwitchKey = 'emergency_stop' | 'muted' | 'read_only' | 'mention_only'
@@ -137,7 +130,6 @@ interface ControlState {
 
 const EMPTY_OPTIONAL: OptionalOverview = {
   logReadError: null,
-  logSince: null,
   errorLogs: null,
   warningLogs: null,
   agentStatus: 'unknown',
@@ -147,12 +139,8 @@ const EMPTY_OPTIONAL: OptionalOverview = {
 }
 
 const DASHBOARD_REQUEST_TIMEOUT_MS = 8_000
-const DAY_MS = 24 * 60 * 60 * 1000
-const MESSAGE_EVENT_LIMIT = 1000
-const MESSAGE_HISTORY_LIMIT = 500
-const MAX_TELEMETRY_SAMPLES = 24
-// 首页只看最近几条；完整记录在「查看明细」。
-const FEED_LIMIT = 8
+const MAX_TELEMETRY_SAMPLES = 20
+const RECENT_LOGS_LIMIT = 5
 
 async function fetchOptionalData(path: string, signal: AbortSignal): Promise<unknown | null> {
   try {
@@ -165,22 +153,117 @@ async function fetchOptionalData(path: string, signal: AbortSignal): Promise<unk
   }
 }
 
-async function fetchLogOverview(signal: AbortSignal, locale: 'zh-CN' | 'en' = 'zh-CN'): Promise<{ data: unknown | null; error: string | null }> {
+async function fetchLogOverview(
+  signal: AbortSignal,
+  locale: 'zh-CN' | 'en' = 'zh-CN',
+): Promise<{ data: unknown | null; error: string | null }> {
   try {
     const response = await apiFetch(CONSOLE_REST.LOGS_STATS, { signal })
-    if (!response.ok) return { data: null, error: readErrorSummary(`HTTP ${response.status}`, translate(locale, "日志统计"), locale) }
+    if (!response.ok) {
+      return {
+        data: null,
+        error: readErrorSummary(`HTTP ${response.status}`, translate(locale, '日志统计'), locale),
+      }
+    }
     const body = await response.json()
-    if (body?.success !== true) return { data: null, error: readErrorSummary(body?.error, translate(locale, "日志统计"), locale) }
+    if (body?.success !== true) {
+      return {
+        data: null,
+        error: readErrorSummary(body?.error, translate(locale, '日志统计'), locale),
+      }
+    }
     const availability = logPayloadAvailability(body, locale)
-    return availability.available ? { data: body.data ?? null, error: null } : { data: null, error: availability.message }
+    return availability.available
+      ? { data: body.data ?? null, error: null }
+      : { data: null, error: availability.message }
   } catch (cause) {
-    return { data: null, error: readErrorSummary(cause instanceof Error ? cause.message : cause, translate(locale, "日志统计"), locale) }
+    return {
+      data: null,
+      error: readErrorSummary(
+        cause instanceof Error ? cause.message : cause,
+        translate(locale, '日志统计'),
+        locale,
+      ),
+    }
   }
 }
 
-function readOldestLog(value: unknown): string | null {
-  const oldest = value && typeof value === 'object' ? (value as { oldestTimestamp?: unknown }).oldestTimestamp : null
-  return typeof oldest === 'string' && !Number.isNaN(new Date(oldest).getTime()) ? oldest : null
+async function fetchRecentLogs(
+  signal: AbortSignal,
+  locale: 'zh-CN' | 'en' = 'zh-CN',
+): Promise<RecentLogEntry[]> {
+  try {
+    const response = await apiFetch(
+      `${CONSOLE_REST.LOGS}?page=1&pageSize=${RECENT_LOGS_LIMIT}`,
+      { signal },
+    )
+    if (!response.ok) return []
+    const body = await response.json()
+    if (body?.success !== true || !logPayloadAvailability(body, locale).available) return []
+    const rawRows = Array.isArray(body.data)
+      ? body.data
+      : body.data && typeof body.data === 'object' && Array.isArray((body.data as { logs?: unknown[]; items?: unknown[] }).logs)
+        ? (body.data as { logs: unknown[] }).logs
+        : body.data && typeof body.data === 'object' && Array.isArray((body.data as { items?: unknown[] }).items)
+          ? (body.data as { items: unknown[] }).items
+          : []
+    const entries: RecentLogEntry[] = []
+    for (let index = 0; index < rawRows.length && entries.length < RECENT_LOGS_LIMIT; index++) {
+      const row = rawRows[index] as Record<string, unknown> | null | undefined
+      if (
+        !row ||
+        typeof row !== 'object' ||
+        typeof row.message !== 'string' ||
+        typeof row.level !== 'string' ||
+        typeof row.timestamp !== 'string'
+      ) {
+        continue
+      }
+      entries.push({
+        id: row.id != null ? String(row.id) : `${row.timestamp}-${index}`,
+        level: row.level.toLowerCase(),
+        source: typeof row.source === 'string' ? row.source : '',
+        message: row.message,
+        timestamp: row.timestamp,
+      })
+    }
+    return entries
+  } catch {
+    return []
+  }
+}
+
+function formatLogTime(timestamp: string): string {
+  const date = new Date(timestamp)
+  if (Number.isNaN(date.getTime())) return '—'
+  return formatSampleTime(date)
+}
+
+function getRecentLogStyle(level: string): { dot: string; pill: string } {
+  switch (level) {
+    case 'error':
+    case 'fatal':
+      return {
+        dot: 'bg-rose-500',
+        pill: 'bg-rose-500/12 text-rose-700 dark:text-rose-300',
+      }
+    case 'warn':
+    case 'warning':
+      return {
+        dot: 'bg-amber-500',
+        pill: 'bg-amber-500/12 text-amber-700 dark:text-amber-300',
+      }
+    case 'info':
+      return {
+        dot: 'bg-teal-600 dark:bg-teal-400',
+        pill: 'bg-teal-500/12 text-teal-700 dark:text-teal-300',
+      }
+    default:
+      return {
+        dot: 'bg-slate-400 dark:bg-slate-500',
+        pill: 'bg-foreground/[0.06] text-muted-foreground dark:bg-white/[0.08]',
+      }
+  }
 }
 
 function readTotal(value: unknown): number | null {
@@ -196,44 +279,13 @@ function readMcpSummary(value: unknown): McpSummary | null {
   return summarizeMcp(Array.isArray(envelope.items) ? envelope.items : [], envelope.total)
 }
 
-function parseRecentLogEvents(raw: unknown): RecentLogEvent[] {
-  const rows = Array.isArray(raw)
-    ? raw
-    : raw && typeof raw === 'object' && Array.isArray((raw as { logs?: unknown[]; items?: unknown[] }).logs)
-      ? (raw as { logs: unknown[] }).logs
-      : raw && typeof raw === 'object' && Array.isArray((raw as { items?: unknown[] }).items)
-        ? (raw as { items: unknown[] }).items
-        : []
-  return rows.slice(0, 6).map((item, idx) => {
-    const r = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>
-    const rawLevel = String(r.level ?? 'info').toLowerCase()
-    const level: RecentLogEvent['level'] =
-      rawLevel.includes('err') ? 'error' : rawLevel.includes('warn') ? 'warn' : rawLevel.includes('debug') ? 'debug' : 'info'
-    const tsRaw = r.timestamp ?? r.time ?? r.createdAt
-    let timestamp = '--:--:--'
-    if (typeof tsRaw === 'string' || typeof tsRaw === 'number') {
-      const d = new Date(tsRaw)
-      if (!Number.isNaN(d.getTime())) {
-        timestamp = d.toTimeString().slice(0, 8)
-      }
-    }
-    return {
-      id: String(r.id ?? `evt-${idx}`),
-      timestamp,
-      level,
-      source: String(r.source ?? r.name ?? r.module ?? 'runtime'),
-      message: String(r.message ?? r.msg ?? ''),
-    }
-  }).filter((item) => item.message.length > 0)
-}
-
 function formatUptime(seconds: number, locale: 'zh-CN' | 'en' = 'zh-CN'): string {
   const days = Math.floor(seconds / 86400)
   const hours = Math.floor((seconds % 86400) / 3600)
   const minutes = Math.floor((seconds % 3600) / 60)
-  if (days > 0) return translate(locale, "{0} 天 {1} 小时", [days, hours])
-  if (hours > 0) return translate(locale, "{0} 小时 {1} 分钟", [hours, minutes])
-  return translate(locale, "{0} 分钟", [Math.max(minutes, 1)])
+  if (days > 0) return translate(locale, '{0} 天 {1} 小时', [days, hours])
+  if (hours > 0) return translate(locale, '{0} 小时 {1} 分钟', [hours, minutes])
+  return translate(locale, '{0} 分钟', [Math.max(minutes, 1)])
 }
 
 function formatMemory(bytes: number): string {
@@ -241,277 +293,69 @@ function formatMemory(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(0)} MB`
 }
 
-function formatClock(timestamp: number): string {
-  const date = new Date(timestamp)
-  return Number.isNaN(date.getTime()) ? '--:--:--' : date.toTimeString().slice(0, 8)
+function formatCpuTime(cpu: { user: number; system: number }): string {
+  const totalMs = (cpu.user + cpu.system) / 1000
+  if (!Number.isFinite(totalMs)) return '—'
+  if (totalMs >= 1000) return `${(totalMs / 1000).toFixed(1)} s`
+  return `${totalMs.toFixed(0)} ms`
 }
 
-function formatHour(timestamp: number): string {
-  return `${String(new Date(timestamp).getHours()).padStart(2, '0')}:00`
+function formatSampleTime(date: Date): string {
+  const hh = String(date.getHours()).padStart(2, '0')
+  const mm = String(date.getMinutes()).padStart(2, '0')
+  const ss = String(date.getSeconds()).padStart(2, '0')
+  return `${hh}:${mm}:${ss}`
 }
 
-function formatAgo(timestamp: number, now: number, locale: 'zh-CN' | 'en'): string {
-  const seconds = Math.max(0, Math.round((now - timestamp) / 1000))
-  if (seconds < 60) return translate(locale, "刚刚")
-  const minutes = Math.round(seconds / 60)
-  if (minutes < 60) return translate(locale, "{0} 分钟前", [minutes])
-  const hours = Math.round(minutes / 60)
-  if (hours < 48) return translate(locale, "{0} 小时前", [hours])
-  return translate(locale, "{0} 天前", [Math.round(hours / 24)])
-}
-
-function percent(part: number, total: number): number | null {
-  if (!Number.isFinite(part) || !Number.isFinite(total) || total <= 0) return null
-  return Math.min(100, Math.max(0, Math.round((part / total) * 100)))
-}
-
-/** A round, even axis maximum (1, 2, 4, 5 × 10ⁿ, at least 2) at or above the busiest hour, so the scale reads cleanly. */
-function niceAxisMax(peak: number): number {
-  if (peak <= 2) return 2
-  const magnitude = 10 ** Math.floor(Math.log10(peak))
-  for (const step of [1, 2, 4, 5, 10]) if (step * magnitude >= peak) return step * magnitude
-  return 10 * magnitude
-}
-
-/**
- * Hourly received / sent bars. One tab stop: arrow keys, Home and End move between hours; each hour is announced
- * with `describe`. Hover or focus shows a small readout with the two counts (console#125).
- */
-function MessageVolumeChart({ buckets, describe, summary }: {
-  buckets: HourlyActivityBucket[]
-  describe: (bucket: HourlyActivityBucket) => string
-  summary: string
-}) {
-  const i18n = useI18n()
-  const axisMax = niceAxisMax(Math.max(0, ...buckets.map((bucket) => bucket.inbound + bucket.outbound)))
-  const ticks = [axisMax, axisMax / 2, 0]
-  const tickIndexes = [...new Set([0, Math.floor(buckets.length / 4), Math.floor(buckets.length / 2), Math.floor((buckets.length * 3) / 4), buckets.length - 1])]
-  const lastWithData = buckets.reduce((found, bucket, index) => (bucket.inbound + bucket.outbound > 0 ? index : found), buckets.length - 1)
-  const [active, setActive] = useState<number | null>(null)
-  const [stop, setStop] = useState(lastWithData)
-  const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null)
-  const barsRef = useRef<HTMLDivElement>(null)
-  const columns = useRef<Array<HTMLDivElement | null>>([])
-  const tabStop = Math.min(stop, buckets.length - 1)
-  const shown = active !== null ? buckets[active] : undefined
-
-  const fromPointer = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const box = barsRef.current?.getBoundingClientRect()
-    if (!box || !box.width || !buckets.length) return
-    const x = Math.min(Math.max(event.clientX - box.left, 0), box.width - 1)
-    setActive(Math.floor((x / box.width) * buckets.length))
-    setPointer({ x, y: Math.max(event.clientY - box.top, 0) })
-  }
-  const moveTo = (index: number) => {
-    const next = Math.max(0, Math.min(buckets.length - 1, index))
-    setStop(next)
-    columns.current[next]?.focus()
-  }
-  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>, index: number) => {
-    const target = event.key === 'ArrowRight' || event.key === 'ArrowUp' ? index + 1
-      : event.key === 'ArrowLeft' || event.key === 'ArrowDown' ? index - 1
-        : event.key === 'Home' ? 0
-          : event.key === 'End' ? buckets.length - 1
-            : null
-    if (target === null) return
-    event.preventDefault()
-    moveTo(target)
-  }
-  // The readout follows the pointer; with the keyboard it sits above the focused hour.
-  let readoutLeft = 0, readoutTop = 0
-  if (shown && pointer) { readoutLeft = pointer.x; readoutTop = pointer.y }
-  else if (shown && active !== null) {
-    const column = columns.current[active]
-    if (column) { readoutLeft = column.offsetLeft + column.offsetWidth / 2; readoutTop = column.offsetHeight * 0.35 }
-  }
-
-  return (
-    <div className="console-volume-chart" role="group" aria-label={summary}>
-      <div className="console-volume-axis" aria-hidden="true">
-        {ticks.map((tick) => <span key={tick}>{Number.isInteger(tick) ? tick : ''}</span>)}
-      </div>
-      <div className="console-volume-plot">
-        <div
-          ref={barsRef}
-          className="console-volume-bars"
-          onPointerMove={fromPointer}
-          onPointerLeave={() => { setPointer(null); if (!barsRef.current?.contains(document.activeElement)) setActive(null) }}
-        >
-          <span className="console-volume-gridline is-top" aria-hidden="true" />
-          <span className="console-volume-gridline is-mid" aria-hidden="true" />
-          {buckets.map((bucket, index) => {
-            const total = bucket.inbound + bucket.outbound
-            return (
-              <div
-                key={bucket.start}
-                ref={(node) => { columns.current[index] = node }}
-                className={`console-volume-col${total > 0 ? '' : ' is-empty'}${active === index ? ' is-active' : ''}`}
-                role="img"
-                aria-label={describe(bucket)}
-                tabIndex={index === tabStop ? 0 : -1}
-                onFocus={() => { setStop(index); setActive(index); setPointer(null) }}
-                onBlur={() => setActive((current) => (current === index ? null : current))}
-                onKeyDown={(event) => onKeyDown(event, index)}
-              >
-                {total > 0 ? (
-                  <span className="console-volume-bar" style={{ height: `${Math.max(3, (total / axisMax) * 100)}%` }}>
-                    {bucket.outbound > 0 ? <span className="console-volume-bar-reply" style={{ height: `${(bucket.outbound / total) * 100}%` }} /> : null}
-                  </span>
-                ) : null}
-              </div>
-            )
-          })}
-          {shown ? (
-            <div className="console-volume-readout" aria-hidden="true" style={{ left: `clamp(4.75rem, ${readoutLeft}px, calc(100% - 4.75rem))`, top: readoutTop }}>
-              <strong>{formatHour(shown.start)}–{formatHour(shown.start + 3_600_000)}</strong>
-              <span><i className="is-inbound" />{i18n.t("收到")}<b>{shown.inbound}</b></span>
-              <span><i className="is-reply" />{i18n.t("发出")}<b>{shown.outbound}</b></span>
-            </div>
-          ) : null}
-        </div>
-        <div className="console-volume-ticks" aria-hidden="true">
-          {tickIndexes.map((index) => <span key={index}>{buckets[index] ? formatHour(buckets[index].start) : ''}</span>)}
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function MessageFeedRow({ item, kindLabel, t }: {
-  item: MessageFeedItem
-  kindLabel: string
-  t: (message: string, values?: unknown[]) => string
-}) {
-  const latency = replyLatencySeconds(item)
-  // Names first; IDs stay one hover away.
-  const sender = item.sender ? item.sender.name || item.sender.id : null
-  const senderTitle = item.sender?.id ? t("用户 ID：{0}", [item.sender.id]) : undefined
-  const conversationLabel = item.conversationName || item.channelId
-  const conversationTitle = t("会话 ID：{0}", [item.channelId])
-  // 能定位到会话对象时，会话标识直接链到它的「记录」页签。
-  const conversation = item.adapter && item.endpoint && CONVERSATION_KINDS.includes(item.kind as never) && item.channelId
-    ? conversationHref(item.adapter, item.endpoint, item.kind as ConversationKind, item.channelId, 'records')
-    : null
-  // How a reply was paired is a detail: it sits in the tag's tooltip, not under every message.
-  // A burst of replies stays a couple of lines; the rest are one link away.
-  const replies = visibleReplies(item.replies)
-  const pairing = latency !== null ? t("可能相关 · 按同一会话的时间先后推测，相隔 {0} 秒", [latency.toFixed(1)]) : t("可能相关 · 按同一会话的时间先后推测")
-  return (
-    <li className="console-message-row">
-      <time className="console-message-time" dateTime={new Date(item.timestamp).toISOString()}>{formatClock(item.timestamp)}</time>
-      <div className="console-message-body">
-        <div className="console-message-meta">
-          {item.adapter ? <span className="console-tag">{item.adapter}</span> : null}
-          <span className="console-tag">{kindLabel}</span>
-          {item.channelId
-            ? conversation
-              ? <Link to={conversation} className="console-message-channel console-message-link" title={`${conversationTitle} · ${t("打开这个会话的记录")}`}>{conversationLabel}</Link>
-              : <span className="console-message-channel" title={conversationTitle}>{conversationLabel}</span>
-            : null}
-          {sender ? <span className="console-message-sender" title={senderTitle}>{sender}</span> : null}
-          {item.direction === 'outbound'
-            ? <span className="console-tag is-outbound">{t("机器人发出")}</span>
-            : item.replies.length > 0
-              ? <span className="console-tag" title={pairing}>{t("有可能相关的回复")}</span>
-              : <span className="console-tag">{t("之后两分钟内未发出消息")}</span>}
-        </div>
-        {item.direction === 'inbound'
-          ? <p className="console-message-text">{item.text || '—'}</p>
-          : <blockquote className="console-message-reply"><span>{item.text || '—'}</span></blockquote>}
-        {replies.shown.map((reply) => (
-          <blockquote key={reply.id} className="console-message-reply"><span>{reply.text || '—'}</span></blockquote>
-        ))}
-        {replies.hidden > 0
-          ? conversation
-            ? <Link to={conversation} className="console-message-more console-message-link">{t("另有 {0} 条回复，打开会话记录查看", [replies.hidden])}</Link>
-            : <p className="console-message-more">{t("另有 {0} 条回复", [replies.hidden])}</p>
-          : null}
-      </div>
-    </li>
-  )
+function accountDetailHref(adapter: string, name: string): string {
+  return adapter === 'sandbox'
+    ? '/chat'
+    : `/${encodeURIComponent(adapter)}/${encodeURIComponent(name)}`
 }
 
 export default function HomePage() {
   const i18n = useI18n()
   const navigate = useNavigate()
+  const scope = useInboxCacheScope()
+  const [developerMode] = useDeveloperMode()
+  const access = useConsoleAccess()
+  const readOnly = !hasConsolePermission('agent.configure', access)
+  const canRestart = hasConsolePermission('ops.restart', access)
+  const canViewStatus = hasConsolePermission('status.view', access)
+  const accountsAllowed = hasConsolePermission('endpoint.view', access)
+
+  const attention = useAttention()
+  const accountState = useEndpointsAndLogin(accountsAllowed)
+  const accounts = useMemo(
+    () => ({ ...accountState, allowed: accountsAllowed }),
+    [accountState, accountsAllowed],
+  )
+  const loginTaskTypeLabel = useLoginTaskTypeLabel()
+
+  const { confirm, ConfirmDialog: ConfirmDialogHost } = useConfirm()
+  const { restarting, confirmRestart } = useHostRestart(confirm)
+  const { success, error: toastError } = useToast()
+
   const [stats, setStats] = useState<Stats | null>(null)
   const [systemStatus, setSystemStatus] = useState<SystemStatus | null>(null)
   const [telemetryHistory, setTelemetryHistory] = useState<TelemetrySample[]>([])
-  const [showAllEndpoints, setShowAllEndpoints] = useState(false)
-  const [cpuRate, setCpuRate] = useState<number | null>(null)
-  const cpuSampleRef = useRef<CpuSample | null>(null)
+  const [recentLogs, setRecentLogs] = useState<RecentLogEntry[]>([])
   const [optional, setOptional] = useState<OptionalOverview>(EMPTY_OPTIONAL)
-  const [recentEvents, setRecentEvents] = useState<RecentLogEvent[]>([])
+  const [controlState, setControlState] = useState<ControlState | null>(null)
+  const [controlUpdating, setControlUpdating] = useState<ControlSwitchKey | null>(null)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(null)
-  const [controlState, setControlState] = useState<ControlState | null>(null)
-  const [controlUpdating, setControlUpdating] = useState<ControlSwitchKey | null>(null)
-  const { confirm, ConfirmDialog: ConfirmDialogHost } = useConfirm()
-  const { restarting, confirmRestart } = useHostRestart(confirm)
+  const [attentionDrawerOpen, setAttentionDrawerOpen] = useState(false)
+  const [detailsExpanded, setDetailsExpanded] = useState(developerMode)
+  const [showAllEndpoints, setShowAllEndpoints] = useState(false)
   const requestRef = useRef(0)
   const requestAbortRef = useRef<AbortController | null>(null)
-  const readOnly = !hasConsolePermission('agent.configure')
-  const { success, error: toastError } = useToast()
-  const connected = useConsoleConnected()
-  const attention = useAttention()
-  // 聊天账号 list of the Main design: the object tree's own `endpoint.list` read, when the identity may see accounts.
-  const accountsAllowed = hasConsolePermission('endpoint.view')
-  const accountState = useEndpointsAndLogin(accountsAllowed)
-  const accounts = { ...accountState, allowed: accountsAllowed }
-  const [messageEvents, setMessageEvents] = useState<unknown[]>([])
-  const [messagesLoaded, setMessagesLoaded] = useState(false)
-  const [messagesTruncated, setMessagesTruncated] = useState(false)
-  const messageAbortRef = useRef<AbortController | null>(null)
-
-  const loadMessages = useCallback(async () => {
-    messageAbortRef.current?.abort()
-    const controller = new AbortController()
-    messageAbortRef.current = controller
-    try {
-      const page = await fetchConsoleEventHistory({ limit: MESSAGE_HISTORY_LIMIT }, {
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(DASHBOARD_REQUEST_TIMEOUT_MS)]),
-      })
-      if (controller.signal.aborted) return
-      setMessageEvents([...page.items].slice(-MESSAGE_EVENT_LIMIT))
-      // 缓冲还有更早的事件、或已经接不上：最早一条之前的消息不在统计里。
-      setMessagesTruncated(page.hasMore || page.gap || page.items.length >= MESSAGE_HISTORY_LIMIT)
-    } catch {
-      // History is optional: the live subscription still fills the feed.
-    } finally {
-      if (!controller.signal.aborted) setMessagesLoaded(true)
-    }
-  }, [])
 
   useEffect(() => {
-    void loadMessages()
-    const manager = getConsoleTransport()
-    const offMessage = manager.onConsoleEvent(SIDE_EVENT_PUSH.MESSAGE_RECEIVE, (event) => {
-      setMessageEvents((previous) => [...previous, event].slice(-MESSAGE_EVENT_LIMIT))
-    })
-    const offGap = manager.onConsoleEventRecoveryGap(() => { void loadMessages() })
-    return () => {
-      offMessage()
-      offGap()
-      messageAbortRef.current?.abort()
-    }
-  }, [loadMessages])
-
-  const previewLabels = useMemo(() => ({
-    image: i18n.t("[图片]"),
-    audio: i18n.t("[语音]"),
-    video: i18n.t("[视频]"),
-    file: i18n.t("[文件]"),
-    sticker: i18n.t("[表情]"),
-  }), [i18n])
-  const records = useMemo(() => messageRecords(messageEvents, previewLabels), [messageEvents, previewLabels])
-  const activityNow = Math.max(lastUpdatedAt ?? 0, records[records.length - 1]?.timestamp ?? 0) || Date.now()
-  const activity = useMemo(() => visibleActivityRange(hourlyMessageActivity(records, activityNow, 24)), [records, activityNow])
-  const messageSummary = useMemo(() => summarizeMessages(records, activityNow - DAY_MS), [records, activityNow])
-  const messageFeed = useMemo(() => buildMessageFeed(records, FEED_LIMIT), [records])
-  const recentConversations = useMemo(() => latestConversations(records, 4), [records])
-  const latestMessageAt = records[records.length - 1]?.timestamp ?? null
+    setDetailsExpanded(developerMode)
+  }, [developerMode])
 
   const fetchDashboard = useCallback(async (background = false) => {
     requestAbortRef.current?.abort()
@@ -524,47 +368,52 @@ export default function HomePage() {
         controller.signal,
         AbortSignal.timeout(DASHBOARD_REQUEST_TIMEOUT_MS),
       ])
-      const [statsResponse, statusResponse, logs, recentLogsRaw, tools, agents, mcp, control] = await Promise.all([
+      const [statsResponse, statusResponse, logs, recentLogEntries, tools, agents, mcp, control] = await Promise.all([
         apiFetch(CONSOLE_REST.STATS, { signal }),
         apiFetch(CONSOLE_REST.SYSTEM_STATUS, { signal }),
         fetchLogOverview(signal, i18n.locale),
-        fetchOptionalData(`${CONSOLE_REST.LOGS}?limit=6`, signal),
+        fetchRecentLogs(signal, i18n.locale),
         fetchOptionalData(`${CONSOLE_REST.INTROSPECTION}/tools?page=1&pageSize=1`, signal),
         fetchOptionalData(`${CONSOLE_REST.INTROSPECTION}/bindings?page=1&pageSize=1`, signal),
         fetchOptionalData(`${CONSOLE_REST.INTROSPECTION}/mcp?page=1&pageSize=100`, signal),
         readOnly ? Promise.resolve(null) : pluginRpc<ControlState>('root', 'control', undefined, { signal }).catch(() => null),
       ])
       if (requestId !== requestRef.current || controller.signal.aborted) return
-      if (!statsResponse.ok || !statusResponse.ok) throw new Error(i18n.t("无法读取 Host 状态"))
+      if (!statsResponse.ok || !statusResponse.ok) throw new Error(i18n.t('无法读取 Host 状态'))
 
       const [statsBody, statusBody] = await Promise.all([
         statsResponse.json(),
         statusResponse.json(),
       ])
       if (requestId !== requestRef.current || controller.signal.aborted) return
-      if (!statsBody.success || !statusBody.success) throw new Error(i18n.t("Host 返回了无效状态"))
+      if (!statsBody.success || !statusBody.success) throw new Error(i18n.t('Host 返回了无效状态'))
 
+      const nextStatus: SystemStatus = statusBody.data
       setStats(statsBody.data)
-      setSystemStatus(statusBody.data)
-      if (statusBody.data?.memory) {
-        const rssMb = Number.isFinite(statusBody.data.memory.rss) ? Math.max(0, Math.round(statusBody.data.memory.rss / (1024 * 1024))) : 0
-        const heapMb = Number.isFinite(statusBody.data.memory.heapUsed) ? Math.max(0, Math.round(statusBody.data.memory.heapUsed / (1024 * 1024))) : 0
-        const now = new Date()
-        const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`
-        setTelemetryHistory(previous => [...previous.slice(-(MAX_TELEMETRY_SAMPLES - 1)), { rssMb, heapMb, time }])
-      }
-      const cpuSample = readCpuSample(statusBody.data)
-      setCpuRate(cpuUsagePercent(cpuSampleRef.current, cpuSample))
-      cpuSampleRef.current = cpuSample
-      setError(null)
+      setSystemStatus(nextStatus)
+      setRecentLogs(recentLogEntries)
       setControlState(control && typeof control === 'object' && control.available ? control : null)
-      setRecentEvents(parseRecentLogEvents(recentLogsRaw))
+      setError(null)
+
+      if (nextStatus?.memory) {
+        const rssMb = Number.isFinite(nextStatus.memory.rss)
+          ? Math.max(0, Math.round(nextStatus.memory.rss / (1024 * 1024)))
+          : 0
+        const heapMb = Number.isFinite(nextStatus.memory.heapUsed)
+          ? Math.max(0, Math.round(nextStatus.memory.heapUsed / (1024 * 1024)))
+          : 0
+        const sample: TelemetrySample = {
+          rssMb,
+          heapMb,
+          time: formatSampleTime(new Date()),
+        }
+        setTelemetryHistory((previous) => [...previous.slice(-(MAX_TELEMETRY_SAMPLES - 1)), sample])
+      }
 
       const optionalSummary = summarizeOptional(logs.data, agents)
       setOptional({
         ...optionalSummary,
         logReadError: logs.error,
-        logSince: readOldestLog(logs.data),
         tools: readTotal(tools),
         agents: readTotal(agents),
         mcp: readMcpSummary(mcp),
@@ -575,11 +424,14 @@ export default function HomePage() {
       const reason = caught as Error
       setStats(null)
       setSystemStatus(null)
-      setCpuRate(null)
-      cpuSampleRef.current = null
-      setOptional(EMPTY_OPTIONAL)
+      setRecentLogs([])
       setControlState(null)
-      setError(reason.name === 'TimeoutError' ? i18n.t("Host 响应超时，请检查连接或服务状态") : reason.message)
+      setOptional(EMPTY_OPTIONAL)
+      setError(
+        reason.name === 'TimeoutError'
+          ? i18n.t('Host 响应超时，请检查连接或服务状态')
+          : reason.message,
+      )
     } finally {
       if (requestId !== requestRef.current) return
       setLoading(false)
@@ -588,71 +440,34 @@ export default function HomePage() {
   }, [i18n, readOnly])
 
   useEffect(() => {
+    requestAbortRef.current?.abort()
+    setStats(null)
+    setSystemStatus(null)
+    setTelemetryHistory([])
+    setRecentLogs([])
+    setControlState(null)
+    setOptional(EMPTY_OPTIONAL)
+    setError(null)
+    setLastUpdatedAt(null)
+    setLoading(true)
     void fetchDashboard()
     const stopPolling = startVisiblePolling(() => void fetchDashboard(), 10000)
     return () => {
+      requestRef.current += 1
       requestAbortRef.current?.abort()
       stopPolling()
     }
-  }, [fetchDashboard])
+  }, [fetchDashboard, scope])
 
-  const offlineEndpoints = Math.max(
-    0,
-    (stats?.endpoints.total ?? 0) - (stats?.endpoints.online ?? 0),
-  )
-  const hostAvailable = stats !== null && systemStatus !== null
-  // 只有连接失败算问题；待连接 / 未加载不影响「健康」。旧 Host 没有 status 时沿用「总数 − 已连接」。
-  const mcpProblems = optional.mcp?.problems ?? 0
-  const healthy = hostAvailable && offlineEndpoints === 0 && mcpProblems === 0 && optional.errorLogs === 0
-
-  const endpointRate = stats && stats.endpoints.total > 0
-    ? Math.min(100, Math.max(0, Math.round((stats.endpoints.online / stats.endpoints.total) * 100)))
-    : null
-
-  const capabilities = useMemo<CapabilityItem[]>(() => [
-    {
-      label: i18n.t("命令"),
-      value: stats?.commands ?? null,
-      detail: stats ? i18n.t("可被消息直接调用") : i18n.t("等待 Host 状态"),
-      icon: Command,
-      path: '/introspection?tab=commands',
-    },
-    {
-      label: 'Agent',
-      value: optional.agents,
-      detail: optional.agentStatus === 'unavailable' ? i18n.t("未安装 Agent（只用 IM 也可以）") : optional.agentStatus === 'unknown' ? i18n.t("状态暂时不可读") : optional.agents === 0 ? i18n.t("可选能力：需要 AI 时安装并配置 Agent") : i18n.t("模型与会话绑定"),
-      icon: Brain,
-      path: CONSOLE_PATHS.agentWorkbench,
-    },
-    {
-      label: i18n.t("工具"),
-      value: optional.tools,
-      detail: optional.tools === null ? i18n.t("安装 Agent 后可用") : i18n.t("供 Agent 按需调用"),
-      icon: Wrench,
-      path: '/introspection?tab=tools',
-    },
-    {
-      label: i18n.t("MCP 服务"),
-      value: optional.mcp?.total ?? null,
-      detail: optional.mcp === null
-        ? i18n.t("未启用或尚未接线")
-        : mcpDashboardDetail(optional.mcp, i18n.locale),
-      icon: Server,
-      path: '/introspection?tab=mcp',
-    },
-    {
-      label: i18n.t("插件"),
-      value: stats?.plugins.total ?? null,
-      detail: stats ? i18n.t("{0} 个正在运行", [stats.plugins.active]) : i18n.t("等待 Host 状态"),
-      icon: Package,
-      path: '/plugins',
-    },
-  ], [optional, stats, i18n])
+  const refreshAll = useCallback(() => {
+    void fetchDashboard(true)
+    if (attention.allowed) attention.refresh()
+    if (accounts.allowed) accounts.refresh()
+  }, [fetchDashboard, attention, accounts])
 
   const handleToggleControl = async (key: ControlSwitchKey) => {
     if (!controlState?.available || readOnly || controlUpdating) return
     const currentValue = Boolean(controlState.instance?.[key])
-    // Turning a switch on silences the bot everywhere: say so first, like 「重启」 (#64 control-switches-no-confirm).
     const ask = controlSwitchConfirm(key, !currentValue, i18n.locale)
     if (ask && !(await confirm(ask))) return
     setControlUpdating(key)
@@ -674,9 +489,9 @@ export default function HomePage() {
             : prev,
         )
       }
-      success(i18n.t("已更新 AI 运行控制开关"))
+      success(i18n.t('已更新 AI 运行控制开关'))
     } catch (err) {
-      toastError(err instanceof Error ? err.message : i18n.t("更新 AI 运行控制开关失败"))
+      toastError(err instanceof Error ? err.message : i18n.t('更新 AI 运行控制开关失败'))
       try {
         const fresh = await pluginRpc<ControlState>('root', 'control')
         if (fresh && typeof fresh === 'object' && fresh.available) setControlState(fresh)
@@ -689,269 +504,326 @@ export default function HomePage() {
   }
 
   const controlSwitches: Array<{ key: ControlSwitchKey; label: string; icon: LucideIcon; danger?: boolean }> = [
-    { key: 'emergency_stop', label: i18n.t("紧急停机"), icon: ShieldAlert, danger: true },
-    { key: 'muted', label: i18n.t("全局静默"), icon: VolumeX },
-    { key: 'read_only', label: i18n.t("只读观察"), icon: Eye },
-    { key: 'mention_only', label: i18n.t("仅提及响应"), icon: AtSign },
+    { key: 'emergency_stop', label: i18n.t('紧急停机'), icon: ShieldAlert, danger: true },
+    { key: 'muted', label: i18n.t('全局静默'), icon: VolumeX },
+    { key: 'read_only', label: i18n.t('只读观察'), icon: Eye },
+    { key: 'mention_only', label: i18n.t('仅提及响应'), icon: AtSign },
   ]
 
-  const [selectedEvent, setSelectedEvent] = useState<RecentLogEvent | null>(null)
-  const eventCounts = useMemo(() => {
-    const counts = { info: 0, warn: 0, error: 0 }
-    for (const evt of recentEvents) {
-      if (evt.level === 'error') counts.error += 1
-      else if (evt.level === 'warn') counts.warn += 1
-      else counts.info += 1
-    }
-    return counts
-  }, [recentEvents])
+  const quickLaunchItems = useMemo<QuickLaunchItem[]>(
+    () => [
+      {
+        title: i18n.t('开始会话'),
+        path: '/chat',
+        icon: MessageSquare,
+        accentClass: 'bg-[#ECFEFF] text-[#0891B2] dark:bg-[#0891B2]/20 dark:text-cyan-300',
+      },
+      {
+        title: i18n.t('配置 AI'),
+        path: '/ai',
+        icon: Sparkles,
+        accentClass: 'bg-[#ECFDF5] text-[#059669] dark:bg-emerald-500/20 dark:text-emerald-300',
+      },
+      {
+        title: i18n.t('插件中心'),
+        path: '/plugins',
+        icon: Package,
+        accentClass: 'bg-[#F0FDFA] text-[#0D9488] dark:bg-teal-500/20 dark:text-teal-300',
+      },
+      {
+        title: i18n.t('定时任务'),
+        path: '/schedules',
+        icon: Clock,
+        accentClass: 'bg-[#FFFBEB] text-[#D97706] dark:bg-amber-500/20 dark:text-amber-300',
+      },
+    ],
+    [i18n],
+  )
 
-  // 统计口径：消息数来自 Host 事件缓冲（缓冲内观察），错误日志来自日志库（持久统计）。
-  const coverage = observationCoverage(records, { now: activityNow, windowMs: DAY_MS, truncated: messagesTruncated })
-  const inboundReading = countReading(messagesLoaded || records.length ? messageSummary.inbound : null)
-  const outboundReading = countReading(messagesLoaded || records.length ? messageSummary.outbound : null)
-  const outboundShare = ratioReading(messageSummary.outbound, messageSummary.inbound)
-  const heapRate = systemStatus ? percent(systemStatus.memory.heapUsed, systemStatus.memory.heapTotal) : null
-  const osMemoryRate = systemStatus?.osMemory
-    ? percent(systemStatus.osMemory.totalMem - systemStatus.osMemory.freeMem, systemStatus.osMemory.totalMem)
-    : null
-  // The card's number is the error count: 0 errors is the steady state and stays uncolored even when
-  // warnings exist (they are counted in the line below the number), console#125.
-  const errorTone = (optional.errorLogs ?? 0) > 0 ? 'danger' : undefined
-  const formatStamp = (timestamp: number) => new Date(timestamp).toLocaleString(i18n.locale, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
-  const unrecorded = <span className="console-sample-missing">{i18n.t("未记录")}</span>
-  const readingValue = (reading: Reading) => reading.kind === 'value' ? reading.value.toLocaleString(i18n.locale) : unrecorded
-  const coverageText = coverage.kind === 'none'
-    ? i18n.t("缓冲里还没有消息事件")
-    : coverage.kind === 'full'
-      ? i18n.t("覆盖最近 24 小时")
-      : coverage.kind === 'partial'
-        ? i18n.t("缓冲只保留到 {0}，更早的消息未计入", [formatStamp(coverage.since!)])
-        : i18n.t("自 {0} 起（缓冲里最早的一条）", [formatStamp(coverage.since!)])
+  const waitingAccounts = useMemo(
+    () =>
+      accounts.allowed
+        ? accounts.endpoints.filter((endpoint) => endpointStatusTone(endpoint, accounts.tasks) === 'warn')
+        : [],
+    [accounts.allowed, accounts.endpoints, accounts.tasks],
+  )
 
-  const refreshAll = () => {
-    void fetchDashboard(true)
-    void loadMessages()
-  }
+  const unmatchedLoginTasks = useMemo(() => {
+    if (!accounts.allowed || accounts.tasks.length === 0) return []
+    const knownKeys = new Set(waitingAccounts.map((ep) => `${ep.adapter}\u0000${ep.name}`))
+    return accounts.tasks.filter((task) => !knownKeys.has(`${task.adapter}\u0000${task.endpointKey}`))
+  }, [accounts.allowed, accounts.tasks, waitingAccounts])
+
+  const offlineEndpoints = Math.max(
+    0,
+    (stats?.endpoints.total ?? 0) - (stats?.endpoints.online ?? 0),
+  )
+  const hostAvailable = stats !== null && systemStatus !== null
+  const mcpProblems = optional.mcp?.problems ?? 0
+  const healthy =
+    hostAvailable &&
+    offlineEndpoints === 0 &&
+    mcpProblems === 0 &&
+    optional.errorLogs === 0
+
+  const fallbackWaitingCount =
+    attention.allowed &&
+    attention.state.data?.mode === 'fallback' &&
+    !attention.active.some((item) => item.kind.startsWith('login.'))
+      ? waitingAccounts.length + unmatchedLoginTasks.length
+      : 0
+  const pendingCount = attention.allowed ? attention.active.length + fallbackWaitingCount : 0
+  const hiddenAttentionCount = attention.snoozed.length + attention.ignored.length
+  const hasWaitingLogins = accounts.allowed && (waitingAccounts.length > 0 || unmatchedLoginTasks.length > 0)
+  const hasDrawerItems = attention.active.length > 0 || hasWaitingLogins
+
+  const uptimeText = systemStatus ? formatUptime(systemStatus.uptime, i18n.locale) : null
+  const accountRows = showAllEndpoints ? accounts.endpoints : accounts.endpoints.slice(0, 6)
+
+  const statusHeadline = !hostAvailable
+    ? i18n.t('连接异常')
+    : pendingCount > 0
+      ? i18n.t('有 {0} 项需要处理', [pendingCount])
+      : !healthy
+        ? i18n.t('有事项需要处理')
+        : i18n.t('机器人运行正常')
+
+  const statusPillClass = !hostAvailable
+    ? 'border-rose-500/25 bg-rose-500/12 text-rose-700 dark:text-rose-300'
+    : healthy && pendingCount === 0
+      ? 'border-emerald-500/25 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+      : 'border-amber-500/25 bg-amber-500/12 text-amber-700 dark:text-amber-300'
+
+  const statusDotClass = !hostAvailable
+    ? 'bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.6)]'
+    : healthy && pendingCount === 0
+      ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]'
+      : 'bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.6)]'
 
   if (loading) {
     return (
-      <StatusState kind="loading" title={i18n.t("正在加载工作台")} onRetry={refreshAll} placeholder={<div className="console-dashboard console-overview-page space-y-4">
-        <Skeleton className="h-14 w-72 rounded-[var(--console-radius-md)]" />
-        <div className="console-stat-grid">
-          {[0, 1, 2, 3].map((index) => <Skeleton key={index} className="h-[7.25rem] rounded-[var(--console-radius-lg)]" />)}
-        </div>
-        <div className="console-overview-row">
-          <Skeleton className="h-64 rounded-[var(--console-radius-lg)]" />
-          <Skeleton className="h-64 rounded-[var(--console-radius-lg)]" />
-        </div>
-      </div>} />
+      <PageShell className="console-dashboard console-overview-page mx-auto w-full max-w-[1260px] space-y-6">
+        <StatusState
+          kind="loading"
+          title={i18n.t('正在加载工作台')}
+          onRetry={refreshAll}
+          placeholder={
+            <div className="space-y-6">
+              <Skeleton className="h-12 rounded-2xl" />
+              <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(420px,1fr)]">
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <Skeleton className="h-36 rounded-2xl" />
+                    <Skeleton className="h-36 rounded-2xl" />
+                    <Skeleton className="h-36 rounded-2xl" />
+                    <Skeleton className="h-36 rounded-2xl" />
+                  </div>
+                  <Skeleton className="h-20 rounded-2xl" />
+                  <Skeleton className="h-44 rounded-2xl" />
+                </div>
+                <div className="space-y-4">
+                  <Skeleton className="h-44 rounded-2xl" />
+                  <Skeleton className="h-44 rounded-2xl" />
+                  <Skeleton className="h-32 rounded-2xl" />
+                </div>
+              </div>
+            </div>
+          }
+        />
+      </PageShell>
     )
   }
 
-  const heroTitle = !hostAvailable ? i18n.t("Host 暂时不可达") : healthy ? i18n.t("实例运行正常") : i18n.t("有事项需要处理")
-  const accountRows = showAllEndpoints ? accounts.endpoints : accounts.endpoints.slice(0, 6)
-  const attentionCount = attention.allowed ? attention.active.length : null
-  const quickLaunchItems: Array<{ title: string; path: string; icon: LucideIcon; accentClass: string }> = [
-    { title: i18n.t("进入会话"), path: CONSOLE_PATHS.sandbox, icon: MessageSquare, accentClass: 'bg-[#ECFEFF] text-[#0891B2] dark:bg-[#0891B2]/20 dark:text-cyan-300' },
-    { title: i18n.t("AI 中心"), path: '/ai', icon: Sparkles, accentClass: 'bg-[#ECFDF5] text-[#059669] dark:bg-emerald-500/20 dark:text-emerald-300' },
-    { title: i18n.t("插件"), path: CONSOLE_PATHS.plugins, icon: Package, accentClass: 'bg-[#F0FDFA] text-[#0D9488] dark:bg-teal-500/20 dark:text-teal-300' },
-    { title: i18n.t("定时任务"), path: '/schedules', icon: Clock, accentClass: 'bg-[#FFFBEB] text-[#D97706] dark:bg-amber-500/20 dark:text-amber-300' },
-  ]
-
   return (
-    <PageShell className="console-dashboard console-overview-page">
-      <PageHeader
-        title={i18n.t("首页")}
-        actions={<Button variant="secondary" onClick={refreshAll} disabled={refreshing} aria-label={hostAvailable ? i18n.t("刷新工作台") : undefined}>
-          <RefreshCw className={refreshing ? 'animate-spin' : ''} />
-          {hostAvailable ? i18n.t("刷新") : i18n.t("重新连接")}
-        </Button>}
-      />
+    <PageShell className="console-dashboard console-overview-page mx-auto w-full max-w-[1260px] space-y-6">
+      {/* Crisp Airy Header Bar */}
+      <header
+        className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+        aria-labelledby="dashboard-title"
+      >
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
+          <h1
+            id="dashboard-title"
+            className="text-2xl font-semibold tracking-tight text-foreground"
+          >
+            {i18n.t('总览')}
+          </h1>
+          <span
+            className={cn(
+              'inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium tabular-nums backdrop-blur-sm',
+              statusPillClass,
+            )}
+            role="status"
+          >
+            <span className={cn('h-2 w-2 shrink-0 rounded-full', statusDotClass)} aria-hidden="true" />
+            <span>
+              {statusHeadline}
+              {uptimeText ? ` · ${uptimeText}` : ''}
+            </span>
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setAttentionDrawerOpen(true)}
+            aria-label={i18n.t('打开待处理事项')}
+            className={cn(
+              'inline-flex h-9 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-medium transition-all hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60',
+              pendingCount > 0
+                ? 'border-[#FDE68A] bg-[#FFFBEB] text-[#B45309] dark:border-amber-400/25 dark:bg-amber-500/15 dark:text-amber-300'
+                : 'border-[#E2EBF0] bg-white text-[#047857] dark:border-white/[0.08] dark:bg-[#111922] dark:text-emerald-300',
+            )}
+          >
+            {pendingCount > 0 ? (
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            ) : (
+              <Bell className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            )}
+            <span>{i18n.t('待处理')}</span>
+            <span
+              className={cn(
+                'inline-flex min-w-[18px] items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none tabular-nums',
+                pendingCount > 0
+                  ? 'bg-[#F59E0B]/20 text-[#B45309] dark:bg-amber-400/25 dark:text-amber-200'
+                  : 'bg-[#ECFDF5] text-[#047857] dark:bg-emerald-500/20 dark:text-emerald-300',
+              )}
+            >
+              {attention.allowed ? pendingCount : '—'}
+            </span>
+          </button>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={refreshAll}
+            disabled={refreshing}
+            aria-label={hostAvailable ? i18n.t('刷新工作台') : i18n.t('重新连接')}
+          >
+            <RefreshCw className={refreshing ? 'animate-spin' : undefined} aria-hidden="true" />
+            {hostAvailable ? i18n.t('刷新') : i18n.t('重新连接')}
+          </Button>
+
+          {canRestart ? (
+            <Button variant="white" size="sm" disabled={restarting} onClick={() => { void confirmRestart() }}>
+              <RotateCw className={restarting ? 'animate-spin' : undefined} aria-hidden="true" />
+              {i18n.t('重启')}
+            </Button>
+          ) : null}
+        </div>
+      </header>
+
       <RestartProgress onRestarted={refreshAll} />
 
       {error ? (
         <Alert variant="destructive">
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>
-            {stats ? i18n.t("部分状态未能更新") : i18n.t("运行状态当前不可用")}：{error}
-            {lastUpdatedAt ? i18n.t(" · 上次更新 {0}", [new Date(lastUpdatedAt).toLocaleTimeString(i18n.locale)]) : ''}
+            {stats ? i18n.t('部分状态未能更新') : i18n.t('运行状态当前不可用')}：{error}
+            {lastUpdatedAt
+              ? i18n.t(' · 上次更新 {0}', [
+                  new Date(lastUpdatedAt).toLocaleTimeString(i18n.locale),
+                ])
+              : ''}
           </AlertDescription>
         </Alert>
       ) : null}
 
-      {/* The Main design: the instance as the page's one hero card, 需处理 next to it. */}
-      <div className="console-overview-hero-row" data-attention={attentionCount !== null ? 'true' : undefined}>
-        <HeroCard className="console-overview-hero" aria-label={i18n.t("实例")}>
-          <div className="console-overview-hero-head">
-            {/* On the gradient only ink text: the state is a progress dot or plain words (D34). */}
-            <StatusDot tone={healthy ? 'neutral' : 'progress'}>{!hostAvailable ? i18n.t("连接需要恢复") : healthy ? i18n.t("运行中") : i18n.t("需留意")}</StatusDot>
-            {systemStatus ? <span className="console-overview-hero-muted">{i18n.t("已运行 {0}", [formatUptime(systemStatus.uptime, i18n.locale)])}</span> : null}
-          </div>
-          <h2 className="console-hero-title">{heroTitle}</h2>
-          {/* Host unreachable: the short state, then what still works and what comes back (secondary text). */}
-          {!hostAvailable ? <div className="console-overview-hero-muted">
-            <p>{i18n.t("控制面仍可继续使用")}</p>
-            <p>{i18n.t("页面导航、配置入口和能力目录保持可用。重新连接后，聊天账号、Agent 与运行状态会在这里恢复。")}</p>
-          </div> : null}
-          <dl className="console-overview-hero-stats">
-            <div>
-              <dd>{stats ? <>{stats.endpoints.online}<small> / {i18n.t("{0} 在线", [stats.endpoints.total])}</small></> : '—'}</dd>
-              <dt>{i18n.t("聊天账号")}</dt>
-            </div>
-            <div>
-              <dd>{stats ? <>{stats.plugins.active}<small> {i18n.t("个")}</small></> : '—'}</dd>
-              <dt>{i18n.t("已启用插件")}</dt>
-            </div>
-            <div>
-              <dd>{readingValue(inboundReading)}{inboundReading.kind === 'value' ? <small> {i18n.t("条")}</small> : null}</dd>
-              <dt>{i18n.t("24 小时消息")}</dt>
-            </div>
-          </dl>
-          <div className="console-overview-hero-actions">
-            {/* The page's one primary action; on the hero card the others are white / text (soft cards). */}
-            {hostAvailable ? <Button variant="primary" size="sm" onClick={() => navigate('/scope')}>{i18n.t("进入会话")}</Button> : null}
-            {!readOnly ? (
-              <Button variant="white" size="sm" disabled={restarting} onClick={() => { void confirmRestart() }}>
-                <Power />
-                {i18n.t("重启")}
-              </Button>
-            ) : null}
-            <Button variant="text" size="sm" asChild><Link to="/logs">{i18n.t("看日志")}</Link></Button>
-            <span className="console-overview-hero-muted">
-              {connected ? i18n.t("实时推送已连接") : i18n.t("实时推送未连接")}
-              {lastUpdatedAt ? ` · ${i18n.t("上次更新 {0}", [new Date(lastUpdatedAt).toLocaleTimeString(i18n.locale)])}` : ''}
+      {!hostAvailable ? (
+        <div
+          role="status"
+          className="rounded-2xl border border-[#E2EBF0] bg-white px-5 py-4 dark:border-white/[0.08] dark:bg-[#111922]"
+        >
+          <div className="flex items-start gap-3">
+            <span
+              className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-rose-500/12 text-rose-600 dark:text-rose-300"
+              aria-hidden="true"
+            >
+              <ServerOff className="h-4 w-4" />
             </span>
-          </div>
-        </HeroCard>
-
-        {attentionCount !== null ? (
-          <Card className="console-overview-attention" role="region" aria-labelledby="attention-title">
-            <div className="console-overview-attention-head">
-              <h2 id="attention-title">{i18n.t("需处理")}</h2>
-              <span className="console-overview-attention-count">{attentionCount}</span>
+            <div className="min-w-0 space-y-1">
+              <p className="text-sm font-semibold text-foreground">{i18n.t('Host 暂时不可达')}</p>
+              <p className="text-xs text-muted-foreground">{i18n.t('控制面仍可继续使用')}</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {i18n.t('页面导航、配置入口和能力目录保持可用。重新连接后，聊天账号、Agent 与运行状态会在这里恢复。')}
+              </p>
             </div>
-            {attention.active.length > 0 ? (
-              <AttentionSummaryList items={attention.active.slice(0, DASHBOARD_ATTENTION_LIMIT)} />
-            ) : attention.state.status === 'error' && !attention.state.data ? (
-              <StatusState compact error={attention.state.error} onRetry={attention.refresh} />
-            ) : (
-              <p className="console-overview-hero-muted">{i18n.t("没有要处理的")}</p>
-            )}
-            {attention.active.length > 0 ? (
-              <Button variant="text" size="sm" asChild className="self-start">
-                <Link to={ATTENTION_PATH}>{i18n.t("查看全部 ({0})", [attention.active.length])}</Link>
-              </Button>
-            ) : null}
-          </Card>
-        ) : null}
-      </div>
+          </div>
+        </div>
+      ) : null}
 
-      {/* Dismissible First-Run Checklist & Quick Launch */}
+      {/* Dismissible First-Run Onboarding Checklist */}
       {hostAvailable ? (
         <FirstRunChecklist
-          hasOnlineEndpoint={accounts.endpoints.some(ep => ep.adapter !== 'sandbox' && (ep.connected || ep.status === 'online'))}
+          hasOnlineEndpoint={accounts.endpoints.some(
+            (endpoint) =>
+              endpoint.adapter !== 'sandbox' &&
+              (endpoint.status === 'online' || endpoint.connected),
+          )}
           hasAiReady={optional.agentStatus === 'available' && (optional.agents ?? 0) > 0}
           hasPlugins={(stats?.plugins.active ?? 0) > 0}
         />
       ) : null}
 
-      <nav aria-label={i18n.t("快捷入口")} className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        {quickLaunchItems.map((item) => {
-          const Icon = item.icon
-          return (
-            <Link
-              key={item.path}
-              to={item.path}
-              className="console-glass-card group flex min-w-0 items-center gap-2.5 px-3.5 py-2.5 text-foreground no-underline transition-all hover:border-primary/40"
-            >
-              <span className={cn('flex h-7 w-7 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105', item.accentClass)} aria-hidden="true">
-                <Icon className="h-3.5 w-3.5" />
-              </span>
-              <span className="min-w-0 flex-1 truncate text-xs font-medium">{item.title}</span>
-              <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-60 transition-opacity group-hover:opacity-100" aria-hidden="true" />
-            </Link>
-          )
-        })}
-      </nav>
+      {/* Asymmetric 2-Column Command Grid (1.25fr / 1fr) */}
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(420px,1fr)]">
+        {/* Left Column: Quick Launch + Online Bot Accounts + Recent Activity */}
+        <div className="min-w-0 space-y-5">
+          <nav aria-label={i18n.t('快捷入口')} className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            {quickLaunchItems.map((item) => {
+              const Icon = item.icon
+              return (
+                <Link
+                  key={item.path}
+                  to={item.path}
+                  className="group flex min-w-0 items-center gap-2.5 rounded-2xl border border-[#E2EBF0] bg-white px-3.5 py-2.5 text-foreground no-underline transition-all hover:border-[#0891B2]/40 hover:bg-[#F7FCFD] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 dark:border-white/[0.08] dark:bg-[#111922] dark:hover:border-cyan-400/30 dark:hover:bg-[#15202B]"
+                >
+                  <span
+                    className={cn(
+                      'flex h-7 w-7 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105',
+                      item.accentClass,
+                    )}
+                    aria-hidden="true"
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
+                    {item.title}
+                  </span>
+                  <ArrowRight
+                    className="h-3 w-3 shrink-0 text-muted-foreground/60 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-[#0891B2]"
+                    aria-hidden="true"
+                  />
+                </Link>
+              )
+            })}
+          </nav>
 
-      <StatGrid label={i18n.t("关键指标")}>
-        <StatCard
-          icon={MessageSquare}
-          label={i18n.t("收到消息")}
-          value={readingValue(inboundReading)}
-          sub={inboundReading.kind === 'value' ? i18n.t("缓冲内观察 · {0} 个会话", [messageSummary.conversations]) : i18n.t("缓冲内观察 · 事件缓冲读取未完成")}
-          onOpen={() => navigate(CONSOLE_PATHS.agentSessions)}
-        />
-        <StatCard
-          icon={Reply}
-          label={i18n.t("机器人发出")}
-          value={readingValue(outboundReading)}
-          sub={outboundShare.kind === 'value'
-            ? i18n.t("缓冲内观察 · 发出约为收到的 {0}%", [outboundShare.value])
-            : outboundShare.kind === 'insufficient'
-              ? i18n.t("缓冲内观察 · 收到不足 {0} 条，不计算比例", [MIN_RATIO_SAMPLE])
-              : i18n.t("缓冲内观察")}
-          onOpen={() => navigate(CONSOLE_PATHS.agentSessions)}
-        />
-        <StatCard
-          icon={AlertTriangle}
-          label={i18n.t("错误日志")}
-          value={optional.errorLogs ?? unrecorded}
-          sub={optional.warningLogs !== null
-            ? optional.logSince
-              ? i18n.t("持久统计 · 自 {0} 起 · 警告 {1} 条", [formatStamp(new Date(optional.logSince).getTime()), optional.warningLogs])
-              : i18n.t("持久统计 · 警告 {0} 条", [optional.warningLogs])
-            : i18n.t("日志状态暂时不可读")}
-          tone={errorTone}
-          onOpen={() => navigate((optional.errorLogs ?? 0) > 0 ? '/logs?level=error' : '/logs')}
-        />
-        <StatCard
-          icon={Radio}
-          label={i18n.t("在线聊天账号")}
-          value={stats ? <>{stats.endpoints.online}<small> / {stats.endpoints.total}</small></> : unrecorded}
-          sub={endpointRate !== null ? i18n.t("当前状态 · 在线率 {0}%", [endpointRate]) : stats ? i18n.t("还没有聊天账号") : i18n.t("等待 Host 状态")}
-          tone={offlineEndpoints > 0 ? 'warning' : undefined}
-          aside={endpointRate !== null
-            // 「100%」 at the ring's label size is wider than the ring's inside: the wrapper names the digit count
-            // so the design system shrinks three-digit labels to fit (zhinjs/zhin#1250 dashboard-online-ring-text-overflow).
-            ? <span className="console-ring-fit" data-digits={String(endpointRate).length}>
-                <MiniRingGauge percent={endpointRate} tone={offlineEndpoints > 0 ? 'warning' : 'primary'} />
-              </span>
-            : null}
-          onOpen={() => navigate('/scope')}
-        />
-      </StatGrid>
-      <div className="console-basis-hints">
-        <span>{i18n.t("统计口径")}</span>
-        <InfoHint label={i18n.t("缓冲内观察")} tone={coverage.kind === 'partial' ? 'warning' : undefined}>
-          <p>{i18n.t("收到与发出的消息数来自 Host 的事件缓冲，实例重启后清空。")}</p>
-          <p className={coverage.kind === 'partial' ? 'is-partial' : undefined}>{coverageText}</p>
-        </InfoHint>
-        <InfoHint label={i18n.t("持久统计")}>
-          <p>{i18n.t("错误与警告来自日志库，清理日志后重新计数。")}</p>
-        </InfoHint>
-      </div>
-
-      <div className="console-overview-row">
-        <div className="console-overview-column">
           {accounts.allowed ? (
-            <section className="console-overview-list" aria-labelledby="accounts-title">
+            <section aria-labelledby="accounts-title" className="space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <ListCaption id="accounts-title" level={2}>{i18n.t("聊天账号")}</ListCaption>
+                <h2
+                  id="accounts-title"
+                  className="text-[15px] font-semibold tracking-tight text-foreground"
+                >
+                  {i18n.t('在线 Bot 账号')}
+                </h2>
                 {accounts.endpoints.length > 6 ? (
                   <button
                     type="button"
-                    onClick={() => setShowAllEndpoints(prev => !prev)}
+                    onClick={() => setShowAllEndpoints((prev) => !prev)}
                     aria-expanded={showAllEndpoints}
-                    className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
                   >
-                    {showAllEndpoints ? i18n.t("收起") : i18n.t("展开全部 ({0})", [accounts.endpoints.length])}
+                    {showAllEndpoints
+                      ? i18n.t('收起')
+                      : i18n.t('展开全部 ({0})', [accounts.endpoints.length])}
                   </button>
                 ) : null}
               </div>
+
               {accountRows.length > 0 ? (
-                <div className={accountRows.length === 1 ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-1 gap-3 sm:grid-cols-2'}>
+                <div className={accountRows.length === 1 ? 'grid grid-cols-1 gap-4' : 'grid grid-cols-1 gap-4 sm:grid-cols-2'}>
                   {accountRows.map((endpoint) => {
                     const tone = endpointStatusTone(endpoint, accounts.tasks)
                     const label = endpointStatusLabel(endpoint, i18n.t, accounts.tasks)
@@ -964,180 +836,160 @@ export default function HomePage() {
                       <BotAccountCard
                         key={`${endpoint.adapter}/${endpoint.name}`}
                         endpoint={cardEndpoint}
-                        href={endpointHref(endpoint.adapter, endpoint.name)}
                         statusLabelOverride={label}
                       />
                     )
                   })}
                 </div>
               ) : accounts.error && !accounts.loaded ? (
-                <Card><StatusState compact error={accounts.error} onRetry={accounts.refresh} /></Card>
+                <Card className="p-4">
+                  <StatusState compact error={accounts.error} onRetry={accounts.refresh} />
+                </Card>
               ) : accounts.loaded ? (
-                <Card><StatusState kind="empty" compact title={i18n.t("还没有聊天账号")} /></Card>
+                <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-[#E2EBF0] bg-white p-6 sm:flex-row sm:items-center dark:border-white/[0.08] dark:bg-[#111922]">
+                  <div className="flex items-start gap-3">
+                    <span
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#ECFEFF] text-[#0891B2] dark:bg-[#0891B2]/20 dark:text-cyan-300"
+                      aria-hidden="true"
+                    >
+                      <Radio className="h-5 w-5" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-foreground">
+                        {i18n.t('还没有连接渠道')}
+                      </div>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {i18n.t('前往插件中心安装适配器，接入 QQ、Telegram、Discord 等聊天平台。')}
+                      </p>
+                    </div>
+                  </div>
+                  <Link
+                    to="/plugins"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#0891B2]/25 bg-[#ECFEFF] px-3.5 py-1.5 text-xs font-medium text-[#0E7490] no-underline transition-colors hover:bg-[#CFFAFE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 dark:border-cyan-400/25 dark:bg-[#0891B2]/20 dark:text-cyan-200 dark:hover:bg-[#0891B2]/30"
+                  >
+                    {i18n.t('安装适配器')}
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                </div>
               ) : (
-                <ListGroup aria-label={i18n.t("正在读取聊天账号")}><Skeleton className="h-14" /><Skeleton className="h-14" /></ListGroup>
+                <div
+                  className="grid grid-cols-1 gap-4 sm:grid-cols-2"
+                  aria-label={i18n.t('正在读取聊天账号')}
+                >
+                  <Skeleton className="h-28 rounded-2xl" />
+                  <Skeleton className="h-28 rounded-2xl" />
+                </div>
               )}
             </section>
           ) : null}
 
-          <section className="console-dashboard-panel" aria-labelledby="resource-title">
-            <div className="console-card-heading">
-              <h2 id="resource-title">{i18n.t("进程与资源")}</h2>
-              <Button variant="text" size="sm" asChild><Link to={instanceSectionHref('status', CONSOLE_PATHS.opsInstance)}>{i18n.t("实例")}</Link></Button>
+          {/* Compact 5-row Live Recent Activity Card */}
+          <section
+            aria-labelledby="recent-activity-title"
+            className="rounded-2xl border border-[#E2EBF0] bg-white p-5 dark:border-white/[0.08] dark:bg-[#111922]"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2
+                id="recent-activity-title"
+                className="text-sm font-semibold text-foreground"
+              >
+                {i18n.t('最近运行动态')}
+              </h2>
+              <Link
+                to="/logs"
+                className="inline-flex items-center gap-1 rounded-md text-xs font-medium text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+              >
+                {i18n.t('查看全部日志')}
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
             </div>
-            <dl className="console-kv-list">
-              <div>
-                <dt>{i18n.t("堆内存")}</dt>
-                <dd>{systemStatus ? `${formatMemory(systemStatus.memory.heapUsed)} / ${formatMemory(systemStatus.memory.heapTotal)}` : '—'}</dd>
-                {heapRate !== null ? <span className="console-meter" aria-hidden="true"><span style={{ width: `${heapRate}%` }} /></span> : null}
-              </div>
-              <div><dt>{i18n.t("RSS 内存")}</dt><dd>{systemStatus ? formatMemory(systemStatus.memory.rss) : '—'}</dd></div>
-              <div>
-                <dt>{i18n.t("系统内存")}</dt>
-                <dd>{osMemoryRate !== null ? `${osMemoryRate}%` : '—'}</dd>
-                {osMemoryRate !== null ? <span className="console-meter" aria-hidden="true"><span style={{ width: `${osMemoryRate}%` }} className={osMemoryRate >= 85 ? 'is-warning' : ''} /></span> : null}
-              </div>
-              <div>
-                <dt>{i18n.t("CPU 占用")}</dt>
-                <dd title={i18n.t("进程 CPU 时间占单核的比例，按两次刷新之间的差值计算")}>{cpuRate !== null ? `${cpuRate}%` : '—'}</dd>
-                {cpuRate !== null ? <span className="console-meter" aria-hidden="true"><span style={{ width: `${cpuMeterWidth(cpuRate)}%` }} className={cpuRate >= 85 ? 'is-warning' : ''} /></span> : null}
-              </div>
-              <div><dt>{i18n.t("运行环境")}</dt><dd>{systemStatus ? `Node ${systemStatus.nodeVersion} · ${systemStatus.platform}` : '—'}</dd></div>
-              <VersionHintRow enabled={hasConsolePermission('status.view')} />
-            </dl>
+
+            {recentLogs.length === 0 ? (
+              <p className="mt-3 text-xs text-muted-foreground">
+                {optional.logReadError ?? i18n.t('暂无近期运行记录')}
+              </p>
+            ) : (
+              <ul className="mt-3 divide-y divide-foreground/[0.06] dark:divide-white/[0.06]">
+                {recentLogs.map((entry) => {
+                  const style = getRecentLogStyle(entry.level)
+                  return (
+                    <li
+                      key={entry.id}
+                      className="flex items-center gap-2.5 py-2 first:pt-0.5 last:pb-0.5"
+                    >
+                      <span
+                        className={cn('h-1.5 w-1.5 shrink-0 rounded-full', style.dot)}
+                        aria-hidden="true"
+                      />
+                      <span
+                        className={cn(
+                          'shrink-0 rounded px-1.5 py-0.5 font-mono text-[11px] font-medium uppercase leading-none',
+                          style.pill,
+                        )}
+                      >
+                        {entry.level}
+                      </span>
+                      {entry.source ? (
+                        <span
+                          className="max-w-[104px] shrink-0 truncate rounded bg-foreground/[0.05] px-1.5 py-0.5 font-mono text-[11px] leading-none text-muted-foreground dark:bg-white/[0.07]"
+                          title={entry.source}
+                        >
+                          {entry.source}
+                        </span>
+                      ) : null}
+                      <span
+                        className="min-w-0 flex-1 truncate text-xs text-foreground/90"
+                        title={entry.message}
+                      >
+                        {entry.message}
+                      </span>
+                      <time
+                        dateTime={entry.timestamp}
+                        className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground"
+                      >
+                        {formatLogTime(entry.timestamp)}
+                      </time>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
           </section>
         </div>
 
-        <div className="console-overview-column">
-          {systemStatus ? (
+        {/* Right Column: System Running Posture & Telemetry */}
+        {systemStatus ? (
+          <section aria-labelledby="system-resources-title" className="min-w-0 space-y-3">
+            <h2
+              id="system-resources-title"
+              className="text-[15px] font-semibold tracking-tight text-foreground"
+            >
+              {i18n.t('系统运行态势')}
+            </h2>
             <SystemRingGauges
               status={systemStatus}
               onlineSummary={stats ? `${stats.endpoints.online}/${stats.endpoints.total}` : undefined}
               pluginSummary={stats ? `${stats.plugins.active}/${stats.plugins.total}` : undefined}
               commandCount={stats?.commands ?? null}
-              uptimeText={formatUptime(systemStatus.uptime, i18n.locale)}
+              uptimeText={uptimeText}
               history={telemetryHistory}
             />
-          ) : null}
-          <section className="console-dashboard-panel console-volume-panel" aria-labelledby="volume-title">
-            <div className="console-card-heading">
-              <h2 id="volume-title">{i18n.t("最近 24 小时消息量")}</h2>
-              {latestMessageAt !== null
-                ? <Badge variant="neutral">{i18n.t("最近消息 {0}", [formatAgo(latestMessageAt, Date.now(), i18n.locale)])}</Badge>
-                : null}
-            </div>
-            {coverage.kind === 'none' && messagesLoaded ? (
-              <StatusState kind="empty" compact illustration="messages" title={i18n.t("缓冲里还没有消息")} description={i18n.t("机器人收到或发出消息后会出现在这里；实例重启会清空缓冲。")} />
-            ) : (
-              <MessageVolumeChart
-                buckets={activity}
-                summary={i18n.t("最近 24 小时收到 {0} 条消息，机器人发出 {1} 条", [messageSummary.inbound, messageSummary.outbound])}
-                describe={(bucket) => i18n.t("{0} · 收到 {1} · 发出 {2}", [formatHour(bucket.start), bucket.inbound, bucket.outbound])}
-              />
-            )}
-            <div className="console-volume-legend">
-              <span><i className="is-inbound" aria-hidden="true" />{i18n.t("收到")}</span>
-              <span><i className="is-reply" aria-hidden="true" />{i18n.t("发出")}</span>
-              <small className={coverage.kind === 'partial' ? 'text-[hsl(var(--warning))]' : undefined}>{i18n.t("缓冲内观察")} · {coverageText}</small>
-            </div>
           </section>
-
-          {recentConversations.length > 0 ? (
-            <section className="console-overview-list" aria-labelledby="recent-conversations-title">
-              <ListCaption id="recent-conversations-title" level={2}>{i18n.t("最近会话")}</ListCaption>
-              <ListGroup>
-                {recentConversations.map((item) => {
-                  const href = item.adapter && item.endpoint && CONVERSATION_KINDS.includes(item.kind as never) && item.channelId
-                    ? conversationHref(item.adapter, item.endpoint, item.kind as ConversationKind, item.channelId, 'records')
-                    : null
-                  const body = <>
-                    <Tile tone={4}><MessageSquare /></Tile>
-                    <span className="console-list-row-body">
-                      <span className="console-list-row-title">{item.conversationName || item.channelId || i18n.t("会话")}</span>
-                      <span className="console-list-row-description">{item.text || '—'}</span>
-                    </span>
-                    <span className="console-list-row-end console-overview-hero-muted">{formatAgo(item.timestamp, Date.now(), i18n.locale)}</span>
-                  </>
-                  return href
-                    ? <ListRow key={item.id} asChild title={null}><Link to={href}>{body}</Link></ListRow>
-                    : <ListRow key={item.id} asChild title={null}><div>{body}</div></ListRow>
-                })}
-              </ListGroup>
-            </section>
-          ) : null}
-        </div>
+        ) : null}
       </div>
 
-      <section className="console-dashboard-panel console-event-feed-panel" aria-labelledby="event-feed-title">
-        <div className="console-card-heading">
-          <div className="flex flex-wrap items-center gap-3">
-            <h2 id="event-feed-title">{i18n.t("最近的消息")}</h2>
-            <span className={connected ? 'console-event-live-badge' : 'console-event-live-badge is-offline'}>
-              <span className="console-event-live-dot" aria-hidden="true" />
-              {connected ? i18n.t("实时推送中") : i18n.t("实时事件未连接")}
+      {/* Sleek Compact AI Control Switch Bar */}
+      {hostAvailable && !readOnly && controlState?.available ? (
+        <section
+          aria-label={i18n.t('AI 运行控制开关')}
+          className="console-glass-card console-dashboard-control-strip rounded-2xl"
+        >
+          <div className="console-dashboard-control-head">
+            <span className="text-xs font-semibold text-foreground">
+              {i18n.t('AI 运行控制开关')}
             </span>
           </div>
-          <Button variant="ghost" size="sm" onClick={() => navigate(CONSOLE_PATHS.agentSessions)}>
-            {i18n.t("查看明细")}<ArrowUpRight />
-          </Button>
-        </div>
-
-        {messageFeed.length > 0 ? (
-          <ol className="console-message-feed">
-            {messageFeed.map((item) => (
-              <MessageFeedRow key={item.id} item={item} kindLabel={
-                item.kind === 'private' ? i18n.t("私聊")
-                  : item.kind === 'group' ? i18n.t("群聊")
-                    : item.kind === 'channel' ? i18n.t("频道")
-                      : item.kind || i18n.t("会话")
-              } t={i18n.t} />
-            ))}
-          </ol>
-        ) : !messagesLoaded ? (
-          <div className="space-y-2" aria-label={i18n.t("正在读取消息事件…")}><Skeleton className="h-10" /><Skeleton className="h-10" /></div>
-        ) : recentEvents.length > 0 ? (
-          <>
-            <div className="console-event-feed-hint">
-              <span>{i18n.t("缓冲里还没有消息，先显示最近的运行日志。")}</span>
-              <span className="flex items-center gap-2 text-xs">
-                <span className="rounded-full bg-[hsl(var(--foreground)/0.06)] px-2 py-1 font-medium text-muted-foreground">INFO {eventCounts.info}</span>
-                {eventCounts.warn > 0 ? (
-                  <span className="rounded-full bg-[hsl(var(--warning)/0.12)] px-2 py-1 font-medium text-[hsl(var(--warning))]">WARN {eventCounts.warn}</span>
-                ) : null}
-                {eventCounts.error > 0 ? (
-                  <span className="rounded-full bg-destructive/12 px-2 py-1 font-medium text-destructive">ERROR {eventCounts.error}</span>
-                ) : null}
-              </span>
-            </div>
-            <div className="console-event-feed">
-              {recentEvents.map((evt) => (
-                <button key={evt.id} type="button" className="console-event-feed-row" onClick={() => setSelectedEvent(evt)}>
-                  <time className="console-event-feed-time">{evt.timestamp}</time>
-                  <span className={`console-event-feed-level is-${evt.level}`}>{evt.level.toUpperCase()}</span>
-                  <span className="console-event-feed-source">{evt.source}</span>
-                  <span className="console-event-feed-msg">{evt.message}</span>
-                </button>
-              ))}
-            </div>
-          </>
-        ) : (
-          <StatusState kind="empty" compact illustration="messages" title={i18n.t("还没有消息")} description={i18n.t("机器人收到或发出消息后，最近的消息会按会话出现在这里。")} />
-        )}
-      </section>
-
-      <section className="console-dashboard-panel" aria-labelledby="capability-title">
-        <div className="console-card-heading">
-          <div>
-            <h2 id="capability-title">{i18n.t("当前实例的能力")}</h2>
-            <p className="console-card-sub">{i18n.t("运行时能力矩阵与全局 AI 行为开关")}</p>
-          </div>
-          <Button variant="ghost" size="sm" onClick={() => navigate('/introspection')}>
-            {i18n.t("打开能力中心")}<ArrowUpRight />
-          </Button>
-        </div>
-
-        {hostAvailable && !readOnly && controlState?.available ? (
-          <div className="console-control-bar" aria-label={i18n.t("AI 运行控制开关")}>
+          <div className="console-control-bar">
             <div className="console-control-switches">
               {controlSwitches.map((item) => {
                 const Icon = item.icon
@@ -1151,12 +1003,12 @@ export default function HomePage() {
                     aria-checked={active}
                     disabled={controlUpdating !== null}
                     onClick={() => { void handleToggleControl(item.key) }}
-                    className={[
+                    className={cn(
                       'console-control-switch',
-                      active ? 'is-active' : '',
-                      active && item.danger ? 'is-danger' : '',
-                      busy ? 'opacity-60' : '',
-                    ].filter(Boolean).join(' ')}
+                      active && 'is-active',
+                      active && item.danger && 'is-danger',
+                      busy && 'opacity-60',
+                    )}
                   >
                     <span className="console-control-switch-icon"><Icon /></span>
                     <span className="console-control-switch-label">{item.label}</span>
@@ -1168,99 +1020,292 @@ export default function HomePage() {
               })}
             </div>
           </div>
-        ) : null}
+        </section>
+      ) : null}
 
-        <div className="console-capability-grid">
-          {capabilities.map((capability) => {
-            const Icon = capability.icon
-            return (
-              <ListItemButton
-                key={capability.label}
-                type="button"
-                className="console-capability-item"
-                onClick={() => navigate(capability.path)}
+      {/* Collapsible Frosted Glass System Metrics & Runtime Environment Drawer */}
+      <section
+        className="console-glass-card overflow-hidden rounded-2xl"
+        aria-labelledby="resource-title"
+      >
+        <button
+          id="system-details-trigger"
+          type="button"
+          className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors hover:bg-foreground/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/60"
+          aria-expanded={detailsExpanded}
+          aria-controls="system-details-panel"
+          onClick={() => setDetailsExpanded((previous) => !previous)}
+        >
+          <span id="resource-title" className="flex items-center gap-2 text-sm font-medium text-foreground">
+            {detailsExpanded ? (
+              <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            ) : (
+              <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            )}
+            {i18n.t('系统指标与运行环境')}
+          </span>
+          {!detailsExpanded && systemStatus ? (
+            <span className="hidden text-xs tabular-nums text-muted-foreground sm:inline">
+              {formatMemory(systemStatus.memory.rss)} RSS · {systemStatus.platform} · Node{' '}
+              {systemStatus.nodeVersion}
+            </span>
+          ) : null}
+        </button>
+
+        {detailsExpanded ? (
+          <div
+            id="system-details-panel"
+            className="space-y-4 border-t border-foreground/[0.07] px-5 py-4 dark:border-white/[0.07]"
+          >
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <div className="rounded-xl border border-foreground/[0.06] bg-background/45 p-3 dark:border-white/[0.07] dark:bg-white/[0.03]">
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <MemoryStick className="h-3.5 w-3.5" aria-hidden="true" />
+                  {i18n.t('RSS 内存')}
+                </div>
+                <div className="mt-1.5 text-base font-semibold tabular-nums text-foreground">
+                  {systemStatus ? formatMemory(systemStatus.memory.rss) : '—'}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-foreground/[0.06] bg-background/45 p-3 dark:border-white/[0.07] dark:bg-white/[0.03]">
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <MemoryStick className="h-3.5 w-3.5" aria-hidden="true" />
+                  {i18n.t('Heap 内存')}
+                </div>
+                <div className="mt-1.5 text-base font-semibold tabular-nums text-foreground">
+                  {systemStatus
+                    ? `${formatMemory(systemStatus.memory.heapUsed)} / ${formatMemory(systemStatus.memory.heapTotal)}`
+                    : '—'}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-foreground/[0.06] bg-background/45 p-3 dark:border-white/[0.07] dark:bg-white/[0.03]">
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <Cpu className="h-3.5 w-3.5" aria-hidden="true" />
+                  {i18n.t('CPU 时间')}
+                </div>
+                <div className="mt-1.5 text-base font-semibold tabular-nums text-foreground">
+                  {systemStatus?.cpu ? formatCpuTime(systemStatus.cpu) : '—'}
+                </div>
+              </div>
+
+              <div
+                className="rounded-xl border border-foreground/[0.06] bg-background/45 p-3 dark:border-white/[0.07] dark:bg-white/[0.03]"
+                title={stats ? i18n.t("{0} 个正在运行", [stats.plugins.active]) : undefined}
               >
-                <span className="console-capability-icon"><Icon /></span>
-                <span className="min-w-0 flex-1 text-left">
-                  <span className="block text-sm font-semibold">{capability.label}</span>
-                  <span className="mt-1 block truncate text-xs text-muted-foreground">{capability.detail}</span>
-                </span>
-                <strong>{capability.value ?? '—'}</strong>
-              </ListItemButton>
-            )
-          })}
-        </div>
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <Blocks className="h-3.5 w-3.5" aria-hidden="true" />
+                  {i18n.t('运行子插件')}
+                </div>
+                <div className="mt-1.5 text-base font-semibold tabular-nums text-foreground">
+                  {stats ? `${stats.plugins.active}/${stats.plugins.total}` : '—'}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-foreground/[0.06] bg-background/45 p-3 dark:border-white/[0.07] dark:bg-white/[0.03]">
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <Command className="h-3.5 w-3.5" aria-hidden="true" />
+                  {i18n.t('可用命令')}
+                </div>
+                <div className="mt-1.5 text-base font-semibold tabular-nums text-foreground">
+                  {stats?.commands ?? '—'}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-foreground/[0.06] bg-background/45 p-3 dark:border-white/[0.07] dark:bg-white/[0.03]">
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <Brain className="h-3.5 w-3.5" aria-hidden="true" />
+                  Agent
+                </div>
+                <div className="mt-1.5 text-base font-semibold tabular-nums text-foreground">
+                  {optional.agentStatus === 'unavailable'
+                    ? i18n.t('未装配')
+                    : (optional.agents ?? '—')}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-foreground/[0.06] bg-background/45 p-3 dark:border-white/[0.07] dark:bg-white/[0.03]">
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
+                  {i18n.t('工具数量')}
+                </div>
+                <div className="mt-1.5 text-base font-semibold tabular-nums text-foreground">
+                  {optional.tools ?? '—'}
+                </div>
+              </div>
+
+              <div
+                className="rounded-xl border border-foreground/[0.06] bg-background/45 p-3 dark:border-white/[0.07] dark:bg-white/[0.03]"
+                title={optional.mcp ? mcpDashboardDetail(optional.mcp, i18n.locale) : undefined}
+              >
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <Server className="h-3.5 w-3.5" aria-hidden="true" />
+                  {i18n.t('MCP 服务')}
+                </div>
+                <div className="mt-1.5 text-base font-semibold tabular-nums text-foreground">
+                  {optional.mcp
+                    ? `${optional.mcp.connected}/${optional.mcp.total}`
+                    : '—'}
+                </div>
+              </div>
+            </div>
+
+            <dl className="console-kv-list empty:hidden">
+              <VersionHintRow enabled={canViewStatus} />
+            </dl>
+
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-foreground/[0.07] pt-3 dark:border-white/[0.07]">
+              <Button variant="ghost" size="sm" onClick={() => navigate('/logs')}>
+                <FileText className="h-3.5 w-3.5" />
+                {i18n.t('查看运行日志')}
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => navigate('/introspection')}>
+                <Server className="h-3.5 w-3.5" />
+                {i18n.t('打开能力目录')}
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          </div>
+        ) : null}
       </section>
 
-      <Sheet open={Boolean(selectedEvent)} onOpenChange={(open) => { if (!open) setSelectedEvent(null) }}>
-        <SheetContent side="right">
-          <SheetHeader>
-            <div className="flex items-center gap-2">
-              {selectedEvent ? (
-                <span className={`console-event-feed-level is-${selectedEvent.level}`}>
-                  {selectedEvent.level.toUpperCase()}
+      {/* Right-hand Pending / Attention SlideOverDrawer */}
+      <SlideOverDrawer
+        open={attentionDrawerOpen}
+        onOpenChange={setAttentionDrawerOpen}
+        title={i18n.t('待处理')}
+        description={
+          !attention.allowed
+            ? undefined
+            : pendingCount > 0
+              ? i18n.t('当前有 {0} 项需要关注的运行事项。', [pendingCount])
+              : i18n.t('当前没有待处理事项，所有核心服务运行平稳')
+        }
+        footer={
+          attention.allowed && (attention.active.length > 0 || hiddenAttentionCount > 0) ? (
+            <Button asChild variant="secondary" size="sm" onClick={() => setAttentionDrawerOpen(false)}>
+              <Link to={ATTENTION_PATH}>{i18n.t("查看全部 ({0})", [attention.active.length])}</Link>
+            </Button>
+          ) : undefined
+        }
+      >
+        {!attention.allowed ? (
+          <StatusState kind="forbidden" compact permissions={['status.view']} />
+        ) : attention.instanceNotReady ? (
+          (() => {
+            const notice = attentionInstanceNotice(attention.state.data?.instance, i18n.locale)
+            const Icon = notice.starting ? Loader2 : ServerOff
+            return (
+              <div
+                className="flex flex-col items-center justify-center rounded-2xl border border-[#E2EBF0] bg-white px-6 py-8 text-center dark:border-white/[0.08] dark:bg-[#111922]"
+                role="status"
+                aria-live="polite"
+              >
+                <Icon className={cn('h-7 w-7 text-muted-foreground', notice.starting && 'animate-spin')} aria-hidden="true" />
+                <p className="mt-3 text-sm font-semibold text-foreground">{notice.title}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{notice.detail}</p>
+                <div className="mt-4 flex flex-wrap justify-center gap-2">
+                  <Button variant="secondary" size="sm" onClick={attention.refresh} disabled={attention.state.refreshing}>
+                    <RefreshCw className={attention.state.refreshing ? 'animate-spin' : undefined} />
+                    {i18n.t('重试')}
+                  </Button>
+                  <Button asChild variant="ghost" size="sm">
+                    <Link to="/ops/instance" onClick={() => setAttentionDrawerOpen(false)}>
+                      {i18n.t('查看实例')}
+                    </Link>
+                  </Button>
+                </div>
+              </div>
+            )
+          })()
+        ) : attention.state.status === 'error' && !attention.state.data ? (
+          <StatusState compact error={attention.state.error} onRetry={attention.refresh} />
+        ) : attention.state.status === 'loading' && !attention.state.data ? (
+          <div className="space-y-3" aria-label={i18n.t('正在读取需要处理的事项…')}>
+            <Skeleton className="h-16 rounded-xl" />
+            <Skeleton className="h-16 rounded-xl" />
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {attention.state.status === 'ready' && attention.state.error ? (
+              <StatusState compact error={attention.state.error} onRetry={attention.refresh} />
+            ) : null}
+
+            {hasWaitingLogins ? (
+              <div className="space-y-2">
+                {waitingAccounts.map((endpoint) => (
+                  <Link
+                    key={`${endpoint.adapter}/${endpoint.name}`}
+                    to={accountDetailHref(endpoint.adapter, endpoint.name)}
+                    onClick={() => setAttentionDrawerOpen(false)}
+                    className="flex items-center justify-between gap-3 rounded-2xl border border-amber-200/80 bg-[#FFFBEB]/70 px-4 py-3 text-foreground no-underline transition-colors hover:border-amber-300 dark:border-amber-400/20 dark:bg-amber-500/[0.07]"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate text-sm font-semibold">{endpoint.name}</span>
+                        <span className="rounded-full border border-foreground/10 bg-background/70 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground dark:border-white/10 dark:bg-white/[0.06]">
+                          {endpoint.adapter}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {endpoint.transportLabel || endpointStatusLabel(endpoint, i18n.t, accounts.tasks)}
+                      </p>
+                    </div>
+                    <WaitingLoginBadge endpoint={endpoint} />
+                  </Link>
+                ))}
+                {unmatchedLoginTasks.map((task) => (
+                  <Link
+                    key={task.id}
+                    to={accountDetailHref(task.adapter, task.endpointKey)}
+                    onClick={() => setAttentionDrawerOpen(false)}
+                    className="flex items-center justify-between gap-3 rounded-2xl border border-amber-200/80 bg-[#FFFBEB]/70 px-4 py-3 text-foreground no-underline transition-colors hover:border-amber-300 dark:border-amber-400/20 dark:bg-amber-500/[0.07]"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate text-sm font-semibold">{task.endpointKey}</span>
+                        <span className="rounded-full border border-foreground/10 bg-background/70 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground dark:border-white/10 dark:bg-white/[0.06]">
+                          {task.adapter}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {loginTaskTypeLabel(task.type)}
+                      </p>
+                    </div>
+                    <WaitingLoginBadge />
+                  </Link>
+                ))}
+              </div>
+            ) : null}
+
+            {attention.active.length > 0 ? (
+              <AttentionSummaryList items={attention.active.slice(0, DASHBOARD_ATTENTION_LIMIT)} />
+            ) : !hasDrawerItems ? (
+              <div
+                className="flex flex-col items-center justify-center rounded-2xl border border-[#E2EBF0] bg-[#F7FCFA] px-6 py-10 text-center dark:border-white/[0.08] dark:bg-emerald-500/[0.06]"
+                role="status"
+              >
+                <span
+                  className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#ECFDF5] text-[#059669] dark:bg-emerald-500/20 dark:text-emerald-300"
+                  aria-hidden="true"
+                >
+                  <CheckCircle2 className="h-5 w-5" />
                 </span>
-              ) : null}
-              <span className="font-mono text-xs text-muted-foreground">{selectedEvent?.timestamp}</span>
-            </div>
-            <SheetTitle>{i18n.t("运行事件详情")}</SheetTitle>
-            <SheetDescription>
-              {selectedEvent ? `${i18n.t("来源模块")}：${selectedEvent.source}` : ''}
-            </SheetDescription>
-          </SheetHeader>
-          {selectedEvent ? (
-            <SheetBody>
-              <div className="console-event-detail-message">
-                <p className="font-mono text-xs leading-relaxed whitespace-pre-wrap break-words text-foreground">
-                  {selectedEvent.message}
+                <p className="mt-3 text-sm font-semibold text-foreground">
+                  {i18n.t('一切运行正常')}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {hiddenAttentionCount > 0
+                    ? i18n.t('没有待处理的事项；另有 {0} 项被你推迟或忽略。', [hiddenAttentionCount])
+                    : i18n.t('当前没有待处理事项，所有核心服务运行平稳')}
                 </p>
               </div>
-              <dl className="console-runtime-kv-grid">
-                <div className="console-runtime-kv-item">
-                  <span>{i18n.t("事件级别")}</span>
-                  <strong>{selectedEvent.level.toUpperCase()}</strong>
-                </div>
-                <div className="console-runtime-kv-item">
-                  <span>{i18n.t("来源组件")}</span>
-                  <strong>{selectedEvent.source || 'runtime'}</strong>
-                </div>
-              </dl>
-            </SheetBody>
-          ) : null}
-          <SheetFooter>
-            {selectedEvent ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(
-                      `[${selectedEvent.timestamp}] [${selectedEvent.level.toUpperCase()}] [${selectedEvent.source}] ${selectedEvent.message}`,
-                    )
-                    success(i18n.t("已复制事件内容"))
-                  } catch {
-                    toastError(i18n.t("剪贴板复制失败"))
-                  }
-                }}
-              >
-                <Copy className="h-3.5 w-3.5" />
-                {i18n.t("复制事件")}
-              </Button>
             ) : null}
-            <Button
-              size="sm"
-              onClick={() => {
-                const src = selectedEvent?.source
-                setSelectedEvent(null)
-                navigate(src ? `/logs?source=${encodeURIComponent(src)}` : '/logs')
-              }}
-            >
-              {i18n.t("打开日志工作台")}
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </Button>
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
+          </div>
+        )}
+      </SlideOverDrawer>
 
       {ConfirmDialogHost}
     </PageShell>
