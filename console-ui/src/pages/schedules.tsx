@@ -703,6 +703,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
       const deliveryPayload = hasDelivery ? {
         context: {
           target: {
+            channel: 'im',
             platform,
             ...(accountId ? { botId: accountId, endpointId: accountId } : {}),
             sceneType,
@@ -711,6 +712,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
               scene: {
                 platform,
                 endpointKey: accountId,
+                kind: sceneType,
                 sceneType,
                 sceneId,
               },
