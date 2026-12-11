@@ -1,0 +1,48 @@
+client/style.css
+  h_b680f75345178a 748-825
+console-ui/src/components/UnderlineTabs.tsx
+  h_b680f75345178a 1,17-18,31-32,37,39-40
+console-ui/src/design-system.css
+  h_b680f75345178a 1439
+console-ui/src/pages/access/audit.tsx
+  h_b680f75345178a 71
+console-ui/src/pages/agent-sessions.css
+  h_b680f75345178a 116-124,132,173,176-177,180,184-200,351-368
+console-ui/src/pages/agent-sessions.tsx
+  h_b680f75345178a 408-428
+console-ui/src/pages/ai-hub.tsx
+  h_b680f75345178a 1,79,137-149,151,159,161,190,226
+console-ui/src/pages/bot-replay.tsx
+  h_b680f75345178a 238
+console-ui/src/pages/inference/Workspace.tsx
+  h_b680f75345178a 226-237
+console-ui/src/pages/logs/LogWorkbench.tsx
+  h_b680f75345178a 113-121,123-130,133-173,175-200
+console-ui/src/pages/logs/disclosure.css
+  h_b680f75345178a 15-18
+console-ui/src/pages/marketplace.tsx
+  h_b680f75345178a 382-404,406-409
+console-ui/src/pages/plugins.css
+  h_b680f75345178a 15-36
+console-ui/src/pages/plugins.tsx
+  h_b680f75345178a 3,137-148,254,288
+console-ui/src/pages/task-hub.tsx
+  h_b680f75345178a 174-178
+console-ui/src/pages/token-usage.tsx
+  h_b680f75345178a 184
+console-ui/src/scope/object-page.css
+  h_b680f75345178a 28-43,70,74
+console-ui/src/settings.css
+  h_b680f75345178a 11-12,16-18,25,27-29,35,40,42-44,51,330-337,341-343,348,404-405
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d725897c188ad6105f8bde7cb842451242cf3a7e",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
