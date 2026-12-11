@@ -745,3 +745,81 @@ button.console-stat-card:hover {
   word-break: break-word;
   overflow-wrap: anywhere;
 }
+
+@layer components {
+  /* ── Sticky tabs, sub-navigation & filter control bars ── */
+  .console-underline-tabs.is-sticky {
+    position: sticky;
+    top: 0;
+    z-index: 14;
+    margin-top: calc(var(--console-space-2) * -1);
+    margin-inline: calc(var(--console-space-2) * -1);
+    padding-top: var(--console-space-2);
+    padding-inline: var(--console-space-2);
+    background: hsl(var(--console-bg) / 0.88);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
+
+  .console-sticky-tablist {
+    position: relative;
+  }
+
+  .console-sticky-tablist--always,
+  .console-aihub-mobile-nav {
+    position: sticky;
+    top: 0;
+    z-index: 13;
+    margin-top: calc(var(--console-space-2) * -1);
+    margin-inline: calc(var(--console-space-2) * -1);
+    padding: var(--console-space-2);
+    border-bottom: var(--console-border-hairline) solid hsl(var(--console-line) / 0.85);
+    background: hsl(var(--console-bg) / 0.88);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
+
+  .console-aihub-aside {
+    z-index: 10;
+    max-height: calc(100dvh - var(--zc-topbar-height, 3.5rem) - var(--console-space-6));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .console-sticky-filterbar {
+    position: relative;
+  }
+
+  .console-sticky-filterbar-surface {
+    border: var(--console-border-hairline) solid hsl(var(--console-line));
+    border-radius: var(--console-radius-3);
+    background: hsl(var(--console-surface));
+    padding: var(--console-space-3) var(--console-space-4);
+    box-shadow: var(--console-card-elevation);
+  }
+
+  @media (width >= 48rem) {
+    .console-sticky-tablist {
+      position: sticky;
+      top: var(--zc-sticky-offset, 0px);
+      z-index: 12;
+      margin-top: calc(var(--console-space-2) * -1);
+      margin-inline: calc(var(--console-space-2) * -1);
+      padding: var(--console-space-2);
+      border-bottom: var(--console-border-hairline) solid hsl(var(--console-line) / 0.85);
+      background: hsl(var(--console-bg) / 0.88);
+      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(10px);
+    }
+
+    .console-sticky-filterbar {
+      position: sticky;
+      top: var(--zc-sticky-offset, 0px);
+      z-index: 12;
+      background: hsl(var(--console-surface) / 0.88);
+      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(12px);
+      box-shadow: var(--console-elevation-2);
+    }
+  }
+}

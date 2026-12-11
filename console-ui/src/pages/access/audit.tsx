@@ -68,7 +68,7 @@ export default function AccessAuditPage() {
         description={i18n.t("登录、访问控制变更、被拒绝的请求和所有写操作。只记录参数名，不记录参数值；保留 180 天。")}
         actions={<Button variant="secondary" size="sm" onClick={() => load()} disabled={loading}><RefreshCw className={loading ? 'animate-spin' : ''} />{i18n.t("刷新")}</Button>}
       />
-      <Card className="p-4">
+      <Card className="console-sticky-filterbar p-4">
         <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1fr_auto]" onSubmit={event => { event.preventDefault(); setFilter({ ...draft }) }}>
           <FormField htmlFor={`${id}-actor`} label={i18n.t("主体")}>
             <Input id={`${id}-actor`} value={draft.actor} list={`${id}-actors`} autoComplete="off" spellCheck={false} placeholder="user:…"

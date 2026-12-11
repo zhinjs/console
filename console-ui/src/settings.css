@@ -8,39 +8,47 @@
 
   .console-settings-nav {
     position: sticky;
-    top: calc(var(--zc-header-h, 4.5rem) + 1rem);
+    top: calc(var(--zc-header-h, 0rem) + var(--console-space-4));
+    z-index: 10;
     display: grid;
     gap: var(--console-space-3);
     min-width: 0;
+    max-height: calc(100dvh - var(--zc-topbar-height, 3.5rem) - var(--console-space-6));
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   .console-settings-nav-primary {
     display: grid;
     gap: var(--console-space-1);
     padding: var(--console-space-2);
-    border: var(--console-border-hairline) solid #e2ebf0;
+    border: var(--console-border-hairline) solid hsl(var(--console-line));
     border-radius: var(--console-radius-4);
-    background: #ffffff;
+    background: hsl(var(--console-surface) / 0.9);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
     box-shadow: var(--console-card-elevation);
   }
 
   .dark .console-settings-nav-primary {
     border-color: rgba(255, 255, 255, 0.08);
-    background: #111922;
+    background: hsl(var(--console-surface) / 0.9);
     box-shadow: var(--console-card-elevation);
   }
 
   .console-settings-env-entry {
-    border: var(--console-border-hairline) solid #e2ebf0;
+    border: var(--console-border-hairline) solid hsl(var(--console-line));
     border-radius: var(--console-radius-3);
-    background: #ffffff;
+    background: hsl(var(--console-surface) / 0.9);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
     padding: var(--console-space-2) var(--console-space-3);
     box-shadow: var(--console-card-elevation);
   }
 
   .dark .console-settings-env-entry {
     border-color: rgba(255, 255, 255, 0.08);
-    background: #111922;
+    background: hsl(var(--console-surface) / 0.9);
   }
 
   .console-settings-nav-item {
@@ -319,15 +327,25 @@
     background: rgba(255, 255, 255, 0.03);
   }
 
+  .console-settings-form .console-config-actionbar {
+    z-index: 15;
+    border-bottom-color: hsl(var(--console-line));
+    background: hsl(var(--console-surface) / 0.9);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+
   #console-main-content .console-settings-detail .console-field-group > summary,
   #console-main-content .console-settings-form .console-field-group > summary {
     border-radius: var(--console-radius-2);
-    background: rgba(255, 255, 255, 0.62);
+    background: hsl(var(--console-surface) / 0.92);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
   }
 
   .dark #console-main-content .console-settings-detail .console-field-group > summary,
   .dark #console-main-content .console-settings-form .console-field-group > summary {
-    background: rgba(255, 255, 255, 0.04);
+    background: hsl(var(--console-surface) / 0.92);
   }
 
   .console-settings-detail .console-field-group[open] > summary,
@@ -383,6 +401,8 @@
 
     .console-settings-nav {
       position: static;
+      max-height: none;
+      overflow-y: visible;
       display: flex;
       flex-wrap: wrap;
       align-items: center;

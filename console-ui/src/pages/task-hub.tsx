@@ -171,9 +171,11 @@ export default function TaskHubPage() {
       </p>
     ) : null}
     <Tabs value={active} onValueChange={select}>
-      <TabsList aria-label={i18n.t("任务视图")} className="h-auto max-w-full justify-start overflow-x-auto whitespace-nowrap">
-        {tabs.map(tab => <TabsTrigger key={tab.id} value={tab.id}>{i18n.t(tab.label)}</TabsTrigger>)}
-      </TabsList>
+      <div className="console-sticky-tablist console-sticky-tablist--always">
+        <TabsList aria-label={i18n.t("任务视图")} className="h-auto max-w-full justify-start overflow-x-auto whitespace-nowrap">
+          {tabs.map(tab => <TabsTrigger key={tab.id} value={tab.id}>{i18n.t(tab.label)}</TabsTrigger>)}
+        </TabsList>
+      </div>
       {tabs.map(tab => <TabsContent key={tab.id} value={tab.id}>{tab.id === active ? panels[tab.id] : null}</TabsContent>)}
     </Tabs>
   </PageShell>

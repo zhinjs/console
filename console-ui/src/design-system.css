@@ -1436,7 +1436,7 @@
   }
 
   .console-log-workbench {
-    overflow: hidden;
+    overflow: clip;
     border: var(--console-border-hairline) solid var(--console-border-default);
     border-radius: var(--console-radius-3);
     background: hsl(var(--card));

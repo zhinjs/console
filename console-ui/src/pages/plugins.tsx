@@ -1,6 +1,6 @@
 import { startVisiblePolling } from '../hooks/visible-polling.mjs'
 import { useI18n } from '../i18n'
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   AlertCircle, ArrowDown, ArrowRight, ArrowUp, ArrowUpRight, Blocks, ChevronDown, ChevronRight, Clock, Package, Plug, Puzzle, RefreshCw, Search, SlidersHorizontal, Sparkles, Store, ToggleLeft,
@@ -134,6 +134,18 @@ function PluginsPageSession({ connectionScope }: { connectionScope: string }) {
 
   const [searchParams, setSearchParams] = useSearchParams()
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
+  const tabsObserver = useRef<ResizeObserver | null>(null)
+  const tabsRef = useCallback((node: HTMLDivElement | null) => {
+    tabsObserver.current?.disconnect()
+    tabsObserver.current = null
+    if (!node) return
+    const syncOffset = () => node.parentElement?.style.setProperty('--zc-sticky-offset', `${node.offsetHeight}px`)
+    syncOffset()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(syncOffset)
+    observer.observe(node)
+    tabsObserver.current = observer
+  }, [])
 
   const updateParams = (change: (next: URLSearchParams) => void) => {
     const next = new URLSearchParams(searchParams)
@@ -239,6 +251,7 @@ function PluginsPageSession({ connectionScope }: { connectionScope: string }) {
         </>}
       />
       <UnderlineTabs
+        rootRef={tabsRef}
         value={activeTab}
         onChange={setActiveTab}
         ariaLabel={i18n.t("插件")}
@@ -272,7 +285,7 @@ function PluginsPageSession({ connectionScope }: { connectionScope: string }) {
               </Banner>
             ) : null}
 
-            <div className="console-plugin-catalog-toolbar">
+            <div className="console-plugin-catalog-toolbar is-sticky">
               <div className="console-plugin-catalog-toolbar-meta">
                 <p className="sr-only">{i18n.t("共 {0} 个", [rows.length])}</p>
                 {/* The Plugins design's filter: one segmented control with the counts (formerly the four stat cards). */}
