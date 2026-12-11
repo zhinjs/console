@@ -5,6 +5,7 @@ import { Badge, Button, Card, cn, HeroCard, Input, Segmented, Skeleton, StatusDo
 import { useI18n } from '../../i18n'
 import { StatusState } from '../../components/StatusState'
 import { adapterHref, conversationHref, endpointHref } from '../../console-routes.mjs'
+import { getAdapterWorkbenchRevision, hasCustomAdapterWorkbench, subscribeAdapterWorkbenches } from '../../plugin-pages.mjs'
 import { app } from '../../utils/console-client'
 import { endpointLifecycleLabel, endpointTransportText } from '../endpoint-presentation.mjs'
 import { ConversationKindBadge } from '../features/conversation-list'
@@ -30,10 +31,8 @@ function AccountStatusBadge({ endpoint, tasks }: { endpoint: ScopeEndpoint; task
   return <Badge variant={status === 'online' ? 'outline' : 'warning'} size="sm" className="whitespace-nowrap">{status === 'online' ? i18n.t('在线') : i18n.t('离线')}</Badge>
 }
 
-/** Opens the adapter's 「管理连接」 disclosure under the account list and moves to it. */
+/** Scrolls to the adapter's 「连接与平台管理」 workspace under the account list. */
 function openConnectionManager() {
-  const details = document.querySelector<HTMLDetailsElement>('details.console-connection-manager')
-  if (details) details.open = true
   revealSection('.console-connection-manager')
 }
 
@@ -188,8 +187,13 @@ function ManagedOnlyRow({ adapter, row, showAdapter }: { adapter: string; row: H
 function WaitingLoginSection({ tasks }: { tasks: EndpointsAndLogin['tasks'] }) {
   const i18n = useI18n()
   const typeLabel = useLoginTaskTypeLabel()
+  const routes = useSyncExternalStore(app.subscribe, () => app.getRoutes(), () => app.getRoutes())
+  useSyncExternalStore(subscribeAdapterWorkbenches, getAdapterWorkbenchRevision, getAdapterWorkbenchRevision)
   if (!tasks.length) return null
   const [first, ...rest] = tasks
+  const loginHref = (adapter: string, endpointKey: string) => (
+    hasCustomAdapterWorkbench(routes, adapter) ? adapterHref(adapter) : endpointHref(adapter, endpointKey, 'access')
+  )
   return (
     <HeroCard variant="hero-2" className="console-scope-login-hero" aria-label={i18n.t('等待登录')}>
       <div className="console-scope-login-hero-main">
@@ -199,13 +203,13 @@ function WaitingLoginSection({ tasks }: { tasks: EndpointsAndLogin['tasks'] }) {
           <h2 className="console-hero-title">{i18n.t('{0} 需要{1}', [first.endpointKey, typeLabel(first.type)])}</h2>
           <span className="console-scope-login-hero-sub"><code>{first.adapter}</code>{rest.length ? ` · ${i18n.t('还有 {0} 个', [rest.length])}` : ''}</span>
         </div>
-        <Button asChild variant="primary"><Link to={endpointHref(first.adapter, first.endpointKey, 'access')}>{i18n.t('去登录')}</Link></Button>
+        <Button asChild variant="primary"><Link to={loginHref(first.adapter, first.endpointKey)}>{i18n.t('去登录')}</Link></Button>
       </div>
       {rest.length ? (
         <ul className="console-scope-task-list">
           {rest.map(task => (
             <li key={task.id}>
-              <Link to={endpointHref(task.adapter, task.endpointKey, 'access')} className="console-scope-task">
+              <Link to={loginHref(task.adapter, task.endpointKey)} className="console-scope-task">
                 <WaitingLoginBadge />
                 <span className="min-w-0 flex-1 truncate"><span className="font-medium">{task.endpointKey}</span> <code className="text-xs text-muted-foreground">{task.adapter}</code></span>
                 <span className="text-xs text-muted-foreground">{typeLabel(task.type)}</span>
@@ -227,6 +231,8 @@ export function GlobalOverview() {
   const i18n = useI18n()
   const data = useEndpointsAndLogin()
   const matrix = useFeatureMatrix()
+  const routes = useSyncExternalStore(app.subscribe, () => app.getRoutes(), () => app.getRoutes())
+  useSyncExternalStore(subscribeAdapterWorkbenches, getAdapterWorkbenchRevision, getAdapterWorkbenchRevision)
   const adapters = useMemo(() => adapterOverview(data.endpoints, { tasks: data.tasks, known: matrix.source === 'rpc' ? matrix.endpoints : {} }), [data.endpoints, data.tasks, matrix.source, matrix.endpoints])
   const totals = overviewTotals(adapters)
   const [filter, setFilter] = useState<AccountFilter>('all')
@@ -299,7 +305,10 @@ export function GlobalOverview() {
                     </TableCell>
                     <TableCell className="max-md:hidden">{item.pending ? <Badge variant="warning" size="sm">{i18n.t('{0} 条', [item.pending])}</Badge> : <span className="text-muted-foreground">—</span>}</TableCell>
                     <TableCell className="text-right">
-                      <Button asChild variant="ghost" size="sm"><Link to={adapterHref(item.adapter, 'features')}><SlidersHorizontal />{i18n.t('功能')}</Link></Button>
+                      <span className="inline-flex flex-wrap items-center justify-end gap-1">
+                        <Button asChild variant="ghost" size="sm"><Link to={adapterHref(item.adapter)}><Cable aria-hidden="true" />{hasCustomAdapterWorkbench(routes, item.adapter) ? i18n.t('工作台') : i18n.t('连接管理')}</Link></Button>
+                        <Button asChild variant="ghost" size="sm"><Link to={adapterHref(item.adapter, 'features')}><SlidersHorizontal />{i18n.t('功能')}</Link></Button>
+                      </span>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -361,7 +370,7 @@ export function AdapterOverview({ scope, data, management }: { scope: Scope; dat
                 configuredOnly={item?.configuredOnly.length ? { adapter, ids: item.configuredOnly } : undefined}
                 managed={hosted ? { adapter, accounts: hosted } : undefined} />
             ) : (
-              <StatusState kind="empty" compact className="m-3" title={i18n.t('这个适配器还没有运行中的账号')} description={i18n.t('在下方的「管理连接」里添加账号。')}
+              <StatusState kind="empty" compact className="m-3" title={i18n.t('这个适配器还没有运行中的账号')} description={i18n.t('在下方「连接与平台管理」里添加账号。')}
                 actions={<Button size="sm" onClick={() => openConnectionManager()}><Plus />{i18n.t('添加账号')}</Button>} />
             )}
           </Card>

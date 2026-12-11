@@ -18,6 +18,16 @@ export const PLUGIN_OVERVIEW_TAB = 'overview'
 
 const text = value => typeof value === 'string' && value.trim() ? value.trim() : undefined
 
+function adapterKeyFromPackageOrOwner(packageName, ownerPlugin) {
+  const pkgMatch = text(packageName)?.match(/(?:^|\/)adapter-([a-z0-9-]+)$/i)
+  if (pkgMatch?.[1]) return pkgMatch[1]
+  const owner = text(ownerPlugin)
+  if (owner && owner.startsWith('adapter-') && owner.length > 'adapter-'.length) {
+    return owner.slice('adapter-'.length)
+  }
+  return undefined
+}
+
 /**
  * The plugin name a page belongs to, as `/plugins/:name` expects it (the instance key).
  * `root/rss` → `rss`, `root/group/rss` → `rss`; `root` (the project's own pages) → null.
@@ -100,7 +110,20 @@ export function describePluginPage(entry) {
   if (!legacyPath || !legacyPath.startsWith('/')) return null
   const identity = pluginPageIdentity(legacyPath, raw.owner)
   const blueprint = objectOf(raw.blueprint)
-  const adapterKey = blueprint.kind === 'zhin.console.adapter-page' ? text(blueprint.adapterKey) ?? identity?.plugin : undefined
+  const blueprintKind = text(blueprint.kind)
+  const surface = text(raw.surface) ?? text(meta.surface) ?? text(metadata.surface)
+  const packageName = text(raw.packageName) ?? text(objectOf(raw.plugin).packageName)
+  const explicitAdapterKey = text(blueprint.adapterKey) ?? text(raw.adapterKey) ?? text(meta.adapterKey) ?? text(metadata.adapterKey)
+  const inferredAdapter = adapterKeyFromPackageOrOwner(packageName, identity?.plugin)
+  const adapterKey = blueprintKind === 'zhin.console.adapter-page'
+    ? (text(blueprint.adapterKey) ?? inferredAdapter ?? identity?.plugin)
+    : surface === 'workbench'
+      ? (explicitAdapterKey ?? inferredAdapter ?? identity?.plugin)
+      : explicitAdapterKey && blueprintKind !== 'zhin.console.page-blueprint'
+        ? explicitAdapterKey
+        : blueprintKind !== 'zhin.console.page-blueprint' && identity?.page === 'index' && legacyPath !== '/sandbox' && inferredAdapter
+          ? inferredAdapter
+          : undefined
   const section = text(raw.section) ?? text(meta.section) ?? text(metadata.section)
   return {
     legacyPath,
@@ -109,15 +132,123 @@ export function describePluginPage(entry) {
     keywords: normalizePageKeywords(raw.keywords, meta.keywords, metadata.keywords),
     ...(section ? { section } : {}),
     ...(text(raw.description) ?? text(meta.description) ? { description: text(raw.description) ?? text(meta.description) } : {}),
-    ...(text(raw.packageName) ?? text(objectOf(raw.plugin).packageName) ? { packageName: text(raw.packageName) ?? text(objectOf(raw.plugin).packageName) } : {}),
+    ...(packageName ? { packageName } : {}),
     ...(text(raw.pluginDescription) ?? text(objectOf(raw.plugin).description) ? { pluginDescription: text(raw.pluginDescription) ?? text(objectOf(raw.plugin).description) } : {}),
     ...(adapterKey ? { adapterKey } : {}),
+    ...(surface ? { surface } : {}),
+    ...(blueprintKind ? { blueprintKind } : {}),
   }
 }
 
 /** Where an adapter's old page now lives: the connection management of its object page. */
 export function adapterPageHref(adapterKey) {
   return adapterHref(adapterKey)
+}
+
+const genericAdapterShellElements = new WeakSet()
+const declarativePageElements = new WeakSet()
+
+export function markGenericAdapterShellElement(element) {
+  if (element && typeof element === 'object') genericAdapterShellElements.add(element)
+  return element
+}
+
+export function isGenericAdapterShellElement(element) {
+  return Boolean(element && typeof element === 'object' && genericAdapterShellElements.has(element))
+}
+
+export function markDeclarativePageElement(element) {
+  if (element && typeof element === 'object') declarativePageElements.add(element)
+  return element
+}
+
+export function isDeclarativePageElement(element) {
+  return Boolean(element && typeof element === 'object' && declarativePageElements.has(element))
+}
+
+const directAdapterWorkbenches = new Map()
+const workbenchListeners = new Set()
+let workbenchRevision = 0
+
+export function getAdapterWorkbenchRevision() {
+  return workbenchRevision
+}
+
+export function subscribeAdapterWorkbenches(listener) {
+  workbenchListeners.add(listener)
+  return () => { workbenchListeners.delete(listener) }
+}
+
+export function registerAdapterWorkbench(adapterKey, workbench) {
+  const key = text(adapterKey)
+  if (!key || !workbench || typeof workbench !== 'object') return false
+  directAdapterWorkbenches.set(key, workbench)
+  workbenchRevision += 1
+  for (const listener of workbenchListeners) listener()
+  return true
+}
+
+export function clearAdapterWorkbenches() {
+  if (!directAdapterWorkbenches.size) return
+  directAdapterWorkbenches.clear()
+  workbenchRevision += 1
+  for (const listener of workbenchListeners) listener()
+}
+
+function toWorkbenchDescriptor(adapterKey, route) {
+  if (!route || typeof route !== 'object') return null
+  const meta = objectOf(route.meta)
+  if (meta.adapterWorkbench !== true) return null
+  const key = text(meta.adapterKey) ?? text(meta.pluginTab?.adapterKey)
+  if (key !== adapterKey) return null
+  const element = meta.workbenchElement ?? (route.path === adapterHref(adapterKey) ? route.element : undefined)
+  const PageComponent = typeof meta.PageComponent === 'function' || (meta.PageComponent && typeof meta.PageComponent === 'object')
+    ? meta.PageComponent
+    : undefined
+  if (element == null && !PageComponent) return null
+  return {
+    adapterKey,
+    element,
+    ...(PageComponent ? { PageComponent } : {}),
+    ...(text(meta.workbenchTitle ?? meta.title ?? route.name) ? { title: text(meta.workbenchTitle ?? meta.title ?? route.name) } : {}),
+    ...(meta.titleI18n && typeof meta.titleI18n === 'object' ? { titleI18n: meta.titleI18n } : {}),
+    ...(text(meta.workbenchDescription ?? meta.pluginTab?.description) ? { description: text(meta.workbenchDescription ?? meta.pluginTab?.description) } : {}),
+    ...(meta.workbenchIcon != null || meta.icon != null || route.icon != null ? { icon: meta.workbenchIcon ?? meta.icon ?? route.icon } : {}),
+    route,
+  }
+}
+
+export function listAdapterWorkbenches(routes) {
+  const byKey = new Map()
+  for (const route of routes ?? []) {
+    const meta = objectOf(route?.meta)
+    if (meta.adapterWorkbench !== true) continue
+    const key = text(meta.adapterKey) ?? text(meta.pluginTab?.adapterKey)
+    if (!key || byKey.has(key)) continue
+    const found = toWorkbenchDescriptor(key, route)
+    if (found) byKey.set(key, found)
+  }
+  for (const [key, direct] of directAdapterWorkbenches.entries()) {
+    if (byKey.has(key)) continue
+    const found = toWorkbenchDescriptor(key, direct)
+    if (found) byKey.set(key, found)
+  }
+  return [...byKey.values()]
+}
+
+export function findAdapterWorkbench(routes, adapterKey) {
+  const key = text(adapterKey)
+  if (!key) return null
+  for (const route of routes ?? []) {
+    const found = toWorkbenchDescriptor(key, route)
+    if (found) return found
+  }
+  const direct = directAdapterWorkbenches.get(key)
+  return direct ? toWorkbenchDescriptor(key, direct) : null
+}
+
+export function hasCustomAdapterWorkbench(routes, adapterKey) {
+  return Boolean(findAdapterWorkbench(routes, adapterKey))
 }
 
 /**

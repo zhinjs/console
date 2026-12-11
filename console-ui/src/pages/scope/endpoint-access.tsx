@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router-dom'
 import { CheckCircle2, Cable, RefreshCw, Settings2, SlidersHorizontal, XCircle, Zap } from 'lucide-react'
 import { useI18n } from '../../i18n'
@@ -7,6 +7,8 @@ import { StatusState } from '../../components/StatusState'
 import { adapterHref, endpointHref } from '../../console-routes.mjs'
 import { ENDPOINT_RPC } from '../../contracts/zhin-console'
 import { useConsoleAccess } from '../../hooks/use-console-access'
+import { getAdapterWorkbenchRevision, hasCustomAdapterWorkbench, subscribeAdapterWorkbenches } from '../../plugin-pages.mjs'
+import { app } from '../../utils/console-client'
 import { hasConsolePermission, scopePermissionTarget } from '../../utils/console-access.mjs'
 import { requestConsole } from '../../utils/console-rpc'
 import { endpointLifecycleLabel, endpointTransportText } from '../endpoint-presentation.mjs'
@@ -103,6 +105,12 @@ export function EndpointAccessPanel({ scope, data }: { scope: Scope; data: Endpo
   const endpoint = state.endpoint
   const pending = (endpoint.pendingRequestCount ?? 0) + (endpoint.pendingNoticeCount ?? 0)
   const transport = endpointTransportText(endpoint, i18n.locale)
+  const routes = useSyncExternalStore(app.subscribe, () => app.getRoutes(), () => app.getRoutes())
+  const workbenchRevision = useSyncExternalStore(subscribeAdapterWorkbenches, getAdapterWorkbenchRevision, getAdapterWorkbenchRevision)
+  const customWorkbench = useMemo(
+    () => hasCustomAdapterWorkbench(routes, endpoint.adapter),
+    [routes, endpoint.adapter, workbenchRevision],
+  )
   return (
     <>
       <ObjectSection title={i18n.t('连接')} description={i18n.t('账号与平台之间的连接状态。测试连接只读取状态，不会发送消息。')} actions={refresh}>
@@ -117,9 +125,25 @@ export function EndpointAccessPanel({ scope, data }: { scope: Scope; data: Endpo
         ]} />
         <ConnectionTest endpoint={endpoint} />
       </ObjectSection>
-      <ObjectSection title={i18n.t('登录')} description={i18n.t('扫码、短信、滑块、设备锁和身份验证按步骤显示在这里，结果实时更新。完成后账号自动上线。')}>
-        <LoginFlowSection endpoint={endpoint} legacyTasks={tasks} canOperate={canOperate} onSettled={data.refresh} />
-      </ObjectSection>
+      {customWorkbench ? (
+        <ObjectSection title={i18n.t('登录')} description={i18n.t('登录流程由该适配器的工作台统一处理，请前往适配器工作台完成验证与管理。')}>
+          <StatusState
+            kind="empty"
+            compact
+            title={i18n.t('请在适配器工作台完成登录')}
+            description={i18n.t('{0} 提供了专属工作台来处理扫码、短信、滑块和账号登录。', [i18n.t(platformLabel(endpoint.adapter))])}
+            actions={
+              <Button asChild size="sm" variant="primary">
+                <Link to={adapterHref(endpoint.adapter)}><Cable />{i18n.t('前往工作台登录')}</Link>
+              </Button>
+            }
+          />
+        </ObjectSection>
+      ) : (
+        <ObjectSection title={i18n.t('登录')} description={i18n.t('扫码、短信、滑块、设备锁和身份验证按步骤显示在这里，结果实时更新。完成后账号自动上线。')}>
+          <LoginFlowSection endpoint={endpoint} legacyTasks={tasks} canOperate={canOperate} onSettled={data.refresh} />
+        </ObjectSection>
+      )}
       {configSection}
     </>
   )

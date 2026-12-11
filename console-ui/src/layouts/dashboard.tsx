@@ -43,6 +43,7 @@ import "./workspace-navigation.css"
 import { resolveNavigationLocation } from "../navigation-location.mjs"
 import { useIsMobile } from '../hooks/useIsMobile'
 import { useDeveloperMode } from '../hooks/useDeveloperMode'
+import { getAdapterWorkbenchRevision, listAdapterWorkbenches, subscribeAdapterWorkbenches } from '../plugin-pages.mjs'
 import { getPluginOwnerForPath, usePinnedPluginPages } from '../utils/plugin-pages'
 
 const DEFAULT_VISIBLE_UNPINNED_PLUGIN_PAGES = 0
@@ -158,6 +159,12 @@ export default function DashboardLayout() {
 
   // Plugin tab routes planned by `planPluginRoute` (`/plugins/<plugin>/<page>`) have `hideInMenu: true`
   // for top-bar/section navigation, yet belong in the sidebar's expandable `更多 (+N)` / pinned list.
+  const workbenchRevision = useSyncExternalStore(
+    subscribeAdapterWorkbenches,
+    getAdapterWorkbenchRevision,
+    getAdapterWorkbenchRevision,
+  )
+
   const pluginTabRoutes = useMemo(() => {
     return routes
       .filter((r) => {
@@ -166,6 +173,27 @@ export default function DashboardLayout() {
       })
       .sort((a, b) => (a.meta?.order ?? 999) - (b.meta?.order ?? 999))
   }, [routes, access])
+
+  const adapterWorkbenchRoutes = useMemo(() => {
+    const items: ConsoleRouteRecord[] = []
+    const seenHref = new Set<string>()
+    for (const r of routes) {
+      const tab = (r.meta as { pluginTab?: { kind?: string; workbench?: boolean; hidden?: boolean; href?: string } } | undefined)?.pluginTab
+      if (tab?.kind !== 'adapter' || !tab.workbench || tab.hidden || !tab.href) continue
+      if (!canSeeRoute(r, access) || seenHref.has(tab.href)) continue
+      seenHref.add(tab.href)
+      items.push(r)
+    }
+    for (const wb of listAdapterWorkbenches(routes)) {
+      const tab = (wb.route.meta as { pluginTab?: { hidden?: boolean; href?: string } } | undefined)?.pluginTab
+      const href = tab?.href ?? `/scope/${encodeURIComponent(wb.adapterKey)}`
+      if (tab?.hidden || seenHref.has(href)) continue
+      if (!canSeeRoute({ ...wb.route, path: (CONSOLE_PATHS as { scopeAdapter?: string }).scopeAdapter ?? '/scope/:adapter' }, access)) continue
+      seenHref.add(href)
+      items.push(wb.route as ConsoleRouteRecord)
+    }
+    return items.sort((a, b) => (a.meta?.order ?? 999) - (b.meta?.order ?? 999))
+  }, [routes, access, workbenchRevision])
 
   const menuByGroup = useMemo(() => {
     const map = new Map<string, ConsoleRouteRecord[]>()
@@ -180,6 +208,14 @@ export default function DashboardLayout() {
       if (!list.some((existing) => existing.path === r.path)) {
         list.push(r)
         map.set(NAV_GROUPS.PLUGINS, list)
+      }
+    }
+    for (const r of adapterWorkbenchRoutes) {
+      const list = map.get(NAV_GROUPS.ACCOUNTS) ?? []
+      const targetPath = (r.meta as { pluginTab?: { href?: string } } | undefined)?.pluginTab?.href ?? r.path
+      if (!list.some((existing) => ((existing.meta as { pluginTab?: { href?: string } } | undefined)?.pluginTab?.href ?? existing.path) === targetPath)) {
+        list.push(r)
+        map.set(NAV_GROUPS.ACCOUNTS, list)
       }
     }
     for (const [, items] of map) {
@@ -279,14 +315,24 @@ export default function DashboardLayout() {
   }, [isMobile, mobileNavOpen])
 
   const renderNavLink = (route: ConsoleRouteRecord, itemKey: string) => {
+    const tabMeta = (route.meta as { pluginTab?: { kind?: string; workbench?: boolean; href?: string } } | undefined)?.pluginTab
+    const targetPath = tabMeta?.kind === 'adapter' && tabMeta.href ? tabMeta.href : route.path
     const onPluginTab = pluginTabRoutes.some((tabRoute) => tabRoute.path === navigation.current?.path)
-    const isActive = navigation.current?.path === route.path
-      || (navigation.visible?.path === route.path && !onPluginTab)
+    const onAdapterWorkbench = adapterWorkbenchRoutes.some((wbRoute) => {
+      const wbHref = (wbRoute.meta as { pluginTab?: { href?: string } } | undefined)?.pluginTab?.href ?? wbRoute.path
+      return location.pathname === wbHref || location.pathname.startsWith(`${wbHref}/`)
+    })
+    const isWorkbenchActive = tabMeta?.kind === 'adapter' && tabMeta.workbench === true
+      && (location.pathname === targetPath || location.pathname.startsWith(`${targetPath}/`))
+    const isActive = isWorkbenchActive || (
+      navigation.current?.path === route.path
+      || (navigation.visible?.path === route.path && !onPluginTab && !onAdapterWorkbench)
+    )
     const label = routeLabel(route, i18n.locale)
     const link = (
       <Link
         key={itemKey}
-        to={route.path}
+        to={targetPath}
         aria-current={isActive ? "page" : undefined}
         aria-label={showLabels ? undefined : label}
         onClick={() => {

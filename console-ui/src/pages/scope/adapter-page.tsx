@@ -1,10 +1,15 @@
-import { useEffect, useState } from 'react'
+import * as React from 'react'
+import { Suspense, useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react'
 import { BookOpen, Cable, Plus, RefreshCw, Settings2, X } from 'lucide-react'
 import { AdapterConsolePage, type AdapterConsoleToolbarControls } from '@zhin.js/client'
 import { useI18n } from '../../i18n'
-import { Badge, Button } from '@zhin.js/console-ui'
+import { Badge, Button, PageChromeActions, PageChromeProvider, Skeleton, createPageChromeStore, usePageChromeState } from '@zhin.js/console-ui'
 import { StatusState } from '../../components/StatusState'
+import { CONSOLE_PATHS } from '../../console-routes.mjs'
 import { useConsoleAccess } from '../../hooks/use-console-access'
+import { canSeeRoute } from '../../navigation-sections.mjs'
+import { findAdapterWorkbench, getAdapterWorkbenchRevision, subscribeAdapterWorkbenches, type AdapterWorkbenchDescriptor } from '../../plugin-pages.mjs'
+import { app } from '../../utils/console-client'
 import { hasConsolePermission } from '../../utils/console-access.mjs'
 import { ObjectPageLayout } from '../../scope/ObjectPageLayout'
 import { ChatRolesPanel } from '../../scope/ChatRolesPanel'
@@ -16,11 +21,14 @@ import { ScopeFeaturesPanel, ScopeRecordsPanel } from './scope-panels'
 import { ManagedAccountEditor, ManagedAccountsProvider, useManagedAccounts } from './adapter-accounts'
 import { adapterAccountsView } from './adapter-accounts-model.mjs'
 
-/** `/scope/:adapter` — 适配器: its accounts and connection management (概览), overrides (功能), roles, records. */
+/** `/scope/:adapter` — 适配器: custom TSX workbench or expanded connection management (概览), overrides (功能), roles, records. */
 export function AdapterObjectPage({ scope }: { scope: Scope & { level: 'adapter' } }) {
   const i18n = useI18n()
   const data = useEndpointsAndLogin()
   const access = useConsoleAccess()
+  const routes = useSyncExternalStore(app.subscribe, () => app.getRoutes(), () => app.getRoutes())
+  const workbenchRevision = useSyncExternalStore(subscribeAdapterWorkbenches, getAdapterWorkbenchRevision, getAdapterWorkbenchRevision)
+  const workbench = useMemo(() => findAdapterWorkbench(routes, scope.adapter), [routes, scope.adapter, workbenchRevision])
   const canManage = hasConsolePermission('endpoint.manage', access)
   const accounts = data.endpoints.filter(endpoint => endpoint.adapter === scope.adapter)
   const online = accounts.filter(account => account.connected).length
@@ -28,23 +36,26 @@ export function AdapterObjectPage({ scope }: { scope: Scope & { level: 'adapter'
   // One 刷新 for the whole page: the header re-reads accounts and the embedded connection management too.
   const [managementRefresh, setManagementRefresh] = useState(0)
   const refresh = () => { data.refresh(); setManagementRefresh(value => value + 1) }
+  const overview = workbench ? (
+    <CustomAdapterWorkbenchPanel workbench={workbench} refreshKey={managementRefresh} />
+  ) : (
+    <ManagedAccountsProvider adapter={scope.adapter!} refreshKey={managementRefresh} enabled={canManage}>
+      <AdapterOverview scope={scope} data={data} management={<ConnectionManagement adapter={scope.adapter!} refreshKey={managementRefresh} />} />
+    </ManagedAccountsProvider>
+  )
   return (
     <ObjectPageLayout
       scope={scope}
       title={scope.adapter!}
-      description={i18n.t('该适配器下的账号、连接与功能覆盖。')}
+      description={workbench?.description ?? i18n.t('该适配器下的账号、连接与功能覆盖。')}
       icon={Cable}
       platform={platform !== scope.adapter ? i18n.t(platform) : undefined}
       status={data.loaded ? <Badge variant={online < accounts.length ? 'warning' : 'outline'}>{i18n.t('{0} / {1} 在线', [online, accounts.length])}</Badge> : null}
       actions={<Button variant="secondary" size="sm" onClick={refresh} disabled={data.loading}><RefreshCw className={data.loading ? 'animate-spin' : ''} />{i18n.t('刷新')}</Button>}
       panels={{
-        // One account state for the table rows (status, switch, 编辑 / 删除) and 「管理连接」 (add form,
-        // editor); without the right to manage connections the provider is a no-op and 「管理连接」 keeps the SDK's cards.
-        overview: (
-          <ManagedAccountsProvider adapter={scope.adapter!} refreshKey={managementRefresh} enabled={canManage}>
-            <AdapterOverview scope={scope} data={data} management={<ConnectionManagement adapter={scope.adapter!} refreshKey={managementRefresh} />} />
-          </ManagedAccountsProvider>
-        ),
+        // One account state for the table rows (status, switch, 编辑 / 删除) and 「连接与平台管理」 (add form,
+        // editor); adapters exporting their own TSX workbench own this surface directly without generic fallback chrome.
+        overview,
         features: <ScopeFeaturesPanel scope={scope} />,
         roles: <ChatRolesPanel scope={scope} />,
         records: <ScopeRecordsPanel scope={scope} />,
@@ -53,26 +64,63 @@ export function AdapterObjectPage({ scope }: { scope: Scope & { level: 'adapter'
   )
 }
 
+function CustomAdapterWorkbenchPanel({ workbench, refreshKey }: { workbench: AdapterWorkbenchDescriptor; refreshKey: number }) {
+  const i18n = useI18n()
+  const access = useConsoleAccess()
+  const [chromeStore] = useState(() => createPageChromeStore())
+  const chrome = usePageChromeState(chromeStore)
+  const required = workbench.route?.requiredPermissions
+  if (Array.isArray(required) && required.length > 0 && !canSeeRoute({ ...workbench.route, path: CONSOLE_PATHS.scopeAdapter }, access)) {
+    return (
+      <StatusState
+        kind="forbidden"
+        compact
+        permissions={required}
+        description={i18n.t('当前身份没有访问该工作台的权限。')}
+      />
+    )
+  }
+  const localizedTitle = workbench.titleI18n?.[i18n.locale] ?? workbench.title ?? workbench.adapterKey
+  const content = React.isValidElement(workbench.element)
+    ? workbench.element
+    : typeof workbench.PageComponent === 'function' || (workbench.PageComponent && typeof workbench.PageComponent === 'object')
+      ? React.createElement(workbench.PageComponent as React.ComponentType<Record<string, unknown>>, {
+          adapterKey: workbench.adapterKey,
+          refreshKey,
+        })
+      : null
+  const hasChromeActions = Boolean(chrome?.actions || chrome?.refresh || chrome?.menuActions?.length || chrome?.moreActions?.length)
+  return (
+    <PageChromeProvider store={chromeStore}>
+      <section className="console-adapter-workbench" aria-label={localizedTitle}>
+        {hasChromeActions ? <PageChromeActions store={chromeStore} className="justify-end" /> : null}
+        <Suspense fallback={<Skeleton className="h-40" aria-label={i18n.t('正在加载工作台…')} />}>
+          {content}
+        </Suspense>
+      </section>
+    </PageChromeProvider>
+  )
+}
+
 /**
- * The adapter plugin's own account management (SDK page, `@zhin.js/client` embedded mode), framed like
- * any other section: no SDK page header; title and 刷新 belong to the object page, and 文档 / 添加
- * render with the Console's buttons through `toolbar`.
+ * Fallback connection management for adapters without a custom TSX workbench: renders directly
+ * expanded under 「连接与平台管理」 so users never have to hunt inside a collapsed disclosure.
  */
 function ConnectionManagement({ adapter, refreshKey }: { adapter: string; refreshKey: number }) {
   const i18n = useI18n()
   const access = useConsoleAccess()
   const managed = useManagedAccounts()
+  const headingId = useId()
   // The rows carry the controls only once the account controller is ready; until then (loading,
   // error, a Host without an account directory) the SDK page keeps its own cards and editor.
   const view = adapterAccountsView(managed)
-  // 编辑 in a table row opens the editor here: open the disclosure and move to it.
+  // 编辑 in a table row moves focus directly to the expanded account editor below.
   const editing = managed?.editing?.instanceId
   useEffect(() => {
     if (!editing) return
-    const details = document.querySelector<HTMLDetailsElement>('details.console-connection-manager')
-    if (details) details.open = true
+    const panel = document.querySelector<HTMLElement>('.console-connection-manager')
     // The SDK marks its account editor with `data-adapter-account-editor` (@zhin.js/client ≥ 1.3).
-    const editor = details?.querySelector<HTMLElement>('[data-adapter-account-editor]')
+    const editor = panel?.querySelector<HTMLElement>('[data-adapter-account-editor]')
     editor?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     editor?.querySelector<HTMLElement>('input:not([disabled])')?.focus({ preventScroll: true })
   }, [editing])
@@ -86,22 +134,19 @@ function ConnectionManagement({ adapter, refreshKey }: { adapter: string; refres
       ) : null}
     </div>
   ) : null
-  // Collapsed under the account list. With a ready account controller the rows above carry each
-  // account's switch and actions, so this keeps only adding accounts, the account editor, logins and
-  // platform actions; otherwise it is the adapter plugin's own page (cards, start / stop, edit).
   return (
-    <details className="console-connection-manager">
-      <summary>
+    <section className="console-connection-manager" aria-labelledby={headingId}>
+      <header className="console-connection-manager-header">
         <Settings2 aria-hidden="true" />
-        <span className="console-connection-manager-title">{i18n.t('管理连接')}</span>
+        <h3 id={headingId} className="console-connection-manager-title">{i18n.t('连接与平台管理')}</h3>
         <span className="console-connection-manager-hint">{i18n.t(view.managerHint)}</span>
-      </summary>
+      </header>
       {hasConsolePermission('endpoint.manage', access) ? (
         <div className="console-adapter-console">
           {view.hostAccounts ? <ManagedAccountEditor /> : null}
           <AdapterConsolePage adapterKey={adapter} embedded refreshKey={refreshKey} toolbar={toolbar} hostAccounts={view.hostAccounts} />
         </div>
       ) : <StatusState kind="forbidden" compact className="m-3" permissions={['endpoint.manage']} description={i18n.t('当前身份不能管理账号连接。')} />}
-    </details>
+    </section>
   )
 }

@@ -1,6 +1,15 @@
 import { resolveSectionId, sectionById } from './navigation-sections.mjs'
 import { CONSOLE_PATHS } from './console-routes.mjs'
-import { adapterPageHref, normalizePageKeywords, pluginPageIdentity, pluginPagePath, type PluginPageDescriptor, type PluginTabMeta } from './plugin-pages.mjs'
+import {
+  adapterPageHref,
+  isDeclarativePageElement,
+  isGenericAdapterShellElement,
+  normalizePageKeywords,
+  pluginPageIdentity,
+  pluginPagePath,
+  type PluginPageDescriptor,
+  type PluginTabMeta,
+} from './plugin-pages.mjs'
 
 /**
  * Navigation vocabulary shared by route registration and shell surfaces.
@@ -118,7 +127,7 @@ export function markPluginRoute<T extends { path?: string; parent?: string | nul
   }
 }
 
-type PluginRouteInput = { path?: string; name?: string; parent?: string | null; icon?: unknown; requiredPermissions?: string[]; requiredRoles?: string[]; meta?: Record<string, unknown> }
+type PluginRouteInput = { path?: string; name?: string; parent?: string | null; icon?: unknown; element?: unknown; requiredPermissions?: string[]; requiredRoles?: string[]; meta?: Record<string, unknown> }
 
 /** Hidden route at an adapter or legacy path; its element is a redirect. */
 export interface PluginRedirectRoute {
@@ -126,6 +135,7 @@ export interface PluginRedirectRoute {
   name: string
   parent: string
   icon?: unknown
+  element?: unknown
   requiredPermissions?: string[]
   requiredRoles?: string[]
   meta: Record<string, unknown>
@@ -137,6 +147,8 @@ export interface PluginRoutePlan<T> {
   /** A legacy top-level path redirected to its new target (`redirectTo`). */
   redirect?: PluginRedirectRoute
   redirectTo?: string
+  /** A custom adapter workbench registered directly on `/scope/<adapter>` without a separate redirect path. */
+  workbench?: PluginRedirectRoute
   /** A `metadata.section` the page still declares; ignored for plugin detail tabs (warn once). */
   sectionIgnored?: string
 }
@@ -154,7 +166,7 @@ export interface PluginRoutePlan<T> {
 export function planPluginRoute<T extends PluginRouteInput>(
   route: T,
   page?: PluginPageDescriptor | null,
-  options: { adapterKey?: string } = {},
+  options: { adapterKey?: string; genericAdapterShell?: boolean } = {},
 ): PluginRoutePlan<T> {
   if (!route.path) return { page: route }
   const access = {
@@ -189,19 +201,73 @@ export function planPluginRoute<T extends PluginRouteInput>(
     ...(page?.packageName ? { packageName: page.packageName } : {}),
     ...(page?.pluginDescription ? { pluginDescription: page.pluginDescription } : {}),
   }
-  const adapterKey = options.adapterKey ?? page?.adapterKey
+  const surface = typeof meta.surface === 'string' && meta.surface.trim() ? meta.surface.trim() : page?.surface
+  const metaAdapterKey = typeof meta.adapterKey === 'string' && meta.adapterKey.trim() ? meta.adapterKey.trim() : undefined
+  const metaPageComponent = meta.PageComponent
+  const hasCustomSurface = surface === 'workbench'
+  const scopeMatch = route.path.match(/^\/scope\/([^/?#]+)/)
+  const scopePathAdapter = scopeMatch?.[1] ? decodeURIComponent(scopeMatch[1]) : undefined
+  const adapterKey = options.adapterKey
+    ?? metaAdapterKey
+    ?? page?.adapterKey
+    ?? (hasCustomSurface ? (scopePathAdapter ?? identity.plugin.replace(/^adapter-/, '')) : undefined)
   if (adapterKey) {
     const href = adapterPageHref(adapterKey)
-    const pluginTab: PluginTabMeta = { ...base, kind: 'adapter', href, adapterKey }
+    const isGenericShell = options.genericAdapterShell === true
+      || isGenericAdapterShellElement(route.element)
+      || page?.blueprintKind === 'zhin.console.adapter-page'
+    const isDeclarative = isDeclarativePageElement(route.element)
+      || page?.blueprintKind === 'zhin.console.page-blueprint'
+    const hasCustomContent = route.element != null || metaPageComponent != null
+    const isCustomWorkbench = !isGenericShell && (hasCustomSurface || (hasCustomContent && !isDeclarative))
+    const workbenchDescription = page?.description
+      ?? (typeof meta.description === 'string' && meta.description.trim() ? meta.description.trim() : undefined)
+    const pluginTab: PluginTabMeta = {
+      ...base,
+      kind: 'adapter',
+      href,
+      adapterKey,
+      ...(isCustomWorkbench ? { workbench: true } : {}),
+      ...(isCustomWorkbench && hideInMenu === true ? { hidden: true } : {}),
+    }
+    const routeMeta: Record<string, unknown> = {
+      ...meta,
+      ...(order !== undefined ? { order } : {}),
+      group: isCustomWorkbench ? NAV_GROUPS.ACCOUNTS : NAV_GROUPS.WORK,
+      section: 'sessions',
+      hideInMenu: true,
+      pluginPage: true,
+      adapterPage: true,
+      ...(isCustomWorkbench ? {
+        adapterWorkbench: true,
+        adapterKey,
+        ...(route.element !== undefined ? { workbenchElement: route.element } : {}),
+        ...(metaPageComponent !== undefined ? { PageComponent: metaPageComponent } : {}),
+        workbenchTitle: name,
+        ...(workbenchDescription ? { workbenchDescription } : {}),
+        ...(route.icon != null ? { workbenchIcon: route.icon } : {}),
+      } : {}),
+      pluginTab,
+    }
+    const plannedRoute: PluginRedirectRoute = {
+      path: route.path,
+      name,
+      parent: CONSOLE_PATHS.scope,
+      ...(route.icon != null ? { icon: route.icon } : {}),
+      ...access,
+      meta: routeMeta,
+    }
+    if (isCustomWorkbench && route.path === href) {
+      return {
+        workbench: {
+          ...plannedRoute,
+          ...(route.element !== undefined ? { element: route.element } : {}),
+        },
+        ...(sectionIgnored ? { sectionIgnored } : {}),
+      }
+    }
     return {
-      redirect: {
-        path: route.path,
-        name,
-        parent: CONSOLE_PATHS.scope,
-        ...(route.icon != null ? { icon: route.icon } : {}),
-        ...access,
-        meta: { ...meta, group: NAV_GROUPS.WORK, section: 'sessions', hideInMenu: true, pluginPage: true, adapterPage: true, pluginTab },
-      },
+      redirect: plannedRoute,
       redirectTo: href,
       ...(sectionIgnored ? { sectionIgnored } : {}),
     }

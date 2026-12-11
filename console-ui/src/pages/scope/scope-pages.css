@@ -78,11 +78,11 @@ a.console-scope-task:focus-visible { outline: var(--console-border-focus) solid 
  */
 .console-connection-manager {
   margin-top: var(--console-space-3);
+  border: var(--console-border-hairline) solid var(--console-border-subtle);
   border-radius: var(--console-radius-4);
   background: hsl(var(--card));
-  box-shadow: var(--console-card-elevation);
 }
-.console-connection-manager > summary {
+.console-connection-manager-header {
   display: flex;
   width: 100%;
   min-height: 3rem;
@@ -90,15 +90,18 @@ a.console-scope-task:focus-visible { outline: var(--console-border-focus) solid 
   align-items: center;
   gap: var(--console-space-1) var(--console-space-3);
   padding: var(--console-space-3) var(--console-space-4);
-  cursor: pointer;
-  list-style: none;
+  border-bottom: var(--console-border-hairline) solid var(--console-border-subtle);
 }
-.console-connection-manager > summary::-webkit-details-marker { display: none; }
-.console-connection-manager > summary > svg { width: 1rem; height: 1rem; flex-shrink: 0; color: hsl(var(--muted-foreground)); }
+.console-connection-manager-header > svg { width: 1rem; height: 1rem; flex-shrink: 0; color: hsl(var(--muted-foreground)); }
 .console-connection-manager-title { font-weight: var(--console-weight-strong); }
 .console-connection-manager-hint { min-width: 0; flex: 1; color: hsl(var(--muted-foreground)); font-size: var(--console-text-label); }
-.console-connection-manager[open] > summary { border-bottom: var(--console-border-hairline) solid var(--console-border-subtle); }
 .console-connection-manager > .console-adapter-console { padding: var(--console-space-4); }
+
+.console-adapter-workbench {
+  display: flex;
+  flex-direction: column;
+  gap: var(--console-space-3);
+}
 .console-adapter-console [data-slot="card"] {
   border-color: var(--console-border-subtle);
   background: hsl(var(--secondary));
