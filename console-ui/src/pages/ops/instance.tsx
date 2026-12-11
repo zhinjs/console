@@ -1,16 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDownToLine, Download, Pause, Play, RefreshCw, RotateCcw, Square, Trash2, Upload } from 'lucide-react'
 import { useI18n } from '../../i18n'
-import { PageShell } from '../../components/PageShell'
-import { PageHeader } from '../../components/PageHeader'
-import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert'
-import { Badge } from '../../components/ui/badge'
-import { Button } from '../../components/ui/button'
-import { Card } from '../../components/ui/card'
-import { Checkbox } from '../../components/ui/checkbox'
-import { Input } from '../../components/ui/input'
-import { Skeleton } from '../../components/ui/skeleton'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table'
+import { Alert, AlertDescription, AlertTitle, Badge, Button, Card, Checkbox, Input, PageHeader, PageShell, Skeleton, StatusDot, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@zhin.js/console-ui'
 import { StatusState } from '../../components/StatusState'
 import { AnsiLines, AnsiText } from '../../components/AnsiText'
 import { hasLeadingTime } from '../../utils/ansi-log.mjs'
@@ -24,11 +15,13 @@ import type {
   GatewayInstanceLogLine, GatewayInstanceStatus, GatewayInstalledPackage, GatewayPackageOperation, GatewayPackagePlan, GatewayPluginConfigurationNeed,
 } from '../../contracts/gateway'
 import {
-  GATEWAY_RPC, failureReasonLabel, formatDuration, instanceActions, instanceLifecycleApplied, instanceStateLabel, instanceStateTone, mergeLogLines,
-  operationLabel, parsePackageSpecs, readInstanceStatus, readLogLines, readPackageList, readPackagePlan, transactionSummary, uptimeMs,
+  GATEWAY_RPC, failureReasonLabel, formatDuration, instanceActions, instanceLifecycleApplied, instanceStateLabel, instanceStatusDotTone, mergeLogLines,
+  operationLabel, parsePackageSpecs, pruneSelection, readInstanceStatus, readLogLines, readPackageList, readPackagePlan, selectionHeaderState,
+  selectionLimitProblem, toggleAllSelection, toggleSelection, transactionSummary, uptimeMs,
 } from './gateway-model.mjs'
 import { GatewayLoadError, TransactionProgress } from './ops-components'
 import { ConfigurationNeedsPanel } from './plugin-declare'
+import { VersionSection } from './version-panel'
 import { gatewayRequest, useGatewayRead, useGatewayTransaction } from './use-gateway'
 import '../admin-pages.css'
 
@@ -65,7 +58,7 @@ export default function OpsInstancePage() {
         title={i18n.t("实例")}
         description={i18n.t("运行状态的唯一详情页：网关托管的 Zhin 实例的状态、启停、实时日志与项目依赖。实例离线时本页仍由网关提供。")}
         actions={canRead ? (
-          <Button variant="outline" size="sm" onClick={status.refresh} disabled={status.loading}>
+          <Button variant="secondary" size="sm" onClick={status.refresh} disabled={status.loading}>
             <RefreshCw className={status.loading ? 'animate-spin' : ''} />{i18n.t("刷新")}
           </Button>
         ) : null}
@@ -73,6 +66,7 @@ export default function OpsInstancePage() {
       {unsupported ? <GatewayLoadError error={status.error ?? ''} kind="unsupported" onRetry={status.refresh} /> : (
         <>
           {canRead ? <InstanceStatusSection status={status} canControl={canControl} locked={transactionActive} /> : null}
+          {canRead ? <VersionSection canUpdate={canListPackages && canManagePackages} /> : null}
           {canRead ? <InstanceLogsSection /> : null}
           {canListPackages ? <DependencyPanel canManage={canManagePackages} onActiveChange={setTransactionActive} onFinished={status.refresh} /> : null}
           {!canRead && !canListPackages ? <StatusState kind="forbidden" permissions={['status.view']} /> : null}
@@ -163,28 +157,43 @@ function InstanceStatusSection({ status, canControl, locked }: {
     <div id={INSTANCE_SECTION_IDS.status} className="scroll-mt-4">
       <ObjectSection title={i18n.t("运行状态")}
         description={i18n.t("崩溃后网关会自动重启；一分钟内重启超过 10 次则停在「已崩溃」，等待人工处理。")}
-        actions={canControl ? <>
-          <Button size="sm" variant="outline" disabled={!data || !actions.start || locked || pending} onClick={() => prepare('start')}><Play />{i18n.t("启动")}</Button>
-          <Button size="sm" variant="outline" disabled={!data || !actions.restart || locked || pending} onClick={() => prepare('restart')}><RotateCcw />{i18n.t("重启")}</Button>
-          <Button size="sm" variant="outline" className="text-destructive" disabled={!data || !actions.stop || locked || pending} onClick={() => prepare('stop')}><Square />{i18n.t("停止")}</Button>
-        </> : null}>
+>
+        {/* The Ops design: status cards in a row, then the actions as white buttons (停止 a danger text button). */}
+        {data ? (
+          <div className="console-ops-status-grid">
+            <Card className="console-ops-status-card">
+              <span className="console-ops-status-label">{i18n.t("实例")}</span>
+              <StatusDot tone={instanceStatusDotTone(data.state)}>{instanceStateLabel(data.state, i18n.t)}</StatusDot>
+              <span className="console-ops-status-sub">PID {data.pid ?? '—'} · {uptime === null ? '—' : formatDuration(uptime, i18n.t)}</span>
+            </Card>
+            <Card className="console-ops-status-card">
+              <span className="console-ops-status-label">{i18n.t("近一分钟重启次数")}</span>
+              <span className="console-ops-status-value">{data.recentRestarts}<small> {i18n.t("次", [data.recentRestarts])}</small></span>
+            </Card>
+            <Card className="console-ops-status-card">
+              <span className="console-ops-status-label">{i18n.t("运行代次")}</span>
+              <span className="console-ops-status-value">{data.generation ?? '—'}</span>
+              {data.startedAt ? <span className="console-ops-status-sub">{i18n.t("启动于")} {when(data.startedAt)}</span> : null}
+            </Card>
+            <Card className="console-ops-status-card">
+              <span className="console-ops-status-label">{i18n.t("上次退出")}</span>
+              <span className="console-ops-status-value font-mono">{data.lastExitCode ?? data.lastExitSignal ?? '—'}</span>
+              <span className="console-ops-status-sub">{i18n.t("实例 ID")} <code className="console-access-id" title={data.instanceId}>{data.instanceId}</code></span>
+            </Card>
+          </div>
+        ) : null}
+        {canControl ? (
+          <div className="console-ops-actions">
+            <Button size="sm" variant="white" disabled={!data || !actions.start || locked || pending} onClick={() => prepare('start')}><Play />{i18n.t("启动")}</Button>
+            <Button size="sm" variant="white" disabled={!data || !actions.restart || locked || pending} onClick={() => prepare('restart')}><RotateCcw />{i18n.t("重启")}</Button>
+            <Button size="sm" variant="danger-text" disabled={!data || !actions.stop || locked || pending} onClick={() => prepare('stop')}><Square />{i18n.t("停止")}</Button>
+          </div>
+        ) : null}
         <ActionReceipt controller={receipt} />
-        <Card className="console-admin-card">
+        {status.error || locked || (!data && !status.loaded) || data?.lastFailure ? <Card className="console-admin-card">
           {status.error && status.errorKind !== 'unsupported' ? <GatewayLoadError error={status.error} kind={status.errorKind} failure={status.failure} onRetry={status.refresh} permissions={['status.view']} /> : null}
           {locked ? <p className="console-admin-note" role="status">{i18n.t("依赖事务进行中，实例由事务停启。")}</p> : null}
           {!data && !status.loaded ? <StatusState kind="loading" onRetry={status.refresh} placeholder={<Skeleton className="h-20" />} /> : null}
-          {data ? (
-            <dl className="console-object-facts">
-              <div><dt>{i18n.t("状态")}</dt><dd><Badge variant={instanceStateTone(data.state)}>{instanceStateLabel(data.state, i18n.t)}</Badge></dd></div>
-              <div><dt>{i18n.t("进程 PID")}</dt><dd className="font-mono">{data.pid ?? '—'}</dd></div>
-              <div><dt>{i18n.t("已运行")}</dt><dd>{uptime === null ? '—' : formatDuration(uptime, i18n.t)}</dd></div>
-              <div><dt>{i18n.t("近一分钟重启次数")}</dt><dd>{data.recentRestarts}</dd></div>
-              {data.startedAt ? <div><dt>{i18n.t("启动于")}</dt><dd>{when(data.startedAt)}</dd></div> : null}
-              {data.generation !== undefined ? <div><dt>{i18n.t("运行代次")}</dt><dd className="font-mono">{data.generation}</dd></div> : null}
-              <div><dt>{i18n.t("上次退出")}</dt><dd className="font-mono">{data.lastExitCode ?? data.lastExitSignal ?? '—'}</dd></div>
-              <div><dt>{i18n.t("实例 ID")}</dt><dd><code className="console-access-id" title={data.instanceId}>{data.instanceId}</code></dd></div>
-            </dl>
-          ) : null}
           {data?.lastFailure ? (
             <Alert variant={data.state === 'crashed' ? 'destructive' : 'warning'}>
               <AlertTitle>{i18n.t("最近一次失败：{0}", [failureReasonLabel(data.lastFailure.reason, i18n.t)])}</AlertTitle>
@@ -202,7 +211,7 @@ function InstanceStatusSection({ status, canControl, locked }: {
               </AlertDescription>
             </Alert>
           ) : null}
-        </Card>
+        </Card> : null}
       </ObjectSection>
     </div>
   )
@@ -236,11 +245,11 @@ function InstanceLogsSection() {
           <Button size="sm" variant={stream === 'stderr' ? 'secondary' : 'outline'} aria-pressed={stream === 'stderr'} onClick={() => setStream(stream === 'all' ? 'stderr' : 'all')}>
             {i18n.t("只看错误输出")}
           </Button>
-          <Button size="sm" variant="outline" aria-pressed={live} onClick={() => setLive(!live)}>
+          <Button size="sm" variant="secondary" aria-pressed={live} onClick={() => setLive(!live)}>
             {live ? <Pause /> : <Play />}{live ? i18n.t("暂停") : i18n.t("实时")}
           </Button>
           {!follow ? (
-            <Button size="sm" variant="outline" onClick={() => setFollow(true)}><ArrowDownToLine />{i18n.t("跳到最新")}</Button>
+            <Button size="sm" variant="secondary" onClick={() => setFollow(true)}><ArrowDownToLine />{i18n.t("跳到最新")}</Button>
           ) : null}
         </>}>
         {logs.error && logs.errorKind !== 'unsupported' ? <GatewayLoadError error={logs.error} kind={logs.errorKind} failure={logs.failure} onRetry={logs.refresh} permissions={['status.view']} /> : null}
@@ -287,6 +296,13 @@ function DependencyPanel({ canManage, onActiveChange, onFinished }: { canManage:
   const [declaring, setDeclaring] = useState(false)
   const parsed = parsePackageSpecs(specText, i18n.t)
   const unsupported = list.errorKind === 'unsupported'
+  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set())
+  const listedNames = useMemo(() => list.data.packages.map(item => item.name), [list.data.packages])
+  // A refreshed list drops names that are gone; the selection never names a package the table does not show.
+  useEffect(() => { setSelected(previous => pruneSelection(previous, listedNames)) }, [listedNames])
+  const selectedNames = listedNames.filter(name => selected.has(name))
+  const selectionProblem = selectionLimitProblem(selectedNames.length, i18n.t)
+  const headerState = selectionHeaderState(selected, listedNames)
 
   useEffect(() => { onActiveChange(running || declaring) }, [running, declaring, onActiveChange])
 
@@ -299,6 +315,7 @@ function DependencyPanel({ canManage, onActiveChange, onFinished }: { canManage:
       if (current.operation === 'install' && current.enable !== undefined) data.enable = current.enable
       if (current.operation === 'install') setNeeds([])
       const { result, error } = await transaction.run(transactionType(current.operation), data)
+      setSelected(new Set())
       list.refresh()
       onFinished()
       if (error) throw error
@@ -332,11 +349,20 @@ function DependencyPanel({ canManage, onActiveChange, onFinished }: { canManage:
       const plan = readPackagePlan(await gatewayRequest(GATEWAY_RPC.PACKAGES_PLAN, { operation, packages }, i18n.t))
       pending.current = { operation, packages, plan, ...extra }
       const names = plan?.packages.length ? plan.packages.map(item => `${item.spec} · ${item.source}`) : packages === 'all' ? [i18n.t('全部依赖')] : [...packages]
+      const label = operationLabel(operation, i18n.t)
+      const restart = plan?.restartsInstance
+        ? i18n.t("执行期间实例会停止，完成后自动启动；失败会回滚到当前依赖。")
+        : i18n.t("实例当前未运行，执行后保持原状态；失败会回滚到当前依赖。")
+      const batch = packages !== 'all' && packages.length > 1
       receipt.prepare({
-        title: packages === 'all' ? i18n.t("更新全部依赖") : i18n.t("{0} {1}", [operationLabel(operation, i18n.t), packages.join(', ')]),
-        summary: plan?.restartsInstance
-          ? i18n.t("执行期间实例会停止，完成后自动启动；失败会回滚到当前依赖。")
-          : i18n.t("实例当前未运行，执行后保持原状态；失败会回滚到当前依赖。"),
+        // Several packages are counted in the title and listed one by one under changes.
+        title: packages === 'all' ? i18n.t("更新全部依赖")
+          : batch ? i18n.t("{0} {1} 个包", [label, packages.length]) : i18n.t("{0} {1}", [label, packages.join(', ')]),
+        summary: [
+          operation === 'uninstall' ? i18n.t("将从配置与依赖中移除所选包。") : '',
+          batch ? i18n.t("所有包在同一个事务里执行，任何一个失败都会全部回滚。") : '',
+          restart,
+        ].filter(Boolean).join(' '),
         changes: names,
         danger: operation === 'uninstall',
         confirmLabel: operationLabel(operation, i18n.t),
@@ -360,15 +386,28 @@ function DependencyPanel({ canManage, onActiveChange, onFinished }: { canManage:
       <ObjectSection title={i18n.t("项目依赖")}
         description={`${list.data.packageManager ? i18n.t("包管理器：{0}。", [list.data.packageManager]) : ''}${i18n.t("安装、卸载或更新时：备份 → 停止实例 → 执行 → 启动并等待就绪；任何一步失败都会恢复备份并启动旧版本。")}`}
         actions={<>
-          <Button size="sm" variant="outline" onClick={list.refresh} disabled={list.loading || busy}><RefreshCw className={list.loading ? 'animate-spin' : ''} />{i18n.t("刷新")}</Button>
+          <Button size="sm" variant="secondary" onClick={list.refresh} disabled={list.loading || busy}><RefreshCw className={list.loading ? 'animate-spin' : ''} />{i18n.t("刷新")}</Button>
           {canManage && !unsupported ? (
-            <Button size="sm" variant="outline" onClick={() => void prepare('update', 'all')} disabled={busy || !list.data.packages.length}><Upload />{i18n.t("全部更新")}</Button>
+            <Button size="sm" variant="secondary" onClick={() => void prepare('update', 'all')} disabled={busy || !list.data.packages.length}><Upload />{i18n.t("全部更新")}</Button>
           ) : null}
         </>}>
         {list.error ? <GatewayLoadError error={list.error} kind={list.errorKind} failure={list.failure} onRetry={list.refresh} permissions={['feature.view']} /> : null}
         {planError ? <StatusState compact error={planError} permissions={['plugin.manage']} onRetry={() => setPlanError(null)} /> : null}
         <ActionReceipt controller={receipt} />
         {running || progress.id || runError ? <TransactionProgress progress={progress} running={running} error={runError} /> : null}
+        {canManage && !unsupported && selectedNames.length ? (
+          <Card className="console-admin-card" role="region" aria-label={i18n.t("批量操作")}>
+            <div className="flex flex-col gap-2 text-left sm:flex-row sm:flex-wrap sm:items-center">
+            <span className="text-sm font-medium" aria-live="polite">{i18n.t("已选 {0} 个", [selectedNames.length])}</span>
+            <div className="flex flex-wrap gap-2 sm:ml-auto">
+              <Button size="sm" variant="secondary" disabled={busy || Boolean(selectionProblem)} onClick={() => void prepare('update', selectedNames)}><Upload />{i18n.t("更新所选")}</Button>
+              <Button size="sm" variant="destructive-outline" disabled={busy || Boolean(selectionProblem)} onClick={() => void prepare('uninstall', selectedNames)}><Trash2 />{i18n.t("卸载所选")}</Button>
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => setSelected(new Set())}>{i18n.t("清除选择")}</Button>
+            </div>
+            {selectionProblem ? <p className="text-xs text-destructive sm:basis-full" role="alert">{selectionProblem}</p> : null}
+            </div>
+          </Card>
+        ) : null}
         {needs.length ? (
           <ConfigurationNeedsPanel needs={needs} disabled={running} onBusyChange={setDeclaring}
             onDeclared={need => { setNeeds(previous => previous.filter(item => item.instanceKey !== need.instanceKey)); list.refresh(); onFinished(); toast.success(i18n.t('已声明 {0}', [need.instanceKey])) }} />
@@ -400,9 +439,29 @@ function DependencyPanel({ canManage, onActiveChange, onFinished }: { canManage:
           <StatusState kind="empty" title={i18n.t("没有依赖")} description={i18n.t("package.json 里还没有声明依赖。用上面的「安装依赖」添加。")} />
         ) : (
           <Card className="overflow-hidden p-0">
+            {/* Card mode (< 40rem) clips the table header and its 「全选依赖」 checkbox to 1px: the same
+                select-all, visible above the rows (#64 deps-select-all-hidden-mobile). It shares the table's
+                `console-cq` box, so both switch at the same width. */}
+            <div className="console-cq">
+            {canManage ? (
+              <div className="hidden @max-[40rem]/console:flex items-center gap-2 border-b px-4 py-2" data-card-select-all="">
+                <label className="flex min-h-11 items-center gap-2 text-sm">
+                  <Checkbox checked={headerState} disabled={busy}
+                    onCheckedChange={value => setSelected(toggleAllSelection(listedNames, value === true))} />
+                  {i18n.t("全选依赖")}
+                </label>
+              </div>
+            ) : null}
             <Table aria-label={i18n.t("项目依赖")}>
               <TableHeader>
                 <TableRow>
+                  {canManage ? (
+                    <TableHead className="w-10">
+                      {/* Invisible in card mode, where the header is clipped: not focusable there. */}
+                      <Checkbox checked={headerState} disabled={busy} aria-label={i18n.t("全选依赖")} className="@max-[40rem]/console:invisible"
+                        onCheckedChange={value => setSelected(toggleAllSelection(listedNames, value === true))} />
+                    </TableHead>
+                  ) : null}
                   <TableHead>{i18n.t("包")}</TableHead>
                   <TableHead className="hidden md:table-cell">{i18n.t("声明的版本")}</TableHead>
                   <TableHead>{i18n.t("已安装")}</TableHead>
@@ -412,7 +471,13 @@ function DependencyPanel({ canManage, onActiveChange, onFinished }: { canManage:
               </TableHeader>
               <TableBody>
                 {list.data.packages.map(item => (
-                  <TableRow key={item.name}>
+                  <TableRow key={item.name} data-state={selected.has(item.name) ? 'selected' : undefined}>
+                    {canManage ? (
+                      <TableCell className="w-10">
+                        <Checkbox checked={selected.has(item.name)} disabled={busy} aria-label={i18n.t("选择 {0}", [item.name])}
+                          onCheckedChange={value => setSelected(previous => toggleSelection(previous, item.name, value === true))} />
+                      </TableCell>
+                    ) : null}
                     <TableCell className="min-w-0"><code className="break-all font-mono text-sm">{item.name}</code>{item.catalog ? <Badge className="ml-2" size="sm" variant="secondary">{item.catalog}</Badge> : null}</TableCell>
                     <TableCell className="hidden font-mono text-xs md:table-cell">{item.range || '—'}</TableCell>
                     <TableCell className="font-mono text-xs">{item.installedVersion ?? <Badge size="sm" variant="warning">{i18n.t("未安装")}</Badge>}</TableCell>
@@ -420,13 +485,14 @@ function DependencyPanel({ canManage, onActiveChange, onFinished }: { canManage:
                     {canManage ? (
                       <TableCell className="whitespace-nowrap text-right">
                         <Button variant="ghost" size="sm" disabled={busy} onClick={() => void prepare('update', [item.name])} aria-label={i18n.t("更新 {0}", [item.name])}><Upload />{i18n.t("更新")}</Button>
-                        <Button variant="ghost" size="sm" className="text-destructive" disabled={busy} onClick={() => void prepare('uninstall', [item.name])} aria-label={i18n.t("卸载 {0}", [item.name])}><Trash2 />{i18n.t("卸载")}</Button>
+                        <Button variant="destructive" size="sm" disabled={busy} onClick={() => void prepare('uninstall', [item.name])} aria-label={i18n.t("卸载 {0}", [item.name])}><Trash2 />{i18n.t("卸载")}</Button>
                       </TableCell>
                     ) : null}
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
+            </div>
           </Card>
         )}
       </ObjectSection>

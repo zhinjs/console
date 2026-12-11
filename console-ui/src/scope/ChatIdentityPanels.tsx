@@ -1,11 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Copy, Crown, KeyRound, Link2, RefreshCw, Search, UserRound } from 'lucide-react'
 import { useI18n } from '../i18n'
-import { Badge } from '../components/ui/badge'
-import { Button } from '../components/ui/button'
-import { Card } from '../components/ui/card'
-import { Input } from '../components/ui/input'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog'
+import { Badge, Button, Card, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input } from '@zhin.js/console-ui'
 import { StatusState } from '../components/StatusState'
 import { requestConsole } from '../utils/console-rpc'
 import { copyText } from '../pages/clipboard-copy.mjs'
@@ -13,10 +9,10 @@ import { statusFromError } from '../components/status-state-model.mjs'
 import { ObjectSection } from './ObjectPageLayout'
 import { useConsoleAccess } from '../hooks/use-console-access'
 import { hasConsolePermission } from '../utils/console-access.mjs'
-import { CHAT_ROLE_LABELS } from './chat-roles-model.mjs'
+import { CHAT_ROLE_COPY, CHAT_ROLE_LABELS } from './chat-roles-model.mjs'
 import {
   CHAT_IDENTITY_SELF_PERMISSION, CHAT_PRINCIPALS_RPC, LINK_METHOD_LABELS, bindCountdown, bindInstruction, grantCandidates, isMissingIdentityRpc, principalName,
-  promoteGlobalOwnerRequest, readBindCode, readIdentityMe, readPrincipals, readRecentIdentities, recentIdentitiesRequest, principalsListRequest,
+  promoteGlobalOwnerRequest, readBindCode, readIdentityMe, readPrincipals, readRecentIdentities, readSimulatedSendersOmitted, recentIdentitiesRequest, principalsListRequest,
   type ChatGrantCandidate, type ChatIdentityMe, type ChatIdentityView, type ChatPrincipalView,
 } from './chat-identity-model.mjs'
 import type { ScopeRef } from './scope-tree.mjs'
@@ -62,6 +58,7 @@ export function IdentityChip({ identity }: { identity: ChatIdentityView }) {
       <code>{identity.adapter} / {identity.userId}</code>
       {identity.lastDisplayName ? <span>{identity.lastDisplayName}</span> : null}
       {identity.linkMethod && identity.linkMethod !== 'implicit' ? <em>{i18n.t(LINK_METHOD_LABELS[identity.linkMethod])}</em> : null}
+      {identity.simulatedSender ? <em>{i18n.t(CHAT_ROLE_COPY.simulatedSender)}</em> : null}
     </span>
   )
 }
@@ -84,6 +81,8 @@ export function MyChatIdentitySection({ highlight = false }: { highlight?: boole
   const sectionRef = useRef<HTMLDivElement>(null)
   const linkedBefore = useRef<string | null>(null)
   const me = state.status === 'ready' ? state.me : null
+  // A simulated sender never speaks: 「设为全局 owner」 needs an identity that does (the Host refuses the rest).
+  const speaks = !!me?.principal?.identities.some(identity => !identity.simulatedSender)
   const linkedId = me?.principal?.id ?? null
   // While a code is open, look again every few seconds so 「已绑定」 shows once the chat side used it.
   useEffect(() => {
@@ -128,7 +127,7 @@ export function MyChatIdentitySection({ highlight = false }: { highlight?: boole
     <div ref={sectionRef} className={highlight ? 'console-chat-me is-highlighted' : 'console-chat-me'}>
       <ObjectSection title={i18n.t('我的聊天身份')}
         description={i18n.t('链接到你 Console 账号的「人」：它在各平台的身份与聊天角色。链接不带来任何权限，只用于 Sandbox「以我的聊天身份发言」、个人推理主体与显示授予者。')}
-        actions={<Button variant="outline" size="sm" onClick={refresh} disabled={state.status === 'loading'}><RefreshCw className={state.status === 'loading' ? 'animate-spin' : ''} />{i18n.t('刷新')}</Button>}>
+        actions={<Button variant="secondary" size="sm" onClick={refresh} disabled={state.status === 'loading'}><RefreshCw className={state.status === 'loading' ? 'animate-spin' : ''} />{i18n.t('刷新')}</Button>}>
         {state.status === 'forbidden' ? <StatusState kind="forbidden" permissions={[CHAT_IDENTITY_SELF_PERMISSION]} />
           : state.status === 'failed' ? <StatusState error={state.error} onRetry={refresh} />
           : state.status === 'loading' ? <StatusState kind="loading" />
@@ -146,7 +145,7 @@ export function MyChatIdentitySection({ highlight = false }: { highlight?: boole
                   </div>
                   <div className="console-chat-role-list" aria-label={i18n.t('聊天角色')}>
                     {me.principal.roles.length ? me.principal.roles.map((role, index) => (
-                      <Badge key={index} variant={role.role === 'owner' ? 'warning' : role.role === 'admin' ? 'info' : 'outline'} size="sm">
+                      <Badge key={index} variant={role.role === 'owner' ? 'default' : role.role === 'admin' ? 'secondary' : 'outline'} size="sm">
                         {i18n.t(CHAT_ROLE_LABELS[role.role])} · {role.key || i18n.t('全局')}
                       </Badge>
                     )) : <span className="console-admin-note">{i18n.t('还没有聊天角色。')}</span>}
@@ -157,7 +156,8 @@ export function MyChatIdentitySection({ highlight = false }: { highlight?: boole
                 <div className="console-chat-me-owner" role="note">
                   <Crown aria-hidden="true" />
                   <span>{i18n.t('还没有聊天主人（全局 owner）。你持有全局 iam.manage，可以把这个人设为全局 owner。')}</span>
-                  <Button size="sm" onClick={() => setConfirmOwner(true)} disabled={busy}>{i18n.t('设为全局 owner')}</Button>
+                  <Button size="sm" onClick={() => setConfirmOwner(true)} disabled={busy || !speaks}
+                    title={speaks ? undefined : i18n.t(CHAT_ROLE_COPY.noSpeakingIdentity)}>{i18n.t('设为全局 owner')}</Button>
                 </div>
               ) : null}
               <div className="console-chat-bind">
@@ -169,11 +169,11 @@ export function MyChatIdentitySection({ highlight = false }: { highlight?: boole
                   <div className="console-chat-bind-code" aria-live="polite">
                     <span className="console-admin-note">{i18n.t('在私聊里给机器人发送：')}</span>
                     <code className="console-chat-bind-instruction">{instruction}</code>
-                    <Button variant="outline" size="sm" onClick={() => { void copyText(instruction, navigator.clipboard, document).then(ok => setNotice(ok ? i18n.t('已复制') : null)) }}><Copy />{i18n.t('复制')}</Button>
+                    <Button variant="secondary" size="sm" onClick={() => { void copyText(instruction, navigator.clipboard, document).then(ok => setNotice(ok ? i18n.t('已复制') : null)) }}><Copy />{i18n.t('复制')}</Button>
                     <span className="console-chat-bind-countdown">{i18n.t('剩余 {0}', [bindCountdown(code.expiresAt, now)])}</span>
                   </div>
                 ) : (
-                  <Button variant="outline" size="sm" onClick={() => { void createCode() }} disabled={busy}>
+                  <Button variant="secondary" size="sm" onClick={() => { void createCode() }} disabled={busy}>
                     <KeyRound />{me?.pendingCodeExpiresAt ? i18n.t('重新生成绑定码') : i18n.t('生成绑定码')}
                   </Button>
                 )}
@@ -191,7 +191,7 @@ export function MyChatIdentitySection({ highlight = false }: { highlight?: boole
               <DialogDescription>{i18n.t('全局 owner 在每个平台的聊天里都是机器人的主人：可以改配置、重启、使用危险工具。这条授予会写入审计日志（chat-roles.grant）。')}</DialogDescription>
             </DialogHeader>
             <DialogFooter>
-              <Button variant="outline" onClick={() => setConfirmOwner(false)} disabled={busy}>{i18n.t('取消')}</Button>
+              <Button variant="secondary" onClick={() => setConfirmOwner(false)} disabled={busy}>{i18n.t('取消')}</Button>
               <Button onClick={() => { void promote() }} disabled={busy}>{i18n.t('设为全局 owner')}</Button>
             </DialogFooter>
           </DialogContent>
@@ -201,11 +201,17 @@ export function MyChatIdentitySection({ highlight = false }: { highlight?: boole
   )
 }
 
-type PickerSource = { status: 'loading' | 'ready' | 'unsupported'; recent: ChatIdentityView[]; principals: ChatPrincipalView[] }
+type PickerSource = {
+  status: 'loading' | 'ready' | 'unsupported'
+  recent: ChatIdentityView[]
+  principals: ChatPrincipalView[]
+  /** Simulation adapters whose typed-in senders the Host never lists (`simulatedSendersOmitted`, zhinjs/zhin#1250 第 87 批). */
+  simulatedOmitted: string[]
+}
 
 /** Recent speakers at the scope and known people (both best effort); `unsupported` on an older Host. */
 export function useGrantCandidates(scope: ScopeRef) {
-  const [source, setSource] = useState<PickerSource>({ status: 'loading', recent: [], principals: [] })
+  const [source, setSource] = useState<PickerSource>({ status: 'loading', recent: [], principals: [], simulatedOmitted: [] })
   const body = JSON.stringify(scope)
   useEffect(() => {
     let alive = true
@@ -221,6 +227,7 @@ export function useGrantCandidates(scope: ScopeRef) {
         status: missing ? 'unsupported' : 'ready',
         recent: recent.status === 'fulfilled' ? readRecentIdentities(recent.value) : [],
         principals: people.status === 'fulfilled' ? readPrincipals(people.value) : [],
+        simulatedOmitted: recent.status === 'fulfilled' ? readSimulatedSendersOmitted(recent.value) : [],
       })
     })
     return () => { alive = false }
@@ -247,6 +254,8 @@ export function GrantIdentityPicker({ scope, alias, value, onPick, onUnsupported
   useEffect(() => { if (source.status === 'unsupported') onUnsupported?.() }, [source.status, onUnsupported])
   if (source.status === 'unsupported') return null
   const candidates = grantCandidates({ recent: source.recent, principals: source.principals, alias, query }).slice(0, 30)
+  const anySimulated = candidates.some(candidate => candidate.simulatedSender === true)
+  const simulatedNoteId = `${listId}-simulated`
   return (
     <div className="console-chat-picker">
       <label className="console-chat-picker-search">
@@ -257,16 +266,28 @@ export function GrantIdentityPicker({ scope, alias, value, onPick, onUnsupported
         {source.status === 'loading' ? <p className="console-admin-note">{i18n.t('正在读取最近发言人…')}</p>
           : candidates.length ? candidates.map(candidate => {
             const selected = value?.adapter === candidate.adapter && value.userId === candidate.userId
+            // A simulated sender never speaks; the Host refuses a grant to it (400 `simulated-identity`).
+            const simulated = candidate.simulatedSender === true
+            // A disabled option is skipped by Tab and its greyed look says nothing to a screen reader:
+            // its accessible name carries the reason, and the note under the list explains it.
             return (
-              <button key={candidate.key} type="button" role="option" aria-selected={selected}
-                className={selected ? 'console-chat-picker-option is-selected' : 'console-chat-picker-option'} onClick={() => onPick(candidate)}>
+              <button key={candidate.key} type="button" role="option" aria-selected={selected} aria-disabled={simulated || undefined} disabled={simulated}
+                aria-label={simulated ? i18n.t('{0}：{1}', [`${candidate.label} (${candidate.adapter} / ${candidate.userId})`, i18n.t(CHAT_ROLE_COPY.simulatedCannotGrant)]) : undefined}
+                aria-describedby={simulated ? simulatedNoteId : undefined}
+                className={selected ? 'console-chat-picker-option is-selected' : 'console-chat-picker-option'} onClick={() => { if (!simulated) onPick(candidate) }}>
                 <span className="console-chat-picker-name">{candidate.label}</span>
                 <code>{candidate.adapter} / {candidate.userId}</code>
-                <em>{candidate.source === 'recent' ? i18n.t('最近发言') : candidate.personName && candidate.personName !== candidate.label ? candidate.personName : i18n.t('已知的人')}</em>
+                <em>{simulated ? i18n.t(CHAT_ROLE_COPY.simulatedSender) : candidate.source === 'recent' ? i18n.t('最近发言') : candidate.personName && candidate.personName !== candidate.label ? candidate.personName : i18n.t('已知的人')}</em>
               </button>
             )
           }) : <p className="console-admin-note">{query ? i18n.t('没有匹配的人。') : i18n.t('这一层最近没有人发言，可展开「高级」手动填写。')}</p>}
       </div>
+      {source.status === 'ready' && anySimulated ? (
+        <p id={simulatedNoteId} className="console-admin-note" role="note">{i18n.t(CHAT_ROLE_COPY.simulatedOptionsNote)}</p>
+      ) : null}
+      {source.status === 'ready' && source.simulatedOmitted.length ? (
+        <p className="console-admin-note" role="note">{i18n.t(CHAT_ROLE_COPY.simulatedSendersOmitted)}</p>
+      ) : null}
     </div>
   )
 }

@@ -21,6 +21,14 @@ const logs = [
 ]
 // Routine lines so the log list fills a panel in screenshots.
 for (let index = 0; index < 14; index++) logs.push({ id: -index - 1, timestamp: Date.now() - 70_000 - index * 15_000, level: index % 5 === 0 ? 'warn' : 'info', name: index % 2 ? 'icqq' : 'preview', plugin: 'preview', message: index % 2 ? `preview-community 心跳正常（第 ${index + 1} 次），延迟 ${20 + index} ms` : `定时任务 preview-digest 第 ${index + 1} 次检查完成，没有需要发送的摘要；下一次检查在 15 秒后` })
+// MCP rows in every status of #1250 batch 28 (idle = waiting to connect, a neutral state).
+const previewMcpRows = [
+  { name: 'filesystem', connected: false, toolCount: 0, transport: 'stdio', status: 'idle' },
+  { name: 'web-search', connected: false, toolCount: 0, transport: 'streamable-http', status: 'failed', lastError: { category: 'auth', message: 'HTTP 401', at: Date.now() - 25 * 60_000 } },
+  { name: 'calendar', connected: true, toolCount: 6, transport: 'sse', status: 'connected' },
+  { name: 'notes', connected: false, toolCount: 0, transport: 'stdio', status: 'not_loaded' },
+]
+const previewMcpCooldown = new Map()
 const engagement = {
   summary: { engagementId: 'preview-engagement-1', venue: 'preview-room', status: 'completed', startedAt: Date.now() - 300_000, endedAt: Date.now() - 296_000,
     eventCount: 5, hops: 2, turns: 3, tokensUsed: 1840, wallClockMs: 4200, participants: ['agent:planner', 'agent:reviewer'], stopReason: 'done' },
@@ -62,7 +70,13 @@ const traceSessions = [
   { session_key: 'icqq:preview-community:group:20001', turns: 18, last_started_at: Date.now() - 12 * MINUTE, last_status: 'completed' },
   { session_key: 'icqq:preview-community:private:10001', turns: 4, last_started_at: Date.now() - 29 * MINUTE, last_status: 'failed' },
   { session_key: 'telegram:preview-support:private:777', turns: 2, last_started_at: Date.now() - 26 * 60 * MINUTE, last_status: 'completed' },
-]
+  // zhin 1.9 hashes conversation keys and names scheduled runs `schedule:<id>`; the archive sends only the key, so
+  // (until zhinjs/zhin#1250 b63 adds `origin`) these cannot be placed on an account. UI_PREVIEW_SESSIONS=hashed keeps
+  // only the hashed ones (the owner's report).
+  { session_key: 'personal-session:v1:ab12cd34ef56a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2', turns: 3, last_started_at: Date.now() - 40 * MINUTE, last_status: 'completed' },
+  { session_key: 'scene-task:v1:9f8e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c5b4a39281706f5e4d3c2b1a0', turns: 1, last_started_at: Date.now() - 3 * 60 * MINUTE, last_status: 'completed' },
+  { session_key: 'schedule:job-daily', turns: 1, last_started_at: Date.now() - 10 * 60 * MINUTE, last_status: 'completed' },
+].filter(row => process.env.UI_PREVIEW_SESSIONS !== 'hashed' || /:v1:/.test(row.session_key))
 let sentCount = 0
 // One clock for every chat fixture, so repeated reads (list, previews, history) agree on timestamps.
 const CHAT_NOW = Date.now()
@@ -84,24 +98,168 @@ const messageEvents = [
 // plugin.root.* fixtures (决策回放、Token 用量、群聊插话、技能助手、工具审批).
 const decisionRow = (minutesAgo, extra) => ({ id: `d-${minutesAgo}`, ts: now - minutesAgo * 60_000, turn_id: `turn-${minutesAgo}`, instance_id: 'preview-community', platform: 'icqq',
   scene_id: 'group:20001', user_id: '10001', kind: 'speak_gate', outcome: 'allow', reason_code: 'addressed', reason_detail: null, payload: {}, actor: 'policy', actor_id: null, ...extra })
-const decisions = [decisionRow(11, {}), decisionRow(42, { outcome: 'deny', reason_code: 'cannot_speak_muted' }), decisionRow(180, { scene_id: 'private:10001' })]
 const HOUR = 3_600_000
-const usageStats = (session) => {
-  const sessions = [
-    { sessionKey: 'icqq:preview-community:group:20001', turns: 6, calls: 9, inputTokens: 18_400, outputTokens: 2_100, cacheReadTokens: 9_800 },
-    { sessionKey: 'icqq:preview-community:private:10001', turns: 2, calls: 3, inputTokens: 4_200, outputTokens: 600, cacheReadTokens: 1_100 },
-  ].filter(row => !session || (session.endsWith('*') ? row.sessionKey.startsWith(session.slice(0, -1)) : row.sessionKey.includes(session)))
-  const sum = key => sessions.reduce((total, row) => total + row[key], 0)
-  const start = Math.floor((now - 7 * 24 * HOUR) / (24 * HOUR)) * 24 * HOUR
-  return { range: { since: now - 7 * 24 * HOUR, until: now, bucket: 'day', timeZone: 'Asia/Shanghai' },
-    totals: { turns: sum('turns'), calls: sum('calls'), inputTokens: sum('inputTokens'), outputTokens: sum('outputTokens'), cacheReadTokens: sum('cacheReadTokens'), cacheShare: sum('inputTokens') ? sum('cacheReadTokens') / sum('inputTokens') : 0 },
-    byModel: sum('calls') ? [{ provider: 'preview', model: 'chat-small', calls: sum('calls'), inputTokens: sum('inputTokens'), outputTokens: sum('outputTokens'), cacheReadTokens: sum('cacheReadTokens') }] : [],
-    bySession: sessions,
-    series: Array.from({ length: 7 }, (_, index) => ({ bucketStart: start + index * 24 * HOUR, calls: index > 3 ? 4 : 0, inputTokens: index > 3 ? Math.round(sum('inputTokens') / 3) : 0, outputTokens: index > 3 ? 900 : 0, cacheReadTokens: index > 3 ? Math.round(sum('cacheReadTokens') / 3) : 0, byModel: index > 3 ? { 'preview/chat-small': Math.round(sum('inputTokens') / 3) } : {} })),
-    segments: { history: 12_000, fixed: 6_000, user: 4_600 }, filesRead: 1, malformedLines: 0 }
+const decisions = [decisionRow(11, {}),
+  // Generated conversation ids (Sandbox): one is named in feature.conversations, one only shows its short id.
+  decisionRow(20, { platform: 'sandbox', instance_id: 'default', scene_id: 'private:private-3f2a9c1e-5b7d-4e2f-9a1b-0c8d7e6f5a4b' }),
+  decisionRow(25, { platform: 'sandbox', instance_id: 'default', scene_id: 'private:private-7c41b0d2-8e3f-4a6b-9c1d-2e5f8a7b6c4d' }),
+  decisionRow(42, { outcome: 'deny', reason_code: 'cannot_speak_muted' }),
+  decisionRow(55, { kind: 'ambient_decision', outcome: 'skip', reason_code: 'ambient_not_engaged', reason_detail: 'shadow', actor: 'agent', payload: {
+    decision: 'shadow', confidence: 0.82, judge: 'Night Router/gemini-3.8-flash', judgeKind: 'language', judgeProfile: 'night:gemini-3.8-flash', judgeModel: 'gemini-3.8-flash',
+    judgeFallbackFrom: 'DeepSeek/deepseek-v4-flash', judgeMs: 710, judgeUsage: { inputTokens: 412, outputTokens: 19 }, compare: 'quiet', compareJudge: 'OpenAI/gpt-5.5-mini' } }),
+  decisionRow(180, { scene_id: 'private:10001' })]
+// The shape zhin's buildUsageStats returns (gateway/usage/aggregate.ts): byModel rows keyed by the
+// resolved service id (`services:<uuid>`), named by `displayName` / `providerLabel`, with the recorded
+// ids in `providerIds`, and `modelLabels` for the series keys. One unresolved opaque id (a removed
+// Profile) has only the model as its displayName; the Console shows it as 「未知服务 · 模型」.
+// zhin batch 58 (`schemaVersion: 2`) adds driverLabel / profileName, byAgent / byPurpose, `previous`
+// (with `compare: 'previous'`), sessionsTotal / othersTotals and bySession scopeKind / sceneLabel /
+// shortKey / accountLabel, and `platform` of hashed keys (from the recorded origin). `previous` is the
+// full window right before (`truncated: false`: the Host cuts nothing up to 31 days, 「近 30 天」 included);
+// profileName / accountLabel are left out where the Host cannot name them. UI_PREVIEW_USAGE=legacy
+// answers like an instance before batch 58: none of those fields, `compare` ignored (the Console then
+// asks for the previous window itself). UI_PREVIEW_USAGE=truncated sends a `previous` cut short
+// (`truncated: true`, as only near the epoch), which the Console shows without a change (no second request).
+const legacyUsage = process.env.UI_PREVIEW_USAGE === 'legacy'
+const truncatedPrevious = process.env.UI_PREVIEW_USAGE === 'truncated'
+const USAGE_SERVICES = {
+  night: 'services:5e6ea66f-9b1d-4c3e-8a77-2f1d0c4b535a',
+  deepseek: 'services:0c8f2a51-63d4-4b8e-9f10-7a2e64c1d9b0',
+  removed: 'profiles:9d41e7c2-58ab-4f6e-b2c0-1e3f5a7d8c90',
 }
+const usageModels = [
+  { provider: USAGE_SERVICES.night, model: 'gpt-6-luna', displayName: 'Night Router · gpt-6-luna', providerLabel: 'Night Router', providerIds: ['accounts:3b7e1f20-9c4d-4a8b-bc15-6d2e0f9a1c47', USAGE_SERVICES.night], share: 0.5,
+    v2: { driverLabel: 'OpenAI 兼容', profileId: 'profiles:1f0e2d3c-4b5a-4968-8776-655443322110', profileName: '夜间主力' } },
+  { provider: USAGE_SERVICES.night, model: 'gpt-6-luna-mini', displayName: 'Night Router · gpt-6-luna-mini', providerLabel: 'Night Router', providerIds: [USAGE_SERVICES.night], share: 0.12, v2: { driverLabel: 'OpenAI 兼容' } },
+  { provider: USAGE_SERVICES.deepseek, model: 'deepseek-v4-flash', displayName: 'DeepSeek · deepseek-v4-flash', providerLabel: 'DeepSeek', providerIds: [USAGE_SERVICES.deepseek], share: 0.3, v2: { driverLabel: 'DeepSeek' } },
+  { provider: USAGE_SERVICES.removed, model: 'gemini-3.8-flash', displayName: 'gemini-3.8-flash', providerIds: [USAGE_SERVICES.removed], share: 0.08, v2: {} },
+]
+const usageSessionRows = [
+  { sessionKey: 'icqq:preview-community:group:20001', platform: 'icqq', endpoint: 'preview-community', scope: 'group', sceneId: '20001', displayName: 'icqq · 群 产品试验群', turns: 6, calls: 9, inputTokens: 18_400, outputTokens: 2_100, cacheReadTokens: 9_800,
+    v2: { scopeKind: 'group', sceneLabel: '产品试验群', accountLabel: '社区号' } },
+  // The same group name on another account: told apart by the account name.
+  { sessionKey: 'icqq:preview-support:group:20001', platform: 'icqq', endpoint: 'preview-support', scope: 'group', sceneId: '20001', displayName: 'icqq · 群 产品试验群', turns: 2, calls: 3, inputTokens: 5_600, outputTokens: 700, cacheReadTokens: 2_900,
+    v2: { scopeKind: 'group', sceneLabel: '产品试验群', accountLabel: '客服号' } },
+  { sessionKey: 'icqq:preview-community:private:10001', platform: 'icqq', endpoint: 'preview-community', scope: 'private', sceneId: '10001', displayName: 'icqq · 私聊 演示用户', turns: 2, calls: 3, inputTokens: 4_200, outputTokens: 600, cacheReadTokens: 1_100,
+    v2: { scopeKind: 'private', sceneLabel: '演示用户', accountLabel: '社区号' } },
+  // Hashed keys carry no address: batch 58 sends their platform (and endpoint) from the recorded origin.
+  { sessionKey: 'personal-session:v1:ab12cd34ef56a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2', turns: 3, calls: 5, inputTokens: 7_300, outputTokens: 900, cacheReadTokens: 2_600,
+    v2: { platform: 'icqq', endpoint: 'preview-community', accountLabel: '社区号' } },
+  { sessionKey: 'scene-task:v1:9f8e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c5b4a39281706f5e4d3c2b1a0', turns: 1, calls: 2, inputTokens: 1_200, outputTokens: 150, cacheReadTokens: 400,
+    v2: { platform: 'icqq', endpoint: 'preview-support', scopeKind: 'group' } },
+  // Two HTTP API sessions: one name, two keys.
+  { sessionKey: 'http:api:session:7f3a9c21-55d0-4e8b-a1c2-90b7d6e5f4a3', displayName: 'HTTP', turns: 2, calls: 2, inputTokens: 3_100, outputTokens: 400, cacheReadTokens: 900, v2: { scopeKind: 'http' } },
+  { sessionKey: 'http:api:session:c41e0b8d-2f6a-4c97-b3d5-18e9a0f7c6b2', displayName: 'HTTP', turns: 1, calls: 1, inputTokens: 1_900, outputTokens: 200, cacheReadTokens: 0, v2: { scopeKind: 'http' } },
+  // Scheduled runs: one task the 定时任务 list names, one it does not know.
+  { sessionKey: 'schedule:job-daily', turns: 1, calls: 2, inputTokens: 2_400, outputTokens: 500, cacheReadTokens: 0, v2: {} },
+  { sessionKey: 'schedule:sched_mwio9qd6_k2p8x', turns: 1, calls: 1, inputTokens: 900, outputTokens: 120, cacheReadTokens: 0, v2: {} },
+  // A group without a name, on an account whose name is just its endpoint id (no accountLabel).
+  { sessionKey: 'icqq:8596238:group:30002', platform: 'icqq', endpoint: '8596238', scope: 'group', sceneId: '30002', turns: 1, calls: 2, inputTokens: 2_100, outputTokens: 300, cacheReadTokens: 0, v2: {} },
+]
+const shortUsageKey = key => { const hashed = /^([a-z-]+):v\d+:([0-9a-f]{16,})$/u.exec(key); return hashed ? `${hashed[1]}:${hashed[2].slice(0, 8)}` : key }
+const usageStats = (body = {}) => {
+  const session = body.session
+  // The previous window (since / until before the last 7 days) used a bit less, DeepSeek more.
+  const previousWindow = typeof body.until === 'number' && body.until < now - 30 * 60_000
+  const scale = previousWindow ? 0.78 : 1
+  const sessions = usageSessionRows
+    .filter(row => !session || (session.endsWith('*') ? row.sessionKey.startsWith(session.slice(0, -1)) : row.sessionKey.includes(session)))
+    .map(({ v2, ...row }) => ({ ...row, ...(['turns', 'calls', 'inputTokens', 'outputTokens', 'cacheReadTokens'].reduce((acc, key) => ({ ...acc, [key]: Math.round(row[key] * scale) }), {})),
+      ...(legacyUsage ? {} : { ...v2, shortKey: shortUsageKey(row.sessionKey), cacheWriteTokens: 0, cacheShare: row.inputTokens ? row.cacheReadTokens / row.inputTokens : 0 }) }))
+  const sum = key => sessions.reduce((total, row) => total + row[key], 0)
+  const since = typeof body.since === 'number' ? body.since : now - 7 * 24 * HOUR
+  const until = typeof body.until === 'number' ? body.until : now
+  const start = Math.floor(since / (24 * HOUR)) * 24 * HOUR
+  const days = Math.max(1, Math.round((until - since) / (24 * HOUR)))
+  const part = (value, share) => Math.round(value * share)
+  const byModel = sum('calls') ? usageModels.map(({ share, v2, ...row }) => ({ ...row, calls: Math.max(1, part(sum('calls'), share)), inputTokens: part(sum('inputTokens'), share), outputTokens: part(sum('outputTokens'), share),
+    cacheReadTokens: row.provider === USAGE_SERVICES.deepseek ? 0 : part(sum('cacheReadTokens'), share * 1.4), claimsWithoutToolCall: row.provider === USAGE_SERVICES.deepseek ? 2 : 0, ...(legacyUsage ? {} : v2) })) : []
+  const key = row => `${row.provider}/${row.model}`
+  const active = index => index >= days - 3
+  const daily = index => active(index) ? Math.round(sum('inputTokens') / 3) : 0
+  const totals = { turns: sum('turns'), calls: sum('calls'), inputTokens: sum('inputTokens'), outputTokens: sum('outputTokens'), cacheReadTokens: sum('cacheReadTokens'), cacheShare: sum('inputTokens') ? sum('cacheReadTokens') / sum('inputTokens') : 0 }
+  const stats = { range: { since, until, bucket: 'day', timeZone: typeof body.timeZone === 'string' && body.timeZone ? body.timeZone : 'Asia/Shanghai' },
+    totals,
+    byModel,
+    bySession: sessions,
+    series: Array.from({ length: days }, (_, index) => ({ bucketStart: start + index * 24 * HOUR, calls: active(index) ? 4 : 0, inputTokens: daily(index), outputTokens: active(index) ? 900 : 0, cacheReadTokens: active(index) ? Math.round(sum('cacheReadTokens') / 3) : 0,
+      byModel: active(index) ? Object.fromEntries(usageModels.map(row => [key(row), Math.round(daily(index) * (index === days - 1 && row.provider === USAGE_SERVICES.deepseek ? row.share * 1.6 : row.share))])) : {} })),
+    modelLabels: Object.fromEntries(byModel.map(row => [key(row), row.displayName])),
+    promptCacheHints: sum('calls') ? [{ provider: USAGE_SERVICES.deepseek, label: 'DeepSeek', providerIds: [USAGE_SERVICES.deepseek], zeroCacheCalls: 12, sessions: 3, reportedZeroCalls: 12, comparedPairs: 10, samePrefixPairs: 9, samePrefixRatio: 0.9 }] : [],
+    segments: { history: 12_000, fixed: 6_000, user: 4_600 }, filesRead: 1, malformedLines: 0 }
+  if (legacyUsage) return stats
+  const tokens = share => ({ calls: Math.round(totals.calls * share), inputTokens: Math.round(totals.inputTokens * share), outputTokens: Math.round(totals.outputTokens * share), cacheReadTokens: Math.round(totals.cacheReadTokens * share), cacheWriteTokens: 0, cacheShare: totals.cacheShare })
+  Object.assign(stats, {
+    schemaVersion: 2,
+    totals: { ...totals, cacheWriteTokens: 0, cacheShareByCall: { p50: 0.41, p90: 0.83 }, inputBasis: 'reported-all-calls', claimsWithoutToolCall: 2, unexecutedToolNotices: 0 },
+    sessionsTotal: sessions.length + (sessions.length ? 3 : 0),
+    othersTotals: sessions.length ? { sessions: 3, turns: 3, calls: 3, inputTokens: 1_400, outputTokens: 210, cacheReadTokens: 300, cacheWriteTokens: 0, cacheShare: 0.21 } : { sessions: 0, turns: 0, calls: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, cacheShare: 0 },
+    byAgent: sum('calls') ? [
+      { agent: '@main', label: '主助手', kind: 'main', turns: Math.round(totals.turns * 0.7), ...tokens(0.64) },
+      { agent: 'researcher', label: 'researcher', kind: 'agent', turns: Math.round(totals.turns * 0.2), ...tokens(0.3) },
+      { agent: '@unrecorded', label: '未记录', kind: 'unrecorded', turns: Math.round(totals.turns * 0.1), ...tokens(0.06) },
+    ] : [],
+    byPurpose: sum('calls') ? [
+      { purpose: 'chat', label: '对话', turns: Math.round(totals.turns * 0.6), ...tokens(0.58) },
+      { purpose: 'agent', label: '子 Agent', turns: Math.round(totals.turns * 0.2), ...tokens(0.3) },
+      { purpose: 'ambient-judge', label: '插话判断', turns: Math.round(totals.turns * 0.15), ...tokens(0.08) },
+      { purpose: 'summary', label: '摘要', turns: 1, ...tokens(0.04) },
+    ] : [],
+  })
+  if (body.compare === 'previous') {
+    const length = truncatedPrevious ? Math.round((until - since) / 2) : until - since
+    const previous = usageStats({ since: since - length, until: since, session })
+    stats.previous = { since: since - length, until: since, truncated: truncatedPrevious, totals: previous.totals }
+  }
+  return stats
+}
+// ADR 0066 / #1250 batch 47: the merged interjection judge (UI_PREVIEW_AMBIENT=legacy answers like an older instance).
+const legacyAmbient = process.env.UI_PREVIEW_AMBIENT === 'legacy'
+// UI_PREVIEW_AMBIENT=unknown: the judge route answers 503 and the status RPC fails (a busy instance):
+// the Console must neither assume an older instance nor write the judge mode.
+const unknownAmbient = process.env.UI_PREVIEW_AMBIENT === 'unknown'
+// UI_PREVIEW_JUDGE_TODAY=0: judge usage of an instance from before zhin batch 48 (judgeDaily without judgeToday).
+const legacyJudgeToday = process.env.UI_PREVIEW_JUDGE_TODAY === '0'
+const DAY = 24 * HOUR
+const judgeDay = (daysAgo, calls, extra = {}) => ({ day: new Date(now - daysAgo * DAY).toLocaleDateString('en-CA', { timeZone: 'Asia/Shanghai' }), calls, failed: 0, fallbacks: 0,
+  byKind: { language: Math.round(calls / 3), decision: calls - Math.round(calls / 3) }, averageMs: 640, inputTokens: calls * 410, outputTokens: calls * 18, cacheReadTokens: calls * 120, cacheWriteTokens: 0, unreportedCalls: 0, ...extra })
 const ambientStatus = { enabled: true, mode: 'shadow', groups: 1, judges: ['preview/chat-small'], last24h: { spoke: 0, watched: 3, stayed_quiet: 5, skipped: 1 }, decisionShadow: { agreed: 3, disagreed: 0 },
-  recent: [{ at: now - 42 * 60_000, group: 'icqq:20001', outcome: 'watched', confidence: 0.7, judge: 'decision' }, { at: now - 90 * 60_000, group: 'icqq:20001', outcome: 'stayed_quiet' }], updatedAt: now - 42 * 60_000 }
+  recent: [{ at: now - 42 * 60_000, group: 'icqq:20001', outcome: 'watched', confidence: 0.7, judge: 'decision' }, { at: now - 90 * 60_000, group: 'icqq:20001', outcome: 'stayed_quiet' }], updatedAt: now - 42 * 60_000,
+  ...(legacyAmbient ? {} : {
+    judges: ['DeepSeek/deepseek-v4-flash', 'Night Router/gemini-3.8-flash'],
+    judgeChain: [
+      { profile: 'deepseek:deepseek-v4-flash', label: 'DeepSeek/deepseek-v4-flash', kind: 'decision', role: 'primary', skippedUntil: now + 40 * 60_000, skipReason: 'quota_exhausted' },
+      { profile: 'night:gemini-3.8-flash', label: 'Night Router/gemini-3.8-flash', kind: 'language', role: 'fallback' },
+      { profile: 'openai:gpt-5.5-mini', label: 'OpenAI/gpt-5.5-mini', kind: 'language', role: 'compare' },
+    ],
+    minConfidence: 0.75,
+    compare: { windowMs: DAY, agreed: 17, primaryOnly: 2, comparedOnly: 1, failed: 1, comparedProfiles: ['openai:gpt-5.5-mini'],
+      byMember: [{ member: 0, profile: 'deepseek:deepseek-v4-flash', agreed: 12, primaryOnly: 2, comparedOnly: 0, failed: 1 }, { member: 1, profile: 'night:gemini-3.8-flash', agreed: 5, primaryOnly: 0, comparedOnly: 1, failed: 0 }] },
+    judgeTimeZone: 'Asia/Shanghai',
+    // zhin batch 48: today on the instance clock; the usage window is this day and the 6 before it.
+    // UI_PREVIEW_JUDGE_TODAY=0: an instance from before batch 48 (no judgeToday) whose latest report is
+    // 2 days old, so the usage table shows 「无数据」 for the days after it.
+    ...(legacyJudgeToday ? {
+      judgeDaily: [judgeDay(6, 12), judgeDay(4, 31, { failed: 2, fallbacks: 3 }), judgeDay(3, 18), judgeDay(2, 26, { fallbacks: 1, unreportedCalls: 2 })],
+    } : {
+      judgeToday: new Date(now).toLocaleDateString('en-CA', { timeZone: 'Asia/Shanghai' }),
+      judgeDaily: [judgeDay(6, 12), judgeDay(4, 31, { failed: 2, fallbacks: 3 }), judgeDay(3, 18), judgeDay(1, 26, { fallbacks: 1, unreportedCalls: 2 }), judgeDay(0, 9, { failed: 1, fallbacks: 4 })],
+    }),
+  }) }
+// `GET /agent/inference/ambient-judge`: migrated, not yet noticed (the Console banner shows once).
+let ambientJudgeNoticedAt
+const ambientJudgePolicy = { profile: 'deepseek:deepseek-v4-flash', fallbacks: ['night:gemini-3.8-flash'], compare: 'openai:gpt-5.5-mini', minConfidence: 0.75, mode: 'shadow', timeoutMs: 3000 }
+const ambientJudge = () => ({ policy: ambientJudgePolicy, source: 'stored',
+  chain: [{ profile: 'deepseek:deepseek-v4-flash', kind: 'decision' }, { profile: 'night:gemini-3.8-flash', kind: 'language' }],
+  migration: { id: 'adr-0066-ambient-judge', status: 'migrated', at: now - 3 * HOUR, graphRevision: 2, after: ambientJudgePolicy,
+    rows: [
+      { field: 'profile', value: 'deepseek:deepseek-v4-flash', from: 'purposes.decisions.ambient.profile' },
+      { field: 'fallbacks', value: ['night:gemini-3.8-flash'], from: 'purposes.ambient (language) + purposes.ambient.fallbacks' },
+      { field: 'minConfidence', value: 0.75, from: 'max(ai.trigger.ambient.minConfidence, purposes.decisions.ambient.minConfidence)' },
+      { field: 'mode', value: 'shadow', from: 'ai.trigger.ambient.mode' },
+    ],
+    notes: [{ code: 'language-judge-became-fallback', value: 'night:gemini-3.8-flash' }, { code: 'threshold-max', value: 0.75 }],
+    ...(ambientJudgeNoticedAt ? { noticedAt: ambientJudgeNoticedAt } : {}) } })
 const configSource = 'ai:\n  trigger:\n    ambient:\n      mode: shadow\n      conversations:\n        - icqq:30002\n      maxPerHour: 4\n'
 // rss: a plugin form with grouped fields, millisecond fields (shown in seconds) and a list.
 const rssConfigSource = 'rss:\n  interval: 30\n  fetchTimeoutMs: 15000\n  retryDelayMs: 2500\n  maxItems: 10\n  proxy: ${RSS_PROXY}\n'
@@ -126,13 +284,19 @@ const scheduleList = { memory: [{ type: 'memory', id: 'heartbeat', kind: 'user-t
     { type: 'memory', id: 'rss/poll_feeds', kind: 'plugin-internal', title: '轮询 RSS 订阅', titleI18n: { en: 'Poll RSS feeds' }, displayName: '轮询 RSS 订阅', description: 'Poll RSS subscriptions', expression: '*/20 * * * * *', running: true, nextExecution: now + 12_000, plugin: 'root/rss', lastExecutedAt: now - 8_000, lastStatus: 'succeeded' },
     { type: 'memory', id: 'blackjack/cleanup', kind: 'plugin-internal', title: '清理超时的 21 点牌局', displayName: '清理超时的 21 点牌局', description: 'Abort stale blackjack sessions', expression: '*/10 * * * * *', running: true, nextExecution: now + 6_000, plugin: 'root/blackjack', lastExecutedAt: now - 4_000, lastStatus: 'succeeded' },
     { type: 'memory', id: 'bilibili/poll', kind: 'plugin-internal', title: 'B 站动态轮询', displayName: 'B 站动态轮询', expression: '*/30 * * * * *', running: true, nextExecution: now + 20_000, plugin: 'root/bilibili', lastExecutedAt: now - 10_000, lastStatus: 'failed', lastError: 'HTTP 412 风控' }],
-  persistent: [{ type: 'persistent', id: 'job-daily', cronExpression: '0 0 9 * * *', prompt: '总结昨天的群聊要点', label: '每日群聊摘要', enabled: true, nextExecution: now + 14 * HOUR, lastStatus: 'ok', lastExecutedAt: now - 10 * HOUR }],
+  persistent: [{ type: 'persistent', id: 'job-daily', cronExpression: '0 0 9 * * *', prompt: '总结昨天的群聊要点', label: '每日群聊摘要', enabled: true, nextExecution: now + 14 * HOUR, lastStatus: 'ok', lastExecutedAt: now - 10 * HOUR },
+    // #1250 b52: a job on another Agent, one whose Agent was removed from `ai.agents`, and a Profile routine.
+    { type: 'persistent', id: 'job-research', cronExpression: '0 30 8 * * 1', prompt: '整理本周值得读的论文', label: '每周论文速递', enabled: true, agent: 'researcher', nextExecution: now + 40 * HOUR },
+    { type: 'persistent', id: 'job-legacy', cronExpression: '0 0 18 * * *', prompt: '写今日日报', label: '日报', enabled: true, agent: 'old-writer', agentMissing: true, nextExecution: now + 6 * HOUR, lastStatus: 'error' },
+    { type: 'persistent', id: 'profile-morning', cronExpression: '0 0 7 * * *', prompt: '早安问候', label: 'Profile 早安', enabled: true, source: 'profile', nextExecution: now + 20 * HOUR }],
+  agents: ['zhin', 'researcher', 'writer'],
   capabilities: { persistent: true } }
 const assistantJobs = { eventsActive: true, jobs: [{ id: 'job-daily', label: '每日群聊摘要', enabled: true, state: { lastStatus: 'ok', nextRunAtMs: now + 14 * HOUR } }, { id: 'job-watch', label: '错误巡检', enabled: true, state: { lastStatus: 'error', lastError: 'timeout', nextRunAtMs: now + HOUR } }] }
-const toolApprovals = { available: true, pending: [{ id: 'approval-1', toolName: 'shell.exec', sessionKey: 'icqq:preview-community:group:20001', requesterId: '10001', createdAt: now - 5 * 60_000, expiresAt: now + 25 * 60_000, status: 'pending', args: { command: 'ls' } }] }
+const toolApprovals = { available: true, pending: [{ id: 'approval-1', toolName: 'shell.exec', sessionKey: 'icqq:preview-community:group:20001', requesterId: '10001', createdAt: now - 5 * 60_000, expiresAt: now + 25 * 60_000, status: 'pending', args: { command: 'ls' } },
+  { id: 'approval-2', toolName: 'file.write', sessionKey: 'personal-session:v1:ab12cd34ef56a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2', requesterId: null, createdAt: now - 2 * 60_000, expiresAt: now + 28 * 60_000, status: 'pending', args: { path: 'notes.md' } }] }
 const pluginRoot = {
   decisions: body => ({ persistent: true, items: decisions.filter(row => (!body.platform || row.platform === body.platform) && (!body.sceneId || row.scene_id === body.sceneId)), nextBefore: null }),
-  'usage-stats': body => usageStats(body.session),
+  'usage-stats': body => usageStats(body),
   ambient: () => ambientStatus,
   skills: () => ({ enabled: true, tasks: [], totals: { calls: 0 }, recent: [], updatedAt: null }),
   'tool-approvals': () => toolApprovals,
@@ -151,6 +315,7 @@ const conversations = [
   { key: 'icqq/preview-community/group:20001', name: '产品试验群', hasOverrides: true, overrides: [{ plugin: 'welcome', fields: ['text'], updatedAt: Date.now() - 3_600_000 }], lastActiveAt: Date.now() - 60_000 },
   { key: 'icqq/preview-community/private:10001', name: '演示用户', hasOverrides: false, overrides: [], lastActiveAt: Date.now() - 120_000 },
   { key: 'icqq/preview-community/group:a%2Fb', name: '带斜杠的群 a/b', hasOverrides: true, overrides: [{ plugin: 'repeater', enabled: false, fields: [] }] },
+  { key: 'sandbox/default/private:private-3f2a9c1e-5b7d-4e2f-9a1b-0c8d7e6f5a4b', name: '调试小号', hasOverrides: false, overrides: [], lastActiveAt: Date.now() - 20 * 60_000 },
 ]
 const chatRoles = [
   { level: 'global', key: '', adapter: 'icqq', userId: '10000', role: 'owner', source: 'grant', grantedBy: 'console:user:u-owner', grantedByName: '部署者小王', grantedAt: Date.now() - 30 * 86_400_000 },
@@ -159,6 +324,21 @@ const chatRoles = [
   { level: 'endpoint', key: 'icqq/preview-community', adapter: 'icqq', userId: '10003', role: 'trusted', source: 'grant', grantedBy: 'console:owner', grantedAt: Date.now() - 7_200_000 },
   { level: 'conversation', key: 'icqq/preview-community/group:20001', adapter: 'icqq', userId: '10004', role: 'admin', source: 'grant', grantedBy: 'console:owner', grantedAt: Date.now() - 3_600_000 },
 ]
+// Configuration imports waiting for 「导入」/「忽略」 (chat-roles.imports.list|resolve, ADR 0060 §4.2).
+// UI_PREVIEW_IMPORTS=legacy: an older Host without the RPCs; =unknown: resolve never answers in time (结果未知).
+const importsMode = process.env.UI_PREVIEW_IMPORTS ?? 'items'
+const chatRoleImports = {
+  personalPending: [{ id: '0a1b2c3d4e5f60718293a4b5', consoleUserId: 'u-alice', adapter: 'icqq', userId: '10007', seenAt: Date.now() - 2 * 3_600_000 }],
+  pending: [
+    { id: '1b2c3d4e5f60718293a4b5c6', source: 'icqq.endpoints[0].master', level: 'endpoint', key: 'icqq/preview-community',
+      adapter: 'icqq', userId: '10008', role: 'owner', seenAt: Date.now() - 3_600_000 },
+    { id: '2c3d4e5f60718293a4b5c6d7', source: 'ai.trigger.trusted', level: 'global', key: '', adapter: 'icqq', userId: '10000', role: 'trusted', seenAt: Date.now() - 3_600_000 },
+    // An adapter that is not loaded: importing it answers skipped / unknown-adapter (and still leaves the list).
+    { id: '3d4e5f60718293a4b5c6d7e8', source: 'discord.endpoints[0].master', level: 'adapter', key: 'discord', adapter: 'discord', userId: '55501', role: 'owner', seenAt: Date.now() - 3_600_000 },
+    // A scope key this Console cannot read: shown as 无法识别的条目, ignorable by id.
+    { id: '4e5f60718293a4b5c6d7e8f9', source: 'legacy.masters', level: 'endpoint', key: 'icqq', adapter: 'icqq', userId: '10010', role: 'trusted', seenAt: Date.now() - 3_600_000 },
+  ],
+}
 // People behind chat identities (ADR 0060 §7): chat-principals.list, chat-identities.recent|me|bind-code.create.
 const chatPeople = [
   { id: 'cp_wangowner7k2m4q3x5z6a7b8c9d', displayName: '小王（部署者）', createdAt: Date.now() - 30 * 86_400_000,
@@ -200,6 +380,28 @@ const gatewayPackages = { packageManager: 'pnpm@9.0.2', packages: [
   { name: '@zhin.js/adapter-qq', range: '^2.0.0', dependencyType: 'dependencies', installedVersion: '2.0.1', catalog: 'adapter' },
   { name: 'zhin.js', range: '^1.1.0', dependencyType: 'dependencies', installedVersion: '1.1.9' },
 ] }
+// gateway.version.check (zhinjs/console#64): UI_PREVIEW_VERSIONS=offline (registry unreachable) | incomplete (deadline hit, list truncated) | unsupported (older Host).
+const versionMode = process.env.UI_PREVIEW_VERSIONS ?? 'newer'
+const versionRow = (name, range, installed, latest, wanted, flags) => ({
+  name, range, installed, latest: versionMode === 'offline' ? null : latest, wanted: versionMode === 'offline' ? null : wanted,
+  latestInRange: false, updateAvailable: false, needsMigrate: false, ...(versionMode === 'offline' ? {} : flags),
+})
+const versionReport = () => ({
+  gateway: '1.6.1',
+  checkedAt: Date.now() - 42 * 60_000,
+  registryReachable: versionMode !== 'offline',
+  ...(versionMode === 'incomplete' ? { incomplete: true, truncated: true } : {}),
+  packages: [
+    versionRow('zhin.js', '^1.1.0', '1.1.9', '2.0.0', '1.7.2', { updateAvailable: true, needsMigrate: true }),
+    versionRow('@zhin.js/gateway', null, '1.6.1', '1.7.0', null, { needsMigrate: true }),
+    versionRow('@zhin.js/console-client', '^1.4.0', '1.4.2', '1.4.2', '1.4.2', { latestInRange: true }),
+    versionRow('@zhin.js/adapter-qq', '^2.0.0', '2.0.1', '2.1.0', '2.1.0', { latestInRange: true, updateAvailable: true }),
+    versionRow('@zhin.js/plugin-repeater', '^1.1.0', '1.1.4', '1.2.0', '1.2.0', { latestInRange: true, updateAvailable: true }),
+    versionRow('@zhin.js/plugin-welcome', '^1.4.0', '1.4.0', '1.4.0', '1.4.0', { latestInRange: true }),
+  ].map(item => versionMode === 'incomplete' && /plugin-(repeater|welcome)$/u.test(item.name)
+    ? { ...item, latest: null, wanted: null, latestInRange: false, updateAvailable: false, needsMigrate: false }
+    : item),
+})
 const marketUpdates = [{ name: '@zhin.js/plugin-repeater', current: '1.1.4', latest: '1.2.0' }]
 const marketPlugins = [
   ['@zhin.js/plugin-welcome', '群欢迎', '新成员入群时发送欢迎语，可按会话覆盖。', 'feature', 3200],
@@ -301,8 +503,13 @@ const attentionItems = en => [
     detail: en ? 'http.token, telegram.endpoints[0].token. Run zhin doctor --fix to move them to .env as ${…} references.' : 'http.token、telegram.endpoints[0].token。运行 zhin doctor --fix 把它们移到 .env 并改为 ${…} 引用。',
     action: { label: en ? 'Open configuration' : '打开配置文件', path: '/ops/config' } },
   { id: 'mcp.disconnected:51e2a7d9', revision: 'e1', kind: 'mcp.disconnected', severity: 'warning', source: 'mcp', since: attentionAt(25), subject: { mcpServer: 'web-search' },
-    title: en ? 'MCP server web-search is not connected' : 'MCP 服务 web-search 未连接', detail: en ? 'The Agent cannot use its tools for now.' : 'Agent 暂时无法调用它提供的工具。',
+    title: en ? 'MCP server web-search failed to connect' : 'MCP 服务 web-search 连接失败', detail: en ? 'Authentication failed: HTTP 401. The Agent cannot use its tools for now.' : '认证失败：HTTP 401。Agent 暂时无法调用它提供的工具。',
     action: { label: en ? 'Open MCP' : '查看 MCP', path: '/introspection?tab=mcp' } },
+  { id: 'chat-roles.import-pending', revision: 'g1', kind: 'chat-roles.import-pending', severity: 'warning', source: 'chat-roles', since: attentionAt(60),
+    title: en ? '5 people lists or identity links in the configuration wait for confirmation' : '配置中有 5 条人员名单或身份链接等待确认',
+    detail: en ? 'Nothing is granted until you "Import" or "Ignore" each one.' : '逐条「导入」或「忽略」前不会授予任何角色或关联。',
+    links: [{ consoleUserId: 'u-alice', identities: [{ adapter: 'icqq', userIdTail: '0007' }] }],
+    action: { label: en ? 'Review imports' : '去处理', path: '/scope?tab=roles' } },
   { id: 'logs.errors:811c9dc5', revision: 'f1', kind: 'logs.errors', severity: 'info', source: 'logs', since: attentionAt(95),
     title: en ? 'Errors in the logs: 7' : '日志里有 7 条错误', detail: en ? 'Persistent log count; it restarts after logs are cleaned up.' : '持久日志统计；清理日志后重新计数。',
     action: { label: en ? 'Open error logs' : '打开错误日志', path: '/logs?level=error' } },
@@ -376,17 +583,20 @@ const instanceLogs = () => ({ lines: [
   { seq: 7, time: Date.now() - 5_000, stream: 'stdout', line: '[90m[13:34:09.420][39m[32m[INFO][39m[90m[gateway][39m 已写入 .zhin/gateway.sock（转义字节被管道去掉的形式）' },
   ...(instanceOffline ? [{ seq: 8, time: Date.now() - 90_000, stream: 'stderr', line: "Error: Cannot find module 'icqq'" }] : []),
 ] })
+// The built-in viewer role: views and reads, but not the raw configuration or environment variables.
+const viewerPermissions = ALL_PERMISSIONS.filter(item => /\.(view|read)$/u.test(item) && item !== 'ops.config.read' && item !== 'ops.env.read')
 const meReport = () => setupMode
   ? { kind: 'bootstrap', open: false, permissions: [], bindings: [], setupRequired: true }
   : viewerAccess ? { kind: 'user', user: { id: 'u-viewer', username: 'viewer', displayName: '只读同事' },
-    permissions: ALL_PERMISSIONS.filter(item => /\.(view|read)$/u.test(item)),
-    bindings: [{ role: 'viewer', scope: { kind: 'global' }, permissions: ALL_PERMISSIONS.filter(item => /\.(view|read)$/u.test(item)) }], setupRequired: false,
+    permissions: viewerPermissions,
+    bindings: [{ role: 'viewer', scope: { kind: 'global' }, permissions: viewerPermissions }], setupRequired: false,
     onboarding: { version: 1, steps: { database: 'done', owner: 'done', ai: 'skipped', adapters: 'done' } } }
   : scopedAccess ? { kind: 'user', user: { id: 'u-alice', username: 'alice', displayName: '适配器管理员' },
     permissions: ALL_PERMISSIONS.filter(item => item !== 'iam.manage' && item !== 'ops.env.write'),
     bindings: [{ role: 'adapter-admin', scope: { kind: 'adapter', key: 'icqq' }, permissions: ['iam.manage', 'feature.view', 'feature.configure', 'feature.toggle'] }], setupRequired: false,
     onboarding: { version: 1, steps: { database: 'done', owner: 'done', ai: 'skipped', adapters: 'done' } } }
-  : { kind: 'user', user: { id: 'u-owner', username: 'owner', displayName: '演示所有者' }, permissions: ALL_PERMISSIONS,
+  // The owner also holds the plugin permissions of the root plugin's status pages (群聊插话 / 决策回放).
+  : { kind: 'user', user: { id: 'u-owner', username: 'owner', displayName: '演示所有者' }, permissions: [...ALL_PERMISSIONS, 'ambient:read', 'decisions:read'],
     bindings: [{ role: 'owner', scope: { kind: 'global' }, permissions: ALL_PERMISSIONS }], setupRequired: false,
     onboarding: { version: 1, steps: { database: 'done', owner: 'done', ai: 'skipped', adapters: 'pending' } } }
 /** Answers gateway-owned requests; returns false for everything the gateway forwards to the instance. */
@@ -419,6 +629,10 @@ async function gatewayOwned(url, request, json, readBody) {
     if (type === 'iam.audit.list') { json(envelope({ entries: audit, next: null })); return true }
     if (type === 'gateway.instance.status') { json(envelope(instanceStatus())); return true }
     if (type === 'gateway.instance.logs') { json(envelope(instanceLogs())); return true }
+    if (type === 'gateway.version.check') {
+      if (versionMode === 'unsupported') { json({ ok: false, error: { code: 'unknown_rpc', message: 'RPC "gateway.version.check" 不存在', status: 404 } }, 404); return true }
+      json(envelope(versionReport())); return true
+    }
     if (type === 'gateway.packages.list' && !instanceOffline) { json(envelope(gatewayPackages)); return true }
     if (type === 'gateway.packages.list') {
       json(envelope({ packageManager: 'pnpm', packages: [
@@ -435,12 +649,12 @@ async function gatewayOwned(url, request, json, readBody) {
   return false
 }
 
-// ---- Plugin pages for the navigation (UI_PREVIEW_PLUGIN_PAGES=1, zhinjs/zhin#1250 console-nav-ia) ----
+// ---- Plugin pages (UI_PREVIEW_PLUGIN_PAGES=1): tabs of their plugin detail page (ADR 0063 决策 3) ----
 const pluginPagesMode = process.env.UI_PREVIEW_PLUGIN_PAGES === '1'
 const PREVIEW_PLUGIN_PAGES = [
-  { id: 'rss', owner: 'rss', route: '/rss', title: 'RSS 订阅', en: 'RSS feeds', icon: 'Rss', order: 20 },
+  { id: 'rss', owner: 'rss', route: '/rss', title: 'RSS 订阅', en: 'RSS feeds', icon: 'Rss', order: 20, chrome: true },
   { id: 'calendar', owner: 'calendar', route: '/calendar', title: '日历', en: 'Calendar', icon: 'Calendar', order: 21 },
-  { id: 'lottery', owner: 'lottery', route: '/lottery', title: '彩票', en: 'Lottery', icon: 'Ticket', order: 22 },
+  { id: 'lottery', owner: 'lottery', route: '/lottery', title: '彩票', en: 'Lottery', icon: 'Ticket', order: 22, keywords: { 'zh-CN': ['抽奖'], en: ['raffle'] } },
   { id: 'qrcode', owner: 'qrcode', route: '/qrcode', title: '二维码', en: 'QR codes', icon: 'QrCode', order: 23 },
   { id: 'short-url', owner: 'short-url', route: '/short-url', title: '短链', en: 'Short links', icon: 'Link', order: 24 },
   // Adapter pages: the same connection management 会话 → 账号与会话 embeds.
@@ -451,7 +665,24 @@ function pluginPageModule(page) {
   const meta = JSON.stringify({ title: page.title, titleI18n: { en: page.en }, icon: page.icon, order: page.order })
   return page.adapter
     ? `export const meta = ${meta};\nexport default { kind: 'zhin.console.adapter-page', adapterKey: ${JSON.stringify(page.adapter)} };\n`
+    : page.chrome ? chromePluginPageModule(meta, page)
     : `export const meta = ${meta};\nexport default function PreviewPluginPage() { return ${JSON.stringify(`${page.title}（本地预览插件页）`)} }\n`
+}
+// A hand-written page that hands its header action and refresh control to the plugin header through
+// usePageChrome, reading @zhin.js/console-ui and React from the Console's shared modules like the
+// pagemanager host proxy does (ADR 0063 决策 2、D3).
+function chromePluginPageModule(meta, page) {
+  return `export const meta = ${meta};
+const shared = globalThis.__ZHIN_CONSOLE_SHARED_MODULES__;
+const React = shared.get('react'), ui = shared.get('@zhin.js/console-ui');
+export default function PreviewPluginPage() {
+  const [updatedAt, setUpdatedAt] = React.useState(() => Date.now());
+  const refresh = React.useMemo(() => ({ updatedAt, onRefresh: () => new Promise(resolve => setTimeout(() => { setUpdatedAt(Date.now()); resolve(); }, 300)) }), [updatedAt]);
+  const actions = React.useMemo(() => React.createElement(ui.Button, { variant: 'destructive-outline', size: 'sm' }, '移除订阅'), []);
+  const hosted = ui.usePageChrome({ actions, refresh });
+  return React.createElement('p', null, ${JSON.stringify(`${page.title}（本地预览插件页）`)} + (hosted ? '' : ' (no shell)'));
+}
+`
 }
 
 // ---- AI 与模型 (/api/agent/inference): three services, ~35 models, Agent-bound profiles ----
@@ -477,8 +708,16 @@ function inferenceView() {
   return {
     rootId: INFERENCE_ROOT, revision: 1, ownerId: INFERENCE_OWNER, hostAdministrator: true, services, accounts, profiles, statuses, deployment: [],
     drivers: [{ id: 'openai-compatible', owner: 'root', contractVersion: '1', label: 'OpenAI 兼容', authentication: ['api-key'], modelContracts: [{ protocol: 'chat', kinds: ['language', 'decision', 'image'] }] }],
-    purposes: { defaults: { chat: 'night:gemini-3.8-flash', summary: 'deepseek:deepseek-v4-flash', image: 'openai:gpt-image-2' },
-      decisions: { skills: { mode: 'active', profile: 'deepseek:deepseek-v4-flash' } }, agents: { main: 'agent:main', planner: 'agent:planner' } },
+    purposes: { defaults: { chat: 'night:gemini-3.8-flash', summary: 'deepseek:deepseek-v4-flash', image: 'openai:gpt-image-2', ...(legacyAmbient ? { ambient: 'night:gemini-3.8-flash' } : {}) },
+      ...(legacyAmbient ? {} : { ambient: ambientJudgePolicy }),
+      decisions: { skills: { mode: 'active', profile: 'deepseek:deepseek-v4-flash' }, tools: { mode: 'off', profile: 'deepseek:deepseek-v4' },
+        ...(legacyAmbient ? { ambient: { mode: 'active', profile: 'deepseek:deepseek-v4-flash' } } : {}) },
+      agents: { main: 'agent:main', planner: 'agent:planner' } },
+    modelAvailability: { notice: '本轮由备用模型回答', unavailable: [{ accountId: 'deepseek-main', model: 'deepseek-v4-flash', reason: 'quota_exhausted', since: now - 20 * 60_000, until: now + 40 * 60_000 }], recentFallbacks: [] },
+    ...(legacyAmbient ? {} : { purposeEffects: {
+      ambient: { status: 'effective', chain: [{ profile: 'deepseek:deepseek-v4-flash', kind: 'decision' }, { profile: 'night:gemini-3.8-flash', kind: 'language' }], compare: { profile: 'openai:gpt-5.5-mini', kind: 'language' } },
+      'decisions.skills': { status: 'effective' }, 'decisions.tools': { status: 'ignored', reason: 'mode-off' },
+    } }),
   }
 }
 const inferenceTargets = { agentsAvailable: true, agents: [{ name: 'main', nickname: '主 Agent' }, { name: 'planner', nickname: '小编 planner' }],
@@ -491,6 +730,7 @@ const server = createServer(async (request, response) => {
     response.setHeader('vary', 'Origin')
     response.setHeader('access-control-allow-headers', 'authorization, content-type')
     response.setHeader('access-control-allow-methods', 'GET, POST, OPTIONS')
+    response.setHeader('access-control-expose-headers', 'Retry-After')
   }
   if (request.method === 'OPTIONS') { response.writeHead(204); response.end(); return }
   const url = new URL(request.url ?? '/', `http://127.0.0.1:${port}`)
@@ -541,13 +781,17 @@ const server = createServer(async (request, response) => {
     request.on('close', () => clearInterval(heartbeat)); return
   }
   if (url.pathname === '/entries') {
-    json(pluginPagesMode ? { entries: PREVIEW_PLUGIN_PAGES.map(page => ({ id: page.id, owner: page.owner, route: page.route, resolvedModule: `/preview-pages/${page.id}.js` })) } : []); return
+    json(pluginPagesMode ? { entries: PREVIEW_PLUGIN_PAGES.map(page => ({ id: page.id, owner: page.owner, route: page.route, resolvedModule: `/preview-pages/${page.id}.js`, ...(page.keywords ? { meta: { keywords: page.keywords } } : {}), ...(page.adapter ? { blueprint: { kind: 'zhin.console.adapter-page', adapterKey: page.adapter } } : {}) })) } : []); return
   }
   if (url.pathname.startsWith('/api/agent/inference')) {
     const sub = url.pathname.slice('/api/agent/inference'.length)
     if (sub === '/owners') { json(envelope([{ id: INFERENCE_OWNER, label: 'Host', kind: 'host' }])); return }
     if (sub === '/targets') { json(envelope(inferenceTargets)); return }
     if (sub === '') { json(envelope(inferenceView())); return }
+    if (sub.startsWith('/ambient-judge') && unknownAmbient) { json({ success: false, code: 'unavailable', error: 'The instance did not answer in time' }, 503); return }
+    if (sub === '/ambient-judge' && !legacyAmbient) { json(envelope(ambientJudge())); return }
+    if (sub === '/ambient-judge/migration/noticed' && request.method === 'POST' && !legacyAmbient) { ambientJudgeNoticedAt ??= Date.now(); json(envelope({ noticedAt: ambientJudgeNoticedAt })); return }
+    if (sub.startsWith('/ambient-judge')) { json({ success: false, code: 'not-found' }, 404); return }
     json({ success: false, code: 'invalid_input', error: '本地预览不执行此操作。' }, 400); return
   }
   if (url.pathname === '/api/system/status') {
@@ -604,17 +848,43 @@ const server = createServer(async (request, response) => {
       summary: { outcome: command.permits.length ? 'unknown' : 'match', reason: command.permits.length ? '缺少角色依据' : '没有声明 permit 限制' }, unconstrained: [], assumptions: ['本地预览数据'] }))
     return
   }
+  // #1250 batch 28: one throw-away connection test per configured server (`agent.configure`).
+  if (url.pathname === '/api/introspection/mcp/test' && request.method === 'POST') {
+    let raw = ''
+    for await (const chunk of request) raw += chunk
+    const name = String(JSON.parse(raw || '{}').name ?? '')
+    const row = previewMcpRows.find(item => item.name === name)
+    if (!row) { json({ success: false, error: `未在 ai.mcpServers 中找到 MCP 服务 ${name}` }, 404); return }
+    const cooldown = (previewMcpCooldown.get(name) ?? 0) - Date.now()
+    if (cooldown > 0) { response.setHeader('retry-after', String(Math.ceil(cooldown / 1000))); json({ success: false, error: `MCP 服务 ${name} 刚测试过，请稍后再试` }, 429); return }
+    previewMcpCooldown.set(name, Date.now() + 5_000)
+    json(envelope(row.status === 'failed'
+      ? { ok: false, name, failure: { ...row.lastError, at: Date.now() }, durationMs: 214 }
+      : { ok: true, name, toolCount: row.status === 'connected' ? row.toolCount : 3, durationMs: 86 }))
+    return
+  }
   if (url.pathname.startsWith('/api/introspection/')) {
     const kind = url.pathname.split('/').pop()
     const rows = kind === 'commands' ? [
       { pattern: 'welcome [text]', desc: '查看或修改欢迎语', plugin: 'welcome', permissions: ['group(admin)'] },
       { pattern: 'welcome-test', desc: '发送一条测试欢迎语', plugin: 'welcome' },
       { pattern: 'rss add <url>', desc: '添加订阅', plugin: 'rss' },
-    ] : kind === 'middlewares' ? [{ name: 'repeater', phase: 'receive', order: 10, owner: 'root/repeater' }, { name: 'welcome-join', phase: 'notice', order: 20, owner: 'root/welcome' }] : []
+    ] : kind === 'middlewares' ? [{ name: 'repeater', phase: 'receive', order: 10, owner: 'root/repeater' }, { name: 'welcome-join', phase: 'notice', order: 20, owner: 'root/welcome' }]
+      : kind === 'mcp' ? previewMcpRows : []
     json(envelope({ items: rows, total: rows.length, page: 1, pageSize: 25, totalPages: 1 })); return
   }
   if (url.pathname === '/api/agent/sessions') { json(envelope({ sessions: [], total: 0, items: [] })); return }
   if (url.pathname === '/api/agent/trace-archive/sessions') { json(envelope(traceSessions)); return }
+  // Key-only sessions (hashed keys, `schedule:<id>`) read their turns by key alone.
+  if (url.pathname === '/api/agent/trace-archive/turns' && !url.searchParams.has('conversation')) {
+    const key = url.searchParams.get('sessionKey') ?? ''
+    const session = traceSessions.find(row => row.session_key === key)
+    json(envelope(session ? Array.from({ length: Math.min(session.turns, 3) }, (_, index) => ({
+      turn_id: `preview-${index + 1}`, session_key: key, started_at: session.last_started_at - index * 7 * MINUTE, duration_ms: 2400 + index * 300,
+      model_calls: 1, tool_calls: 0, termination: { status: 'completed' }, usage_calls: [{ prompt_tokens: 1800, completion_tokens: 160, total_tokens: 1960 }],
+    })) : []))
+    return
+  }
   if (url.pathname === '/console/api/pages') { json({ pages: [{ route: '/icqq', localName: 'index', owner: 'adapter-icqq', source: 'plugins/adapters/icqq/pages/index/index.tsx' }] }); return }
   if (url.pathname === '/api/console/request' && request.method === 'POST') {
     const body = request.previewBody ?? await readBody()
@@ -627,8 +897,20 @@ const server = createServer(async (request, response) => {
       if (attentionMode === 'legacy') { json({ success: false, error: 'Unknown RPC type: attention.list' }, 400); return }
       json(envelope({ items: attentionMode === 'empty' ? [] : attentionItems(body.data?.locale === 'en'), generatedAt: new Date().toISOString() })); return
     }
+    if (type === 'plugin.root.ambient' && unknownAmbient) { json({ success: false, error: 'RPC plugin.root.ambient timed out' }, 503); return }
     if (type.startsWith('plugin.root.') && Object.hasOwn(pluginRoot, type.slice('plugin.root.'.length))) { json(envelope(pluginRoot[type.slice('plugin.root.'.length)](body.data ?? {}))); return }
     if (type === 'schedule:list') { json(envelope(scheduleList)); return }
+    if (type === 'cron:set-agent') {
+      const input = body.data && typeof body.data === 'object' ? { ...body, ...body.data } : body
+      const job = scheduleList.persistent.find(item => item.id === input.id)
+      if (!job) { json({ success: false, error: `任务不存在: ${input.id}` }, 400); return }
+      if (job.source === 'profile') { json({ success: false, error: '请在 Profile 文件中该 routine 的 agent 字段修改', data: { code: 'schedule_agent_profile' } }, 400); return }
+      if (input.agent != null && !scheduleList.agents.includes(input.agent)) { json({ success: false, error: `Agent 不存在：${input.agent}。可用的 Agent：${scheduleList.agents.join('、')}` }, 400); return }
+      if (input.agent && input.agent !== 'zhin') job.agent = input.agent; else delete job.agent
+      delete job.agentMissing
+      json(envelope({ job, success: true })); return
+    }
+    if (type === 'config:get-source' && viewerAccess) { json({ success: false, error: '没有 ops.config.read 权限', type }, 403); return }
     if (type === 'config:get-source') { json(envelope({ source: configSource + rssConfigSource, revision: 'preview-1', configKeys: ['ai', 'rss'], configPaths: { ai: ['ai'], rss: ['rss'] } })); return }
     if (type === 'login.list') { json(envelope({ tasks: loginTasks })); return }
     if (type === 'plugin.adapter-icqq.status') { json(envelope(adapterStatus)); return }
@@ -671,6 +953,24 @@ const server = createServer(async (request, response) => {
       json(envelope({ principal: chatPeople[0] })); return
     }
     if (type === 'chat-identities.bind-code.create') { json(envelope({ code: 'K7QH2M9X', expiresAt: Date.now() + 10 * MINUTE })); return }
+    if (type === 'chat-roles.imports.list' || type === 'chat-roles.imports.resolve') {
+      if (importsMode === 'legacy') { json({ success: false, error: `Unknown RPC type: ${type}` }, 400); return }
+      if (scopedAccess || viewerAccess) { json({ success: false, error: '处理配置导入需要全局 iam.manage 权限', type }, 403); return }
+      if (type === 'chat-roles.imports.list') {
+        json(envelope({ imported: [], importedAt: Date.now() - 86_400_000, pending: chatRoleImports.pending, personalPending: chatRoleImports.personalPending, hasGlobalOwner: true })); return
+      }
+      if (importsMode === 'unknown') { await new Promise(resolve => setTimeout(resolve, 300)); json({ success: false, code: 'instance_timeout', error: 'The instance did not answer in time' }, 504); return }
+      const personal = chatRoleImports.personalPending.find(row => row.id === body.id)
+      const role = chatRoleImports.pending.find(row => row.id === body.id)
+      if (!/^[0-9a-f]{24}$/u.test(String(body.id ?? ''))) { json({ success: false, error: 'id 必须是导入候选的 id', type }, 400); return }
+      if (!personal && !role) { json({ success: false, error: '没有这个待确认的导入候选（可能已被处理）', type }, 404); return }
+      chatRoleImports.personalPending = chatRoleImports.personalPending.filter(row => row.id !== body.id)
+      chatRoleImports.pending = chatRoleImports.pending.filter(row => row.id !== body.id)
+      if (body.decision === 'ignore') { json(envelope({ status: 'ignored' })); return }
+      // The global owner icqq/10000 already holds a higher role than trusted: kept.
+      if (role?.adapter === 'discord') { json(envelope({ status: 'imported', result: 'skipped', reason: 'unknown-adapter' })); return }
+      json(envelope({ status: 'imported', result: role?.userId === '10000' ? 'kept' : 'written' })); return
+    }
     if (type === 'chat-roles.grant' || type === 'chat-roles.revoke') {
       if (scopedAccess && body.role === 'owner') { json({ success: false, error: '授予或撤销 owner 需要全局 iam.manage 权限', type }, 403); return }
       if (memoryDatabase) { json({ success: false, code: 'chat-roles-unpersisted', error: '聊天角色需要关系型项目数据库（sqlite / mysql / pg）', type }, 503); return }

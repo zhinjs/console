@@ -3,12 +3,8 @@ import {
   AlertTriangle, CheckCircle2, Circle, CircleDot, FileText, Info, KeyRound, Link2, Loader2, LogIn, MessageSquareText, QrCode, RefreshCw,
   RotateCcw, ShieldCheck, Smartphone, X, XCircle, type LucideIcon,
 } from 'lucide-react'
-import { cn } from '@zhin.js/client'
+import { Badge, Button, Card, cn, Skeleton } from '@zhin.js/console-ui'
 import { useI18n } from '../../i18n'
-import { Badge } from '../../components/ui/badge'
-import { Button } from '../../components/ui/button'
-import { Card } from '../../components/ui/card'
-import { Skeleton } from '../../components/ui/skeleton'
 import { StatusState } from '../../components/StatusState'
 import { ActionReceipt, useActionReceipt } from '../../components/ActionReceipt'
 import { receiptBlocksActions } from '../../components/action-receipt-model.mjs'
@@ -28,8 +24,9 @@ import './login-flow.css'
 const KIND_ICONS: Record<LoginChallengeKind, LucideIcon> = {
   qrcode: QrCode, link_verify: Link2, slider: ShieldCheck, sms: MessageSquareText, device: Smartphone, auth: KeyRound, confirm: CheckCircle2, other: ShieldCheck,
 }
-const BADGE_VARIANT: Record<Tone, 'warning' | 'success' | 'destructive' | 'secondary' | 'info'> = {
-  warning: 'warning', success: 'success', destructive: 'destructive', muted: 'secondary', info: 'info',
+// A finished or passing step is the steady state (neutral outline); waiting and verifying are not alerts. console#125.
+const BADGE_VARIANT: Record<Tone, 'warning' | 'outline' | 'destructive' | 'secondary'> = {
+  warning: 'warning', success: 'outline', destructive: 'destructive', muted: 'secondary', info: 'secondary',
 }
 
 /** What `login.submit` sends; rides on the receipt plan so a remounted tab still knows what it checks. */
@@ -285,8 +282,8 @@ export function LoginFlowCard({ flow, endpoint, declaration, canOperate, readErr
         </p>
       </div>
       <div className="console-login-flow-tools">
-        {controls.refresh ? <Button size="sm" variant="outline" disabled={controlBusy} onClick={() => runControl('refresh')}><RefreshCw />{challenge?.kind === 'qrcode' ? i18n.t('刷新二维码') : i18n.t('刷新验证')}</Button> : null}
-        {controls.relogin ? <Button size="sm" variant="outline" disabled={controlBusy} onClick={() => runControl('relogin')}><RotateCcw />{i18n.t('重新登录')}</Button> : null}
+        {controls.refresh ? <Button size="sm" variant="secondary" disabled={controlBusy} onClick={() => runControl('refresh')}><RefreshCw />{challenge?.kind === 'qrcode' ? i18n.t('刷新二维码') : i18n.t('刷新验证')}</Button> : null}
+        {controls.relogin ? <Button size="sm" variant="secondary" disabled={controlBusy} onClick={() => runControl('relogin')}><RotateCcw />{i18n.t('重新登录')}</Button> : null}
         {controls.cancel ? <Button size="sm" variant="ghost" disabled={controlBusy || busy} onClick={() => runControl('cancel')}><X />{i18n.t('取消')}</Button> : null}
         {logPanel.available ? (
           <Button size="sm" variant="ghost" aria-label={i18n.t('查看 {0} 的日志', [endpointKey])} onClick={() => logPanel.open({ adapter, endpoint: endpointKey })}>
@@ -449,7 +446,7 @@ function StepOutcome({ outcome, at, onNext, nextAllowed, disabled }: {
       {outcome.message && outcome.description ? <p className="console-login-muted">{i18n.t(outcome.description)}</p> : null}
       {waiting ? <p className="console-login-muted">{i18n.t('{0} 后可以再试', [formatCountdown(waiting / 1000)])}</p> : null}
       {next && next !== 'wait' && onNext && nextAllowed(next) ? (
-        <Button size="sm" variant="outline" disabled={disabled || Boolean(waiting)} onClick={() => onNext(next)} title={i18n.t(NEXT_ACTION_COPY[next].hint)}>
+        <Button size="sm" variant="secondary" disabled={disabled || Boolean(waiting)} onClick={() => onNext(next)} title={i18n.t(NEXT_ACTION_COPY[next].hint)}>
           {next === 'retry_input' ? <RotateCcw /> : <RefreshCw />}{i18n.t(NEXT_ACTION_COPY[next].label)}
         </Button>
       ) : null}

@@ -60,10 +60,7 @@ function fixture({ component = 'ScheduleExecutions', props = { jobId: run.jobId 
   const mocks = {
     react: hooks, 'lucide-react': new Proxy({}, { get: () => 'icon' }), '../utils/auth': { apiFetch: (path, init) => new Promise((resolve, reject) => requests.push({ path, init, resolve, reject })) },
     '../utils/inbox-cache': { isInboxCacheScopeActive: value => authority.active(value) }, '../utils/console-access.mjs': { hasConsolePermission: () => !readOnly },
-    '../components/ui/button': { Button: 'button' }, '../components/StatusState': { StatusState: 'status-state' }, '../components/ui/badge': { Badge: 'badge' }, '../components/ui/alert': { Alert: 'alert', AlertDescription: 'p' },
-    '../components/ui/dialog': Object.fromEntries(['Dialog', 'DialogContent', 'DialogHeader', 'DialogTitle', 'DialogDescription', 'DialogFooter', 'DialogClose'].map(name => [name, name])),
-    '../components/ui/tabs': Object.fromEntries(['Tabs', 'TabsContent', 'TabsList', 'TabsTrigger'].map(name => [name, name])),
-    './conversation-trace-model.mjs': trace, './schedule-executions-model.mjs': model, './schedule-executions.css': {},
+    '@zhin.js/console-ui': { Button: 'button', Badge: 'badge', Alert: 'alert', AlertDescription: 'p', ...(Object.fromEntries(['Dialog', 'DialogContent', 'DialogHeader', 'DialogTitle', 'DialogDescription', 'DialogFooter', 'DialogClose'].map(name => [name, name]))), ...(Object.fromEntries(['Tabs', 'TabsContent', 'TabsList', 'TabsTrigger'].map(name => [name, name]))) }, '../components/StatusState': { StatusState: 'status-state' }, './conversation-trace-model.mjs': trace, './schedule-executions-model.mjs': model, './schedule-executions.css': {},
   }
   const module = { exports: {} }
   const code = ts.transpileModule(source + '\nexport { ExecutionDetail, AttemptTrace };', { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText
@@ -131,7 +128,7 @@ test('same-connection list refresh rejects late older response and cleanup is ex
   button(f.tree, '清理过期记录').props.onClick(); f.render()
   const confirm = () => elements(f.tree).filter(node => node.type === 'button' && text(node) === '清理过期记录').at(-1)
   assert.match(text(f.tree), /当前 Host 所有任务中超过一个自然月的非活动/)
-  confirm().props.onClick(); assert.equal(f.requests[2].path, '/api/schedules/executions/cleanup'); assert.equal(f.requests[2].init.method, 'POST'); assert.equal(f.requests[2].init.body, undefined)
+  confirm().props.onClick(); assert.equal(f.requests[2].path, '/api/assistant/executions/cleanup'); assert.equal(f.requests[2].init.method, 'POST'); assert.equal(f.requests[2].init.body, undefined)
   f.requests[2].reject(new Error('disconnected')); await f.settle(); assert.match(text(f.tree), /清理结果尚未确认/); assert.equal(f.requests.length, 3, 'no automatic mutation retry')
   f.close()
 })
@@ -153,7 +150,7 @@ test('a successful cleanup refreshes once without recreating or replaying a task
   button(f.tree, '清理过期记录').props.onClick(); f.render()
   elements(f.tree).filter(node => node.type === 'button' && text(node) === '清理过期记录').at(-1).props.onClick()
   f.respond(1, envelope({ deleted: 1, cutoff: 500 })); await f.settle()
-  assert.equal(f.requests.length, 3); assert.match(f.requests[2].path, /^\/api\/schedules\/executions\?/)
+  assert.equal(f.requests.length, 3); assert.match(f.requests[2].path, /^\/api\/assistant\/executions\?/)
   assert.equal(f.requests.filter(request => request.init.method === 'POST').length, 1); assert.match(text(f.tree), /已清理 1 条/); f.close()
   const viewer = fixture({ readOnly: true }); viewer.respond(0, envelope({ runs: [run], nextCursor: null })); await viewer.settle(); assert.equal(button(viewer.tree, '清理过期记录'), undefined); viewer.close()
 })

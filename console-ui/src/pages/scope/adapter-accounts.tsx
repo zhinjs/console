@@ -2,11 +2,7 @@ import { createContext, useContext, type ReactNode } from 'react'
 import { Pencil, Trash2 } from 'lucide-react'
 import { AdapterAccountEditor, AdapterAccountsProvider, useAdapterAccounts, type AdapterAccountRow, type AdapterAccounts } from '@zhin.js/client'
 import { useI18n } from '../../i18n'
-import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert'
-import { Badge } from '../../components/ui/badge'
-import { Button } from '../../components/ui/button'
-import { Switch } from '../../components/ui/switch'
-import { useConfirm } from '../../components/confirm-dialog'
+import { Alert, AlertDescription, AlertTitle, Badge, Button, Switch, useConfirm } from '@zhin.js/console-ui'
 
 /**
  * The headless account API of `@zhin.js/client` (`AdapterAccountsProvider` / `useAdapterAccounts` /
@@ -40,7 +36,8 @@ export function ManagedAccountEditor() {
   return <AdapterAccountEditor />
 }
 
-const badgeVariant = (tone: BadgeTone) => tone === 'success' ? 'success' : tone === 'warning' ? 'warning' : tone === 'danger' ? 'destructive' : 'outline'
+// The client calls a running account 'success'; it is the steady state, so it gets the neutral outline (console#125).
+const badgeVariant = (tone: BadgeTone) => tone === 'success' ? 'outline' : tone === 'warning' ? 'warning' : tone === 'danger' ? 'destructive' : 'outline'
 
 /** State badge of a managed account that is not in the Host's connection list (stopped, closing). */
 export function ManagedAccountState({ row }: { row: HeadlessAccountRow }) {
@@ -110,7 +107,7 @@ export function ManagedAccountsStatus({ accounts }: { accounts: HeadlessAccounts
         <Alert variant="destructive" className="console-account-notice">
           <AlertDescription className="flex flex-wrap items-center gap-2">
             <span className="min-w-0 flex-1">{i18n.t('请刷新账号清单后再操作。')}</span>
-            <Button variant="outline" size="sm" onClick={() => void accounts.refresh()}>{i18n.t('刷新')}</Button>
+            <Button variant="secondary" size="sm" onClick={() => void accounts.refresh()}>{i18n.t('刷新')}</Button>
           </AlertDescription>
         </Alert>
       ) : null}
@@ -121,7 +118,7 @@ export function ManagedAccountsStatus({ accounts }: { accounts: HeadlessAccounts
             <p className="font-mono text-xs">{migration.ids.join('、')}</p>
             <span className="mt-2 flex flex-wrap gap-2">
               <Button size="sm" disabled={migration.busy} onClick={() => void migration.confirm()}>{i18n.t('确认迁移')}</Button>
-              <Button size="sm" variant="outline" disabled={migration.busy} onClick={migration.cancel}>{i18n.t('取消')}</Button>
+              <Button size="sm" variant="secondary" disabled={migration.busy} onClick={migration.cancel}>{i18n.t('取消')}</Button>
             </span>
           </AlertDescription>
         </Alert>

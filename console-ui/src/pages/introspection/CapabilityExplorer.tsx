@@ -31,23 +31,18 @@ import {
   Unplug,
   Wrench,
 } from 'lucide-react'
-import { cn } from '@zhin.js/client'
+import { Badge, Button, cn, Dialog, DialogContent, DialogTitle, InlineCode, Input, ListItemButton, SelectField, Sheet, SheetClose, SheetContent, SheetTitle } from '@zhin.js/console-ui'
 import { ENDPOINT_RPC } from '../../contracts/zhin-console'
 import { requestConsole } from '../../utils/console-rpc'
 import { useInboxCacheScope } from '../../utils/useInboxCacheScope'
 import { isInboxCacheScopeActive } from '../../utils/inbox-cache'
-import { Badge } from '../../components/ui/badge'
-import { Button } from '../../components/ui/button'
-import { Dialog, DialogContent, DialogTitle } from '../../components/ui/dialog'
-import { Input } from '../../components/ui/input'
-import { SelectField } from '../../components/ui/select'
-import { Sheet, SheetClose, SheetContent, SheetTitle } from '../../components/ui/sheet'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
-import { CAPABILITY_DETAIL_SHEET_QUERY, capabilityCountSummary } from './capability-layout-model.mjs'
+import { CAPABILITY_DETAIL_SHEET_QUERY, capabilityCountSummary, capabilityOwner } from './capability-layout-model.mjs'
 import { capabilityEmptyState } from './empty-state.mjs'
 import { readPreviewEndpoints, type PreviewEndpoint } from './target-preview.mjs'
+import { mcpRowState } from './mcp-status-model.mjs'
+import { McpServerDetail } from './McpServerDetail'
 import type { CapabilityItem, CapabilityRowMap, IntrospectionTab } from './capability-model'
-import { ListItemButton } from '../../components/ui/list-item-button'
 import './component-gallery.css'
 import { conversationHref, endpointHref } from '../../console-routes.mjs'
 import { CONVERSATION_KINDS, type ConversationKind } from '../features/feature-model.mjs'
@@ -61,60 +56,29 @@ interface CapabilityExplorerProps<K extends IntrospectionTab> {
   onClearFilter?(): void
 }
 
-const KIND_META: Record<IntrospectionTab, {
-  eyebrow: string
-  title: string
-  description: string
-  icon: typeof Terminal
-}> = {
-  commands: {
-    eyebrow: 'Command catalog',
-    title: '命令目录',
-    description: '按用户入口理解命令路由、参数契约与权限边界。',
-    icon: Terminal,
-  },
-  middlewares: {
-    eyebrow: 'Runtime pipeline',
-    title: '执行管线',
-    description: '按照 Phase 与 Order 查看请求穿过 Runtime 的真实顺序。',
-    icon: GitBranch,
-  },
-  components: {
-    eyebrow: '组件',
-    title: '组件画廊',
-    description: '查看组件并预览效果。',
-    icon: Boxes,
-  },
-  endpoints: {
-    eyebrow: 'Adapter runtime',
-    title: 'Endpoint 状态',
-    description: '从适配器视角检查当前连接与运行状态。',
-    icon: Bot,
-  },
-  bindings: {
-    eyebrow: 'Agent topology',
-    title: 'Agent 关系',
-    description: '理解 Agent、模型 Provider、MCP Server 与 Agent File 的组合。',
-    icon: Network,
-  },
-  tools: {
-    eyebrow: 'Tool registry',
-    title: '工具目录',
-    description: '检查 Agent 可发现的工具、职责说明与注册来源。',
-    icon: Wrench,
-  },
-  'prompt-sections': {
-    eyebrow: 'Prompt governance',
-    title: '提示词片段',
-    description: '查看提示词片段的来源与适用范围。',
-    icon: ScrollText,
-  },
-  mcp: {
-    eyebrow: 'MCP connections',
-    title: 'MCP 服务',
-    description: '观察外部能力服务的连接健康度与工具供给。',
-    icon: Server,
-  },
+const KIND_ICONS: Record<IntrospectionTab, typeof Terminal> = {
+  commands: Terminal,
+  middlewares: GitBranch,
+  components: Boxes,
+  endpoints: Bot,
+  bindings: Network,
+  tools: Wrench,
+  'prompt-sections': ScrollText,
+  mcp: Server,
+}
+
+/** Header copy for each tab, translated through `t` so every string reaches the i18n catalog. */
+function kindCopy(t: (message: string) => string): Record<IntrospectionTab, { eyebrow: string; title: string; description: string }> {
+  return {
+    commands: { eyebrow: t('命令路由'), title: t('命令目录'), description: t('按用户入口理解命令路由、参数契约与权限边界。') },
+    middlewares: { eyebrow: t('运行时管线'), title: t('执行管线'), description: t('按照 Phase 与 Order 查看请求穿过 Runtime 的真实顺序。') },
+    components: { eyebrow: t('组件'), title: t('组件画廊'), description: t('查看组件并预览效果。') },
+    endpoints: { eyebrow: t('适配器运行时'), title: t('Endpoint 状态'), description: t('从适配器视角检查当前连接与运行状态。') },
+    bindings: { eyebrow: t('Agent 拓扑'), title: t('Agent 关系'), description: t('理解 Agent、模型 Provider、MCP Server 与 Agent File 的组合。') },
+    tools: { eyebrow: t('工具注册表'), title: t('工具目录'), description: t('检查 Agent 可发现的工具、职责说明与注册来源。') },
+    'prompt-sections': { eyebrow: t('提示词治理'), title: t('提示词片段'), description: t('查看提示词片段的来源与适用范围。') },
+    mcp: { eyebrow: t('MCP 连接'), title: t('MCP 服务'), description: t('观察外部能力服务的连接健康度与工具供给。') },
+  }
 }
 
 function text(value: unknown, fallback = '—'): string {
@@ -128,11 +92,9 @@ function list(value: unknown): string[] {
   return value.map((entry) => typeof entry === 'string' ? entry : JSON.stringify(entry))
 }
 
+/** Plugin pill / inspector name: a source path is shown as its package (the path goes to a tooltip). */
 function itemOwner(item: CapabilityItem): string {
-  for (const candidate of [item.owner, item.plugin, item.source, item.adapter, item.provider]) {
-    if (typeof candidate === 'string' && candidate.trim()) return candidate.trim()
-  }
-  return ''
+  return capabilityOwner(item as Record<string, unknown>).name
 }
 
 function extractCommandTrigger(item: CapabilityItem, stripParams = false): string {
@@ -164,13 +126,14 @@ export function CapabilityExplorer<K extends IntrospectionTab>({ kind, items, re
   const indexedItems = useMemo(() => items.map((item, index) => ({ kind, item, id: identity(item, index) })), [items, kind])
 
   const ownerGroups = useMemo(() => {
-    const counts = new Map<string, number>()
+    const counts = new Map<string, { count: number; path?: string }>()
     for (const { item } of indexedItems) {
-      const owner = itemOwner(item)
+      const { name: owner, path } = capabilityOwner(item as Record<string, unknown>)
       if (!owner) continue
-      counts.set(owner, (counts.get(owner) ?? 0) + 1)
+      const entry = counts.get(owner)
+      counts.set(owner, { count: (entry?.count ?? 0) + 1, path: entry?.path ?? path })
     }
-    return [...counts.entries()].map(([owner, count]) => ({ owner, count }))
+    return [...counts.entries()].map(([owner, { count, path }]) => ({ owner, count, path }))
   }, [indexedItems])
 
   const visibleItems = useMemo(() => {
@@ -180,9 +143,8 @@ export function CapabilityExplorer<K extends IntrospectionTab>({ kind, items, re
 
   const counts = capabilityCountSummary({ pageCount: indexedItems.length, visibleCount: visibleItems.length, total, ownerFilter })
   const selected = visibleItems.find(({ id }) => id === selectedId)?.item ?? visibleItems[0]?.item ?? null
-  const authoredMeta = KIND_META[kind]
-  const meta = { ...authoredMeta, title: i18n.t(authoredMeta.title), description: i18n.t(authoredMeta.description), eyebrow: i18n.t(authoredMeta.eyebrow) }
-  const Icon = meta.icon
+  const meta = kindCopy((message) => i18n.t(message))[kind]
+  const Icon: typeof Terminal = KIND_ICONS[kind]
 
   useEffect(() => {
     setOwnerFilter('')
@@ -217,7 +179,7 @@ export function CapabilityExplorer<K extends IntrospectionTab>({ kind, items, re
         <div>
           <strong>{empty.title}</strong>
           <p>{empty.description}</p>
-          {empty.clearFilter && onClearFilter ? <Button variant="outline" size="sm" className="mt-3" onClick={onClearFilter}>{i18n.t("清除筛选")}</Button> : null}
+          {empty.clearFilter && onClearFilter ? <Button variant="secondary" size="sm" className="mt-3" onClick={onClearFilter}>{i18n.t("清除筛选")}</Button> : null}
         </div>
       </div>
     )
@@ -225,7 +187,16 @@ export function CapabilityExplorer<K extends IntrospectionTab>({ kind, items, re
 
   return (
     <section className="console-capability-explorer" aria-labelledby="capability-collection-title">
-      <h2 id="capability-collection-title" className="sr-only">{meta.title}</h2>
+      <header className="console-capability-intro">
+        <div className="console-capability-intro-icon"><Icon aria-hidden="true" /></div>
+        <div>
+          {kind !== 'components' ? <span className="console-eyebrow">{meta.eyebrow}</span> : null}
+          <h2 id="capability-collection-title">{meta.title}</h2>
+          {kind !== 'components' ? <p>{meta.description}</p> : null}
+        </div>
+        <div className="console-capability-count"><strong>{counts.count}</strong><span>{kind === 'components' ? (counts.pageOnly ? i18n.t("个组件（本页）") : i18n.t("个组件")) : (counts.pageOnly ? i18n.t("项（本页）") : i18n.t("项"))}</span></div>
+        {kind === 'commands' && <Button asChild size="sm" variant="secondary"><Link to="/permissions"><ShieldCheck className="size-4 mr-2" />{i18n.t("查看权限说明")}</Link></Button>}
+      </header>
 
       {ownerGroups.length > 1 ? (
         <div className="console-capability-owner-bar" role="group" aria-label={i18n.t("按所属插件筛选")}>
@@ -241,7 +212,7 @@ export function CapabilityExplorer<K extends IntrospectionTab>({ kind, items, re
             <span>{i18n.t("全部")}</span>
             <span className="console-capability-owner-count">{indexedItems.length}</span>
           </button>
-          {ownerGroups.map(({ owner, count }) => {
+          {ownerGroups.map(({ owner, count, path }) => {
             const active = ownerFilter === owner
             return (
               <button
@@ -249,6 +220,7 @@ export function CapabilityExplorer<K extends IntrospectionTab>({ kind, items, re
                 type="button"
                 className={cn('console-capability-owner-pill', active && 'is-active')}
                 aria-pressed={active}
+                title={path ? i18n.t("由源文件路径推断：{0}", [path]) : undefined}
                 onClick={() => setOwnerFilter(active ? '' : owner)}
               >
                 <span>{owner}</span>
@@ -291,7 +263,7 @@ export function CapabilityExplorer<K extends IntrospectionTab>({ kind, items, re
           <SheetContent side="right" className="console-capability-sheet" aria-describedby={undefined}>
             <SheetTitle className="sr-only">{i18n.t("能力详情")}</SheetTitle>
             <SheetClose asChild>
-              <Button type="button" variant="ghost" size="sm" className="console-capability-sheet-back"><ArrowLeft className="size-4 mr-1.5" />{i18n.t("返回列表")}</Button>
+              <Button type="button" variant="ghost" size="sm" className="console-capability-sheet-back"><ArrowLeft className="size-4 mr-2" />{i18n.t("返回列表")}</Button>
             </SheetClose>
             <CapabilityInspector kind={kind} item={selected} readOnly={readOnly} />
           </SheetContent>
@@ -356,9 +328,12 @@ function CommandCatalog({ entries, selectedId, onSelect }: CollectionProps<'comm
                 <small>{text(entry.item.desc, i18n.t("没有提供命令说明"))}</small>
                 <span className="console-runtime-tags">
                   {parameters.length ? <Badge variant="outline">{parameters.length} {i18n.t(" 参数")}</Badge> : <Badge variant="secondary">{i18n.t("无参数")}</Badge>}
-                  {permissions.length ? <Badge variant="warning"><ShieldCheck />{permissions.length} {i18n.t(" 权限")}</Badge> : null}
+                  {permissions.length ? <Badge variant="outline"><ShieldCheck />{permissions.length} {i18n.t(" 权限")}</Badge> : null}
                 </span>
-                <span className="console-runtime-source"><span>{text(entry.item.plugin, 'runtime')}</span><ArrowRight /></span>
+                {(() => {
+                  const provider = capabilityOwner(entry.item as Record<string, unknown>)
+                  return <span className="console-runtime-source"><span title={provider.path ? i18n.t("由源文件路径推断：{0}", [provider.path]) : undefined}>{provider.name || 'runtime'}</span><ArrowRight /></span>
+                })()}
               </span>
             </SelectableCard>
             <button
@@ -469,11 +444,11 @@ function EndpointGrid({ entries, selectedId, onSelect }: CollectionProps<'endpoi
         return (
           <div key={entry.id} className={cn('console-runtime-endpoint-shell', selected && 'is-selected')}>
             <SelectableCard {...{ entry, entries, selectedId, onSelect }} className="console-runtime-health-card">
-              <span className={cn('console-runtime-health', online && 'is-online')}>{online ? <CheckCircle2 /> : <Unplug />}</span>
+              <span className={cn('console-runtime-health', online ? 'is-online' : 'is-offline')}>{online ? <CheckCircle2 /> : <Unplug />}</span>
               <span className="console-runtime-card-main">
                 <span className="flex items-center justify-between gap-2">
                   <small>{text(entry.item.adapter, 'adapter')}</small>
-                  <span className="inline-flex items-center gap-1.5 text-xs">
+                  <span className="inline-flex items-center gap-2 text-xs">
                     <span className={cn('console-runtime-status-dot', online ? 'is-online' : 'is-offline')} aria-hidden="true" />
                     <span>{online ? i18n.t("已连接") : i18n.t("未连接")}</span>
                   </span>
@@ -511,7 +486,7 @@ function BindingMap({ entries, selectedId, onSelect }: CollectionProps<'bindings
             <span className="console-runtime-node"><CircleDot /></span>
             <span className="console-runtime-card-main console-runtime-binding-provider"><small>{text(entry.item.provider, 'Provider')}</small><strong>{text(entry.item.model, i18n.t("默认模型"))}</strong></span>
             <span className="console-runtime-binding-meta">
-              <Badge variant={servers.length ? 'success' : 'secondary'}>{servers.length} MCP</Badge>
+              <Badge variant={servers.length ? 'outline' : 'secondary'}>{servers.length} MCP</Badge>
               {entry.item.hasAgentFile === true ? <Badge variant="outline"><FileCode2 />agent.md</Badge> : null}
             </span>
           </SelectableCard>
@@ -555,7 +530,7 @@ function PromptSectionCatalog({ entries, selectedId, onSelect }: CollectionProps
             <span className="console-runtime-card-main">
               <span className="console-runtime-prompt-heading">
                 <strong>{text(entry.item.title, text(entry.item.name, i18n.t("未命名片段")))}</strong>
-                <Badge variant={retention === 'required' ? 'warning' : retention === 'preferred' ? 'secondary' : 'outline'}>{retention}</Badge>
+                <Badge variant={retention === 'required' ? 'outline' : 'secondary'}>{retention}</Badge>
               </span>
               <small>{text(entry.item.owner, 'runtime')} · {text(entry.item.layer, 'context')} · {i18n.t("顺序")} {text(entry.item.order, '50')}</small>
               <span className="console-runtime-tags">
@@ -581,15 +556,18 @@ function McpGrid({ entries, selectedId, onSelect }: CollectionProps<'mcp'>) {
   return (
     <div className="console-runtime-card-grid" aria-label={i18n.t("MCP 服务")}>
       {entries.map((entry) => {
-        const connected = entry.item.connected === true
+        // `idle`（待连接）/ `not_loaded`（未加载）是中性状态；只有 `failed` 标红。
+        const state = mcpRowState(entry.item, i18n.locale)
+        const connected = state.status === 'connected'
         return (
           <SelectableCard key={entry.id} {...{ entry, entries, selectedId, onSelect }} className="console-runtime-mcp-card">
-            <span className={cn('console-runtime-health', connected && 'is-online')}>{connected ? <PlugZap /> : <Unplug />}</span>
+            {/* The icon follows the same state as the badge (console#125): online, neutral, warning, destructive. */}
+            <span className={cn('console-runtime-health', state.dot)} data-mcp-status={state.status}>{connected ? <PlugZap /> : <Unplug />}</span>
             <span className="console-runtime-card-main">
               <strong>{text(entry.item.name, i18n.t("未命名 MCP"))}</strong>
-              <small>{connected ? i18n.t("{0} 个可用工具", [text(entry.item.toolCount, '0')]) : text(entry.item.error, i18n.t("连接不可用"))}</small>
+              <small>{state.detail}</small>
             </span>
-            <Badge variant={connected ? 'success' : 'destructive'}>{connected ? i18n.t("已连接") : i18n.t("未连接")}</Badge>
+            <Badge variant={state.tone}>{state.label}</Badge>
           </SelectableCard>
         )
       })}
@@ -597,19 +575,25 @@ function McpGrid({ entries, selectedId, onSelect }: CollectionProps<'mcp'>) {
   )
 }
 
-const PROPERTY_LABELS: Record<string, string> = {
-  name: '名称', pattern: '命令', desc: '说明', description: '说明',
-  owner: '所属插件', plugin: '所属插件', source: '来源文件',
-  parameters: '参数', aliases: '别名', permissions: '权限',
-  phase: '阶段', target: '目标', order: '顺序', adapter: '适配器',
-  online: '在线', status: '状态', provider: '模型提供方', model: '模型',
-  mcpServers: 'MCP 服务', hasAgentFile: 'Agent 文件',
-  qualifiedName: '完整名称', title: '标题', layer: '层级',
-  retention: '保留策略', maxChars: '字符上限', profiles: '适用配置',
-  platforms: '适用平台', generation: '运行代', contentChars: '内容字符数',
-  connected: '已连接', toolCount: '工具数', error: '错误',
-  pluginInstance: '插件实例', pluginPackage: '所属包', pluginName: '所属插件', instanceKey: '实例标识',
+/** Labels for the extra detail fields, translated through `t`. */
+function propertyLabels(t: (message: string) => string): Record<string, string> {
+  return {
+    name: t('名称'), pattern: t('命令'), desc: t('说明'), description: t('说明'),
+    owner: t('所属插件'), plugin: t('所属插件'), source: t('来源文件'),
+    parameters: t('参数'), aliases: t('别名'), permissions: t('权限'),
+    phase: t('阶段'), target: t('目标'), order: t('顺序'), adapter: t('适配器'),
+    online: t('在线'), status: t('状态'), provider: t('模型提供方'), model: t('模型'),
+    mcpServers: t('MCP 服务'), hasAgentFile: t('Agent 文件'),
+    qualifiedName: t('完整名称'), title: t('标题'), layer: t('层级'),
+    retention: t('保留策略'), maxChars: t('字符上限'), profiles: t('适用配置'),
+    platforms: t('适用平台'), generation: t('运行代'), contentChars: t('内容字符数'),
+    connected: t('已连接'), toolCount: t('工具数'), error: t('错误'), transport: t('传输方式'),
+    pluginInstance: t('插件实例'), pluginPackage: t('所属包'), pluginName: t('所属插件'), instanceKey: t('实例标识'),
+  }
 }
+
+/** MCP 详情里已由「连接状态」一节展示的字段。 */
+const MCP_STATUS_KEYS = new Set(['connected', 'status', 'lastError', 'error'])
 
 const STRUCTURED_KEYS = new Set([
   'previewProps',
@@ -739,16 +723,16 @@ function CommandRunnerPanel({ item }: { item: CapabilityItem }) {
   return (
     <section className="console-command-runner" aria-label={i18n.t("在线试跑 / 发送命令测试")}>
       <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+        <span className="inline-flex items-center gap-2 text-xs font-semibold text-foreground">
           <Play className="size-3.5 text-primary" />
           {i18n.t("在线试跑 / 发送命令测试")}
         </span>
-        <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={loadingEndpoints} onClick={() => void loadChannels()}>
+        <Button type="button" size="sm" variant="secondary" className="h-7 px-2 text-xs" disabled={loadingEndpoints} onClick={() => void loadChannels()}>
           {loadingEndpoints ? <Loader2 className="size-3 animate-spin mr-1" /> : <RefreshCw className="size-3 mr-1" />}
           {i18n.t("加载账号")}
         </Button>
       </div>
-      <div className="mt-2.5 grid gap-2 text-xs">
+      <div className="mt-3 grid gap-2 text-xs">
         <label className="grid gap-1">
           <span className="text-muted-foreground">{i18n.t("命令内容")}</span>
           <Input
@@ -807,7 +791,7 @@ function CommandRunnerPanel({ item }: { item: CapabilityItem }) {
             <p className="font-medium text-foreground">
               {i18n.t("已发送执行")}{receipt.messageId ? ` · ID: ${receipt.messageId}` : ''}
             </p>
-            <p className="mt-0.5 text-muted-foreground">
+            <p className="mt-1 text-muted-foreground">
               {receipt.adapter} / {receipt.endpointKey} → {receipt.channelType}:{receipt.channelId}
             </p>
             <Link
@@ -820,9 +804,9 @@ function CommandRunnerPanel({ item }: { item: CapabilityItem }) {
             </Link>
           </div>
         ) : null}
-        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+        <div className="flex flex-wrap items-center gap-2 pt-1">
           <Button type="button" size="sm" disabled={sending || endpointIndex === '' || !targetId.trim() || !commandText.trim()} onClick={() => void runCommand()}>
-            {sending ? <Loader2 className="size-3.5 animate-spin mr-1.5" /> : <Play className="size-3.5 mr-1.5" />}
+            {sending ? <Loader2 className="size-3.5 animate-spin mr-2" /> : <Play className="size-3.5 mr-2" />}
             {i18n.t("发送执行")}
           </Button>
           <Button asChild size="sm" variant="ghost" className="h-8 text-xs">
@@ -840,6 +824,7 @@ function CapabilityInspector(props: {
   readOnly: boolean
 }) {
   const i18n = useI18n()
+  const labels = propertyLabels((message) => i18n.t(message))
   const { item, kind, readOnly } = props
   const [copied, setCopied] = useState(false)
 
@@ -849,7 +834,9 @@ function CapabilityInspector(props: {
 
   if (!item) return null
 
-  const owner = itemOwner(item)
+  const ownerInfo = capabilityOwner(item as Record<string, unknown>)
+  const owner = ownerInfo.name
+  const ownerTitle = ownerInfo.path ? i18n.t("由源文件路径推断：{0}", [ownerInfo.path]) : undefined
   const description = typeof item.desc === 'string' && item.desc.trim()
     ? item.desc.trim()
     : typeof item.description === 'string' && item.description.trim()
@@ -861,7 +848,8 @@ function CapabilityInspector(props: {
   const scopes = [...list(item.profiles), ...list(item.platforms), ...list(item.scopes)]
   const toolsAndServers = [...list(item.mcpServers), ...list(item.tools)]
   const endpointOnline = item.online === true || item.connected === true
-  const extraDetails = Object.entries(item).filter(([key, value]) => !STRUCTURED_KEYS.has(key) && value != null && value !== '')
+  const mcpState = kind === 'mcp' ? mcpRowState(item, i18n.locale) : null
+  const extraDetails = Object.entries(item).filter(([key, value]) => !STRUCTURED_KEYS.has(key) && !(mcpState && MCP_STATUS_KEYS.has(key)) && value != null && value !== '')
 
   async function copyCommandText() {
     if (!item) return
@@ -881,13 +869,18 @@ function CapabilityInspector(props: {
       <header>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="console-eyebrow">{kind === 'components' ? i18n.t("组件详情") : i18n.t("能力详情")}</span>
-          {kind === 'endpoints' || kind === 'mcp' ? (
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium">
+          {mcpState ? (
+            <span className="inline-flex items-center gap-2 text-xs font-medium">
+              <span className={cn('console-runtime-status-dot', mcpState.dot)} aria-hidden="true" />
+              <span>{mcpState.label}</span>
+            </span>
+          ) : kind === 'endpoints' ? (
+            <span className="inline-flex items-center gap-2 text-xs font-medium">
               <span className={cn('console-runtime-status-dot', endpointOnline ? 'is-online' : 'is-offline')} aria-hidden="true" />
               <span>{endpointOnline ? i18n.t("已连接") : i18n.t("未连接")}</span>
             </span>
           ) : owner ? (
-            <Badge variant="outline">{owner}</Badge>
+            <Badge variant="outline" title={ownerTitle}>{owner}</Badge>
           ) : null}
         </div>
         <h3 className={cn(kind === 'commands' && 'font-mono')}>{itemTitle(kind, item, i18n.locale)}</h3>
@@ -896,13 +889,13 @@ function CapabilityInspector(props: {
 
       <div className="console-capability-inspector-actions">
         {kind === 'commands' ? (
-          <Button type="button" size="sm" variant="outline" onClick={() => void copyCommandText()}>
-            {copied ? <Check className="size-3.5 mr-1.5" /> : <Copy className="size-3.5 mr-1.5" />}
+          <Button type="button" size="sm" variant="secondary" onClick={() => void copyCommandText()}>
+            {copied ? <Check className="size-3.5 mr-2" /> : <Copy className="size-3.5 mr-2" />}
             {copied ? i18n.t("已复制") : i18n.t("复制命令")}
           </Button>
         ) : null}
         {kind === 'commands' && extractCommandTrigger(item, true) ? (
-          <Button asChild size="sm" variant="outline"><Link to={permissionLinkFor(extractCommandTrigger(item, true), owner)}><ShieldCheck className="size-3.5 mr-1.5" />{i18n.t("查看此命令的权限说明")}</Link></Button>
+          <Button asChild size="sm" variant="secondary"><Link to={permissionLinkFor(extractCommandTrigger(item, true), owner)}><ShieldCheck className="size-3.5 mr-2" />{i18n.t("查看此命令的权限说明")}</Link></Button>
         ) : null}
         {kind === 'bindings' ? (
           <Button asChild size="sm"><Link to="/agent/workbench">{i18n.t("查看机器人状态")}<ArrowRight /></Link></Button>
@@ -910,7 +903,7 @@ function CapabilityInspector(props: {
         {kind === 'endpoints' ? (
           <>
             <Button asChild size="sm"><Link to="/scope">{i18n.t("进入会话工作台")}<ArrowRight /></Link></Button>
-            <Button asChild size="sm" variant="outline"><Link to="/ops/config"><Settings className="size-3.5 mr-1.5" />{i18n.t("管理配置")}</Link></Button>
+            <Button asChild size="sm" variant="secondary"><Link to="/ops/config"><Settings className="size-3.5 mr-2" />{i18n.t("管理配置")}</Link></Button>
           </>
         ) : null}
       </div>
@@ -919,7 +912,7 @@ function CapabilityInspector(props: {
         {owner ? (
           <div className="console-inspector-meta-card">
             <span>{i18n.t("所属插件")}</span>
-            <strong>{owner}</strong>
+            <strong title={ownerTitle}>{owner}</strong>
           </div>
         ) : null}
         {item.phase != null || item.order != null ? (
@@ -948,9 +941,9 @@ function CapabilityInspector(props: {
             <span>{i18n.t("参数")} & {i18n.t("别名")}</span>
             <Badge variant="secondary">{parameters.length}</Badge>
           </div>
-          <div className="console-runtime-tags">
-            {parameters.map((param, idx) => <Badge key={`param-${idx}`} variant="outline" className="font-mono">{param}</Badge>)}
-            {aliases.map((alias, idx) => <Badge key={`alias-${idx}`} variant="secondary" className="font-mono">{alias}</Badge>)}
+          <div className="console-code-list text-sm">
+            {parameters.map((param, idx) => <InlineCode key={`param-${idx}`}>{param}</InlineCode>)}
+            {aliases.map((alias, idx) => <InlineCode key={`alias-${idx}`} className="text-muted-foreground">{alias}</InlineCode>)}
           </div>
         </div>
       ) : null}
@@ -959,10 +952,10 @@ function CapabilityInspector(props: {
         <div className="console-inspector-section">
           <div className="console-inspector-section-title">
             <span>{i18n.t("权限")}</span>
-            <Badge variant="warning">{permissions.length}</Badge>
+            <Badge variant="outline">{permissions.length}</Badge>
           </div>
           <div className="console-runtime-tags">
-            {permissions.map((perm, idx) => <Badge key={`perm-${idx}`} variant="warning"><ShieldCheck />{perm}</Badge>)}
+            {permissions.map((perm, idx) => <Badge key={`perm-${idx}`} variant="outline"><ShieldCheck />{perm}</Badge>)}
           </div>
         </div>
       ) : null}
@@ -982,20 +975,22 @@ function CapabilityInspector(props: {
       {extraDetails.length > 0 ? (
         <dl className="console-capability-properties">
           {extraDetails.slice(0, 8).map(([key, value]) => (
-            <div key={key}><dt className="shrink-0 whitespace-nowrap">{PROPERTY_LABELS[key] ? i18n.t(PROPERTY_LABELS[key]) : key}</dt><dd>{formatValue(value, i18n.locale)}</dd></div>
+            <div key={key}><dt className="shrink-0 whitespace-nowrap">{labels[key] ?? key}</dt><dd>{formatValue(value, i18n.locale)}</dd></div>
           ))}
         </dl>
       ) : null}
 
+      {kind === 'mcp' ? <McpServerDetail item={item} /> : null}
+
       {kind === 'commands' && !readOnly ? <CommandRunnerPanel item={item} /> : null}
 
       {Object.prototype.hasOwnProperty.call(item, 'previewProps') ? (
-        <details className="mt-3 rounded-lg border border-border/70 bg-muted/20 p-2.5 text-xs">
+        <details className="mt-3 rounded-lg border border-border/70 bg-muted/20 p-3 text-xs">
           <summary className="cursor-pointer font-medium text-muted-foreground">{i18n.t("示例参数")}</summary>
           <div className="mt-2"><JsonViewer value={item.previewProps} /></div>
         </details>
       ) : null}
-      <details className="mt-3 rounded-lg border border-border/70 bg-muted/20 p-2.5 text-xs">
+      <details className="mt-3 rounded-lg border border-border/70 bg-muted/20 p-3 text-xs">
         <summary className="cursor-pointer font-medium text-muted-foreground">{i18n.t("查看 JSON 原文")}</summary>
         <div className="mt-2">
           <JsonViewer value={item} />
@@ -1006,7 +1001,7 @@ function CapabilityInspector(props: {
 }
 
 function formatValue(value: unknown, locale: 'zh-CN' | 'en' = 'zh-CN'): ReactNode {
-  if (typeof value === 'boolean') return <Badge variant={value ? 'success' : 'secondary'}>{value ? translate(locale, "是") : translate(locale, "否")}</Badge>
+  if (typeof value === 'boolean') return <Badge variant={value ? 'outline' : 'secondary'}>{value ? translate(locale, "是") : translate(locale, "否")}</Badge>
   if (Array.isArray(value)) {
     if (!value.length) return <span className="text-muted-foreground">—</span>
     return <span className="console-runtime-tags">{value.map((entry, index) => <Badge key={`${String(entry)}-${index}`} variant="outline">{typeof entry === 'object' ? JSON.stringify(entry) : String(entry)}</Badge>)}</span>

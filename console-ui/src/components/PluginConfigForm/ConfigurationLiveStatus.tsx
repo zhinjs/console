@@ -1,6 +1,5 @@
 import { useI18n } from '../../i18n'
-import { Badge } from '../ui/badge'
-import { Button } from '../ui/button'
+import { Badge, Button } from '@zhin.js/console-ui'
 import { configurationRuntimeStatus, configurationEffectLabel, configurationGroupLabel, configurationGroupTitle, configurationPath, configurationPathLabel } from './config-live-status.mjs'
 
 export function ConfigurationLiveStatus({ result, revision, onRefresh, onApply, disabled, applying, actionError }: {
@@ -16,17 +15,16 @@ export function ConfigurationLiveStatus({ result, revision, onRefresh, onApply, 
       <h3 className="text-sm font-semibold">{i18n.t('运行生效状态')}</h3>
       <div className="flex flex-wrap gap-2">
         {onRefresh ? <Button type="button" size="sm" variant="ghost" onClick={onRefresh}>{i18n.t('刷新运行状态')}</Button> : null}
-        {onApply ? <Button type="button" size="sm" variant="outline" disabled={disabled} aria-busy={applying} onClick={onApply}>{i18n.t(applying ? '正在应用已保存配置…' : '应用已保存配置')}</Button> : null}
+        {onApply ? <Button type="button" size="sm" variant="secondary" disabled={disabled} aria-busy={applying} onClick={onApply}>{i18n.t(applying ? '正在应用已保存配置…' : '应用已保存配置')}</Button> : null}
       </div>
     </div>
     <p role="status" className={state.kind === 'failed' ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'}>{state.summary}</p>
     {actionError ? <p role="alert" className="text-sm text-destructive">{actionError}</p> : null}
-    <p className="text-xs text-muted-foreground">{i18n.t('以下是已保存版本的生效结果。')}</p>
-    {revision && state.application ? <p className="text-xs text-muted-foreground">{current
-      ? i18n.t('结果对应当前保存的配置文件。')
-      : i18n.t('结果来自较早保存的配置文件，不代表当前文件。')}</p> : null}
+    {/* One sentence says the state (zhinjs/zhin#1250 apply-status-redundant-sentences): 「已保存的配置都已生效。」 stands
+        alone; only a result from an older file adds which file it belongs to. */}
+    {revision && state.application && !current ? <p className="text-xs text-muted-foreground">{i18n.t('结果来自较早保存的配置文件，不代表当前文件。')}</p> : null}
     {counts.length ? <div className="flex flex-wrap gap-2">{counts.map(status => <Badge key={status}
-      variant={!current ? 'outline' : status === 'applied' ? 'success' : status === 'failed' ? 'destructive' : 'warning'}>
+      variant={!current ? 'outline' : status === 'applied' ? 'outline' : status === 'failed' ? 'destructive' : 'warning'}>
       {current ? configurationGroupLabel(status, i18n.locale) : i18n.t('旧版本：{0}', [configurationGroupLabel(status, i18n.locale)])} · {state.groups.filter(group => group.status === status).length}
     </Badge>)}</div> : null}
     {state.groups.length ? <ul className="divide-y text-sm">{state.groups.map(group => <li key={group.id} className="py-2 first:pt-0 last:pb-0 space-y-1">

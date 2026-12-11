@@ -8,7 +8,6 @@ import {
   ArrowRight,
   Circle,
   Copy,
-  FileText,
   Filter,
   Info,
   Layers,
@@ -20,18 +19,8 @@ import {
   XCircle,
 } from 'lucide-react'
 import { selectedHistoryEntry } from './history-model.mjs'
-import { cn } from '@zhin.js/client'
-import { Badge } from '../../components/ui/badge'
-import { Button } from '../../components/ui/button'
-import { Checkbox } from '../../components/ui/checkbox'
-import { Input } from '../../components/ui/input'
-import { SelectField } from '../../components/ui/select'
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from '../../components/ui/dropdown-menu'
+import { Badge, Button, Checkbox, cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, EmptyState, ErrorAlert, Input, ListItemButton, SelectField, StatCard, StatGrid } from '@zhin.js/console-ui'
 import './disclosure.css'
-import { StatCard, StatGrid } from '../../components/StatCard'
-import { EmptyState } from '../../components/empty-state'
-import { ErrorAlert } from '../../components/error-alert'
-import { ListItemButton } from '../../components/ui/list-item-button'
 
 export interface LogEntry {
   id: string | number
@@ -123,10 +112,10 @@ export function LogWorkbench({ state, actions, endRef }: LogWorkbenchProps) {
     <section className="console-log-workbench" aria-label={i18n.t("日志诊断工作台")}>
       {state.stats && state.stats.total > 0 ? (
         <div className="console-severity-strip" aria-hidden="true">
-          <span style={{ width: `${(levelCount('info') / state.stats.total) * 100}%`, background: 'hsl(var(--primary) / 0.72)' }} />
-          <span style={{ width: `${(levelCount('warn') / state.stats.total) * 100}%`, background: 'hsl(var(--status-warning, var(--warning)) / 0.85)' }} />
-          <span style={{ width: `${(levelCount('error') / state.stats.total) * 100}%`, background: 'hsl(var(--destructive) / 0.88)' }} />
-          <span style={{ width: `${(levelCount('debug') / state.stats.total) * 100}%`, background: 'hsl(var(--muted-foreground) / 0.3)' }} />
+          <span style={{ width: `${(levelCount('info') / state.stats.total) * 100}%`, background: 'hsl(var(--muted-foreground) / 0.45)' }} />
+          <span style={{ width: `${(levelCount('warn') / state.stats.total) * 100}%`, background: 'hsl(var(--warning-fill))' }} />
+          <span style={{ width: `${(levelCount('error') / state.stats.total) * 100}%`, background: 'hsl(var(--destructive-fill))' }} />
+          <span style={{ width: `${(levelCount('debug') / state.stats.total) * 100}%`, background: 'hsl(var(--muted-foreground) / 0.2)' }} />
         </div>
       ) : null}
 
@@ -172,7 +161,7 @@ export function LogWorkbench({ state, actions, endRef }: LogWorkbenchProps) {
             >
               <Icon className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{meta.label}</span>
-              <strong className="font-semibold">{state.stats ? count : '—'}</strong>
+              <strong className="font-semibold">{state.stats ? levelCount(level) : '—'}</strong>
             </button>
           )
         })}
@@ -186,7 +175,7 @@ export function LogWorkbench({ state, actions, endRef }: LogWorkbenchProps) {
       <div className="console-log-toolbar">
         <div className="relative min-w-0 flex-1 sm:max-w-md">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input type="search" aria-label={i18n.t("搜索日志消息或来源")} placeholder={i18n.t("搜索消息、来源…")} value={state.query} onChange={(event) => actions.changeQuery(event.target.value)} className="pl-9" />
+          <Input type="search" aria-label={i18n.t("搜索日志消息或来源")} placeholder={i18n.t("搜索消息、来源…")} value={state.query} onChange={(event) => actions.changeQuery(event.target.value)} className="pl-10" />
         </div>
         <SelectField value={state.level} onValueChange={actions.selectLevel} className="w-32" aria-label={i18n.t("日志级别")}
           options={[{ value: 'all', label: i18n.t("所有级别") }, ...['debug', 'info', 'warn', 'error'].map(value => ({ value, label: LEVEL_META[value as KnownLogLevel].label }))]} />
@@ -196,7 +185,7 @@ export function LogWorkbench({ state, actions, endRef }: LogWorkbenchProps) {
         </label>
         <div className="console-log-toolbar-actions">
           <Button variant="ghost" size="sm" onClick={actions.refresh}><RefreshCw />{i18n.t("刷新")}</Button>
-          <Button variant="outline" size="sm" aria-expanded={sourcesOpen} aria-controls="log-source-directory" onClick={() => setSourcesOpen(open => !open)}><Filter />{state.source ? i18n.t("来源：{0}", [state.source]) : i18n.t("来源筛选")}</Button>
+          <Button variant="secondary" size="sm" aria-expanded={sourcesOpen} aria-controls="log-source-directory" onClick={() => setSourcesOpen(open => !open)}><Filter />{state.source ? i18n.t("来源：{0}", [state.source]) : i18n.t("来源筛选")}</Button>
           {!state.readOnly ? <DropdownMenu>
             <DropdownMenuTrigger asChild><Button variant="ghost" size="sm" disabled={!state.canManage} aria-label={i18n.t("日志维护操作")}><MoreHorizontal />{i18n.t("维护")}</Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end">
@@ -234,7 +223,7 @@ export function LogWorkbench({ state, actions, endRef }: LogWorkbenchProps) {
             {state.loading && !state.logsKnown ? <StatusState kind="loading" compact title={i18n.t("正在读取日志历史…")} /> : state.error ? (
               <ErrorAlert error={state.error} onRetry={actions.retry} />
             ) : state.logs.length === 0 ? (
-              <div className="console-log-empty"><FileText /><strong>{i18n.t("当前筛选没有日志")}</strong><p>{i18n.t("日志到达后会自动出现在此处。")}</p></div>
+              <EmptyState illustration="logs" title={i18n.t("当前筛选没有日志")} description={i18n.t("日志到达后会自动出现在此处。")} />
             ) : (
               logEntries.map(({ log, id }) => {
                 const meta = getLevelMeta(log.level)
@@ -253,11 +242,11 @@ export function LogWorkbench({ state, actions, endRef }: LogWorkbenchProps) {
             )}
           </div>
           <nav className="console-log-pagination" aria-label={i18n.t("日志历史分页")}>
-            <Button variant="outline" size="sm" disabled={state.loading || !state.logsKnown || state.page <= 1} onClick={()=>actions.changePage(state.page-1)}>{i18n.t("上一页")}</Button>
+            <Button variant="secondary" size="sm" disabled={state.loading || !state.logsKnown || state.page <= 1} onClick={()=>actions.changePage(state.page-1)}>{i18n.t("上一页")}</Button>
             <span className="console-log-page-summary" aria-live="polite">{state.logsKnown ? i18n.t("第 {0} / {1} 页 · 筛选结果 {2} 条", [state.page, state.totalPages, state.total]) : i18n.t("分页总数暂时未知")}</span>
             <SelectField aria-label={i18n.t("每页日志条数")} value={String(state.pageSize)} onValueChange={value => actions.changePageSize(Number(value))}
               options={[50, 100, 200].map(size => ({ value: String(size), label: <>{i18n.t("每页 ")}{size} {i18n.t(" 条")}</> }))} />
-            <Button variant="outline" size="sm" disabled={state.loading || !state.logsKnown || state.page >= (state.totalPages ?? 1)} onClick={()=>actions.changePage(state.page+1)}>{i18n.t("下一页")}</Button>
+            <Button variant="secondary" size="sm" disabled={state.loading || !state.logsKnown || state.page >= (state.totalPages ?? 1)} onClick={()=>actions.changePage(state.page+1)}>{i18n.t("下一页")}</Button>
           </nav>
         </section>
 
@@ -271,7 +260,7 @@ export function LogInspector({ log, offPage, onFilterSource, onClose }: { log: L
   const i18n = useI18n()
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
   if (!log) {
-    return <aside className="console-log-inspector is-empty" aria-label={i18n.t("事件 Inspector")}><EmptyState compact title={i18n.t("选择一条事件")} description={i18n.t("完整时间、来源与诊断动作会显示在这里。")} /></aside>
+    return <aside className="console-log-inspector is-empty" aria-label={i18n.t("事件 Inspector")}><EmptyState compact illustration="record" title={i18n.t("选择一条事件")} description={i18n.t("完整时间、来源与诊断动作会显示在这里。")} /></aside>
   }
   const meta = getLevelMeta(log.level)
   const Icon = meta.icon
@@ -296,7 +285,7 @@ export function LogInspector({ log, offPage, onFilterSource, onClose }: { log: L
       <div className="console-log-inspector-actions">
         <Button
           size="sm"
-          variant="outline"
+          variant="secondary"
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(line)
@@ -306,7 +295,7 @@ export function LogInspector({ log, offPage, onFilterSource, onClose }: { log: L
             }
           }}
         ><Copy />{copyState === 'copied' ? i18n.t("已复制") : i18n.t("复制事件")}</Button>
-        {log.source ? <Button size="sm" variant="outline" onClick={() => onFilterSource(log.source)}><Filter />{i18n.t("仅看此来源")}</Button> : null}
+        {log.source ? <Button size="sm" variant="secondary" onClick={() => onFilterSource(log.source)}><Filter />{i18n.t("仅看此来源")}</Button> : null}
         <Button size="sm" variant="ghost" asChild><Link to={`/introspection?tab=commands&filter=${runtimeFilter}`}>{i18n.t("在能力目录中搜索来源名称")}<ArrowRight /></Link></Button>
       </div>
       {copyState === 'failed' ? <p className="console-log-copy-error" role="status">{i18n.t("浏览器拒绝了剪贴板访问，请展开原始事件后手动复制。")}</p> : null}

@@ -1,7 +1,7 @@
 import { useI18n } from '../../i18n'
 import type { TableInfo } from '@zhin.js/client'
 import { Key } from 'lucide-react'
-import { EmptyState } from '../../components/empty-state'
+import { EmptyState } from '@zhin.js/console-ui'
 
 interface ColumnMeta {
   type: string

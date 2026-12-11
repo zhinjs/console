@@ -18,6 +18,15 @@ export interface AttentionItem {
   readonly since: string | null
   readonly action: { readonly label: string; readonly path: string }
   readonly source: string
+  /** `chat-roles.import-pending` / `chat-roles.imported`: the people the item is about (masked ids). */
+  readonly links?: readonly AttentionPersonLink[]
+  /** `chat-roles.no-owner` with `state.simulationOnly` (only simulation adapters are loaded): offer 「打开 Sandbox」. */
+  readonly simulationOnly?: true
+}
+
+export interface AttentionPersonLink {
+  readonly consoleUserId: string
+  readonly identities: readonly { readonly adapter: string; readonly endpoint?: string; readonly userIdTail: string }[]
 }
 
 export interface AttentionList {
@@ -49,6 +58,8 @@ export interface AttentionFallbackInput {
   readonly logReadError?: string | null
   readonly mcpServices?: number | null
   readonly connectedMcp?: number | null
+  /** Rows that report `status` (#1250): servers whose last connect failed; null on older instances. */
+  readonly failedMcp?: number | null
 }
 
 export interface AttentionPrefs {
@@ -71,6 +82,8 @@ export const ATTENTION_STORAGE_PREFIX: string
 export const ATTENTION_PREFS_LIMIT: number
 
 export function normalizeAttentionItem(raw: unknown): AttentionItem | null
+export function attentionActionPath(kind: string, path: string): string
+export function attentionLinkLines(item: Pick<AttentionItem, 'links'> | null | undefined, locale?: Locale): string[]
 export function compareAttention(a: AttentionItem, b: AttentionItem): number
 export function sortAttention(items?: readonly AttentionItem[]): AttentionItem[]
 export function normalizeAttentionList(raw: unknown): AttentionList

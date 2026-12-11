@@ -1,23 +1,11 @@
 import { StatusState } from '../../components/StatusState'
 import { useI18n } from '../../i18n'
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Plus, Pencil, Trash2, RefreshCw } from 'lucide-react'
-import { Button } from '../../components/ui/button'
-import { Input } from '../../components/ui/input'
-import { SelectField } from '../../components/ui/select'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from '../../components/ui/dialog'
-import { ErrorAlert } from '../../components/error-alert'
+import { Button, Card, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, ErrorAlert, Input, SelectField, useConfirm } from '@zhin.js/console-ui'
 import { ModelCapabilities } from './ModelCapabilities'
 import { SupportLabel, SupportNotice, supportLabel } from './SupportInfo'
-import { inferenceError, profileSupport, profileUsages, serviceDriver, type ProfileUsage } from './model.mjs'
-import { Card } from '../../components/ui/card'
-import { useConfirm } from '../../components/confirm-dialog'
+import { chatModelBadge, draftForModelId, usagePurposeFocus, ignoredReasonText, inferenceError, languageInputMissing, modelEntryView, withModelProtocol, profileSupport, profileUsages, serviceDriver, type ProfileUsage } from './model.mjs'
 import {
   driverKey,
   type Profile,
@@ -28,11 +16,26 @@ import {
 import { SchemaFields } from './SchemaFields'
 import type { InferenceManagement, InferenceSource } from './useInferenceManagement'
 
-export function Profiles({ management: m, onCreateAccount }: { management: InferenceManagement; onCreateAccount: () => void }) {
+export function Profiles({ management: m, onCreateAccount, addModelFor, onAddModelOpened, onOpenPurpose }: {
+  management: InferenceManagement
+  onCreateAccount: () => void
+  /** An account whose 「添加模型」 was pressed on 账号: open the add dialog with it selected. */
+  addModelFor?: string | null
+  onAddModelOpened?: () => void
+  /** Open 用途 at a usage (a `?purpose=` value); absent when this owner has no 用途 tab. */
+  onOpenPurpose?: (focus: string) => void
+}) {
   const i18n = useI18n()
   const view = m.view!,
-    [editing, setEditing] = useState<{ profile: Profile | null; source: InferenceSource } | null>(null),
+    [editing, setEditing] = useState<{ profile: Profile | null; source: InferenceSource; accountId?: string } | null>(null),
     { confirm, ConfirmDialog: dialog } = useConfirm()
+  // Writes need `agent.configure`; without it every action here stays visible but disabled.
+  const locked = !m.canConfigure || m.busy || !!m.pending
+  useEffect(() => {
+    if (!addModelFor || !m.source || !m.canConfigure) return
+    if (Object.hasOwn(view.accounts, addModelFor)) setEditing({ profile: null, source: m.source, accountId: addModelFor })
+    onAddModelOpened?.()
+  }, [addModelFor]) // eslint-disable-line react-hooks/exhaustive-deps
   async function remove(profile: Profile) {
     if (
       await confirm({
@@ -49,7 +52,7 @@ export function Profiles({ management: m, onCreateAccount }: { management: Infer
       <div className="flex items-center justify-between gap-3">
         <h3 className="font-semibold">{i18n.t("模型", undefined, 'plural')}</h3>
         <Button
-          disabled={m.busy || !!m.pending}
+          disabled={locked}
           onClick={() => Object.keys(view.accounts).length ? setEditing({ profile: null, source: m.source! }) : onCreateAccount()}
         >
           <Plus />
@@ -63,10 +66,11 @@ export function Profiles({ management: m, onCreateAccount }: { management: Infer
       ) : (
         <ProfileList
           profiles={Object.values(view.profiles)}
-          usagesOf={(profile) => profileUsages(view.purposes, profile.id, i18n.locale)}
+          usagesOf={(profile) => profileUsages(view.purposes, profile.id, i18n.locale, view.purposeEffects)}
           row={(profile, usages) => {
             const account = view.accounts[profile.accountId]
-            const chat = usages?.some((usage) => usage.key === 'default:chat')
+            // 「当前聊天模型」 only when no adapter, account or conversation chats through another model.
+            const chat = chatModelBadge(view.purposes, profile.id, i18n.locale)
             return (
               <div key={profile.id} className="flex items-center justify-between gap-4 p-4">
                 <div className="min-w-0">
@@ -75,19 +79,19 @@ export function Profiles({ management: m, onCreateAccount }: { management: Infer
                       label={profile.label ?? profile.model}
                       support={profileSupport(view, profile)}
                     />
-                    {chat ? <span className="inline-flex items-center rounded-full border border-[hsl(var(--success)/0.3)] bg-[hsl(var(--success)/0.1)] px-2 text-[length:var(--console-text-label)] font-medium leading-5 text-[hsl(var(--success))]">{i18n.t("当前聊天模型")}</span> : null}
+                    {chat ? <span className="inline-flex items-center rounded-full bg-tint-3 px-3 text-sm font-medium leading-6 text-ink" title={chat.title ?? undefined}>{chat.label}</span> : null}
                   </p>
                   <p className="text-sm text-muted-foreground break-all">
                     {profile.model} · {account.label ?? account.id}
                   </p>
-                  {usages?.length ? <ProfileUsageLine usages={usages} /> : null}
+                  {usages?.length ? <ProfileUsageLine usages={usages} onOpen={onOpenPurpose} /> : null}
                 </div>
                 <div className="flex gap-1">
                   <Button
                     variant="ghost"
                     size="icon"
                     aria-label={i18n.t("编辑 {0}", [profile.label ?? profile.model])}
-                    disabled={m.busy || !!m.pending}
+                    disabled={locked}
                     onClick={() => setEditing({ profile, source: m.source! })}
                   >
                     <Pencil />
@@ -96,7 +100,7 @@ export function Profiles({ management: m, onCreateAccount }: { management: Infer
                     variant="ghost"
                     size="icon"
                     aria-label={i18n.t("删除 {0}", [profile.label ?? profile.model])}
-                    disabled={m.busy || !!m.pending}
+                    disabled={locked}
                     onClick={() => void remove(profile)}
                   >
                     <Trash2 />
@@ -122,6 +126,7 @@ export function Profiles({ management: m, onCreateAccount }: { management: Infer
             <ProfileForm
               key={editing.profile?.id ?? 'new'}
               profile={editing.profile}
+              defaultAccountId={editing.accountId}
               source={editing.source}
               management={m}
               onSaved={() => setEditing(null)}
@@ -139,27 +144,33 @@ type ProfileSchemaResult =
 
 function ProfileForm({
   profile,
+  defaultAccountId,
   source,
   management,
   onSaved,
 }: {
   profile: Profile | null
+  /** A new model: the account to start with. */
+  defaultAccountId?: string
   source: InferenceSource
   management: InferenceManagement
   onSaved: () => void
 }) {
   const i18n = useI18n()
   const view = source.view
-  const [accountId, setAccountId] = useState(profile?.accountId ?? '')
+  const [accountId, setAccountId] = useState(profile?.accountId ?? defaultAccountId ?? '')
   const [label, setLabel] = useState(profile?.label ?? '')
   const [modelId, setModelId] = useState(profile?.model ?? '')
   const [committedModelId, setCommittedModelId] = useState(profile?.model ?? '')
   const [validating, setValidating] = useState(false)
   const [parameters, setParameters] = useState<ObjectValue>(profile?.parameters ?? {})
   const [modelDraft, setModelDraft] = useState<ModelDefinition | null>(null)
+  // The catalog model whose declaration a new model ID started from (asked to confirm next to the form).
+  const [inheritedFrom, setInheritedFrom] = useState<string | null>(null)
   const [manualEntry, setManualEntry] = useState(false)
   const [parametersValid, setParametersValid] = useState(true)
   const [observations, setObservations] = useState<Array<{ id: string; label?: string }>>([])
+  const [discovered, setDiscovered] = useState(false)
   const [schemaResult, setSchemaResult] = useState<ProfileSchemaResult | null>(null)
   const [formError, setFormError] = useState('')
   const account = view.accounts[accountId]
@@ -178,7 +189,8 @@ function ProfileForm({
       ].map((value) => [value.id, value])
     ).values(),
   ]
-  const disabled = management.busy || !!management.pending
+  const disabled = !management.canConfigure || management.busy || !!management.pending
+  const entry = modelEntryView({ editing: !!profile, manualEntry, choiceCount: choices.length, discovery: driver?.discovery === true, discovered })
 
   // Only explicit selection, blur or Save commits an ID for local Driver validation.
   const schemaKey = JSON.stringify([accountId, declarationKey, driver?.contractVersion, view.revision, management.revisionEpoch])
@@ -223,11 +235,16 @@ function ProfileForm({
     if (commit) setCommittedModelId(id)
     setModelId(id)
     const existing = service?.models[id]
-    setModelDraft((previous) => existing ? null : previous ? { ...previous, id } : {
-      id,
-      protocol: driver?.modelContracts.length === 1 ? driver.modelContracts[0].protocol : '',
-      kinds: [],
-    })
+    const defaults = (next: string): ModelDefinition => driver?.modelContracts.length === 1
+      ? withModelProtocol({ id: next, protocol: '', kinds: [] }, driver.modelContracts[0].protocol, driver)
+      : { id: next, protocol: '', kinds: [] }
+    if (existing) { setModelDraft(null); setInheritedFrom(null) }
+    else if (!modelDraft) {
+      // A new ID replacing a catalog model keeps that model's declaration instead of starting over.
+      const { draft, inherited } = draftForModelId(id, { replaced: service?.models[modelId] ?? null, defaults })
+      setModelDraft(draft)
+      setInheritedFrom(inherited)
+    } else setModelDraft((previous) => draftForModelId(id, { previous, defaults }).draft)
     setFormError('')
   }
   function chooseAccount(id: string) {
@@ -235,7 +252,9 @@ function ProfileForm({
     setModelId('')
     setCommittedModelId('')
     setModelDraft(null)
+    setInheritedFrom(null)
     setObservations([])
+    setDiscovered(false)
   }
   async function discover() {
     if (!account) return
@@ -243,7 +262,10 @@ function ProfileForm({
       '/discover',
       { accountId }
     )
-    if (result) setObservations(result.observations)
+    if (result) {
+      setObservations(result.observations)
+      setDiscovered(true)
+    }
   }
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -252,6 +274,7 @@ function ProfileForm({
     if (!modelId.trim()) { setFormError(i18n.t("请填写模型 ID。")); return }
     if (!declaration?.protocol) { setFormError(i18n.t("请选择模型协议。")); return }
     if (!declaration.kinds.length) { setFormError(i18n.t("请选择模型用途。")); return }
+    if (modelDraft && languageInputMissing(modelDraft)) { setFormError(i18n.t("语言模型至少要选一种输入类型。")); return }
     if (modelDraft && !canEditDeclaration) { setFormError(i18n.t("请在自己可管理的服务中声明模型。")); return }
     if (!parametersValid) { setFormError(i18n.t("请检查生成参数。")); return }
     setFormError('')
@@ -318,7 +341,7 @@ function ProfileForm({
           <>
             <label className="block space-y-2 text-sm">
               <span>{i18n.t("模型")}</span>
-              {manualEntry || profile ? (
+              {entry.input ? (
                 <Input
                   value={modelId}
                   onChange={(event) => chooseModel(event.target.value, false)}
@@ -340,18 +363,22 @@ function ProfileForm({
                   ]}
                 />
               )}
+              {entry.hint === 'discoverable' ? <span className="block text-xs text-muted-foreground">{i18n.t("这个服务没有内置模型目录，可以从服务读取，或者手填模型 ID。")}</span>
+                : entry.hint === 'manual-only' ? <span className="block text-xs text-muted-foreground">{i18n.t("这个服务没有内置模型目录，请手填模型 ID。")}</span>
+                  : entry.hint === 'none-returned' ? <span className="block text-xs text-muted-foreground">{i18n.t("服务没有返回任何模型，请手填模型 ID。")}</span>
+                    : null}
             </label>
             <div className="flex flex-wrap gap-2">
-              <Button
+              {entry.canToggle ? <Button
                 type="button"
                 variant="ghost"
                 size="sm"
                 onClick={() => setManualEntry((value) => !value)}
               >
                 {manualEntry ? i18n.t("从目录选择") : i18n.t("输入模型 ID")}
-              </Button>
+              </Button> : null}
               {driver?.discovery === true ? (
-                <Button type="button" variant="outline" size="sm" onClick={() => void discover()}>
+                <Button type="button" variant="secondary" size="sm" onClick={() => void discover()}>
                   <RefreshCw />
                   {i18n.t("从服务读取模型")}
                 </Button>
@@ -369,6 +396,9 @@ function ProfileForm({
             {i18n.t("调整模型能力")}
           </Button>
         ) : null}
+        {modelDraft && driver && canEditDeclaration && inheritedFrom ? (
+          <p className="text-xs text-muted-foreground" role="status">{i18n.t("已沿用原模型 {0} 的能力声明，请确认是否适用于新的模型 ID。", [inheritedFrom])}</p>
+        ) : null}
         {modelDraft && driver && canEditDeclaration ? (
           <ModelCapabilities driver={driver} value={modelDraft} onChange={value => { setModelDraft(value); setFormError('') }} />
         ) : null}
@@ -385,7 +415,7 @@ function ProfileForm({
             <ErrorAlert error={schemaError} />
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={() => void readSchema()}
             >
               {i18n.t("重新读取参数")}
@@ -426,45 +456,71 @@ function ProfileList({ profiles, usagesOf, row }: {
 }) {
   const i18n = useI18n()
   const entries = profiles.map((profile) => ({ profile, usages: usagesOf(profile) }))
+  // One white panel; inside it only hairlines (console#125: page → panel, no cards inside cards).
   if (entries.some((entry) => entry.usages === null)) {
-    return <div className="divide-y rounded-lg border">{entries.map((entry) => row(entry.profile, entry.usages))}</div>
+    return <Card className="console-profile-list divide-y overflow-hidden">{entries.map((entry) => row(entry.profile, entry.usages))}</Card>
   }
   const rank = (usages: ProfileUsage[] | null) => usages?.some((usage) => usage.key === 'default:chat') ? 0 : usages?.some((usage) => usage.level === 'default') ? 1 : 2
-  const used = entries.filter((entry) => entry.usages!.length).sort((a, b) => rank(a.usages) - rank(b.usages))
-  const unused = entries.filter((entry) => !entry.usages!.length)
+  // A Profile whose only references do not take effect (purposeEffects) is not 「在用」.
+  const live = (usages: ProfileUsage[] | null) => usages!.some((usage) => !usage.ignored)
+  const used = entries.filter((entry) => live(entry.usages)).sort((a, b) => rank(a.usages) - rank(b.usages))
+  const unused = entries.filter((entry) => !live(entry.usages))
   return (
-    <div className="space-y-3">
+    <Card className="console-profile-list overflow-hidden">
       {used.length ? (
-        <section aria-label={i18n.t("正在使用")} className="space-y-2">
-          <h4 className="text-sm font-medium">{i18n.t("正在使用")} <span className="text-muted-foreground tabular-nums">{used.length}</span></h4>
-          <div className="divide-y rounded-lg border">{used.map((entry) => row(entry.profile, entry.usages))}</div>
+        <section aria-label={i18n.t("正在使用")}>
+          <h4 className="px-4 pb-2 pt-3 text-sm font-medium">{i18n.t("正在使用")} <span className="text-muted-foreground">{used.length}</span></h4>
+          <div className="divide-y border-t">{used.map((entry) => row(entry.profile, entry.usages))}</div>
         </section>
       ) : (
-        <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">{i18n.t("还没有用途引用任何模型；在「用途」页签选择聊天等用途使用的模型。")}</p>
+        <p className="p-4 text-sm text-muted-foreground">{i18n.t("还没有用途引用任何模型；在「用途」页签选择聊天等用途使用的模型。")}</p>
       )}
       {unused.length ? (
-        <details className="console-profile-unused rounded-lg border" open={!used.length}>
-          <summary className="cursor-pointer p-3 text-sm text-muted-foreground">
+        <details className="console-profile-unused border-t" open={!used.length}>
+          <summary className="cursor-pointer px-4 py-3 text-sm text-muted-foreground">
             {i18n.t("未被用途引用的模型（{0}）", [unused.length])}
           </summary>
           <div className="divide-y border-t">{unused.map((entry) => row(entry.profile, entry.usages))}</div>
         </details>
       ) : null}
-    </div>
+    </Card>
   )
 }
 
 /** 「谁在用」：用途配置里引用这个模型的地方；个人身份看不到用途时不显示。 */
-function ProfileUsageLine({ usages }: { usages: ProfileUsage[] | null }) {
+function ProfileUsageLine({ usages, onOpen }: { usages: ProfileUsage[] | null; onOpen?: (focus: string) => void }) {
   const i18n = useI18n()
   if (usages === null) return null
-  const shown = usages.slice(0, 4)
+  const effective = usages.filter((usage) => !usage.ignored)
+  // References that do not take effect (ADR 0066 D7) are listed after, dimmed, with the reason.
+  const ignored = usages.filter((usage) => usage.ignored)
+  const shown = effective.slice(0, 4)
+  // c111-repeated-help-text: when every name shown is a button, 「（在「用途」页签修改）」 would only repeat
+  // itself. A plain-text name (a usage 用途 cannot focus, an ignored reference) or no usage in effect
+  // leaves nothing to click, so the hint stays (review L1).
+  const allLinked = Boolean(onOpen) && shown.length > 0 && !ignored.length && shown.every((usage) => usagePurposeFocus(usage.key))
   return (
     <p className="mt-1 text-xs text-muted-foreground">
       <span className="font-medium text-foreground">{i18n.t("谁在用：")}</span>
-      {usages.length ? shown.map(usage => usage.label).join(' · ') : i18n.t("还没有用途引用它")}
-      {usages.length > shown.length ? i18n.t(" 等 {0} 处", [usages.length]) : ''}
-      <span className="ml-1">{i18n.t("（在「用途」页签修改）")}</span>
+      {effective.length ? shown.map((usage, index) => {
+        // #64 profile-usage-not-linked: each usage opens 用途 at the row where it is set.
+        const focus = onOpen ? usagePurposeFocus(usage.key) : undefined
+        return (
+          <Fragment key={usage.key}>
+            {index ? ' · ' : null}
+            {focus ? (
+              <button type="button" className="underline-offset-2 hover:text-foreground hover:underline" onClick={() => onOpen?.(focus)}>{usage.label}</button>
+            ) : usage.label}
+          </Fragment>
+        )
+      }) : i18n.t("还没有用途引用它")}
+      {effective.length > shown.length ? i18n.t(" 等 {0} 处", [effective.length]) : ''}
+      {ignored.length ? (
+        <span className="ml-1 italic" data-usage-ignored="">
+          {ignored.map((usage) => i18n.t("{0}（未生效：{1}）", [usage.label, ignoredReasonText(usage.reason, i18n.locale)])).join(' · ')}
+        </span>
+      ) : null}
+      {allLinked ? null : <span className="ml-1">{i18n.t("（在「用途」页签修改）")}</span>}
     </p>
   )
 }

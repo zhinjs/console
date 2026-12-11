@@ -1,19 +1,15 @@
 import { useI18n } from '../../i18n'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Plus, Pencil, Trash2, RefreshCw, KeyRound, ListTree, Eye, X } from 'lucide-react'
-import { Button } from '../../components/ui/button'
-import { Input } from '../../components/ui/input'
-import { Badge } from '../../components/ui/badge'
-import { SelectField } from '../../components/ui/select'
-import { Checkbox } from '../../components/ui/checkbox'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table'
+import { Badge, Button, Checkbox, ConfirmDialog, Input, SelectField, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@zhin.js/console-ui'
 import { StatusState } from '../../components/StatusState'
-import { ConfirmDialog } from '../../components/confirm-dialog'
 import { useToast } from '../../components/toast'
 import {
   isUnsupportedRpcError, parseDefaultInput, SCHEMA_COLUMN_TYPES, schemaWarningText,
 } from './database-console-model.mjs'
 import type { DatabaseAdmin } from './use-database-console'
+import { alterCheckResult, createCheckResult, ddlFailure, type DdlCheckResult } from './ddl-outcome-model.mjs'
+import { DdlCheckNotice, DdlErrorDetails, useDdlCheck } from './ddl-outcome'
 import type { DbColumnSpec, DbColumnType, DbSchemaChange, DbSchemaPlan, DbTableSchema } from './database-types'
 
 type Draft =
@@ -72,31 +68,50 @@ export function SchemaPlanPreview({ plan }: { plan: DbSchemaPlan }) {
  * The plan → confirm → apply step of a schema change. Destructive changes ask for the object's
  * name; every applied statement is audited by the Host.
  */
-export function useSchemaApply(admin: DatabaseAdmin, onApplied: (plan: DbSchemaPlan) => void) {
+export function useSchemaApply(admin: DatabaseAdmin, onApplied: (plan: DbSchemaPlan) => void, verify: (plan: DbSchemaPlan) => Promise<DdlCheckResult>) {
   const i18n = useI18n()
   const toast = useToast()
   const [plan, setPlan] = useState<DbSchemaPlan | null>(null)
   const [planning, setPlanning] = useState(false)
   const [planError, setPlanError] = useState<unknown>(null)
   const [confirming, setConfirming] = useState(false)
+  // The Host's message of a failed apply, under 「技术详情」 in the still-open confirmation.
+  const [applyDetails, setApplyDetails] = useState<string | null>(null)
+  // An apply whose outcome is unknown (#64): 应用 stays blocked until 「核对」.
+  const check = useDdlCheck(verify)
   const preview = async (change: DbSchemaChange) => {
     setPlanning(true)
     setPlanError(null)
     try { setPlan(await admin.preview(change)) } catch (error) { setPlan(null); setPlanError(error) } finally { setPlanning(false) }
   }
-  const reset = () => { setPlan(null); setPlanError(null); setConfirming(false) }
+  const reset = () => { setPlan(null); setPlanError(null); setConfirming(false); setApplyDetails(null); check.clearResult() }
   const dialog = (
     <ConfirmDialog
       open={confirming && !!plan}
-      onOpenChange={open => { if (!open) setConfirming(false) }}
+      onOpenChange={open => { if (!open) { setConfirming(false); setApplyDetails(null) } }}
       title={i18n.t('应用结构修改')}
       description={plan?.destructive ? i18n.t('这项修改无法撤销。请输入 “{0}” 确认。', [plan.confirm ?? '']) : i18n.t('确认在数据库上执行以下语句？')}
       variant={plan?.destructive ? 'destructive' : 'default'}
       confirmLabel={i18n.t('应用')}
       {...(plan?.destructive && plan.confirm ? { confirmText: plan.confirm } : {})}
       onConfirm={async () => {
-        if (!plan) return
-        const applied = await admin.apply(plan.change, plan.destructive ? plan.confirm : undefined)
+        if (!plan || check.held) return
+        setApplyDetails(null)
+        let applied: DbSchemaPlan
+        try {
+          applied = await admin.apply(plan.change, plan.destructive ? plan.confirm : undefined)
+        } catch (error) {
+          const failure = ddlFailure(error, 'schema', i18n.locale)
+          if (failure.unknown) {
+            // Never offer the same statement again here: close, hold, and let 「核对」 decide.
+            check.hold({ subject: plan, text: failure.text, details: failure.details })
+            setConfirming(false)
+            setPlan(null)
+            return
+          }
+          setApplyDetails(failure.details)
+          throw new Error(failure.text)
+        }
         setConfirming(false)
         setPlan(null)
         toast.success(i18n.t('结构已修改'))
@@ -105,9 +120,11 @@ export function useSchemaApply(admin: DatabaseAdmin, onApplied: (plan: DbSchemaP
     >
       {plan ? <SchemaPlanPreview plan={plan} /> : null}
       <p className="text-xs text-muted-foreground">{i18n.t('语句文本会写入审计日志。')}</p>
+      <DdlErrorDetails details={applyDetails} />
     </ConfirmDialog>
   )
-  return { plan, planning, planError, preview, reset, confirm: () => setConfirming(true), dialog }
+  const notice = <DdlCheckNotice controller={check} />
+  return { plan, planning, planError, preview, reset, held: Boolean(check.held), confirm: () => { if (!check.held) setConfirming(true) }, dialog, notice }
 }
 
 export function SchemaEditor({ tableName, admin, canEdit, supported, reason, onChanged }: {
@@ -132,7 +149,14 @@ export function SchemaEditor({ tableName, admin, canEdit, supported, reason, onC
     setError(null)
     try { setSchema(await admin.describe(tableName)) } catch (err) { setError(err) } finally { setLoading(false) }
   }, [admin, tableName])
-  const apply = useSchemaApply(admin, () => { setDraft(null); void load(); onChanged() })
+  const apply = useSchemaApply(admin, () => { setDraft(null); void load(); onChanged() }, async () => {
+    // A change to an existing table: read the structure again and let the person compare. The draft is
+    // closed, so applying the same change again takes a deliberate new edit, not two clicks.
+    setSchema(await admin.describe(tableName))
+    setDraft(null)
+    onChanged()
+    return alterCheckResult(i18n.locale)
+  })
   useEffect(() => { if (supported) void load() }, [supported, load])
 
   if (!supported || (error && isUnsupportedRpcError(error))) {
@@ -155,11 +179,12 @@ export function SchemaEditor({ tableName, admin, canEdit, supported, reason, onC
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 overflow-auto" data-schema-editor>
+      {apply.notice}
       <div className="flex flex-wrap items-center gap-2 shrink-0">
-        <Button size="sm" variant="outline" onClick={() => { void load() }} disabled={loading}><RefreshCw className={`w-3.5 h-3.5 mr-1 ${loading ? 'animate-spin' : ''}`} />{i18n.t('刷新')}</Button>
+        <Button size="sm" variant="secondary" onClick={() => { void load() }} disabled={loading}><RefreshCw className={`w-3.5 h-3.5 mr-1 ${loading ? 'animate-spin' : ''}`} />{i18n.t('刷新')}</Button>
         {canEdit ? <>
           <Button size="sm" onClick={() => open({ kind: 'add-column', name: '', type: 'text', nullable: true, defaultText: '' })}><Plus className="w-3.5 h-3.5 mr-1" />{i18n.t('添加列')}</Button>
-          <Button size="sm" variant="outline" onClick={() => open({ kind: 'create-index', name: `${tableName}_idx`.replace(/[^A-Za-z0-9_]/g, '_').slice(0, 60), columns: [], unique: false })}><ListTree className="w-3.5 h-3.5 mr-1" />{i18n.t('添加索引')}</Button>
+          <Button size="sm" variant="secondary" onClick={() => open({ kind: 'create-index', name: `${tableName}_idx`.replace(/[^A-Za-z0-9_]/g, '_').slice(0, 60), columns: [], unique: false })}><ListTree className="w-3.5 h-3.5 mr-1" />{i18n.t('添加索引')}</Button>
         </> : <span className="text-xs text-muted-foreground">{i18n.t('修改表结构需要 ops.database.schema 权限。')}</span>}
       </div>
 
@@ -192,7 +217,7 @@ export function SchemaEditor({ tableName, admin, canEdit, supported, reason, onC
             <fieldset className="flex flex-wrap gap-3">
               <legend className="mb-1 text-xs text-muted-foreground">{i18n.t('索引列（按勾选顺序）')}</legend>
               {columns.map(column => (
-                <label key={column.name} className="flex items-center gap-1.5 text-sm">
+                <label key={column.name} className="flex items-center gap-2 text-sm">
                   <Checkbox checked={draft.columns.includes(column.name)}
                     onCheckedChange={checked => update({ columns: checked === true ? [...draft.columns, column.name] : draft.columns.filter(name => name !== column.name) })} />
                   <span className="font-mono text-xs">{column.name}</span>
@@ -205,14 +230,14 @@ export function SchemaEditor({ tableName, admin, canEdit, supported, reason, onC
           {apply.planError ? <StatusState compact error={apply.planError} title={i18n.t('无法生成修改')} /> : null}
           {apply.plan ? <SchemaPlanPreview plan={apply.plan} /> : null}
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" size="sm" variant="outline" disabled={apply.planning}><Eye className="w-3.5 h-3.5 mr-1" />{i18n.t('预览 DDL')}</Button>
-            <Button type="button" size="sm" variant={apply.plan?.destructive ? 'destructive' : 'default'} disabled={!apply.plan} onClick={apply.confirm} data-action="apply-schema">{i18n.t('应用…')}</Button>
+            <Button type="submit" size="sm" variant="secondary" disabled={apply.planning}><Eye className="w-3.5 h-3.5 mr-1" />{i18n.t('预览 DDL')}</Button>
+            <Button type="button" size="sm" variant={apply.plan?.destructive ? 'destructive' : 'soft'} disabled={!apply.plan || apply.held} onClick={apply.confirm} data-action="apply-schema">{i18n.t('应用…')}</Button>
           </div>
         </form>
       ) : null}
 
       <section className="shrink-0" aria-label={i18n.t('列')}>
-        <h3 className="mb-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">{i18n.t('列')}</h3>
+        <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">{i18n.t('列')}</h3>
         <div className="overflow-auto rounded-md border bg-card">
           <Table className="min-w-full">
             <TableHeader><TableRow className="hover:bg-transparent">
@@ -223,14 +248,14 @@ export function SchemaEditor({ tableName, admin, canEdit, supported, reason, onC
               {loading && !schema ? <TableRow><TableCell colSpan={5} className="py-6 text-center text-muted-foreground">{i18n.t('加载中…')}</TableCell></TableRow>
                 : columns.map(column => (
                   <TableRow key={column.name}>
-                    <TableCell className="font-mono text-xs">{column.name}{column.primary ? <Badge variant="secondary" size="sm" className="ml-1.5"><KeyRound className="w-3 h-3 mr-0.5" />{i18n.t('主键')}</Badge> : null}</TableCell>
+                    <TableCell className="font-mono text-xs">{column.name}{column.primary ? <Badge variant="secondary" size="sm" className="ml-2"><KeyRound className="w-3 h-3 mr-1" />{i18n.t('主键')}</Badge> : null}</TableCell>
                     <TableCell className="font-mono text-xs">{column.nativeType || column.type}</TableCell>
                     <TableCell className="text-xs">{column.nullable ? i18n.t('是') : i18n.t('否')}</TableCell>
                     <TableCell className="font-mono text-xs">{column.defaultSql ?? ''}</TableCell>
                     {canEdit ? <TableCell numeric className="whitespace-nowrap">
                       <Button size="icon" variant="ghost" aria-label={i18n.t('重命名列 {0}', [column.name])} onClick={() => open({ kind: 'rename-column', column: column.name, to: column.name })}><Pencil /></Button>
                       <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" aria-label={i18n.t('修改列 {0}', [column.name])} onClick={() => open({ kind: 'alter-column', column: column.name, type: '', nullable: 'keep', defaultText: '', dropDefault: false })}>{i18n.t('修改')}</Button>
-                      <Button size="icon" variant="ghost" className="text-destructive" disabled={column.primary} aria-label={i18n.t('删除列 {0}', [column.name])} onClick={() => open({ kind: 'drop-column', column: column.name })}><Trash2 /></Button>
+                      <Button size="icon" variant="destructive" disabled={column.primary} aria-label={i18n.t('删除列 {0}', [column.name])} onClick={() => open({ kind: 'drop-column', column: column.name })}><Trash2 /></Button>
                     </TableCell> : null}
                   </TableRow>
                 ))}
@@ -240,7 +265,7 @@ export function SchemaEditor({ tableName, admin, canEdit, supported, reason, onC
       </section>
 
       <section className="shrink-0" aria-label={i18n.t('索引')}>
-        <h3 className="mb-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">{i18n.t('索引')}</h3>
+        <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">{i18n.t('索引')}</h3>
         {schema && !schema.indexes.length ? <p className="text-xs text-muted-foreground">{i18n.t('没有索引。')}</p> : (
           <div className="overflow-auto rounded-md border bg-card">
             <Table className="min-w-full">
@@ -255,7 +280,7 @@ export function SchemaEditor({ tableName, admin, canEdit, supported, reason, onC
                     <TableCell className="font-mono text-xs">{index.columns.join(', ')}</TableCell>
                     <TableCell className="text-xs">{index.unique ? i18n.t('是') : i18n.t('否')}</TableCell>
                     {canEdit ? <TableCell numeric>
-                      <Button size="icon" variant="ghost" className="text-destructive" disabled={index.primary} aria-label={i18n.t('删除索引 {0}', [index.name])} onClick={() => open({ kind: 'drop-index', name: index.name })}><Trash2 /></Button>
+                      <Button size="icon" variant="destructive" disabled={index.primary} aria-label={i18n.t('删除索引 {0}', [index.name])} onClick={() => open({ kind: 'drop-index', name: index.name })}><Trash2 /></Button>
                     </TableCell> : null}
                   </TableRow>
                 ))}
@@ -272,11 +297,13 @@ export function SchemaEditor({ tableName, admin, canEdit, supported, reason, onC
 interface CreateColumnDraft { name: string; type: DbColumnType; nullable: boolean; primary: boolean; autoIncrement: boolean; defaultText: string }
 
 /** New table: name, columns, DDL preview, apply. */
-export function CreateTableEditor({ admin, supported, reason, onCreated, onCancel }: {
+export function CreateTableEditor({ admin, supported, reason, onCreated, onCancel, listTables }: {
   admin: DatabaseAdmin
   supported: boolean
   reason?: string
   onCreated: (table: string) => void
+  /** A fresh table list, for 「核对」 after a create whose outcome is unknown. */
+  listTables: () => Promise<readonly { readonly name: string }[]>
   onCancel: () => void
 }) {
   const i18n = useI18n()
@@ -286,7 +313,13 @@ export function CreateTableEditor({ admin, supported, reason, onCreated, onCance
     { name: 'name', type: 'text', nullable: true, primary: false, autoIncrement: false, defaultText: '' },
   ])
   const [draftError, setDraftError] = useState<string | null>(null)
-  const apply = useSchemaApply(admin, plan => onCreated(plan.change.table))
+  const toast = useToast()
+  const apply = useSchemaApply(admin, plan => onCreated(plan.change.table), async plan => {
+    const result = createCheckResult(await listTables(), plan.change.table, i18n.locale)
+    // Created: the page opens the new table (and unmounts this editor), so the result goes to a toast.
+    if (result.applied) { toast.success(result.text); onCreated(plan.change.table) }
+    return result
+  })
   if (!supported) {
     return <StatusState kind="unsupported" title={i18n.t('表结构编辑不可用')}
       description={reason || i18n.t('当前 Host 或数据库不支持查看和修改表结构（需要 SQLite、MySQL 或 PostgreSQL，并升级 Host）。')} />
@@ -331,20 +364,21 @@ export function CreateTableEditor({ admin, supported, reason, onCreated, onCance
                 <TableCell><Checkbox aria-label={i18n.t('第 {0} 列自增', [index + 1])} disabled={!column.primary || (column.type !== 'integer' && column.type !== 'bigint')} checked={column.autoIncrement} onCheckedChange={checked => edit(index, { autoIncrement: checked === true })} /></TableCell>
                 <TableCell><Checkbox aria-label={i18n.t('第 {0} 列允许为空', [index + 1])} disabled={column.primary} checked={column.nullable} onCheckedChange={checked => edit(index, { nullable: checked === true })} /></TableCell>
                 <TableCell><Input className="h-8 font-mono text-xs" aria-label={i18n.t('第 {0} 列默认值', [index + 1])} value={column.defaultText} onChange={event => edit(index, { defaultText: event.target.value })} /></TableCell>
-                <TableCell numeric><Button type="button" size="icon" variant="ghost" className="text-destructive" disabled={columns.length < 2} aria-label={i18n.t('移除第 {0} 列', [index + 1])} onClick={() => { apply.reset(); setColumns(previous => previous.filter((_, i) => i !== index)) }}><Trash2 /></Button></TableCell>
+                <TableCell numeric><Button type="button" size="icon" variant="destructive" disabled={columns.length < 2} aria-label={i18n.t('移除第 {0} 列', [index + 1])} onClick={() => { apply.reset(); setColumns(previous => previous.filter((_, i) => i !== index)) }}><Trash2 /></Button></TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
       </div>
       <div className="flex flex-wrap gap-2 shrink-0">
-        <Button type="button" size="sm" variant="outline" onClick={() => { apply.reset(); setColumns(previous => [...previous, { name: '', type: 'text', nullable: true, primary: false, autoIncrement: false, defaultText: '' }]) }}><Plus className="w-3.5 h-3.5 mr-1" />{i18n.t('添加列')}</Button>
-        <Button type="submit" size="sm" variant="outline" disabled={apply.planning}><Eye className="w-3.5 h-3.5 mr-1" />{i18n.t('预览 DDL')}</Button>
-        <Button type="button" size="sm" disabled={!apply.plan} onClick={apply.confirm} data-action="apply-schema">{i18n.t('创建…')}</Button>
+        <Button type="button" size="sm" variant="secondary" onClick={() => { apply.reset(); setColumns(previous => [...previous, { name: '', type: 'text', nullable: true, primary: false, autoIncrement: false, defaultText: '' }]) }}><Plus className="w-3.5 h-3.5 mr-1" />{i18n.t('添加列')}</Button>
+        <Button type="submit" size="sm" variant="secondary" disabled={apply.planning}><Eye className="w-3.5 h-3.5 mr-1" />{i18n.t('预览 DDL')}</Button>
+        <Button type="button" size="sm" disabled={!apply.plan || apply.held} onClick={apply.confirm} data-action="apply-schema">{i18n.t('创建…')}</Button>
       </div>
       {draftError ? <p role="alert" className="text-xs text-destructive shrink-0">{draftError}</p> : null}
       {apply.planError ? <StatusState compact error={apply.planError} title={i18n.t('无法生成修改')} /> : null}
       {apply.plan ? <div className="shrink-0"><SchemaPlanPreview plan={apply.plan} /></div> : null}
+      {apply.notice}
       {apply.dialog}
     </form>
   )

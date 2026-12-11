@@ -32,14 +32,7 @@ import {
   SquareArrowOutUpRight,
 } from 'lucide-react'
 import { agentSessionsPath, buildSessionKey } from '../../utils/agent-session'
-import { cn } from '@zhin.js/client'
-import { useConfirm } from '../../components/confirm-dialog'
-import { Button } from '../../components/ui/button'
-import { Input } from '../../components/ui/input'
-import { Textarea } from '../../components/ui/textarea'
-import { Badge } from '../../components/ui/badge'
-import { Alert, AlertDescription } from '../../components/ui/alert'
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/tabs'
+import { Alert, AlertDescription, Badge, Button, cn, Input, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, useConfirm } from '@zhin.js/console-ui'
 import { ConversationSidebar } from './ConversationSidebar'
 import { GroupMembersDrawer } from './GroupMembersDrawer'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
@@ -65,6 +58,7 @@ import { textReferenceSendOptions } from './message-reference-model.mjs'
 import { ChatScrollArea } from './ChatScrollArea'
 import { MessageDiagnosticsAction, MessageDiagnosticsProvider } from './MessageDiagnostics'
 import { canShowReadEmpty } from './endpoint-request.mjs'
+import { NoticeReadAction, PendingRequestActions } from './side-event-actions'
 import { useEndpointConsole, type EndpointWorkspaceTarget } from './useEndpointConsole'
 import {
   hasRenderableComposerSegments,
@@ -126,7 +120,7 @@ const MAX_MUTE_MINUTES = 43200
 function MuteDurationField({ valueRef }: { valueRef: { current: string } }) {
   const i18n = useI18n()
   const [value, setValue] = useState(valueRef.current)
-  return <label className="block space-y-1.5 text-sm">
+  return <label className="block space-y-2 text-sm">
     <span className="font-medium">{i18n.t("禁言时长（分钟）")}</span>
     <Input type="number" min={1} max={MAX_MUTE_MINUTES} inputMode="numeric" value={value}
       onChange={(event) => { setValue(event.target.value); valueRef.current = event.target.value }} />
@@ -184,7 +178,6 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
     info,
     loadErr,
     reloadInfo,
-    actionError,
     msgContent,
     setMsgContent,
     sending,
@@ -241,9 +234,10 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
     restoreLocal,
     hasTextDrafts,
     draftStoreKey,
-    approve,
-    dismissRequest,
-    dismissNotice,
+    forgetRequest,
+    forgetNotice,
+    reloadPendingRequests,
+    reloadUnreadNotices,
     loadMembers,
     groupAction,
     loadLists,
@@ -526,7 +520,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
         <div className="im-member-panel-title">
           <div>
             <Title className="text-sm font-semibold">{i18n.t("群成员与管理")}</Title>
-            <Description className="text-xs text-muted-foreground mt-0.5">{i18n.t("仅 ICQQ 群聊")}</Description>
+            <Description className="text-xs text-muted-foreground mt-1">{i18n.t("仅 ICQQ 群聊")}</Description>
           </div>
           <Badge variant="secondary" className="im-member-total">
             {memberCounts.total}
@@ -536,7 +530,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
       <div className="im-right-actions p-2 border-b border-border/60">
         <Button
           size="sm"
-          variant="outline"
+          variant="secondary"
           className="im-secondary-action w-full"
           onClick={() => void loadMembers()}
           disabled={membersLoading}
@@ -584,7 +578,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
           return (
             <div
               key={`${uid}-${item.index}`}
-              className={cn('im-member-card flex flex-col gap-1.5 text-xs p-2 border border-border/70 rounded-md bg-background/60', `im-member-card--${roleKind}`)}
+              className={cn('im-member-card flex flex-col gap-2 text-xs p-2 border border-border/70 rounded-md bg-background/60', `im-member-card--${roleKind}`)}
             >
               <div className="im-member-card-main">
                 <span className="im-member-avatar">
@@ -611,8 +605,8 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
               {!readOnly && roleKind !== 'owner' && <div className="im-member-actions">
                 <Button
                   size="sm"
-                  variant="outline"
-                  className="im-member-danger text-destructive hover:text-destructive"
+                  variant="destructive-outline"
+                  className="im-member-danger"
                   onClick={() =>
                     void handleGroupAction(ENDPOINT_RPC.GROUP_KICK, uid, item.name)
                   }
@@ -620,7 +614,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                   {i18n.t("踢")}</Button>
                 <Button
                   size="sm"
-                  variant="outline"
+                  variant="secondary"
                   onClick={() =>
                     void handleGroupAction(ENDPOINT_RPC.GROUP_MUTE, uid, item.name)
                   }
@@ -628,7 +622,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                   {i18n.t("禁言")}</Button>
                 <Button
                   size="sm"
-                  variant="outline"
+                  variant="secondary"
                   onClick={() =>
                     void handleGroupAction(ENDPOINT_RPC.GROUP_ADMIN, uid, item.name, { enable: roleKind !== 'admin' })
                   }
@@ -654,7 +648,6 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
     <div className={cn('sandbox-container im-layout', `im-layout--${mode}`, `is-${pane}-pane`)}>
       {mode === 'account' ? (
         <ConversationSidebar
-          adapter={adapter}
           loadErr={loadErr}
           onRetryInfo={() => void reloadInfo()}
           listLoading={listLoading}
@@ -746,9 +739,9 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                   ) : null}
                   {!readOnly && selection.channelType === 'private' && (
                     <Button
-                      variant="ghost"
+                      variant="destructive"
                       size="icon"
-                      className="im-header-icon-button h-8 w-8 text-destructive hover:text-destructive"
+                      className="im-header-icon-button is-destructive h-8 w-8"
                       title={i18n.t("删除好友")}
                       aria-label={i18n.t("删除好友")}
                       onClick={() => void handleDeleteFriend()}
@@ -862,7 +855,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                   </Button>
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     className="im-tool-button h-8 px-2 text-xs"
                     title={i18n.t("插入 QQ 表情段")}
@@ -978,7 +971,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                   {i18n.t("请求")}</h2>
                 <Button
                   size="sm"
-                  variant="outline"
+                  variant="secondary"
                   className="im-secondary-action"
                   disabled={requestsTab === 'history' ? inboxRequestsLoading : requestsLoading}
                   onClick={() => void (requestsTab === 'history' ? loadInboxRequests(false) : loadRequestsFromServer())}
@@ -999,7 +992,6 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                   <TabsTrigger value="history">{i18n.t("历史")}</TabsTrigger>
                 </TabsList>
                 <TabsContent value="pending" className="im-system-content flex-1 overflow-y-auto p-4 space-y-3 mt-0">
-                  {actionError ? <Alert variant="destructive"><AlertDescription>{i18n.t("操作失败：")}{actionError}</AlertDescription></Alert> : null}
                   {requestsLoading ? <StatusState kind="loading" compact title={i18n.t("正在读取待处理请求…")} /> : null}
                   {requestsError ? <Alert variant="destructive"><AlertDescription>{i18n.t("请求读取失败：")}{requestsError}</AlertDescription></Alert> : null}
                   {requestList.length === 0 && canShowReadEmpty(requestsLoading, requestsError) && (
@@ -1018,18 +1010,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                         </span>
                       </div>
                       {r.comment && <p className="text-sm">{r.comment}</p>}
-                      {!readOnly && <div className="flex flex-wrap gap-2">
-                        {r.canAct === true && (
-                          <>
-                            <Button size="sm" onClick={() => void approve(r.platformRequestId, true)}>
-                              {i18n.t("同意")}</Button>
-                            <Button size="sm" variant="outline" onClick={() => void approve(r.platformRequestId, false)}>
-                              {i18n.t("拒绝")}</Button>
-                          </>
-                        )}
-                        <Button size="sm" variant="ghost" disabled={r.id === undefined} onClick={() => { if (r.id !== undefined) void dismissRequest(r.id) }}>
-                          {i18n.t("标记已处理")}</Button>
-                      </div>}
+                      {!readOnly && <PendingRequestActions adapter={adapter} endpointKey={endpointId} request={r} reload={reloadPendingRequests} onDone={forgetRequest} />}
                     </div>
                   ))}
                 </TabsContent>
@@ -1088,7 +1069,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                   {i18n.t("通知")}</h2>
                 <Button
                   size="sm"
-                  variant="outline"
+                  variant="secondary"
                   className="im-secondary-action"
                   onClick={() => void refreshNotices()}
                 >
@@ -1108,7 +1089,6 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                   <TabsTrigger value="history">{i18n.t("历史")}</TabsTrigger>
                 </TabsList>
                 <TabsContent value="unread" className="im-system-content flex-1 overflow-y-auto p-4 space-y-3 mt-0">
-                  {actionError ? <Alert variant="destructive"><AlertDescription>{i18n.t("操作失败：")}{actionError}</AlertDescription></Alert> : null}
                   {noticesLoading ? <StatusState kind="loading" compact title={i18n.t("正在读取通知…")} /> : null}
                   {noticesError ? <Alert variant="destructive"><AlertDescription>{i18n.t("通知读取失败：")}{noticesError}</AlertDescription></Alert> : null}
                   {noticeList.length === 0 && canShowReadEmpty(noticesLoading, noticesError) && (
@@ -1131,10 +1111,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                           {new Date(n.timestamp).toLocaleString(i18n.locale)}
                         </p>
                       </div>
-                      {!readOnly && (
-                        <Button size="sm" variant="outline" onClick={() => void dismissNotice(n.id)}>
-                          {i18n.t("已读")}</Button>
-                      )}
+                      {!readOnly && <NoticeReadAction adapter={adapter} endpointKey={endpointId} id={n.id} reload={reloadUnreadNotices} onDone={forgetNotice} />}
                     </div>
                   ))}
                 </TabsContent>

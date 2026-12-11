@@ -1,10 +1,11 @@
+import { parseRetryAfterSeconds } from '../../utils/retry-after.mjs'
 /**
  * `iam.*` replies keep their Host error code (`last_owner`, `forbidden`, …), which the shared
  * transport drops, so the access pages read the RPC envelope themselves.
  */
 
 export class IamRequestError extends Error {
-  constructor(message, { status = 0, code = 'failed', hostMessage = '', retryAfter } = {}) {
+  constructor(message, { status = 0, code = 'failed', hostMessage = '', retryAfter, requestOutcome } = {}) {
     super(message)
     this.name = 'IamRequestError'
     this.status = status
@@ -12,6 +13,8 @@ export class IamRequestError extends Error {
     this.hostMessage = hostMessage
     // Seconds from the gateway's Retry-After (`database_busy`); read by `statusFromError`.
     if (typeof retryAfter === 'number' && retryAfter > 0) this.retryAfter = retryAfter
+    // Whether an instance-backed write ran (`unknown`: it may have); read by `statusFromError`.
+    if (requestOutcome === 'unknown' || requestOutcome === 'not-dispatched') this.details = { requestOutcome }
   }
 }
 
@@ -45,10 +48,11 @@ export function readIamReply(status, json, t, retryAfterHeader) {
   }
   if (status === 401) throw new IamRequestError(t('登录已失效，请重新登录。'), { status, code: code || 'unauthorized', hostMessage })
   if (status === 403 && !code) throw new IamRequestError(t('当前身份没有执行此操作的权限。'), { status, code: 'forbidden', hostMessage })
-  const retryAfter = /^\d+$/u.test(String(retryAfterHeader ?? '').trim()) ? Number(String(retryAfterHeader).trim()) : undefined
+  const retryAfterSeconds = parseRetryAfterSeconds(retryAfterHeader)
+  const retryAfter = retryAfterSeconds && retryAfterSeconds > 0 ? retryAfterSeconds : undefined
   if (code === 'database_busy') {
     throw new IamRequestError(retryAfter ? t('网关的数据库正忙，请在 {0} 秒后重试。', [retryAfter]) : t('网关的数据库正忙，请稍后重试。'), { status, code, hostMessage, retryAfter })
   }
   const message = hostMessage || t('请求失败（HTTP {0}）', [status])
-  throw new IamRequestError(message, { status, code: code || 'failed', hostMessage, retryAfter })
+  throw new IamRequestError(message, { status, code: code || 'failed', hostMessage, retryAfter, requestOutcome: body.requestOutcome })
 }

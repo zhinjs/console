@@ -20,12 +20,12 @@ test('missing Agent runtime is distinct from an installed runtime with no bindin
 
 test('dashboard requires known zero errors and labels root-excluding statistics honestly', () => {
   const dashboard = readFileSync(new URL('../console-ui/src/pages/dashboard.tsx', import.meta.url), 'utf8')
-  assert.match(dashboard, /optional\.errorLogs !== null/)
+  assert.match(dashboard, /optional\.errorLogs === 0/)
   assert.match(dashboard, /\.\.\.optionalSummary/)
-  assert.match(dashboard, /运行子插件/)
+  assert.match(dashboard, /i18n\.t\("\{0\} 个正在运行", \[stats\.plugins\.active\]\)/)
   const plugins = readFileSync(new URL('../console-ui/src/pages/plugins.tsx', import.meta.url), 'utf8')
-  assert.match(plugins, /title=\{i18n\.t\(['"]插件中心['"]\)\}/)
-  assert.match(plugins, /plugins\.length\} \{i18n\.t\(" 个子插件"\)/)
+  assert.match(plugins, /title=\{i18n\.t\("插件"\)\}/)
+  assert.match(plugins, /i18n\.t\("共 \{0\} 个", \[rows\.length\]\)/)
 })
 
 test('optional empty Agent does not become an operational incident and unreadable logs never look stable', () => {
@@ -34,6 +34,6 @@ test('optional empty Agent does not become an operational incident and unreadabl
  const logs = readFileSync(new URL('../console-ui/src/pages/logs/LogWorkbench.tsx', import.meta.url), 'utf8')
  assert.match(logs, /state\.stats \? levelCount\(level\) : '—'/)
  assert.match(logs, /state\.error \?/)
- const page = readFileSync(new URL('../console-ui/src/pages/logs.tsx', import.meta.url), 'utf8')
+ const page = readFileSync(new URL('../console-ui/src/pages/logs/LogViewer.tsx', import.meta.url), 'utf8')
  assert.match(page, /setStats\(null\)/)
 })

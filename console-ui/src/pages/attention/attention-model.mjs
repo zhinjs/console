@@ -16,6 +16,7 @@ import { isUnsupportedRpcError } from '../../utils/console-auth-model.mjs'
 import { CONSOLE_PATHS } from '../../console-routes.mjs'
 import { statusFromError } from '../../components/status-state-model.mjs'
 import { instanceStateLabel } from '../ops/gateway-model.mjs'
+import { CHAT_ROLE_IMPORTS_ANCHOR } from '../../scope/chat-role-imports-model.mjs'
 
 export const ATTENTION_RPC = ATTENTION_RPC_NAMES.LIST
 export const ATTENTION_PATH = CONSOLE_PATHS.attention
@@ -53,6 +54,7 @@ export function normalizeAttentionItem(raw) {
   // Deep links stay inside the Console: a path, never another origin.
   if (!id || !kind || !severity || !title || !path.startsWith('/') || path.startsWith('//')) return null
   const since = parseTime(raw.since)
+  const links = readAttentionLinks(raw.links)
   return Object.freeze({
     id,
     revision: text(raw.revision) || id,
@@ -62,9 +64,57 @@ export function normalizeAttentionItem(raw) {
     detail: text(raw.detail),
     ...(isRecord(raw.subject) ? { subject: Object.freeze({ ...raw.subject }) } : {}),
     since: since === null ? null : new Date(since).toISOString(),
-    action: Object.freeze({ label: text(action.label), path }),
+    action: Object.freeze({ label: text(action.label), path: attentionActionPath(kind, path) }),
     source: text(raw.source),
+    ...(links.length ? { links } : {}),
+    ...(sandboxOnlyOwnerItem(kind, raw) ? { simulationOnly: true } : {}),
   })
+}
+
+/**
+ * `chat-roles.no-owner` of a project that only loads simulation adapters (zhinjs/zhin#1250 第 87 批,
+ * `state.simulationOnly`): claims and bind codes are refused there, so the item also offers
+ * 「打开 Sandbox」. The Host's `detail` already says what to do and is shown as sent. Optional: a Host
+ * that does not send the flag gets the plain item.
+ */
+function sandboxOnlyOwnerItem(kind, raw) {
+  if (kind !== 'chat-roles.no-owner') return false
+  return isRecord(raw.state) && raw.state.simulationOnly === true
+}
+
+/**
+ * Where 「去处理」 lands. `chat-roles.import-pending` points at the global 角色 tab; the Console sends
+ * it straight to the 待确认的导入 section there (`#chat-role-imports`). Other paths stay as given.
+ */
+export function attentionActionPath(kind, path) {
+  if (kind !== 'chat-roles.import-pending' || path.includes('#')) return path
+  const [pathname, query = ''] = path.split('?')
+  if (pathname !== '/scope' || new URLSearchParams(query).get('tab') !== 'roles') return path
+  return `${path}#${CHAT_ROLE_IMPORTS_ANCHOR}`
+}
+
+/** `links` of `chat-roles.import-pending` / `chat-roles.imported`: Console users and masked identities. */
+function readAttentionLinks(raw) {
+  if (!Array.isArray(raw)) return []
+  return raw.filter(isRecord).map(link => {
+    const consoleUserId = text(link.consoleUserId)
+    const identities = (Array.isArray(link.identities) ? link.identities : []).filter(isRecord)
+      .map(identity => ({ adapter: text(identity.adapter), endpoint: text(identity.endpoint), userIdTail: text(identity.userIdTail) }))
+      .filter(identity => identity.adapter && identity.userIdTail)
+      .map(identity => Object.freeze({ adapter: identity.adapter, ...(identity.endpoint ? { endpoint: identity.endpoint } : {}), userIdTail: identity.userIdTail }))
+    return consoleUserId && identities.length ? Object.freeze({ consoleUserId, identities: Object.freeze(identities) }) : null
+  }).filter(Boolean)
+}
+
+/**
+ * The 「详情」 lines of an item's `links`: `Console 用户 #<id> → 平台 · 账号 · …尾号` per person (the
+ * home page never shows full platform ids, so only the tail the Host sends).
+ */
+export function attentionLinkLines(item, locale = 'zh-CN') {
+  return (item?.links ?? []).map(link => translate(locale, 'Console 用户 {0} → {1}', [
+    `#${link.consoleUserId.slice(0, 8)}`,
+    link.identities.map(identity => [identity.adapter, identity.endpoint, `…${identity.userIdTail}`].filter(Boolean).join(' · ')).join(translate(locale, '、')),
+  ]))
 }
 
 /** Danger, warning, info; within one severity the oldest first, then by id. */
@@ -112,11 +162,12 @@ function fallbackItem(kind, severity, title, detail, path, label, state) {
 /**
  * What the Console can tell without `attention.list`, from the dashboard reads: `stats`
  * (`/api/stats`, null when unreadable), `hostError`, log counts (`errorLogs` / `warningLogs`, null
- * when unreadable, with `logReadError`) and MCP totals.
+ * when unreadable, with `logReadError`) and MCP totals. `failedMcp` (rows that report `status`) counts
+ * only failed connections: a server waiting to connect (`idle`) or not loaded yet is not a problem.
  */
 export function deriveFallbackAttention(input = {}, locale = 'zh-CN') {
   const t = (message, values) => translate(locale, message, values)
-  const { stats = null, hostError = null, errorLogs = null, warningLogs = null, logReadError = null, mcpServices = null, connectedMcp = null } = input
+  const { stats = null, hostError = null, errorLogs = null, warningLogs = null, logReadError = null, mcpServices = null, connectedMcp = null, failedMcp = null } = input
   if (!stats && hostError) {
     return [fallbackItem('host.unreachable', 'danger', t('Host 暂时不可达'), t('控制面仍可继续使用；恢复连接后会自动刷新运行状态。'), '/ops/instance', t('查看实例'), null)]
   }
@@ -129,7 +180,9 @@ export function deriveFallbackAttention(input = {}, locale = 'zh-CN') {
     items.push(fallbackItem('endpoints.offline', 'warning', t('{0} 个聊天账号离线', [offline]), t('检查凭据、网络和适配器日志。'), '/scope', t('去处理'), { offline }))
   }
   const disconnected = Math.max(0, (mcpServices ?? 0) - (connectedMcp ?? 0))
-  if (disconnected > 0) {
+  if (typeof failedMcp === 'number') {
+    if (failedMcp > 0) items.push(fallbackItem('mcp.disconnected', 'warning', t('{0} 个 MCP 服务连接失败', [failedMcp]), t('Agent 暂时无法调用这些服务提供的工具。'), '/introspection?tab=mcp', t('去处理'), { failed: failedMcp }))
+  } else if (disconnected > 0) {
     items.push(fallbackItem('mcp.disconnected', 'warning', t('{0} 个 MCP 服务未连接', [disconnected]), t('Agent 暂时无法调用这些服务提供的工具。'), '/introspection?tab=mcp', t('去处理'), { disconnected }))
   }
   if ((errorLogs ?? 0) > 0) {

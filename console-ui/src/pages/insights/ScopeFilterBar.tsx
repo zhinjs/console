@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowUpRight, Filter, X } from 'lucide-react'
 import { useI18n } from '../../i18n'
-import { Button } from '../../components/ui/button'
+import { Button } from '@zhin.js/console-ui'
 import { CONVERSATION_KIND_LABELS, SCOPE_LEVEL_LABELS } from '../../scope/scope-tree.mjs'
 import { clearScopeFilter, readScopeFilter, scopeObjectHref, type ScopeFilter } from './scope-filter.mjs'
 import './insights.css'
@@ -41,7 +41,7 @@ export function ScopeFilterBar({ filter, note, onClear }: { filter: ScopeFilter;
       </div>
       <div className="console-scope-filter-actions">
         <Button asChild variant="ghost" size="sm"><Link to={scopeObjectHref(scope)}>{i18n.t('打开对象页')}<ArrowUpRight /></Link></Button>
-        <Button variant="outline" size="sm" onClick={clear}><X />{i18n.t('清除范围')}</Button>
+        <Button variant="secondary" size="sm" onClick={clear}><X />{i18n.t('清除范围')}</Button>
       </div>
     </div>
   )

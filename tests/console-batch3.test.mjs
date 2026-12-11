@@ -11,13 +11,16 @@ import { pageRuntime, nodes } from './helpers/inference-page-runtime.mjs'
 import { translate } from '../console-ui/src/i18n/locale.mjs'
 import { englishMessages } from '../console-ui/src/i18n/messages.en.mjs'
 import * as model from '../console-ui/src/pages/inference/model.mjs'
+import * as ambientJudgeModel from '../console-ui/src/pages/inference/ambient-judge-model.mjs'
 import * as entry from '../console-ui/src/pages/inference/models-entry.mjs'
 import { mergePrincipalPayloads, principalsListPlan, readPrincipals, settlePrincipalLists } from '../console-ui/src/scope/chat-identity-model.mjs'
 import { createConsoleAccess, scopedAdapters } from '../console-ui/src/utils/console-access.mjs'
 import { canSeeRoute } from '../console-ui/src/navigation-sections.mjs'
+import { saveButtonMock } from './helpers/save-button-mock.mjs'
 
 const source = path => readFileSync(new URL(`../console-ui/src/${path}`, import.meta.url), 'utf8')
-const NOW = Date.UTC(2026, 10, 15, 8, 0, 0)
+// Relative to the real clock: the page compares against Date.now(), so a fixed date turns the cooldown into an expired skip once that hour passes.
+const NOW = Date.now()
 
 function view({ fallbacks = true, purposes } = {}) {
   const profile = (id, model) => ({ id, accountId: 'acc', model, label: id.toUpperCase() })
@@ -91,20 +94,19 @@ test('modelAvailability: skipped models and recent switches, with a fixed clock'
 
 async function purposesPage(v) {
   const runtime = pageRuntime(), plans = []
-  const management = { view: v, source: { view: v }, busy: false, pending: null, active: () => true, setError: assert.fail,
+  const management = { view: v, source: { view: v }, busy: false, pending: null, canConfigure: true, active: () => true, setError: assert.fail,
     request: async path => path === '/probe' ? { status: 'ok', durationMs: 1 } : { adapters: [{ platform: 'qq' }], endpoints: [], scenes: [], agents: [{ name: 'planner' }] },
     savePlan: async plan => { plans.push(plan); return true } }
   const code = ts.transpileModule(await readFile(new URL('../console-ui/src/pages/inference/Purposes.tsx', import.meta.url), 'utf8'),
     { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText
   const deps = {
-    react: runtime.api, 'react/jsx-runtime': jsxRuntime, './model.mjs': model,
+    react: runtime.api, 'react/jsx-runtime': jsxRuntime, './model.mjs': model, '../../components/SaveButton': saveButtonMock,
+    '../../utils/plugin-rpc': { pluginRpc: async () => { throw new Error('ambient status unavailable') } }, './ambient-judge-model.mjs': ambientJudgeModel,
+    '../../utils/useUnsavedChangesGuard': { useUnsavedChangesGuard: () => null },
+    '../../hooks/use-console-access': { useConsoleAccess: () => ({}) }, '../../utils/console-access.mjs': { hasConsolePermission: () => true },
     '../../i18n': { useI18n: () => ({ locale: 'zh-CN', t: (m, values) => translate('zh-CN', m, values) }) },
     'lucide-react': new Proxy({}, { get: () => 'icon' }),
-    '../../components/ui/button': { Button: 'button' }, '../../components/ui/input': { Input: 'input' }, '../../components/ui/select': { SelectField: 'select' },
-    '../../components/ui/searchable-select': { SearchableSelectField: 'select' }, '../../components/ui/card': { Card: 'card' },
-    '../../components/confirm-dialog': { useConfirm: () => ({ confirm: async () => true, ConfirmDialog: null }) },
-    '../../components/ui/dropdown-menu': { DropdownMenu: 'menu', DropdownMenuContent: 'menu-content', DropdownMenuItem: 'menu-item', DropdownMenuTrigger: 'menu-trigger' },
-    './SupportInfo': { supportLabel: label => label },
+    '@zhin.js/console-ui': { Button: 'button', Input: 'input', SelectField: 'select', SearchableSelectField: 'select', Card: 'card', useConfirm: () => ({ confirm: async () => true, ConfirmDialog: null }), DropdownMenu: 'menu', DropdownMenuContent: 'menu-content', DropdownMenuItem: 'menu-item', DropdownMenuTrigger: 'menu-trigger' }, './SupportInfo': { supportLabel: label => label },
   }
   const module = { exports: {} }
   new Function('require', 'module', 'exports', code)(name => { assert.ok(name in deps, name); return deps[name] }, module, module.exports)
@@ -247,24 +249,20 @@ test('deep links: ?account= opens 账号 on that account, ?tab=purposes opens �
   assert.equal(entry.inferenceTabParams(new URLSearchParams('account=x'), 'profiles').toString(), '')
   assert.equal(entry.inferenceTabParams(new URLSearchParams('account=x'), 'accounts').toString(), 'account=x&tab=accounts')
   const workspace = source('pages/inference/Workspace.tsx')
-  assert.match(workspace, /<Accounts management=\{m\} focusAccount=\{tab === 'accounts' \? focusAccount : undefined\} \/>/u)
+  assert.match(workspace, /<Accounts management=\{m\} focusAccount=\{tab === 'accounts' \? focusAccount : undefined\}[ />]/u)
 })
 
 async function accountsPage(focusAccount) {
   const runtime = pageRuntime()
   const v = { ...view(), accounts: { 'accounts:a': { id: 'accounts:a', serviceId: 'svc', label: 'A', authentication: { method: 'api-key' } }, 'accounts:b': { id: 'accounts:b', serviceId: 'svc', label: 'B', authentication: { method: 'api-key' } } } }
-  const management = { view: v, source: { view: v }, busy: false, pending: null, active: () => true, setError: assert.fail, request: async () => ({}) }
+  const management = { view: v, source: { view: v }, busy: false, pending: null, canConfigure: true, active: () => true, setError: assert.fail, request: async () => ({}) }
   const code = ts.transpileModule(await readFile(new URL('../console-ui/src/pages/inference/Accounts.tsx', import.meta.url), 'utf8'),
     { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText
   const deps = {
-    react: runtime.api, 'react/jsx-runtime': jsxRuntime, './model.mjs': model,
+    react: runtime.api, 'react/jsx-runtime': jsxRuntime, './model.mjs': model, '../../components/SaveButton': saveButtonMock,
     '../../i18n': { useI18n: () => ({ locale: 'zh-CN', t: (m, values) => translate('zh-CN', m, values) }) },
     'lucide-react': new Proxy({}, { get: () => 'icon' }),
-    '../../components/ui/button': { Button: 'button' }, '../../components/ui/input': { Input: 'input' }, '../../components/ui/select': { SelectField: 'select' },
-    '../../components/ui/dialog': { Dialog: () => null, DialogContent: 'c', DialogHeader: 'h', DialogTitle: 't', DialogDescription: 'd' },
-    '../../components/error-alert': { ErrorAlert: 'error' }, '../../components/ui/card': { Card: 'card' },
-    '../../components/confirm-dialog': { useConfirm: () => ({ confirm: async () => true, ConfirmDialog: null }) },
-    './SupportInfo': { SupportLabel: 'support-label', SupportNotice: 'support-notice', supportLabel: label => label }, './SchemaFields': { SchemaFields: 'schema' },
+    '@zhin.js/console-ui': { Button: 'button', Input: 'input', SelectField: 'select', Dialog: () => null, DialogContent: 'c', DialogHeader: 'h', DialogTitle: 't', DialogDescription: 'd', ErrorAlert: 'error', Card: 'card', useConfirm: () => ({ confirm: async () => true, ConfirmDialog: null }) }, './SupportInfo': { SupportLabel: 'support-label', SupportNotice: 'support-notice', supportLabel: label => label }, './SchemaFields': { SchemaFields: 'schema' },
   }
   const module = { exports: {} }
   new Function('require', 'module', 'exports', code)(name => { assert.ok(name in deps, name); return deps[name] }, module, module.exports)

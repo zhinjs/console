@@ -5,10 +5,17 @@ import { createRequire } from 'node:module'
 import ts from 'typescript'
 import { localeModule, isLocaleImport } from './locale-fixture.mjs'
 import * as personalModels from '../console-ui/src/pages/personal-session-model.mjs'
-import { readRecentSessions, summarizeRecentSessions } from '../console-ui/src/pages/agent-session-recent.mjs'
+import * as httpPermission from '../console-ui/src/utils/http-permission.mjs'
+import * as sessionsDescription from '../console-ui/src/pages/agent-sessions-description.mjs'
+import * as accessModel from '../console-ui/src/pages/access/access-model.mjs'
+import { readRecentSessions, sessionsNeedingGroupNames, summarizeRecentSessions, withGroupNames } from '../console-ui/src/pages/agent-session-recent.mjs'
 import * as recordsModel from '../console-ui/src/pages/scope/records-model.mjs'
 import * as scopeTree from '../console-ui/src/scope/scope-tree.mjs'
 import * as scopeFilter from '../console-ui/src/pages/insights/scope-filter.mjs'
+import * as sessionLabels from '../console-ui/src/utils/session-label.mjs'
+import * as consoleProtocol from '@zhin.js/console-protocol'
+import * as featureDisabled from '../console-ui/src/utils/feature-disabled.mjs'
+import * as consoleRoutes from '../console-ui/src/console-routes.mjs'
 
 const require = createRequire(import.meta.url)
 const options = { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX }
@@ -18,12 +25,12 @@ function compile(source, mocks = {}) {
   return module.exports
 }
 const source = await readFile(new URL('../console-ui/src/pages/agent-sessions.tsx', import.meta.url), 'utf8')
-const sessions = compile(await readFile(new URL('../console-ui/src/utils/agent-session.ts', import.meta.url), 'utf8'), { '../pages/personal-session-model.mjs': personalModels })
+const sessions = compile(await readFile(new URL('../console-ui/src/utils/agent-session.ts', import.meta.url), 'utf8'), { '../pages/personal-session-model.mjs': personalModels, './session-label.mjs': sessionLabels, '@zhin.js/console-protocol': consoleProtocol })
 const elements = node => node && typeof node === 'object' ? [node, ...[node.props?.children].flat(Infinity).flatMap(elements)] : []
 // Radix Dialog does not mount its content while closed.
 const text = node => typeof node === 'string' ? node : node && typeof node === 'object' ? node.type === 'Dialog' && !node.props.open ? '' : [node.props?.children].flat(Infinity).map(text).join('') : ''
 const settle = () => new Promise(resolve => setImmediate(resolve))
-function fixture(initialKey = 'icqq:bot:group:room') {
+function fixture(initialKey = 'icqq:bot:group:room', granted = null) {
   const slots = [], calls = [], traceReads = []; let cursor = 0, effects = [], scope = 'scope-a', params = new URLSearchParams({ sessionKey: initialKey }), tree
   const same = (a,b) => a && a.length === b.length && a.every((value,index) => Object.is(value,b[index]))
   const hooks = {
@@ -39,21 +46,16 @@ function fixture(initialKey = 'icqq:bot:group:room') {
     './PersonalSessionPanel': { PersonalSessionPanel: 'personal-session-panel' },
     'react-router-dom': { Link: 'a', useSearchParams: () => [params, next=>{params=typeof next==='function'?next(params):next}] },
     './scope/records-model.mjs': recordsModel, '../scope/scope-tree.mjs': scopeTree, './insights/scope-filter.mjs': scopeFilter,
-    '../utils/agent-session': sessions,
+    '../utils/agent-session': sessions, '../utils/session-label.mjs': sessionLabels,
     '../utils/agent-session-history': {loadAgentSessionHistory:()=>[],pushAgentSessionHistory:key=>[key]},
     '../utils/useInboxCacheScope':{useInboxCacheScope:()=>scope},
     '../utils/inbox-cache':{isInboxCacheScopeActive:expected=>expected===scope},
     '../utils/auth':{apiFetch:(url,init={})=>new Promise(resolve=>calls.push({url,init,resolve}))},
-    '../components/PageHeader':{PageHeader:'page-header'}, '../components/error-alert':{ErrorAlert:'error-alert'},
-    '../components/empty-state':{EmptyState:'empty-state'}, '../components/ui/alert':{Alert:'alert',AlertDescription:'alert-description'},
-    '../components/ui/badge':{Badge:'badge'}, '../components/ui/button':{Button:'button'}, '../components/ui/skeleton':{Skeleton:'skeleton'},
-    '../components/ui/tabs':{Tabs:'tabs',TabsList:'tabs-list',TabsTrigger:'tabs-trigger',TabsContent:'tabs-content'},
-    '../components/ui/dialog':ui, '../components/AgentSessionPicker':{AgentSessionPicker:'session-picker'},
+    '@zhin.js/console-ui': { cn:(...parts)=>parts.filter(Boolean).join(' '), PageHeader:'page-header', ErrorAlert:'error-alert', EmptyState:'empty-state', Alert:'alert', AlertDescription:'alert-description', Badge:'badge', Button:'button', Skeleton:'skeleton', Tabs:'tabs', TabsList:'tabs-list', TabsTrigger:'tabs-trigger', TabsContent:'tabs-content', ...(ui), StatCard:'stat-card', StatGrid:'stat-grid' }, '../components/AgentSessionPicker':{AgentSessionPicker:'session-picker'},
     './SessionMessageDetails':{SessionMessageDetails:'message-details'}, './ConversationHistory':{ConversationHistory:'conversation-history'},
     './ConversationTrace':{ConversationTrace:'conversation-trace'}, './useConversationTraces':{useConversationTraces:(...args)=>{ traceReads.push(args); return {turns:[],loading:false,error:null,refresh(){}} }},
-    '@zhin.js/client':{cn:(...parts)=>parts.filter(Boolean).join(' ')}, '../contracts/zhin-console':{CONSOLE_REST:{AGENT_SESSIONS:'/api/agent/sessions'}},
-    '../utils/console-access.mjs':{hasConsolePermission:()=>true}, './agent-session-recent.mjs':{readRecentSessions,summarizeRecentSessions}, '../components/StatCard':{StatCard:'stat-card',StatGrid:'stat-grid'},
-  })
+    '@zhin.js/client':{cn:(...parts)=>parts.filter(Boolean).join(' ')}, '../contracts/zhin-console':{CONSOLE_REST:{AGENT_SESSIONS:'/api/agent/sessions'}}, '../utils/feature-disabled.mjs': featureDisabled, '../console-routes.mjs': consoleRoutes,
+    '../utils/console-access.mjs':{hasConsolePermission:name=>!granted||granted.has(name)}, '../utils/http-permission.mjs':httpPermission, './agent-sessions-description.mjs':sessionsDescription, './access/access-model.mjs':accessModel, './agent-session-recent.mjs':{readRecentSessions,summarizeRecentSessions,sessionsNeedingGroupNames,withGroupNames}, './AmbientGroupPicker':{useAmbientGroupCatalog:()=>({loading:false,error:null,catalog:null,retry(){}})}, './ambient-group-picker-model.mjs':{groupNamesFromCatalog:()=>new Map()}, })
   const f = {calls,traceReads,render(){cursor=0;tree=module.default(); const run=effects;effects=[];run.forEach(fn=>fn());return tree},get tree(){return tree},setScope(value){scope=value},navigate(key){params=new URLSearchParams({sessionKey:key})},close(){slots.forEach(slot=>slot?.cleanup?.())}}
   f.render();return f
 }
@@ -209,7 +211,44 @@ test('already-authorized recent personal sessions stay visible without querying 
 })
 
 
-test('personal sessions open on the trace tab and explain, without an error, that chat history is not kept', () => {
+// zhinjs/zhin#1250 disabled-feature-as-read-failure: the recent list is the Agent's trace archive. Without
+// the Agent the Host answers 503 「未安装 @zhin.js/agent，无法读取 trace」 (older 「Agent Runtime 尚未就绪」):
+// the page says the AI agent is not set up and where to set it up, not 「最近会话未能读取」.
+test('chat history without an Agent says the recent list needs the AI agent, not that it failed to read', async () => {
+  for (const error of ['未安装 @zhin.js/agent，无法读取 trace', 'Agent Runtime 尚未就绪']) {
+    const f = fixture()
+    f.calls.find(call => call.url.endsWith('/trace-archive/sessions')).resolve({ ok: false, status: 503, json: async () => ({ success: false, error }) })
+    await settle(); f.render()
+    const page = text(f.tree)
+    assert.match(page, /最近会话需要 AI 智能体（@zhin\.js\/agent）/, error)
+    assert.match(page, /下面只显示本机历史/)
+    assert.doesNotMatch(page, /最近会话未能读取/, error)
+    assert.ok(elements(f.tree).some(node => node.type === 'a' && node.props.to === '/features/ai'), 'links to AI setup')
+    assert.ok(elements(f.tree).some(node => node.type === 'stat-card' && node.props.sub === 'AI 智能体未启用'))
+    f.close()
+  }
+})
+
+test('chat history keeps 「最近会话未能读取」 for real failures (permission, other 503, unreadable reply, network)', async () => {
+  const replies = [
+    { ok: false, status: 403, json: async () => ({ success: false, error: 'Agent Runtime 尚未就绪' }) },
+    { ok: false, status: 503, json: async () => ({ success: false, code: 'instance_unavailable', error: 'The Zhin instance is not running' }) },
+    { ok: false, status: 500, json: async () => { throw new SyntaxError('not json') } },
+  ]
+  for (const reply of [...replies, null]) {
+    const f = fixture()
+    const call = f.calls.find(call => call.url.endsWith('/trace-archive/sessions'))
+    if (reply) call.resolve(reply)
+    else call.resolve(Promise.reject(new TypeError('Failed to fetch')))
+    await settle(); await settle(); f.render()
+    const page = text(f.tree)
+    assert.match(page, /最近会话未能读取，仅显示本机历史。/, String(reply?.status ?? 'network'))
+    assert.doesNotMatch(page, /需要 AI 智能体/)
+    f.close()
+  }
+})
+
+test('personal sessions open on the trace tab and explain, without an error, that the conversation is not shown here (it is not lost)', () => {
   const key = `personal-session:v1:${'e'.repeat(64)}`
   const f = fixture(key); f.render()
   assert.equal(find(f, 'tabs').props.value, 'trace')
@@ -219,12 +258,18 @@ test('personal sessions open on the trace tab and explain, without an error, tha
   assert.ok(!text(f.tree).includes('聊天记录暂不可用'))
   const notice = elements(panel).find(node => node.type === 'empty-state')
   assert.ok(notice, 'the conversation tab carries a neutral notice')
-  assert.match(notice.props.description, /个人会话不保存聊天记录/)
+  assert.equal(notice.props.title, '这里不显示个人会话的对话')
+  assert.match(notice.props.description, /为保护隐私/)
+  assert.match(notice.props.description, /仍在原来的聊天里/)
+  assert.match(notice.props.description, /平台或沙盒/)
+  assert.doesNotMatch(`${notice.props.title}${notice.props.description}`, /没有聊天记录|不保存聊天记录/, 'the chat is kept: never claim it is not')
   assert.match(notice.props.description, /轨迹/)
-  const toTrace = elements(panel).find(node => node.type === 'button' && text(node) === '查看轨迹')
+  // 查看轨迹 is the EmptyState's one action (console-ui 1.1).
+  const toTrace = notice.props.action
+  assert.equal(toTrace.label, '查看轨迹')
   find(f, 'tabs').props.onValueChange('conversation'); f.render()
   assert.equal(find(f, 'tabs').props.value, 'conversation')
-  toTrace.props.onClick(); f.render()
+  toTrace.onSelect(); f.render()
   assert.equal(find(f, 'tabs').props.value, 'trace')
   f.close()
 })
@@ -237,4 +282,70 @@ test('a tab chosen for a group conversation does not carry the conversation tab 
   f.navigate('icqq:bot:group:room'); f.render()
   assert.equal(find(f, 'tabs').props.value, 'conversation')
   f.close()
+})
+
+test('scene-task and schedule sessions are listed, selectable by URL, open on the trace tab, and say truthfully why the conversation is not shown', async () => {
+  const scene = `scene-task:v1:${'9f8e7d6c'.repeat(8)}`
+  const f = fixture()
+  f.calls.find(call => call.url.endsWith('/trace-archive/sessions')).resolve({ ok: true, json: async () => ({ success: true, data: [
+    { session_key: scene, turns: 2, last_started_at: 2, last_status: 'completed' },
+    { session_key: 'schedule:job-daily', turns: 1, last_started_at: 1, last_status: 'completed' },
+  ] }) })
+  await settle(); f.render()
+  assert.deepEqual(find(f, 'session-picker').props.recent.map(row => row.sessionKey), [scene, 'schedule:job-daily'])
+  const cards = elements(f.tree).filter(node => node.type === 'stat-card')
+  assert.equal(cards.find(card => card.props.label === '群聊与频道').props.value, 1)
+  assert.match(cards.find(card => card.props.label === '群聊与频道').props.sub, /其他 1 个/)
+  for (const [key, title, copy] of [
+    [scene, '这里还不显示这个会话的对话', /还不能把这个会话对应到原来的聊天.*平台查看.*轨迹/],
+    ['schedule:job-daily', '这里不显示定时任务的对话', /定时任务按计划运行.*轨迹/],
+  ]) {
+    find(f, 'session-picker').props.onLoad(key); f.render(); f.render()
+    assert.equal(find(f, 'tabs').props.value, 'trace', key)
+    assert.ok(find(f, 'conversation-trace'))
+    assert.ok(f.traceReads.some(args => args[0] === key), 'turns are read by the key')
+    assert.equal(find(f, 'conversation-history'), undefined, 'no conversation read for a key without an address')
+    const panel = elements(f.tree).find(node => node.type === 'tabs-content' && node.props.value === 'conversation')
+    const notice = elements(panel).find(node => node.type === 'empty-state')
+    assert.equal(notice.props.title, title)
+    assert.match(notice.props.description, copy)
+    assert.equal(notice.props.action.label, '查看轨迹')
+    assert.equal(elements(panel).find(node => node.type === 'error-alert'), undefined)
+    assert.equal(find(f, 'personal-session-panel'), undefined)
+  }
+  f.close()
+})
+
+// #64 `session-leaf-permission-mismatch`: 「从这里继续」 (POST /agent/sessions/<key>/leaf) was gated on
+// endpoint.operate, but the protocol requires agent.configure: the built-in operator (endpoint.operate,
+// no agent.configure) saw the button and was refused.
+test('「从这里继续」 follows the protocol (agent.configure), not endpoint.operate', async () => {
+  const branches = async granted => {
+    const f = fixture('icqq:bot:group:room', granted); find(f, 'tabs').props.onValueChange('branches'); f.render()
+    answerTree(f.calls.find(call => call.url.endsWith('/tree'))); await settle(); f.render()
+    return f
+  }
+  const operator = await branches(new Set(['endpoint.view', 'endpoint.operate', 'agent.view', 'feature.view']))
+  assert.ok(elements(operator.tree).some(node => node.type === 'p' && text(node) === 'FULL BRANCH PREVIEW'), 'the branch points are still shown')
+  assert.equal(elements(operator.tree).find(node => node.type === 'button' && text(node) === '从这里继续'), undefined, 'no button the Host would refuse')
+  assert.equal(find(operator, 'Dialog'), undefined)
+  assert.match(text(operator.tree), /需要「修改 AI 与 Agent 设置」权限才能从其他消息继续/)
+  operator.close()
+  const configurer = await branches(new Set(['endpoint.view', 'agent.view', 'agent.configure']))
+  const button = elements(configurer.tree).find(node => node.type === 'button' && text(node) === '从这里继续')
+  assert.ok(button, 'agent.configure without endpoint.operate may switch')
+  button.props.onClick(); configurer.render()
+  elements(configurer.tree).find(node => node.type === 'button' && text(node) === '确认切换').props.onClick()
+  assert.equal(configurer.calls.filter(call => call.init.method === 'POST').length, 1)
+  assert.doesNotMatch(text(configurer.tree), /需要「修改 AI 与 Agent 设置」权限/)
+  configurer.close()
+})
+
+test('the page description follows both abilities: chatting (endpoint.operate) and continuing from another message (the leaf route)', () => {
+  // #64 sessions-description-permission-mismatch
+  const description = granted => { const f = fixture('icqq:bot:group:room', granted); const value = find(f, 'page-header').props.description; f.close(); return value }
+  assert.equal(description(new Set()), '按聊天账号和会话查看机器人和大家聊过什么（只读）。')
+  assert.equal(description(new Set(['endpoint.operate'])), '按聊天账号和会话查看机器人和大家聊过什么，也可以接着聊。')
+  assert.equal(description(new Set(['agent.configure'])), '按聊天账号和会话查看机器人和大家聊过什么，也可以从其他消息继续。')
+  assert.equal(description(new Set(['endpoint.operate', 'agent.configure'])), '按聊天账号和会话查看机器人和大家聊过什么，可以接着聊，也可以从其他消息继续。')
 })

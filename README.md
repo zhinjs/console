@@ -57,24 +57,24 @@ Console 没有单独的演示构建：公开演示是一台真实 Host，访客�
 
 ## 导航
 
-导航按 zhinjs/zhin ADR 0052 分为六个区，前四个是「日常」，后两个是「管理」（`console-ui/src/navigation-sections.mjs`，路由表 `console-ui/src/console-routes.mjs`）。宽屏（≥1100px）时它们排在页面顶部的悬浮导航栏里：只有一个页面的区是直接链接，有多个页面的区点开是下拉菜单；更窄的屏幕把同样的导航放进左侧抽屉（左上角菜单按钮打开，Esc 或点遮罩关闭）。导航栏右侧是快速跳转（Ctrl/⌘ K）、底部日志面板（Ctrl `）、实时连接状态、语言、外观、个人设置与退出：
+导航按 zhinjs/zhin ADR 0052 分为六个区，前四个是「日常」，后两个是「管理」（`console-ui/src/navigation-sections.mjs`，路由表 `console-ui/src/console-routes.mjs`）。外壳按 `@zhin.js/console-ui` 1.3.0「柔光卡片」设计稿（Main）绘制：宽于 48rem 时，页面顶部是随页面滚动的顶栏——左边品牌，中间六个区（当前区是带名字的黑色 NavPill，其余是圆形 NavIcon，点开进入该区第一个页面），右边是快速跳转（Ctrl/⌘ K）、底部日志面板（Ctrl `）、需要你处理、实时连接状态和圆形账号按钮（个人设置、界面语言、显示模式、退出）。当前区的页面以 Chip 排在顶栏下方（「功能」分「核心」与「插件页面」两组；「访问控制」的四个页面用分段控件切换）；一级页面顶部有极光背景。手机（< 48rem）把区放进底部悬浮的 TabBar（前四个区 +「更多」，「更多」打开列出全部页面的抽屉，Esc 或点遮罩关闭）。内容最宽 1280px（组件库的 `data` 宽度）。
 
 | 区 | 菜单里的页面 | 不在菜单里、从上级页面进入 |
 |------|------|------|
 | 概览 | 首页 `/dashboard`、运行日志 `/logs`、机器人状态 `/agent/workbench`、Token 用量 `/agent/usage` | 决策回放 `/agent/replay` |
 | 会话 | 试聊一下（`/sandbox`，sandbox 插件页）、账号与会话 `/scope`（全局对象页）、聊天记录 `/agent/sessions` | 对象树：适配器 `/scope/:adapter`、账号 `/scope/:adapter/:endpoint`、会话 `/scope/:adapter/:endpoint/:conversation`（`<kind>:<id>`） |
-| 功能 | 功能矩阵 `/features`、AI 与模型 `/features/ai`、技能助手 `/features/ai/skills`、群聊插话 `/features/ai/ambient`、Workroom `/features/ai/workrooms`、运行时能力、消息场景试验台，以及没有声明分区的插件页 | 全局配置 `/features/global/:plugin`、Workroom 配置、命令权限说明、群欢迎配置流程 |
+| 功能 | 功能矩阵 `/features`、AI 与模型 `/features/ai`、技能助手 `/features/ai/skills`、群聊插话 `/features/ai/ambient`、Workroom `/features/ai/workrooms`、运行时能力，以及没有声明分区的插件页 | 全局配置 `/features/global/:plugin`、Workroom 配置、命令权限说明、群欢迎配置流程 |
 | 插件 | 插件管理 `/plugins`、插件市场 `/marketplace` | 插件详情 `/plugins/:name`（不含配置，配置在全局配置页） |
-| 运维 | 数据库 `/ops/database`、配置文件 `/ops/config`、环境变量 `/ops/env`、定时任务 `/ops/schedules`、项目文件 `/ops/files`、实例 `/ops/instance`、终端 `/ops/terminal` | — |
+| 运维 | 数据库 `/ops/database`、配置文件 `/ops/config`、环境变量 `/ops/env`、定时任务 `/ops/schedules`、项目文件 `/ops/files`、实例 `/ops/instance`、终端 `/ops/terminal`、连接自检 `/ops/self-check`、消息场景试验台 `/scenario-lab` | — |
 | 访问控制 | 用户 `/access/users`、角色 `/access/roles`、API 令牌 `/access/tokens`、审计日志 `/access/audit` | — |
 
-- 某个区里没有当前身份能看的页面时，整个区不显示。Host 还没有报告权限时（RBAC 之前的所有 Host）按不受限处理，由 Host 自己拒绝越权请求。
+- 某个区里没有当前身份能看的页面时，整个区不显示。Host 还没有报告权限时（RBAC 之前的所有 Host）按不受限处理，由 Host 自己拒绝越权请求。菜单里隐藏的页面经地址、书签或其他页面的链接打开时，shell 显示统一的「无权限 · 需要以下任一权限」面板（`deniedRoutePermissions`），不加载页面、也不提供重试；旧路由的隐藏重定向照常跳转。
 - 功能矩阵目前只有「全局」一列（来自插件启用状态）；Host 提供 `feature.matrix` 后自动出现每个适配器的列（`pages/features/use-feature-data.ts` 的 `useFeatureMatrix`）。账号配置页用 `feature.get` 探测 Host 是否支持分层配置，旧 Host 返回 “Unknown RPC type” 时提示需要更新。
 - 对象树（`console-ui/src/scope/`）：每个对象一页，页签由层级决定——全局 / 适配器：概览 · 功能 · 角色 · 记录；账号另有聊天（账号工作区）与接入（登录、测试连接）；会话另有聊天。`?tab=` 记住页签。「功能」页签每个插件一行（有效状态、来源层级、本层覆盖、锁定层级链接），展开逐字段显示继承值 / 本层覆盖 / 有效值 / 来源，写操作走操作回执；全局「功能」是功能总览，`?view=matrix` 切到矩阵（`/features` 仍是矩阵的独立入口）。账号「接入」只讲这个账号：连接与测试、登录验证、配置入口；Host 当前没有运行的账号会说明原因，不显示空列表。角色页签读写 `chat-roles.list|grant|revoke`（ADR 0056，需要 `iam.manage`）。zhin 角色只来自授予；平台群主/管理员是平台身份，不映射为 zhin 角色，单独影响平台相关能力。对象页（全局以下）只显示自己的范围面包屑，页面顶部的通用面包屑让位。设计与排版规范见 `docs/console-refactor-guidelines.md`。
 - 底部日志面板（`components/log-panel/`）：在任何页面打开实时运行日志而不离开当前页——顶栏按钮、快捷键 Ctrl `、快速跳转里的「打开日志面板」，或页面调用 `openLogPanel({ q, adapter, endpoint, level })`（账号「接入」的登录卡片「查看日志」、插件详情「相关日志」、定时任务「调度日志」、入群欢迎「查看相关日志」）。面板渲染与 `/logs` 相同的 `LogViewer`，筛选放在面板自己的状态里（不改地址栏，上次的筛选与高度记在本机），「在日志页打开」带着同一组筛选去 `/logs`。宽屏停靠在底部、占满内容宽度、可拖动或用键盘调高度，非模态（页面照常可用，页面底部让出面板高度）；手机上是模态底部抽屉。只对能看 `/logs`（`status.view`）的身份出现；只在打开时轮询，在 `/logs` 页上不显示。
 - 实例不可用（网关 503 `instance_unavailable` / 504 `instance_timeout` / 502 `instance_error`）时 shell 顶部显示横幅：Retry-After 倒计时、自动重试、去「实例」页；访问控制、实例、终端等网关页不受影响。
 - 旧路由保留为隐藏重定向（`LEGACY_ROUTE_REDIRECTS`）：`/endpoints` → `/scope`、`/endpoints/:a/:e` → 账号「聊天」（带 `channelType` + `channelId` 时到该会话的「聊天」）、`/features/adapters[/:a]` → `/scope[/:a]`、`/features/adapters/:a/endpoints/:e` → 账号「功能」（`?tab=conversations` → 账号概览）、`…/conversations/:c` → 会话「功能」；`/config` → `/ops/config`（`/config?plugin=x` → `/features/global/x`）、`/env` `/files` `/database` → `/ops/*`、`/tasks` `/cron` `/assistant/jobs` → `/ops/schedules`、`/agent/models` `/agent/skills` `/agent/ambient` `/agent/workrooms*` → `/features/ai/*`。
-- 插件页面按 `/entries` 里声明的 `section`（区 id 如 `ops`，或区名如 `运维`）落区，未声明的进「功能」。`常用`、`机器人`、`高级` 等旧分组名仍可用，不是区名的分组显示在「功能」里。
+- 插件页面是插件详情的页签（zhinjs/zhin ADR 0063 决策 3，修订 ADR 0052 的落区规则）：挂在 `/plugins/<插件名>/<页面名>`（`pages/index` 的页面名是 `index`），外壳标题区就是插件详情的标题区，页面自己的标题是页签名，顶栏菜单里没有插件页面。旧的顶层路径（如 `/rss`）的重定向在 ADR 0063 P4 删除。适配器页面不再单独挂载：旧路径重定向到适配器对象页 `/scope/<适配器>`（`registerPluginPageRedirect`，与 `LEGACY_ROUTE_REDIRECTS` 一样保留查询串），那里的「管理连接」嵌着同一个页面；这条隐藏路由也是适配器页面在快速跳转里的唯一入口，所以保留。页面在 `/entries` 里仍声明 `section` 时忽略并在控制台告警一次。快速跳转按插件名、包名、页面标题（各语言）、插件说明和页面的 `keywords`（`string[]` 或 `{ [locale]: string[] }`）搜索插件页面，分组为「插件」；包名与插件说明在 `/entries` 不带时取自 `/api/plugins`。纯逻辑在 `console-ui/src/plugin-pages.mjs` 与 `navigation-taxonomy.ts` 的 `planPluginRoute`。
 
 「群聊插话」（`/features/ai/ambient`）：状态来自 `pluginRpc('root', 'ambient')`（Host 方法 `plugin.root.ambient`，需要令牌持有 `ambient:read`）。行为和范围设置用 `config:patch` + `expectedRevision` 只写 `ai.trigger.ambient`，文件保存与运行生效分别显示。旁听模型与旁听决策模型在统一模型用途页配置。
 
@@ -90,7 +90,7 @@ Console 没有单独的演示构建：公开演示是一台真实 Host，访客�
 
 「访问控制」（zhinjs/zhin ADR 0049）：四个页面都走 `iam.*` RPC（`pages/access/`），需要 `iam.view`；新建、改角色、禁用、删除、重置密码、角色增删改、吊销令牌需要 `iam.manage`，没有时页面只读。删除、禁用、吊销先确认，删除用户/角色要输入名称。Host 拒绝移除最后一个所有者（`code: last_owner`）时显示专门的提示。权限目录与 `IAM_RPC` 从 `@zhin.js/console-protocol` 导入（`pages/access/access-model.mjs` 只按区域排列清单顺序）；插件声明的权限（`iam.roles.list` 回复里的 `pluginPermissions`）按插件分组显示，Host 没有报告时只显示内置目录。
 
-插件约定页没有声明分区时，按路由在 `PLUGIN_PAGE_PLACEMENT` 里归区（目前只有 `/sandbox` → 会话），其余进「功能」。
+唯一留在顶栏的插件页面是 Sandbox：`PLUGIN_PAGE_PLACEMENT` 把 `/sandbox` 放在「会话」（ADR 0063 D12）。项目自己的页面（owner 为 `root`，路径 `/p-<名>`）没有插件详情可挂，仍按声明的分区落区、未声明的进「功能」的「插件页面」组。
 
 ## 目录
 
@@ -106,7 +106,11 @@ Console 没有单独的演示构建：公开演示是一台真实 Host，访客�
 
 ### SDK 版本
 
-只使用一代 SDK（zhin 1.4 发布线）：`@zhin.js/client` 1.2.x、`@zhin.js/contract` 1.1.x、`@zhin.js/ai` 1.7.x、`@zhin.js/console-protocol` 1.4.x，与 zhin 仓库 `packages/console/*` 当前发布线一致（npm 的 `latest`）。`package.json` 对每个 `@zhin.js/*` 依赖都用 `~` 范围：npm 上还有不属于这条线的 `@zhin.js/client` 2.x，`^` 会把它装进来，并在 lockfile 里产生第二份 contract / console-protocol / ai；新的 minor 也要先在 Console 里核对后再升级。`tests/console-contract.test.mjs` 检查这些范围，以及 lockfile 里每个包只有一个版本。
+`@zhin.js/console-ui` 1.3.0 起按「柔光卡片」规范绘制（zhinjs/zhin ADR 0063 D34–D41）：Console 不再定义自己的调色板、`data-palette` 配色与同名的尺寸变量，颜色、字号、圆角、阴影与动效全部来自组件库（`console-ui/src/theme-tokens.css` 只剩几条指向组件库令牌的旧名字）。`@zhin.js/client` 精确依赖 `@zhin.js/console-ui`，所以两者一起升级（client 1.5.2 依赖 console-ui 1.3.0），否则 lockfile 里会有两份 console-ui。
+
+**最低支持 `@zhin.js/adapter-sandbox` 1.2.0。** 1.2.0 起 Sandbox 的远程 Entry 自带样式（用 console-ui 组件），Console 删除了为旧版 Agent playground 保留的 `agent-playground.css` 与 Tailwind 类名清单 `remote-entry-style-contract.ts`；更早的 Sandbox 在本 Console 中会缺少样式，需要先升级。
+
+只使用一代 SDK（zhin 1.11 发布线）：`@zhin.js/client` 1.5.x（≥ 1.5.2）、`@zhin.js/contract` 1.1.x、`@zhin.js/ai` 1.9.x、`@zhin.js/console-protocol` 1.10.x、`@zhin.js/console-ui` 1.3.x，与 zhin 仓库 `packages/console/*` 当前发布线一致（npm 的 `latest`）。`package.json` 对每个 `@zhin.js/*` 依赖都用 `~` 范围：npm 上还有不属于这条线的 `@zhin.js/client` 2.x，`^` 会把它装进来，并在 lockfile 里产生第二份 contract / console-protocol / ai；新的 minor 也要先在 Console 里核对后再升级。`tests/console-contract.test.mjs` 检查这些范围，以及 lockfile 里每个包只有一个版本。
 
 Console 需要的协议常量、类型与打码规则都直接从已发布的包导入，不再保留本地替身：打码与占位判断（`maskConsoleEnvValue` / `isConsoleEnvMaskPlaceholder`）、聊天成员 RPC 与类型（`CHAT_PRINCIPALS_RPC`、`ConsoleChatPrincipal` 等）、「需要你处理」的 RPC 与类型（`ATTENTION_RPC`、`ConsoleAttentionKind`）、Login Assist 的 RPC 与枚举、全局插件开关的权限判断，以及 `@zhin.js/client` 的 headless 账号 API（`AdapterAccountsProvider` / `useAdapterAccounts` / `AdapterAccountRow`）。AI 与模型页的推理视图类型（`environmentReferences`、`lastCall`、拒绝原因等）定义在 Host 端的 `@zhin.js/agent`，`@zhin.js/console-protocol` 1.4.0 没有导出，所以仍在 `console-ui/src/pages/inference/model.d.mts` 里声明。对旧 Host 的检测与降级保持不变：缺少某个 RPC 或字段时，相应入口隐藏或退回旧界面。
 
@@ -118,6 +122,7 @@ Console 需要的协议常量、类型与打码规则都直接从已发布的包
 
 - `.github/workflows/ci.yml`：对 `main` 的 pull request 以及 push 到 `main` / `codex/**` 时运行 typecheck、test、build。
 - `.github/workflows/pages.yml`：push `main` 时先跑 typecheck 和 test，通过后构建并部署 GitHub Pages。
+- `ci.yml` 的 `layout-audit` job（只在 pull request 上运行，只出报告，`continue-on-error: true`，不拦合并）：用 `@zhin.js/console-ui/audit`（zhinjs/zhin ADR 0063 D20）对 Console 自己的主要页面跑布局审计，登录合成数据的 `scripts/ui-preview-host.mjs`，375 / 768 / 1280 / 1920 × 浅色 / 深色，报告写进 job summary。本地：`pnpm build`，启动 `node scripts/ui-preview-host.mjs` 与 `pnpm preview`，再 `pnpm exec playwright install chromium`（或设 `CHROME_PATH` 用本机 Chrome）后 `pnpm check:layout-audit [路由 …]`，报告写到 `layout-audit-report.txt`。
 
 可选仓库变量：
 
@@ -148,6 +153,15 @@ Console 需要的协议常量、类型与打码规则都直接从已发布的包
 
 操作回执丢失时保留原 requestId 并冻结写入，只读刷新后按持久 mutation receipt 核对 taskId。该确认只证明任务变更，不证明平台投递。找不到确认不代表未执行，也不会自动重发。会话存储只保存操作身份、Host 地址和不含凭据的连接 scope，不保存任务正文或目标参数；换登录或重载后需要管理员明确选择用当前身份核对原操作。没有 `ops.schedule.write` 的身份不能执行任务写操作。
 
+## 定时 AI 任务的 Agent
+
+「运维 → 定时任务」的 AI 定时任务可以指定由哪个 Agent 执行（zhinjs/zhin#1250 第 52 批，`@zhin.js/console-protocol` 1.7）。
+
+- 新建任务的表单有「执行的 Agent」下拉框，选项来自 `schedule:list` 返回的 `agents`，默认「zhin（默认）」（不发送 `agent`）。旧引擎不返回 `agents`，只能用默认 Agent，下拉框与「修改 Agent」都不显示。
+- 每个任务显示执行的 Agent；`agentMissing: true`（Agent 已从 `ai.agents` 删除，运行会失败）时显示「⚠ Agent 不存在」，并提供「修改 Agent」入口。
+- 任务详情的「修改 Agent」调用 `cron:set-agent { id, agent }`，「恢复默认」发送 `agent: null`。Profile 例程（`source: profile`）要在 Profile 文件 `assistant.profile.yml` 中该例程的 `agent` 字段修改，心跳任务固定由默认 Agent 执行，这两类任务的按钮禁用并写明原因。
+- 拒绝按 `data.code` 给出提示：`schedule_target_forbidden`（缺少投递账号上的 `endpoint.operate`，`cron:add` 同样适用）、`schedule_agent_profile`、`schedule_agent_heartbeat`、Agent 不存在（`schedule_agent_not_found`，列出可用的 Agent）。提示显示在对话框里，草稿保留。
+
 ## 消息处理诊断
 
 在会话顶部选择“最近诊断”，或打开一条入站消息旁的诊断操作，可以查看实际处理阶段、指令状态、回复目标与投递结果。查询使用完整 Endpoint、会话、父容器、话题及平台消息 ID，不按正文猜测，也不会重放消息。
@@ -162,4 +176,4 @@ Console 需要的协议常量、类型与打码规则都直接从已发布的包
 
 Choose Simplified Chinese or English on the sign-in screen or dashboard. This preference is local to the Console, independent of the Bot language and timezone. Configuration values, user content, and unsaved drafts are preserved. See [interface language and Schema metadata](docs/localization.md).
 
-「Token 用量」（`/agent/usage`）：读 `pluginRpc('root', 'usage-stats')`（Host 方法 `plugin.root.usage-stats`，只读，依赖 zhin 的 `feat/console-usage-stats`）。按时间范围（今天 / 近 7 天 / 近 30 天 / 自定义）、粒度（自动 / 小时 / 天）和会话筛选；展示总输入 / 输出、缓存命中率（含单次调用 P50 / P90）、按时间堆叠的输入、命中率折线、按模型的输入 / 输出 / 缓存读取、输入构成和用量最高的会话。图表是仓库内的零依赖 SVG（`token-usage-charts.tsx`），缓存写入和分位数等新字段缺失时自动隐藏。无权限（401/403）时显示无权限提示。
+「Token 用量」（`/agent/usage`）：读 `pluginRpc('root', 'usage-stats')`（Host 方法 `plugin.root.usage-stats`，只读）。时间范围（今天 / 近 7 天 / 近 30 天 / 自定义）、粒度（自动 / 小时 / 天）和「会话 / 群」（可搜索的下拉，选项来自本次结果；「更多 → 按会话键筛选…」仍可输入 `*` 通配）在页面顶部，范围与明细维度写进 URL（`?range=` / `?view=`）。页面从上到下：① 汇总四张卡（总 tokens = 输入 + 输出、模型调用、缓存命中率含单次调用 P50 / P90、回合），每张带「较上一周期 ↑12%」——请求带 `compare: 'previous'`，Host 返回未截断的 `previous.totals`（zhin 第 58 批）时直接用，否则 Console 再请求一次紧挨在前、等长的窗口；涨幅只有翻倍（缓存命中率跌 20 个百分点）才用警告色。② 只在异常时出现的提醒（某服务可能不支持提示缓存、这段时间完全没有命中缓存）。③ 用量趋势：输入 tokens 堆叠柱，可按服务 / 模型切换，Host 给出 `series[].byAgent` 时多一个「按 Agent」；图例最多 6 项 + 「其他」。④ 明细页签：「服务与模型」（默认；宽屏是「服务 → 模型」两级表，服务行可展开，窄屏平铺成「服务 · 模型」）、「会话」，Host 返回 `byAgent` / `byPurpose` 时再加「Agent」「用途」；点一行打开详情 Sheet（全部数值、驱动 / 模型配置 / 账号、原始 ID 与「复制 ID」、会话的「只看这个会话」）；Host 返回 `othersTotals` 时表尾显示「其余 N 个会话合计」。⑤「缓存与上下文」折叠区（命中率折线、各服务缓存命中、输入构成），有缓存告警时自动展开。数据来源、时区、总输入与输入构成的口径差异和无法解析的行数收在「统计口径 ⓘ」里。服务 / 模型名按 `byModel[].displayName` → `modelLabels[<provider>/<model>]` → `providerLabel` + 模型读取，同名行合并为一行（`driverLabel` 不同的同名服务分开并在名称后注明驱动）；`services:` / `accounts:` / `profiles:` 这类不透明 ID（名称里夹带的也算）不作为名称，无法解析时显示「未知服务 · 模型」，原始 ID 只在模型名旁的「ID ⓘ」（可访问名「{模型名} 的 ID」，计数与列出的 ID 一致）、悬停提示和详情 Sheet 里出现。会话名优先用 `scopeKind` + `sceneLabel` 按界面语言拼（英文界面不出现中文类型词），否则用 `displayName` →「平台 · 类型 sceneId」→「私聊会话 #前 8 位」；重名会话（多个 HTTP、不同账号的同名群）在名称后用灰色短键区分（`shortKey`，旧 Host 由 Console 从会话键截取），手机上同样可见。报告宽度小于 40rem 时维度切换改为下拉、汇总卡两列、明细一行一张紧凑卡，其余数值进底部 Sheet，不横向滚动。所有第 58 批字段（`schemaVersion`、`driverLabel` / `profileName`、`byAgent`、`byPurpose`、`previous`、`accountLabel`、`sessionsTotal` / `othersTotals`、`scopeKind` / `sceneLabel` / `shortKey`）都是可选读取，旧 Host 照常显示。无权限（401/403）时显示无权限提示。

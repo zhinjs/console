@@ -27,6 +27,8 @@ export interface BotAccountCardProps {
   endpoint: BotAccountCardEndpoint
   compact?: boolean
   selected?: boolean
+  href?: string
+  statusLabelOverride?: string
   onSelect?: () => void
   onInspect?: (e: React.MouseEvent) => void
 }
@@ -151,6 +153,8 @@ export function BotAccountCard({
   endpoint,
   compact = false,
   selected = false,
+  href: hrefProp,
+  statusLabelOverride,
   onSelect,
   onInspect,
 }: BotAccountCardProps): React.ReactElement {
@@ -172,11 +176,12 @@ export function BotAccountCard({
   const palette = resolveCardPalette(endpoint.adapter, endpoint.name)
   const barColor = endpoint.pendingLogin ? '#D97706' : palette.barColor
 
-  const statusLabel = endpoint.pendingLogin
-    ? i18n.t('等待登录')
-    : endpoint.status === 'online'
-      ? i18n.t('在线')
-      : i18n.t('离线')
+  const statusLabel = statusLabelOverride
+    ?? (endpoint.pendingLogin
+      ? i18n.t('等待登录')
+      : endpoint.status === 'online'
+        ? i18n.t('在线')
+        : i18n.t('离线'))
 
   const dotClass = endpoint.pendingLogin
     ? 'bg-amber-400 shadow-[0_0_8px_rgba(245,158,11,0.65)]'
@@ -249,9 +254,9 @@ export function BotAccountCard({
       ? i18n.t('连接正常')
       : i18n.t('当前离线')
 
-  const href = endpoint.adapter === 'sandbox'
-    ? '/chat'
-    : `/${encodeURIComponent(endpoint.adapter)}/${encodeURIComponent(endpoint.name)}`
+  const href = hrefProp ?? (endpoint.adapter === 'sandbox'
+    ? '/sandbox'
+    : `/scope/${encodeURIComponent(endpoint.adapter)}/${encodeURIComponent(endpoint.name)}`)
 
   const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (onInspect) {

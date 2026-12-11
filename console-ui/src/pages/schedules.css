@@ -4,18 +4,12 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.75rem;
-    padding: 0.625rem 0.875rem;
-    border: 1px solid #e2ebf0;
-    border-radius: 0.875rem;
-    background: #ffffff;
-    box-shadow: 0 2px 10px -2px rgba(15, 23, 42, 0.04);
-  }
-
-  .dark .console-cron-toolbar {
-    border-color: rgba(255, 255, 255, 0.08);
-    background: #111922;
-    box-shadow: none;
+    gap: var(--console-space-3);
+    padding: var(--console-space-2) var(--console-space-3);
+    border: var(--console-border-hairline) solid var(--console-border-default);
+    border-radius: var(--console-radius-3);
+    background: hsl(var(--card));
+    box-shadow: var(--console-card-elevation);
   }
 
   .console-cron-filters {
@@ -24,7 +18,7 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
-    gap: 0.625rem;
+    gap: var(--console-space-2);
   }
 
   .console-cron-search {
@@ -35,7 +29,7 @@
 
   .console-cron-search > svg {
     position: absolute;
-    left: 0.75rem;
+    left: var(--console-space-3);
     top: 50%;
     width: 1rem;
     height: 1rem;
@@ -46,40 +40,36 @@
 
   .console-cron-item,
   .console-cron-memory-item {
-    padding: 1.125rem 1.25rem;
-    transition: background-color 150ms ease, border-color 150ms ease;
+    padding: var(--console-space-4) var(--console-space-4-5);
+    transition: background-color var(--console-motion-fast) var(--console-ease-out), border-color var(--console-motion-fast) var(--console-ease-out);
   }
 
   .console-cron-memory-item:hover {
-    background: #f6f9fb;
-  }
-
-  .dark .console-cron-memory-item:hover {
-    background: #141e29;
+    background: hsl(var(--muted) / 0.5);
   }
 
   .console-cron-item-heading {
     display: flex;
     align-items: flex-start;
-    gap: 0.75rem;
+    gap: var(--console-space-3);
   }
 
   .console-cron-toggle {
     min-width: 0;
     flex: 1;
-    border-radius: 0.625rem;
+    border-radius: var(--console-radius-2);
     text-align: left;
   }
 
   .console-cron-toggle:focus-visible {
-    outline: var(--console-focus-width) solid hsl(var(--ring));
-    outline-offset: 4px;
+    outline: var(--console-border-focus) solid hsl(var(--ring));
+    outline-offset: var(--console-space-1);
   }
 
   .console-cron-title-row {
     display: flex;
     align-items: flex-start;
-    gap: 0.625rem;
+    gap: var(--console-space-2);
   }
 
   .console-cron-title {
@@ -91,7 +81,7 @@
     -webkit-line-clamp: 2;
     overflow-wrap: anywhere;
     font-size: var(--console-text-body);
-    font-weight: 600;
+    font-weight: var(--console-weight-strong);
     letter-spacing: -0.005em;
     line-height: 1.55;
   }
@@ -100,7 +90,7 @@
     width: 1rem;
     height: 1rem;
     flex: none;
-    margin-top: 0.25rem;
+    margin-top: var(--console-space-1);
     color: hsl(var(--muted-foreground));
   }
 
@@ -109,7 +99,7 @@
     overflow: hidden;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
-    margin-top: 0.3rem;
+    margin-top: var(--console-space-1);
     color: hsl(var(--muted-foreground));
     font-size: var(--console-text-body);
     line-height: 1.6;
@@ -120,8 +110,8 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.4rem 0.625rem;
-    margin-top: 0.5rem;
+    gap: var(--console-space-1) var(--console-space-2);
+    margin-top: var(--console-space-2);
   }
 
   .console-cron-schedule {
@@ -135,76 +125,67 @@
   .console-cron-meta-badge {
     display: inline-flex;
     align-items: center;
-    gap: 0.25rem;
-    font-weight: 500;
+    gap: var(--console-space-1);
+    font-weight: var(--console-weight-medium);
   }
 
   .console-cron-actions {
     display: flex;
     flex: none;
     align-items: center;
-    gap: 0.25rem;
+    gap: var(--console-space-1);
   }
 
   .console-cron-icon-btn {
-    border: 1px solid transparent;
-    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+    border: var(--console-border-hairline) solid transparent;
+    transition: background-color var(--console-motion-fast) var(--console-ease-out), border-color var(--console-motion-fast) var(--console-ease-out), color var(--console-motion-fast) var(--console-ease-out);
   }
 
   .console-cron-icon-btn:hover:not(:disabled) {
-    border-color: rgba(15, 23, 42, 0.08);
-    background: rgba(15, 23, 42, 0.05);
-  }
-
-  .dark .console-cron-icon-btn:hover:not(:disabled) {
-    border-color: rgba(255, 255, 255, 0.1);
-    background: rgba(255, 255, 255, 0.08);
+    border-color: var(--console-border-subtle);
+    background: hsl(var(--muted));
   }
 
   .console-cron-run-status {
     display: grid;
-    gap: 0.625rem;
-    margin-top: 0.75rem;
+    gap: var(--console-space-2);
+    margin-top: var(--console-space-3);
   }
 
   .console-cron-run-facts {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem 1.25rem;
+    gap: var(--console-space-2) var(--console-space-4-5);
     color: hsl(var(--muted-foreground));
     font-size: var(--console-text-label);
     font-variant-numeric: tabular-nums;
   }
 
   .console-cron-memory-item > .console-cron-run-facts {
-    margin-top: 0.625rem;
+    margin-top: var(--console-space-2);
   }
 
   .console-cron-details {
     display: grid;
-    gap: 1.25rem;
-    margin-top: 1rem;
-    border-top: 1px solid rgba(15, 23, 42, 0.06);
-    padding-top: 1rem;
-  }
-
-  .dark .console-cron-details {
-    border-top-color: rgba(255, 255, 255, 0.07);
+    gap: var(--console-space-4-5);
+    margin-top: var(--console-space-4);
+    border-top: var(--console-border-hairline) solid var(--console-border-subtle);
+    padding-top: var(--console-space-4);
   }
 
   .console-cron-detail-label,
   .console-cron-metadata dt {
-    margin-bottom: 0.375rem;
+    margin-bottom: var(--console-space-1);
     color: hsl(var(--muted-foreground));
     font-size: var(--console-text-label);
-    font-weight: 500;
+    font-weight: var(--console-weight-medium);
   }
 
   .console-cron-metadata {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-    gap: 1rem 1.5rem;
+    gap: var(--console-space-4) var(--console-space-5);
     font-size: var(--console-text-body);
   }
 
@@ -219,7 +200,7 @@
   }
 
   .console-cron-memory-details {
-    margin-top: 0.75rem;
+    margin-top: var(--console-space-3);
     color: hsl(var(--muted-foreground));
     font-size: var(--console-text-label);
   }
@@ -230,35 +211,35 @@
   }
 
   .console-cron-memory-details .console-cron-metadata {
-    margin-top: 0.875rem;
+    margin-top: var(--console-space-3);
     color: hsl(var(--foreground));
   }
 
   .console-cron-presets {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.375rem;
+    gap: var(--console-space-1);
   }
 
   .console-cron-preset-pill {
     display: inline-flex;
     align-items: center;
-    padding: 0.3rem 0.75rem;
-    border-radius: 9999px;
-    border: 1px solid #e2e5ea;
-    background: #ffffff;
+    padding: var(--console-space-1) var(--console-space-3);
+    border-radius: var(--console-radius-full);
+    border: var(--console-border-hairline) solid var(--console-border-default);
+    background: hsl(var(--card));
     color: hsl(var(--muted-foreground));
-    font-size: 0.75rem;
-    font-weight: 500;
-    line-height: 1.3;
-    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+    font-size: var(--console-text-xs);
+    font-weight: var(--console-weight-medium);
+    line-height: var(--console-leading-xs);
+    transition: background-color var(--console-motion-fast) var(--console-ease-out), border-color var(--console-motion-fast) var(--console-ease-out), color var(--console-motion-fast) var(--console-ease-out);
     cursor: pointer;
   }
 
   .console-cron-preset-pill:hover {
-    color: #0f172a;
-    border-color: #d1d5db;
-    background: #f3f4f6;
+    color: hsl(var(--foreground));
+    border-color: var(--console-border-strong);
+    background: hsl(var(--muted));
   }
 
   .console-cron-preset-pill.is-active {
@@ -267,33 +248,11 @@
     color: hsl(var(--primary));
   }
 
-  .dark .console-cron-preset-pill {
-    border-color: rgba(255, 255, 255, 0.1);
-    background: #161922;
-  }
-
-  .dark .console-cron-preset-pill:hover {
-    border-color: rgba(255, 255, 255, 0.16);
-    background: #1c202b;
-    color: #f3f4f6;
-  }
-
-  .dark .console-cron-preset-pill.is-active {
-    border-color: hsl(var(--primary) / 0.5);
-    background: hsl(var(--primary) / 0.16);
-    color: hsl(var(--primary));
-  }
-
   .console-cron-delivery-box {
-    padding: 0.75rem 0.875rem;
-    border-radius: 0.625rem;
-    border: 1px solid #e4e6eb;
-    background: #fafafb;
-  }
-
-  .dark .console-cron-delivery-box {
-    border-color: rgba(255, 255, 255, 0.08);
-    background: #161922;
+    padding: var(--console-space-3) var(--console-space-3);
+    border-radius: var(--console-radius-2);
+    border: var(--console-border-hairline) solid var(--console-border-default);
+    background: hsl(var(--muted) / 0.5);
   }
 
   .console-cron-delivery-trigger {
@@ -313,44 +272,32 @@
   .console-cron-multiselect-trigger {
     display: flex;
     width: 100%;
-    min-height: var(--console-control-height, 2.5rem);
+    min-height: var(--console-size-control-md);
     align-items: center;
     justify-content: space-between;
-    gap: 0.5rem;
-    padding: 0.45rem 0.75rem;
-    border-radius: 0.5rem;
-    border: 1px solid #e2e5ea;
-    background: #ffffff;
+    gap: var(--console-space-2);
+    padding: var(--console-space-2) var(--console-space-3);
+    border-radius: var(--console-radius-1);
+    border: var(--console-border-hairline) solid var(--console-border-default);
+    background: hsl(var(--card));
     color: hsl(var(--foreground));
     font-size: var(--console-text-body);
     text-align: left;
-    transition: border-color 140ms ease, background-color 140ms ease;
+    transition: border-color var(--console-motion-fast) var(--console-ease-out), background-color var(--console-motion-fast) var(--console-ease-out);
     cursor: pointer;
   }
 
   .console-cron-select-trigger:hover,
   .console-cron-multiselect-trigger:hover {
-    border-color: #d1d5db;
-    background: #fafafb;
+    border-color: var(--console-border-strong);
+    background: hsl(var(--muted) / 0.4);
   }
 
   .console-cron-select-trigger:focus-visible,
   .console-cron-multiselect-trigger:focus-visible {
     outline: none;
     border-color: hsl(var(--primary) / 0.6);
-    box-shadow: 0 0 0 2px hsl(var(--primary) / 0.2);
-  }
-
-  .dark .console-cron-select-trigger,
-  .dark .console-cron-multiselect-trigger {
-    border-color: rgba(255, 255, 255, 0.1);
-    background: #161922;
-  }
-
-  .dark .console-cron-select-trigger:hover,
-  .dark .console-cron-multiselect-trigger:hover {
-    border-color: rgba(255, 255, 255, 0.16);
-    background: #1c202b;
+    box-shadow: var(--console-elevation-1);
   }
 
   .console-cron-chips-area {
@@ -359,16 +306,16 @@
     flex: 1;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.35rem;
+    gap: var(--console-space-1);
   }
 
   .console-cron-tool-chip {
     display: inline-flex;
     align-items: center;
-    gap: 0.25rem;
-    padding: 0.15rem 0.45rem;
-    border-radius: 9999px;
-    border: 1px solid hsl(var(--primary) / 0.28);
+    gap: var(--console-space-1);
+    padding: var(--console-space-1) var(--console-space-2);
+    border-radius: var(--console-radius-full);
+    border: var(--console-border-hairline) solid hsl(var(--primary) / 0.28);
     background: hsl(var(--primary) / 0.1);
     color: hsl(var(--primary));
     line-height: 1.3;
@@ -378,8 +325,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border-radius: 9999px;
-    padding: 0.1rem;
+    border-radius: var(--console-radius-full);
+    padding: 0;
     cursor: pointer;
     opacity: 0.75;
   }
@@ -390,35 +337,25 @@
   }
 
   .console-cron-dropdown-panel {
-    margin-top: 0.375rem;
-    border-radius: 0.75rem;
-    border: 1px solid #e2e5ea;
-    background: #ffffff;
-    box-shadow: 0 12px 32px -8px rgba(15, 23, 42, 0.14), 0 0 0 1px rgba(15, 23, 42, 0.04);
+    margin-top: var(--console-space-1);
+    border-radius: var(--console-radius-3);
+    border: var(--console-border-hairline) solid var(--console-border-default);
+    background: hsl(var(--popover));
+    box-shadow: var(--console-elevation-2);
     overflow: hidden;
-  }
-
-  .dark .console-cron-dropdown-panel {
-    border-color: rgba(255, 255, 255, 0.1);
-    background: #14171f;
-    box-shadow: 0 16px 36px -8px rgba(0, 0, 0, 0.6);
   }
 
   .console-cron-dropdown-search {
     position: relative;
     display: flex;
     align-items: center;
-    padding: 0.25rem 0.5rem;
-    border-bottom: 1px solid rgba(15, 23, 42, 0.07);
-  }
-
-  .dark .console-cron-dropdown-search {
-    border-bottom-color: rgba(255, 255, 255, 0.08);
+    padding: var(--console-space-1) var(--console-space-2);
+    border-bottom: var(--console-border-hairline) solid var(--console-border-subtle);
   }
 
   .console-cron-dropdown-search > svg {
     position: absolute;
-    left: 0.75rem;
+    left: var(--console-space-3);
     pointer-events: none;
   }
 
@@ -426,23 +363,19 @@
     max-height: 13rem;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 0.3rem;
+    padding: var(--console-space-1);
   }
 
   .console-cron-dropdown-group + .console-cron-dropdown-group {
-    margin-top: 0.25rem;
-    padding-top: 0.25rem;
-    border-top: 1px solid rgba(15, 23, 42, 0.06);
-  }
-
-  .dark .console-cron-dropdown-group + .console-cron-dropdown-group {
-    border-top-color: rgba(255, 255, 255, 0.07);
+    margin-top: var(--console-space-1);
+    padding-top: var(--console-space-1);
+    border-top: var(--console-border-hairline) solid var(--console-border-subtle);
   }
 
   .console-cron-dropdown-group-label {
-    padding: 0.25rem 0.5rem 0.15rem;
-    font-size: 0.6875rem;
-    font-weight: 600;
+    padding: var(--console-space-1) var(--console-space-2);
+    font-size: var(--console-text-xs);
+    font-weight: var(--console-weight-strong);
     letter-spacing: 0.04em;
     text-transform: uppercase;
     color: hsl(var(--muted-foreground));
@@ -452,19 +385,15 @@
     display: flex;
     width: 100%;
     align-items: center;
-    gap: 0.5rem;
-    padding: 0.425rem 0.5rem;
-    border-radius: 0.625rem;
+    gap: var(--console-space-2);
+    padding: var(--console-space-2);
+    border-radius: var(--console-radius-2);
     cursor: pointer;
-    transition: background-color 120ms ease;
+    transition: background-color var(--console-motion-fast) var(--console-ease-out);
   }
 
   .console-cron-dropdown-option:hover {
-    background: rgba(15, 23, 42, 0.05);
-  }
-
-  .dark .console-cron-dropdown-option:hover {
-    background: rgba(255, 255, 255, 0.07);
+    background: hsl(var(--muted));
   }
 
   .console-cron-dropdown-option.is-selected {
@@ -478,8 +407,8 @@
     flex-shrink: 0;
     align-items: center;
     justify-content: center;
-    border-radius: 0.3rem;
-    border: 1px solid rgba(148, 163, 184, 0.55);
+    border-radius: var(--console-radius-1);
+    border: var(--console-border-hairline) solid var(--console-border-strong);
     color: transparent;
   }
 
@@ -492,37 +421,33 @@
   .console-cron-source-tag {
     display: inline-flex;
     flex-shrink: 0;
-    padding: 0.05rem 0.4rem;
-    border-radius: 9999px;
-    background: rgba(15, 23, 42, 0.06);
+    padding: 0 var(--console-space-2);
+    border-radius: var(--console-radius-full);
+    background: hsl(var(--muted));
     color: hsl(var(--muted-foreground));
-    font-size: 0.6875rem;
-    font-weight: 500;
-  }
-
-  .dark .console-cron-source-tag {
-    background: rgba(255, 255, 255, 0.09);
+    font-size: var(--console-text-xs);
+    font-weight: var(--console-weight-medium);
   }
 
   .console-cron-status-dot {
     height: 0.45rem;
     width: 0.45rem;
     flex-shrink: 0;
-    border-radius: 9999px;
-    background: rgba(148, 163, 184, 0.6);
+    border-radius: var(--console-radius-full);
+    background: hsl(var(--muted-foreground) / 0.6);
   }
 
   .console-cron-status-dot.is-online {
-    background: #10b981;
+    background: hsl(var(--console-ok));
   }
 
   .console-cron-dropdown-empty {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 0.4rem;
-    padding: 0.875rem 0.75rem;
-    font-size: 0.75rem;
+    gap: var(--console-space-1);
+    padding: var(--console-space-3);
+    font-size: var(--console-text-xs);
     color: hsl(var(--muted-foreground));
     text-align: center;
   }
@@ -531,14 +456,9 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0.4rem 0.625rem;
-    border-top: 1px solid rgba(15, 23, 42, 0.07);
-    background: rgba(15, 23, 42, 0.02);
-  }
-
-  .dark .console-cron-dropdown-footer {
-    border-top-color: rgba(255, 255, 255, 0.08);
-    background: rgba(255, 255, 255, 0.025);
+    padding: var(--console-space-2) var(--console-space-3);
+    border-top: var(--console-border-hairline) solid var(--console-border-subtle);
+    background: hsl(var(--muted) / 0.35);
   }
 
   .console-cron-combobox {
@@ -549,56 +469,47 @@
 
   .console-cron-combobox-toggle {
     position: absolute;
-    right: 0.25rem;
+    right: var(--console-space-1);
     display: inline-flex;
     height: 1.85rem;
     width: 1.85rem;
     align-items: center;
     justify-content: center;
-    border-radius: 0.5rem;
+    border-radius: var(--console-radius-1);
     cursor: pointer;
   }
 
   .console-cron-combobox-toggle:hover {
-    background: rgba(15, 23, 42, 0.06);
-  }
-
-  .dark .console-cron-combobox-toggle:hover {
-    background: rgba(255, 255, 255, 0.08);
+    background: hsl(var(--muted));
   }
 
   .console-cron-mode-picker {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.25rem;
-    padding: 0.25rem;
-    border-radius: 0.625rem;
-    border: 1px solid #e2e5ea;
-    background: #f3f4f6;
+    gap: var(--console-space-1);
+    padding: var(--console-space-1);
+    border-radius: var(--console-radius-2);
+    border: var(--console-border-hairline) solid var(--console-border-default);
+    background: hsl(var(--muted));
   }
 
-  @media (min-width: 480px) {
+  @container console (width >= 40rem) {
     .console-cron-mode-picker {
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
-  }
-
-  .dark .console-cron-mode-picker {
-    border-color: rgba(255, 255, 255, 0.08);
-    background: #161922;
   }
 
   .console-cron-mode-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.35rem;
-    padding: 0.45rem 0.625rem;
-    border-radius: 0.4375rem;
-    font-size: 0.75rem;
-    font-weight: 500;
+    gap: var(--console-space-1);
+    padding: var(--console-space-1) var(--console-space-2);
+    border-radius: var(--console-radius-1);
+    font-size: var(--console-text-xs);
+    font-weight: var(--console-weight-medium);
     color: hsl(var(--muted-foreground));
-    transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+    transition: background-color var(--console-motion-fast) var(--console-ease-out), color var(--console-motion-fast) var(--console-ease-out), box-shadow var(--console-motion-fast) var(--console-ease-out);
     cursor: pointer;
     white-space: nowrap;
   }
@@ -608,20 +519,14 @@
   }
 
   .console-cron-mode-btn.is-active {
-    background: #ffffff;
-    color: #0f172a;
-    font-weight: 600;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
-  }
-
-  .dark .console-cron-mode-btn.is-active {
-    background: #1f2430;
-    color: #ffffff;
-    box-shadow: none;
+    background: hsl(var(--card));
+    color: hsl(var(--foreground));
+    font-weight: var(--console-weight-strong);
+    box-shadow: var(--console-elevation-1);
   }
 
   .console-cron-mode-hint {
-    font-size: 0.75rem;
+    font-size: var(--console-text-xs);
     line-height: 1.5;
     color: hsl(var(--muted-foreground));
   }
@@ -630,12 +535,12 @@
     display: inline-flex;
     flex: none;
     align-items: center;
-    padding: 0.1rem 0.5rem;
-    border-radius: 9999px;
-    font-size: 0.6875rem;
-    font-weight: 600;
+    padding: 0 var(--console-space-2);
+    border-radius: var(--console-radius-full);
+    font-size: var(--console-text-xs);
+    font-weight: var(--console-weight-strong);
     line-height: 1.4;
-    border: 1px solid transparent;
+    border: var(--console-border-hairline) solid transparent;
   }
 
   .console-cron-mode-badge.is-agent {
@@ -645,36 +550,24 @@
   }
 
   .console-cron-mode-badge.is-template {
-    background: rgba(16, 185, 129, 0.1);
-    border-color: rgba(16, 185, 129, 0.24);
-    color: #059669;
-  }
-
-  .dark .console-cron-mode-badge.is-template {
-    color: #34d399;
+    background: hsl(var(--console-ok) / 0.1);
+    border-color: hsl(var(--console-ok) / 0.24);
+    color: hsl(var(--console-ok));
   }
 
   .console-cron-mode-badge.is-tool {
-    background: rgba(245, 158, 11, 0.12);
-    border-color: rgba(245, 158, 11, 0.26);
-    color: #b45309;
-  }
-
-  .dark .console-cron-mode-badge.is-tool {
-    color: #fbbf24;
+    background: hsl(var(--console-warn) / 0.12);
+    border-color: hsl(var(--console-warn) / 0.26);
+    color: hsl(var(--console-warn));
   }
 
   .console-cron-mode-badge.is-webhook {
-    background: rgba(100, 116, 139, 0.12);
-    border-color: rgba(100, 116, 139, 0.24);
-    color: #475569;
+    background: hsl(var(--muted));
+    border-color: var(--console-border-default);
+    color: hsl(var(--muted-foreground));
   }
 
-  .dark .console-cron-mode-badge.is-webhook {
-    color: #cbd5e1;
-  }
-
-  @container (max-width: 28rem) {
+  @container console (width < 40rem) {
     .console-cron-item-heading {
       flex-direction: column;
     }
@@ -686,15 +579,6 @@
 
     .console-cron-actions {
       align-self: flex-end;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .console-cron-item,
-    .console-cron-memory-item,
-    .console-cron-icon-btn,
-    .console-cron-preset-pill {
-      transition: none;
     }
   }
 }

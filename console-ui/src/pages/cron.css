@@ -1,0 +1,211 @@
+@layer components {
+  .console-cron-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--console-space-3);
+  }
+
+  .console-cron-search {
+    position: relative;
+    flex: 1 1 16rem;
+    max-width: 28rem;
+  }
+
+  .console-cron-search > svg {
+    position: absolute;
+    left: 0.75rem;
+    top: 50%;
+    width: 1rem;
+    height: 1rem;
+    transform: translateY(-50%);
+    color: hsl(var(--muted-foreground));
+    pointer-events: none;
+  }
+
+  .console-cron-item,
+  .console-cron-memory-item {
+    padding: var(--console-space-4);
+  }
+
+  .console-cron-item-heading {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--console-space-3);
+  }
+
+  .console-cron-toggle {
+    min-width: 0;
+    flex: 1;
+    border-radius: var(--console-radius-1);
+    text-align: left;
+  }
+
+  .console-cron-toggle:focus-visible {
+    outline: var(--console-border-focus) solid hsl(var(--ring));
+    outline-offset: 4px;
+  }
+
+  .console-cron-title-row {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--console-space-3);
+  }
+
+  .console-cron-title {
+    display: -webkit-box;
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow-wrap: anywhere;
+    font-size: var(--console-text-body);
+    font-weight: var(--console-weight-strong);
+    line-height: 1.6;
+  }
+
+  .console-cron-title-row > svg {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+    margin-top: var(--console-space-1);
+    color: hsl(var(--muted-foreground));
+  }
+
+  .console-cron-prompt {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    margin-top: var(--console-space-1);
+    color: hsl(var(--muted-foreground));
+    font-size: var(--console-text-body);
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+
+  .console-cron-schedule {
+    display: block;
+    margin-top: var(--console-space-2);
+    color: hsl(var(--muted-foreground));
+    font-size: var(--console-text-label);
+  }
+
+  .console-cron-actions {
+    display: flex;
+    flex: none;
+    gap: var(--console-space-1);
+  }
+
+  .console-cron-run-status {
+    display: grid;
+    gap: var(--console-space-3);
+    margin-top: var(--console-space-3);
+  }
+
+  .console-cron-run-facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--console-space-2) var(--console-space-5);
+    color: hsl(var(--muted-foreground));
+    font-size: var(--console-text-label);
+  }
+
+  .console-cron-memory-item > .console-cron-run-facts {
+    margin-top: var(--console-space-3);
+  }
+
+  .console-cron-details {
+    display: grid;
+    gap: var(--console-space-5);
+    margin-top: var(--console-space-4);
+    border-top: var(--console-border-hairline) solid var(--console-border-subtle);
+    padding-top: var(--console-space-4);
+  }
+
+  .console-cron-detail-label,
+  .console-cron-metadata dt {
+    margin-bottom: var(--console-space-2);
+    color: hsl(var(--muted-foreground));
+    font-size: var(--console-text-label);
+  }
+
+  .console-cron-metadata {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: var(--console-space-4) var(--console-space-5);
+    font-size: var(--console-text-body);
+  }
+
+  .console-cron-metadata dd {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .console-cron-metadata code {
+    white-space: normal;
+  }
+
+  .console-cron-agent {
+    display: grid;
+    justify-items: start;
+    gap: var(--console-space-2);
+  }
+
+  .console-cron-agent-note {
+    color: hsl(var(--muted-foreground));
+    font-size: var(--console-text-label);
+  }
+
+  .console-cron-agent-missing {
+    color: hsl(var(--foreground));
+  }
+
+  .console-cron-memory-details {
+    margin-top: var(--console-space-3);
+    color: hsl(var(--muted-foreground));
+    font-size: var(--console-text-label);
+  }
+
+  .console-cron-memory-details summary {
+    width: fit-content;
+    cursor: pointer;
+  }
+
+  .console-cron-memory-details .console-cron-metadata {
+    margin-top: var(--console-space-4);
+    color: hsl(var(--foreground));
+  }
+
+  .console-cron-filter-empty {
+    padding: var(--console-space-5) 0;
+    color: hsl(var(--muted-foreground));
+    font-size: var(--console-text-body);
+  }
+
+  @container (width < 40rem) {
+    .console-cron-item-heading {
+      flex-direction: column;
+    }
+
+    .console-cron-toggle {
+      width: 100%;
+      flex: none;
+    }
+
+    .console-cron-actions {
+      align-self: flex-end;
+    }
+  }
+
+}
+
+/* Plugin housekeeping schedules, folded under the plugin schedules (zhinjs/zhin#1250). */
+.console-cron-internal { margin-top: var(--console-space-3); border: var(--console-border-hairline) solid hsl(var(--border)); border-radius: var(--console-radius-2); background: hsl(var(--card)); }
+.console-cron-internal > summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--console-space-2); cursor: pointer; padding: var(--console-space-3) var(--console-space-4); font-weight: var(--console-weight-strong); }
+.console-cron-internal-hint { color: hsl(var(--muted-foreground)); font-size: var(--console-text-label); font-weight: var(--console-weight-regular); }
+.console-cron-internal[open] > summary { border-bottom: var(--console-border-hairline) solid hsl(var(--border)); }
+.console-cron-internal > .console-resource-list { padding: var(--console-space-3); }

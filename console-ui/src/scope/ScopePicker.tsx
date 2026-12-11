@@ -1,13 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Cable, ChevronsUpDown, Globe2, MessagesSquare, ShieldCheck, UserRound } from 'lucide-react'
-import { cn } from '@zhin.js/client'
+import { Button, cn, Input, Popover, PopoverContent, PopoverTrigger, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, Skeleton } from '@zhin.js/console-ui'
 import { useI18n } from '../i18n'
-import { Button } from '../components/ui/button'
-import { Input } from '../components/ui/input'
-import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover'
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '../components/ui/sheet'
-import { Skeleton } from '../components/ui/skeleton'
 import { useIsMobile } from '../hooks/useIsMobile'
 import { useConversationList, useEndpointList } from '../pages/features/use-feature-data'
 import {
@@ -32,7 +27,7 @@ export function ScopePicker({ scope, tab, className }: ScopePickerProps) {
   const [open, setOpen] = useState(false)
   const level = scopeLevel(scope)
   const trigger = (
-    <Button variant="outline" size="sm" className={cn('console-scope-picker-trigger', className)} aria-haspopup="dialog" aria-expanded={open}
+    <Button variant="secondary" size="sm" className={cn('console-scope-picker-trigger', className)} aria-haspopup="dialog" aria-expanded={open}
       onClick={mobile ? () => setOpen(true) : undefined}>
       <ChevronsUpDown aria-hidden="true" />
       <span>{i18n.t('切换范围')}</span>

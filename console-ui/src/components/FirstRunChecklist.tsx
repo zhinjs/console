@@ -163,7 +163,7 @@ export function FirstRunChecklist({
                 className={cn(
                   "flex h-6 w-6 shrink-0 items-center justify-center rounded-full",
                   step.done
-                    ? "bg-[hsl(var(--success)/0.14)] text-[hsl(var(--success))]"
+                    ? "bg-primary/10 text-primary"
                     : "bg-foreground/[0.04] text-muted-foreground/70 dark:bg-white/[0.06]",
                 )}
               >

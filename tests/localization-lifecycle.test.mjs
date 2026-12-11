@@ -1,18 +1,23 @@
-import { hasSkillsChanges, buildSkillsPatches, describeSaveResult } from '../console-ui/src/pages/skills-assistant-model.mjs'
+import * as ambientModel from '../console-ui/src/pages/ambient-engagement-model.mjs'
+import { configurationReceiptForRead } from '../console-ui/src/components/PluginConfigForm/config-live-status.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import ts from 'typescript'
 import { translate } from '../console-ui/src/i18n/locale.mjs'
-import { envEditorAccess, maskEnvContent } from '../console-ui/src/pages/env-editor-model.mjs'
+import * as envEditorModel from '../console-ui/src/pages/env-editor-model.mjs'
 import { createDiagnosticRequestGate } from '../console-ui/src/pages/endpoint-detail/message-diagnostics.mjs'
 import { readTaskProviders, readTaskUseCases, reconcileTaskMutation } from '../console-ui/src/pages/task-center-model.mjs'
 import * as taskModel from '../console-ui/src/pages/task-center-model.mjs'
 import * as schemaModel from '../console-ui/src/components/PluginConfigForm/schema-model.mjs'
 import { createConfigDraftGuard } from '../console-ui/src/components/PluginConfigForm/draft-guard.mjs'
 import { readMessageHistory, mergeHistoryRows } from '../console-ui/src/pages/endpoint-detail/inbox-history-model.mjs'
+import * as composerDraftModel from '../console-ui/src/pages/endpoint-detail/composer-draft-model.mjs'
+import * as chatDraftStore from '../console-ui/src/pages/endpoint-detail/chat-draft-store.mjs'
+import * as chatWorkspaceModel from '../console-ui/src/pages/endpoint-detail/chat-workspace-model.mjs'
 
-import { permissionRequest, readPermissionCatalog, readPermissionExplanation, permissionHttpError } from '../console-ui/src/pages/permission-explanation-model.mjs'
+import { HYPOTHETICAL_CHAT_ROLES, HYPOTHETICAL_STANDINGS, permissionRequest, readPermissionCatalog, readPermissionExplanation, permissionHttpError } from '../console-ui/src/pages/permission-explanation-model.mjs'
+import * as permissionLinkModel from '../console-ui/src/pages/permission-link-model.mjs'
 
 function hooks() {
   const slots=[]; let cursor=0, pending=[], dirty=false, render, value
@@ -52,6 +57,29 @@ async function componentFunctions(file, names, bindings) {
   return Function('React', ...Object.keys(bindings), `${compiled}; return ${names[0]}`)({ createElement: element }, ...Object.values(bindings))
 }
 
+test('ambient same-file refresh replaces an earlier saved application receipt', async () => {
+  const runtime = hooks(); let epoch = 1
+  const evidence = (id, status) => ({ application: { operationId: id, sourceRevision: 'r1', saved: true, generation: 2, applicationRevision: 1,
+    groups: [{ id: 'root', paths: [['root']], effect: 'reload-plugin', status, dependsOn: [] }] } })
+  let initial = { revision: 'r1', readEpoch: epoch, settings: { behavior: 'off', groupScope: 'all', groups: [], maxPerHour: 6 }, application: evidence('op1', 'applied') }
+  const Component = await componentFunctions('pages/ambient-engagement.tsx', ['AmbientSettingsForm'], {
+    ...runtime.api, ...ambientModel, configurationReceiptForRead, useI18n: () => messages('zh-CN'), useInboxCacheScope: () => 'scope', isInboxCacheScopeActive: () => true,
+    useConsoleAccess: () => ({}), hasConsolePermission: () => true,
+    requestConsole: async () => ({ status: 'saved', revision: 'r1', ...evidence('op2', 'applied') }),
+    Card: 'Card', CardHeader: 'CardHeader', CardTitle: 'CardTitle', CardContent: 'CardContent', RadioGroup: 'RadioGroup', RadioGroupItem: 'RadioGroupItem',
+    Input: 'Input', Textarea: 'Textarea', Button: 'Button', ApplyFeedback: 'ApplyFeedback', ConfigurationLiveStatus: 'ConfigurationLiveStatus',
+  })
+  const onReload = async () => { initial = { ...initial, readEpoch: ++epoch, application: evidence('op2', 'applied') }; return initial }
+  runtime.mount(() => Component({ initial, onReload, currentReadEpoch: () => epoch }))
+  const save = elements(runtime.value).find(node => node.type === 'Button')
+  assert.equal(save.props.disabled, false, 'Ambient supports a real no-op save')
+  save.props.onClick(); await runtime.settle()
+  initial = { ...initial, readEpoch: ++epoch, application: evidence('op3', 'restart-pending') }; runtime.render()
+  const shown = elements(runtime.value).find(node => node.type === 'ConfigurationLiveStatus').props
+  assert.equal(shown.result.application.operationId, 'op3')
+  assert.equal(shown.result.application.groups[0].status, 'restart-pending')
+})
+
 test('JSON field and dictionary errors follow the interface language while invalid drafts stay intact', async () => {
   for (const name of ['JsonValueEditor', 'ObjectValueEditor']) {
     const runtime = hooks(); let locale = messages('zh-CN'); const writes = [], validity = []
@@ -82,11 +110,11 @@ test('task review display follows refreshed locale while mutation identity and d
   const runtime = hooks(); let locale = messages('zh-CN'); const scope = 'task-fixture'; const requests = []
   const fixture = JSON.parse(await readFile(new URL('./fixtures/task-providers.json', import.meta.url), 'utf8'))
   let revision = fixture.data.providers[0].revision
-  const Component = await lifecycle('pages/task-center.tsx', 'TaskCenterPage', '  return <PageShell',
+  const Component = await lifecycle('pages/task-center.tsx', 'TaskCenterPage', '  return <div',
     'chooseProvider, setParameters, parameters, base, review, reviewTitle, reviewEffects, prepareCreateOrUpdate, refresh, mutationEpoch', {
       ...runtime.api, ...taskModel, useI18n: () => locale, useInboxCacheScope: () => scope, createDiagnosticRequestGate,
       getInboxCacheScope: () => scope, isInboxCacheScopeActive: value => value === scope,
-      emptyTarget: { kind: 'private', id: '', parentKind: '', parentId: '', threadId: '' }, savedPending: () => null, isDemoMode: () => false,
+      emptyTarget: { kind: 'private', id: '', parentKind: '', parentId: '', threadId: '' }, savedPending: () => null, hasConsolePermission: () => true,
       window: { addEventListener() {}, removeEventListener() {} }, CONSOLE_REST: { TASK_PROVIDERS: '/providers', TASK_USE_CASES: '/use-cases' },
       buildPreviewTarget: () => ({ endpoint: { adapter: 'memory', id: 'fixture' }, kind: 'group', id: 'room', threadId: 'topic' }),
       apiFetch: async path => {
@@ -119,7 +147,7 @@ test('switching language preserves loaded chat history pages and composer withou
     sender: { id: 'fixture' }, channel: { id: 'room', type: 'group' }, content: `user original ${i + 1}` }))
   const Component = await lifecycle('pages/endpoint-detail/useMessageHistory.ts', 'useMessageHistory', '  // A bounded event-history gap',
     'inboxMessages, loadInboxMessages, setMsgContent, msgContent, inboxMessagesError', {
-      ...runtime.api, useI18n: () => locale, useInboxCacheScope: () => 'fixture', isInboxCacheScopeActive: () => true,
+      ...runtime.api, ...composerDraftModel, ...chatDraftStore, ...chatWorkspaceModel, useI18n: () => locale, useInboxCacheScope: () => 'fixture', isInboxCacheScopeActive: () => true,
       useToast: () => ({ error() {} }), toRpcChannelParent: () => undefined, readMessageHistory, mergeHistoryRows, INBOX_RPC: { MESSAGES: 'fixture' },
       requestConsole: async request => { requests.push(request); return { inboxEnabled: true, messages: request.beforeTs === undefined ? rows.slice(50) : rows.slice(0, 50) } },
     })
@@ -137,7 +165,7 @@ for(const [file,name,prop,reader] of [['pages/files/file-editor.tsx','FileEditor
  test(`${name}: changing locale preserves an edited draft without a reload or extra write`,async()=>{
   const runtime=hooks();let locale=messages('zh-CN'),reads=0,writes=0;const drafts=[]
   const component=await lifecycle(file,name,'  if (loading', 'content, originalContent, setContent, loadContent',{
-   ...runtime.api,useI18n:()=>locale,readErrorSummary:String,envEditorAccess,maskEnvContent,window:{addEventListener(){},removeEventListener(){}},
+   ...runtime.api,useI18n:()=>locale,readErrorSummary:String,...envEditorModel,window:{addEventListener(){},removeEventListener(){}},
   })
   const props={[prop]:'fixture.txt',[reader]:async()=>{reads++;return 'original'},saveFile:async()=>{writes++},readOnly:false,onDraftChange:draft=>drafts.push(draft),onClose(){}}
   runtime.mount(()=>component(props));await runtime.settle();assert.equal(runtime.value.content,'original')
@@ -153,9 +181,9 @@ test('task language refresh preserves the operation epoch, target and draft whil
  const runtime=hooks();let locale=messages('zh-CN');const requests=[];const scope='fixture-scope'
  const component=await lifecycle('pages/task-center.tsx','TaskCenterPage','  const chooseProvider', 'setParameters, parameters, setTargetFields, targetFields, mutationEpoch, setReview, review',{
   ...runtime.api,useI18n:()=>locale,useInboxCacheScope:()=>scope,createDiagnosticRequestGate,getInboxCacheScope:()=>scope,isInboxCacheScopeActive:v=>v===scope,
-  emptyTarget:{kind:'private',id:'',parentKind:'',parentId:'',threadId:''},savedPending:()=>null,isDemoMode:()=>false,
+  emptyTarget:{kind:'private',id:'',parentKind:'',parentId:'',threadId:''},savedPending:()=>null,hasConsolePermission:()=>true,
   apiFetch:async path=>{requests.push(path);return {ok:true,json:async()=>({success:true,data:path.includes('use-cases')?[]:{generation:1,providers:[]}})}},
-  readTaskProviders,readTaskUseCases,reconcileTaskMutation,CONSOLE_REST:{TASK_PROVIDERS:'/providers',TASK_USE_CASES:'/use-cases'},window:{addEventListener(){},removeEventListener(){}},
+  readTaskProviders,readTaskUseCases,reconcileTaskMutation,taskWriteAccess:taskModel.taskWriteAccess,CONSOLE_REST:{TASK_PROVIDERS:'/providers',TASK_USE_CASES:'/use-cases'},window:{addEventListener(){},removeEventListener(){}},
  })
  runtime.mount(()=>component());await runtime.settle()
  runtime.value.setParameters({text:'原始正文'});runtime.value.setTargetFields({kind:'group',id:'room',parentKind:'',parentId:'',threadId:'topic'});runtime.value.setReview({title:'existing review'});runtime.render()
@@ -171,9 +199,10 @@ test('permission requests use the selected language without clearing hypotheses 
  const runtime=hooks(); let locale=messages('zh-CN'); const requests=[]; const scope='permission-fixture';
  const command={id:'root/demo\0zhin.command\0status',owner:'root/demo',name:'status',description:'状态',permits:[]};
  const component=await lifecycle('pages/command-permissions.tsx','CommandPermissionsPage','  return <PageShell',
-  'loadCatalog, explain, choose, setSenderId, senderId, setRoles, roles, setTarget, target, setIncludeTarget, setHypothesis, hypothesis, selected, current', {
+  'loadCatalog, explain, choose, setSenderId, senderId, setRoles, roles, setChatRole, chatRole, setStanding, standing, setTarget, target, setIncludeTarget, setHypothesis, hypothesis, selected, current', {
   ...runtime.api, useI18n:()=>locale, useInboxCacheScope:()=>scope, createDiagnosticRequestGate, getInboxCacheScope:()=>scope,
-  isInboxCacheScopeActive:value=>value===scope, isDemoMode:()=>false, permissionRequest, readPermissionCatalog, readPermissionExplanation, permissionHttpError,
+  isInboxCacheScopeActive:value=>value===scope, hasConsolePermission:()=>true, permissionRequest, readPermissionCatalog, readPermissionExplanation, permissionHttpError,
+  HYPOTHETICAL_CHAT_ROLES, HYPOTHETICAL_STANDINGS, ...permissionLinkModel, useSearchParams:()=>[new URLSearchParams(),()=>{}],
   CONSOLE_REST:{COMMAND_PERMISSIONS:'/permissions',COMMAND_PERMISSION_EXPLAIN:'/explain'},
   apiFetch:async (url, options)=>{requests.push({url,options});return {ok:true,json:async()=>options.method==='POST'?
    {success:true,data:{generation:3,simulation:true,command,permissionHost:'present',adapter:{outcome:'not_evaluated',reason:'fixture'},rules:[],summary:{outcome:'unknown',reason:'fixture'},unconstrained:[],assumptions:[],...JSON.parse(options.body)}}:
@@ -181,31 +210,40 @@ test('permission requests use the selected language without clearing hypotheses 
  });
  runtime.mount(()=>component()); await runtime.value.loadCatalog(); await runtime.settle();
  runtime.value.choose(command); await runtime.settle();
- runtime.value.setSenderId('原始用户'); runtime.value.setRoles('project admin'); runtime.value.setTarget({endpoint:{adapter:'qq',id:'endpoint'},kind:'group',id:'room',threadId:'topic'});
+ runtime.value.setSenderId('原始用户'); runtime.value.setChatRole('admin'); runtime.value.setStanding('member'); runtime.value.setRoles('project admin'); runtime.value.setTarget({endpoint:{adapter:'qq',id:'endpoint'},kind:'group',id:'room',threadId:'topic'});
  runtime.value.setIncludeTarget(true); runtime.value.setHypothesis(true); runtime.render();
  const before=requests.length; locale=messages('en'); runtime.render(); await runtime.settle();
- assert.equal(requests.length,before); assert.equal(runtime.value.senderId,'原始用户'); assert.equal(runtime.value.roles,'project admin'); assert.equal(runtime.value.target.threadId,'topic'); assert.equal(runtime.value.selected.id,command.id); assert.equal(runtime.value.hypothesis,true);
+ assert.equal(requests.length,before); assert.equal(runtime.value.senderId,'原始用户'); assert.equal(runtime.value.roles,'project admin'); assert.equal(runtime.value.chatRole,'admin'); assert.equal(runtime.value.standing,'member'); assert.equal(runtime.value.target.threadId,'topic'); assert.equal(runtime.value.selected.id,command.id); assert.equal(runtime.value.hypothesis,true);
  await runtime.value.explain(command,true); await runtime.settle();
  const check=requests.at(-1); assert.equal(check.url,'/explain?locale=en');
- assert.deepEqual(JSON.parse(check.options.body),{generation:3,commandId:command.id,target:runtime.value.target,sender:{id:'原始用户',roles:['project admin']}});
+ assert.deepEqual(JSON.parse(check.options.body),{generation:3,commandId:command.id,target:runtime.value.target,sender:{id:'原始用户',chatRole:'admin',platform:{standing:'member',roles:['project admin']}}});
  await runtime.value.loadCatalog(); await runtime.settle();
  assert.equal(new URL(requests.at(-1).url,'https://example.test').searchParams.get('locale'),'en');
  assert.equal(new URL(requests[0].url,'https://example.test').searchParams.get('locale'),'zh-CN');
 });
 
 
-test('skills form language changes preserve modified modes and do not trigger reads or saves', async()=>{
- const runtime=hooks();let locale=messages('zh-CN');const writes=[];let reads=0;
- const component=await lifecycle('pages/skills-assistant.tsx','SkillsSettingsForm','  return <Card', 'modes, chooseMode, save',{
-  ...runtime.api,useI18n:()=>locale,hasSkillsChanges,buildSkillsPatches,describeSaveResult,
-  requestConsole:async body=>{writes.push(body);return {status:'saved',restartRequired:true}},
- });
- const initial={revision:'rev-1',settings:{instanceKey:'my-helper',provider:'root/my-helper',usesOtherService:false,modes:{skills:'off',tools:'off',memory:'off',agents:'off',approval:'off',ambient:'off'}}};
- const props={initial,onReload:async()=>{reads++;return initial}};
- runtime.mount(()=>component(props));runtime.value.chooseMode('skills','shadow');runtime.render();
- locale=messages('en');runtime.render();await runtime.settle();
- assert.equal(runtime.value.modes.skills,'shadow');assert.equal(writes.length,0);assert.equal(reads,0);
- await runtime.value.save();await runtime.settle();
- assert.deepEqual(writes,[{type:'config:patch',instanceKey:'my-helper',expectedRevision:'rev-1',patches:[{op:'set',path:['ai','decisions','skills','mode'],value:'shadow'}]}]);
- assert.equal(reads,1);
+test('skills status language refresh keeps its reader identity and uses the current language only on explicit refresh', async () => {
+  const runtime = hooks(); let locale = messages('zh-CN'); const reads = []
+  const Component = await componentFunctions('pages/skills-assistant.tsx', ['SkillsAssistantSession'], {
+    ...runtime.api, useI18n: () => locale,
+    readSkillsStatus: async value => { reads.push(value); return null },
+    useConsoleRead: read => {
+      runtime.api.useEffect(() => { void read() }, [read])
+      return { refresh: read, loading: false }
+    },
+    PageShell: 'PageShell', PageHeader: 'PageHeader', Button: 'Button', Link: 'Link', RefreshCw: 'RefreshCw', SkillsStatusSection: 'SkillsStatusSection',
+  })
+  runtime.mount(() => Component()); await runtime.settle()
+  assert.deepEqual(reads, ['zh-CN'])
+  const first = elements(runtime.value).find(node => node.type === 'SkillsStatusSection').props.onRetry
+  locale = messages('en'); runtime.render(); await runtime.settle()
+  assert.deepEqual(reads, ['zh-CN'], 'locale changes do not trigger reads or graph mutations')
+  const link = elements(runtime.value).find(node => node.type === 'Link')
+  assert.equal(link.props.to, '/features/ai?tab=purposes')
+  assert.equal(link.children.join(''), 'Manage model purposes')
+  const header = elements(runtime.value).find(node => node.type === 'PageHeader')
+  await header.props.actions.props.onClick(); await runtime.settle()
+  assert.deepEqual(reads, ['zh-CN', 'en'])
+  assert.equal(typeof first, 'function')
 })

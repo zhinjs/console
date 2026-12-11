@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import test from 'node:test'
 
@@ -52,11 +52,11 @@ test('Console does not call removed Zhin APIs or legacy Endpoint aliases', () =>
 
 test('built-in Agent navigation exposes Workbench, Workroom board/catalog and Sessions', () => {
   const source = sourceText(join(SOURCE_ROOT, 'registerBuiltinShell.tsx'))
-  assert.match(source, /path: '\/agent\/workbench'/)
-  assert.match(source, /path: '\/agent\/workrooms'/)
-  assert.match(source, /path: '\/agent\/workrooms\/catalog'/)
-  assert.match(source, /path: '\/agent\/sessions'/)
-  assert.match(source, /path: '\/agent\/workrooms\/catalog'[\s\S]*hideInMenu: true/)
+  assert.match(source, /path: P\.agentWorkbench,/)
+  assert.match(source, /path: P\.aiWorkrooms,/)
+  assert.match(source, /path: P\.aiWorkroomCatalog,/)
+  assert.match(source, /path: P\.agentSessions,/)
+  assert.match(source, /path: P\.aiWorkroomCatalog,[\s\S]*?hideInMenu: true/)
   assert.doesNotMatch(source, /\/agent\/(?:studio|orchestration)/)
 })
 
@@ -66,37 +66,35 @@ test('work-oriented navigation preserves ordinary-user names and legacy plugin g
   // Published plugin groups remain compatible; builtin placement follows the approved work navigation.
   assert.match(taxonomy, /BOT: '机器人'/)
   assert.match(taxonomy, /ADVANCED: '高级'/)
-  assert.match(taxonomy, /COLLAPSED_BY_DEFAULT_NAV_GROUPS[^\n]*NAV_GROUPS\.ADVANCED/)
-  assert.match(taxonomy, /'\/chat': \{ group: NAV_GROUPS\.WORK/)
   assert.match(taxonomy, /'\/sandbox': \{ group: NAV_GROUPS\.WORK/)
-  const routeGroup = (path) => {
-    const start = source.indexOf(`path: '${path}'`)
-    assert.notEqual(start, -1, path)
+  const routeGroup = (key) => {
+    const start = source.indexOf(`path: P.${key},`)
+    assert.notEqual(start, -1, key)
     const block = source.slice(start, source.indexOf('})', start))
     return { name: /name: '([^']+)'/.exec(block)?.[1], group: /group: NAV_GROUPS\.(\w+)/.exec(block)?.[1], hidden: /hideInMenu: true/.test(block) }
   }
-  const primary = { '/dashboard': ['总览','OVERVIEW'], '/agent/sessions': ['聊天记录','WORK'], '/schedules': ['定时任务','WORK'], '/ai': ['AI 中心','AI'], '/plugins': ['插件中心','AI'], '/config': ['系统设置','SETTINGS'] }
-  for (const [path, [name,group]] of Object.entries(primary)) assert.deepEqual(routeGroup(path), { name, group, hidden: false })
-  assert.deepEqual(routeGroup('/endpoints'), { name: '聊天账号', group: 'OVERVIEW', hidden: true })
-  assert.deepEqual(routeGroup('/marketplace'), { name: '功能商店', group: 'PLUGINS', hidden: true })
-  assert.deepEqual(routeGroup('/tasks'), { name: '场景向导', group: 'PLUGINS', hidden: true })
-  assert.deepEqual(routeGroup('/agent/ambient'), { name: '群聊插话', group: 'AI', hidden: true })
-  assert.match(source, /path: '\/agent\/ambient'[\s\S]*?requiredPermissions: \[AMBIENT_STATUS_PERMISSION\]/)
-  assert.deepEqual(routeGroup('/agent/skills'), { name: '技能助手', group: 'AI', hidden: true })
-  assert.match(source, /path: '\/agent\/skills'[\s\S]*?requiredPermissions: \[SKILLS_STATUS_PERMISSION\]/)
-  assert.deepEqual(routeGroup('/agent/workbench'), { name: '机器人状态', group: 'AI', hidden: true })
-  assert.deepEqual(routeGroup('/agent/replay'), { name: '决策回放', group: 'AI', hidden: true })
-  assert.match(source, /path: '\/agent\/replay'[\s\S]*?requiredPermissions: \[REPLAY_PERMISSION\]/)
+  const primary = { dashboard: ['首页','OVERVIEW'], logs: ['运行日志','OVERVIEW'], scope: ['账号与会话','WORK'], agentSessions: ['聊天记录','WORK'], opsSchedules: ['定时任务','OPS'] }
+  for (const [key, [name,group]] of Object.entries(primary)) assert.deepEqual(routeGroup(key), { name, group, hidden: false })
+  assert.deepEqual(routeGroup('plugins'), { name: '插件', group: 'PLUGINS', hidden: false })
+  assert.deepEqual(routeGroup('marketplace'), { name: '插件市场', group: 'PLUGINS', hidden: false })
+  assert.deepEqual(routeGroup('aiAmbient'), { name: '群聊插话', group: 'FEATURES', hidden: false })
+  assert.match(source, /path: P\.aiAmbient,[\s\S]*?requiredPermissions: \[AMBIENT_STATUS_PERMISSION\]/)
+  assert.deepEqual(routeGroup('aiSkills'), { name: '技能助手', group: 'FEATURES', hidden: false })
+  assert.match(source, /path: P\.aiSkills,[\s\S]*?requiredPermissions: \[SKILLS_STATUS_PERMISSION\]/)
+  assert.equal(routeGroup('agentWorkbench').group, 'OVERVIEW')
+  // 决策回放挂在「机器人状态」下（ADR 0036 切片 C），不进菜单，入口在机器人状态页
+  assert.deepEqual(routeGroup('agentReplay'), { name: '决策回放', group: 'OVERVIEW', hidden: true })
+  assert.match(source, /path: P\.agentReplay,[\s\S]*?parent: P\.agentWorkbench,[\s\S]*?requiredPermissions: \[REPLAY_PERMISSION\]/)
   assert.match(sourceText(join(SOURCE_ROOT, 'pages', 'agent-workbench.tsx')), /to="\/agent\/replay"/)
-  for (const path of ['/logs', '/files', '/database', '/introspection']) assert.deepEqual({ group: routeGroup(path).group, hidden: routeGroup(path).hidden }, { group: 'OPERATIONS', hidden: false }, path)
-  assert.deepEqual(routeGroup('/scenario-lab'), { name: '消息试验台', group: 'OPERATIONS', hidden: true })
-  assert.deepEqual(routeGroup('/agent/workrooms'), { name: 'Workroom', group: 'AI', hidden: true })
-  assert.deepEqual(routeGroup('/env'), { name: '环境变量', group: 'SETTINGS', hidden: true })
+  for (const key of ['opsConfig', 'opsEnv', 'opsFiles', 'opsDatabase', 'opsInstance', 'opsTerminal']) assert.equal(routeGroup(key).group, 'OPS', key)
+  for (const key of ['features', 'ai', 'introspection', 'aiWorkrooms']) assert.equal(routeGroup(key).group, 'FEATURES', key)
+  assert.deepEqual(routeGroup('scenarioLab'), { name: '消息场景试验台', group: 'OPS', hidden: false })
   assert.doesNotMatch(source, /'对话分支'|'Agent 概览'|judge|decision|TypeSafe|shadow/)
   const entries = sourceText(join(SOURCE_ROOT, 'bootstrap', 'loadConsoleEntries.ts'))
-  assert.match(entries, /placePluginRoute\(/)
+  // Placement (ADR 0063 决策 3) reads what `/entries` declared for the page's path.
+  assert.match(entries, /planPluginRoute\(route, pageDescriptors\.get\(route\.path\), \{ adapterKey \}\)/)
   const layout = sourceText(join(SOURCE_ROOT, 'layouts', 'dashboard.tsx'))
-  assert.match(layout, /aria-expanded=\{open\}/)
+  assert.match(layout, /buildNavigation\(routes, access\)/)
 })
 
 test('Command Center exposes task-oriented actions in addition to route navigation', () => {
@@ -107,9 +105,13 @@ test('Command Center exposes task-oriented actions in addition to route navigati
   assert.match(source, /试运行命令/)
   assert.match(source, /预览消息组件/)
   assert.match(source, /搜索页面或执行动作/)
-  const logs = sourceText(join(SOURCE_ROOT, 'pages', 'logs.tsx'))
-  assert.match(logs, /useSearchParams/)
-  assert.match(logs, /historyQuery\(searchParams\)/)
+  // /logs keeps its filters in the URL; the viewer it renders (shared with the bottom log panel) reads them as props.
+  const page = sourceText(join(SOURCE_ROOT, 'pages', 'logs.tsx'))
+  assert.match(page, /useSearchParams/)
+  assert.match(page, /<LogViewer params=\{searchParams\} onParamsChange=\{next => setSearchParams\(next, \{ replace: true \}\)\} \/>/)
+  const logs = sourceText(join(SOURCE_ROOT, 'pages', 'logs', 'LogViewer.tsx'))
+  assert.match(logs, /historyQuery\(params\)/)
+  assert.doesNotMatch(logs, /useSearchParams|useLocation|useNavigate/, 'the viewer never touches the location itself')
   assert.match(logs, /logsInFlightRef/)
   assert.match(logs, /statsInFlightRef/)
   assert.match(logs, /LOG_STATS_TIMEOUT_MS/)
@@ -160,7 +162,7 @@ test('runtime capabilities use purpose-built views with a shared inspector', () 
   assert.match(explorer, /Preserve that projection order/)
   assert.doesNotMatch(explorer, /sort\(\(a, b\).*item\.order/)
   assert.match(explorer, /console-runtime-binding-provider/)
-  assert.match(page, /error \? null : \(/)
+  assert.match(page, /error && !data \? null : \(/)
   const model = sourceText(join(SOURCE_ROOT, 'pages', 'introspection', 'capability-model.ts'))
   assert.match(model, /interface CapabilityRowMap/)
   assert.match(model, /commands: CommandRow/)
@@ -173,13 +175,16 @@ test('runtime capabilities use purpose-built views with a shared inspector', () 
 })
 
 test('operations pages form a URL-addressable diagnostic loop', () => {
-  const logs = sourceText(join(SOURCE_ROOT, 'pages', 'logs.tsx'))
+  const page = sourceText(join(SOURCE_ROOT, 'pages', 'logs.tsx'))
+  const logs = sourceText(join(SOURCE_ROOT, 'pages', 'logs', 'LogViewer.tsx'))
   const workbench = sourceText(join(SOURCE_ROOT, 'pages', 'logs', 'LogWorkbench.tsx'))
   const plugin = sourceText(join(SOURCE_ROOT, 'pages', 'plugin-detail.tsx'))
-  const cron = sourceText(join(SOURCE_ROOT, 'pages', 'schedules.tsx'))
+  const cron = sourceText(join(SOURCE_ROOT, 'pages', 'cron.tsx'))
 
-  assert.match(logs, /historyQuery\(searchParams\)/)
-  assert.match(logs, /searchParamsRef/)
+  assert.match(page, /useSearchParams\(\)/)
+  assert.match(page, /params=\{searchParams\}/)
+  assert.match(logs, /historyQuery\(params\)/)
+  assert.match(logs, /paramsRef/)
   assert.match(logs, /LogWorkbench/)
   assert.match(workbench, /事件 Inspector/)
   assert.match(workbench, /全部历史来源/)
@@ -193,39 +198,43 @@ test('operations pages form a URL-addressable diagnostic loop', () => {
   assert.match(workbench, /copyState === 'failed'/)
   assert.match(logs, /statsInFlightRef/)
   assert.match(logs, /logSnapshot/)
+  // Both keep the /logs?q= deep link for principals without the panel, and open the bottom log panel with the same filter otherwise.
   assert.match(plugin, /\/logs\?q=/)
   assert.match(cron, /\/logs\?q=/)
+  assert.match(plugin, /logPanel\.open\(\{ q: title \}\)/)
+  assert.match(cron, /logPanel\.open\(\{ q: 'schedule' \}\)/)
 })
 
 test('the shared shell adapts across PC, Pad and Phone widths', () => {
   const layout = sourceText(join(SOURCE_ROOT, 'layouts', 'dashboard.tsx'))
   const design = sourceText(join(SOURCE_ROOT, 'design-system.css'))
-  const grids = ['pages/plugins.tsx', 'pages/marketplace.tsx']
+  const grids = ['pages/scope/overview-panels.tsx', 'pages/plugins.tsx', 'pages/marketplace.tsx']
     .map((path) => sourceText(join(SOURCE_ROOT, path))).join('\n')
 
   assert.match(layout, /console-content-frame/)
   assert.doesNotMatch(layout, /max-w-7xl/)
-  assert.match(design, /\.console-content-frame\s*\{\s*max-width:\s*1080px/)
-  assert.match(design, /min-width: 768px.*max-width: 1199px/s)
-  assert.match(design, /min-width: 1600px/)
+  // Content and the top bar share one column: the library's `data` width, 1280px (console-ui 1.3.0),
+  // with the library's page padding (16 / 24 / 32). The Console no longer pins 90rem.
+  assert.doesNotMatch(design, /--console-content-max:/)
+  assert.doesNotMatch(design, /90rem|120rem/)
+  assert.match(design, /\.console-content-frame \{\s*max-width: var\(--console-content-max\)/)
+  assert.match(layout, /console-topnav-bar console-content-frame/)
+  const shell = sourceText(join(SOURCE_ROOT, 'shell.css'))
+  assert.match(shell, /padding-inline: var\(--console-page-padding-inline\)/)
+  assert.match(shell, /@media \(width < 64rem\)/)
+  assert.match(shell, /@media \(width < 48rem\)/)
   assert.match(grids, /2xl:grid-cols-4/)
 })
 
-test('remote Agent playground styles are retained by the Tailwind source scanner', () => {
-  const source = sourceText(join(SOURCE_ROOT, 'agent-playground.css'))
-  const contract = sourceText(join(SOURCE_ROOT, 'remote-entry-style-contract.ts'))
+test('the Sandbox playground ships its own styles: the Console keeps no copy (adapter-sandbox >= 1.2.0)', () => {
+  // @zhin.js/adapter-sandbox 1.2.0 styles its remote Entry itself (console-ui components), so the
+  // Console's copy of the old Agent playground stylesheet and its Tailwind class contract are gone.
+  assert.equal(existsSync(join(SOURCE_ROOT, 'agent-playground.css')), false)
+  assert.equal(existsSync(join(SOURCE_ROOT, 'remote-entry-style-contract.ts')), false)
   const clientStyles = sourceText(join(ROOT, 'client', 'style.css'))
-  const playgroundClasses = new Set(
-    [...source.matchAll(/\.((?:agent-playground)[A-Za-z0-9_-]*)/g)].map((match) => match[1]),
-  )
-  const retainedClasses = new Set(
-    [...contract.matchAll(/['"]((?:agent-playground)[A-Za-z0-9_-]*)['"]/g)].map((match) => match[1]),
-  )
-  const missing = [...playgroundClasses].filter((className) => !retainedClasses.has(className))
-
-  assert.ok(playgroundClasses.size > 50, 'expected the complete remote Agent playground style contract')
-  assert.deepEqual(missing, [])
-  assert.match(clientStyles, /@import "\.\.\/console-ui\/src\/agent-playground\.css";/)
+  assert.doesNotMatch(clientStyles, /agent-playground/)
+  const readme = sourceText(join(ROOT, 'README.md'))
+  assert.match(readme, /@zhin\.js\/adapter-sandbox[^\n]*1\.2\.0/)
 })
 
 test('Console shell only consumes public route metadata', () => {
@@ -247,7 +256,7 @@ test('Endpoint transport uses canonical endpointKey and the public typed client 
   assert.match(endpointSources, /endpointKey/)
 
   const push = sourceText(join(SOURCE_ROOT, 'utils', 'endpoint-push.ts'))
-  assert.match(push, /getWebSocketManager/)
+  assert.match(push, /getConsoleTransport/)
   assert.match(push, /onConsoleEvent\(/)
   assert.match(push, /onConsoleEventRecoveryGap\(/)
   assert.match(push, /KnownConsoleEventEnvelope/)
@@ -263,70 +272,57 @@ test('Endpoint transport uses canonical endpointKey and the public typed client 
   assert.match(endpointConsole, /loadInboxRequests\(false\)/)
   assert.match(endpointConsole, /loadInboxNotices\(false\)/)
   assert.match(endpointConsole, /unreadOnly:\s*true/)
-  assert.match(endpointConsole, /type: 'endpoint\.test'/)
-  assert.match(endpointConsole, /测试失败/)
+  // The connection test lives in the 接入 tab (scope/endpoint-access.tsx), not in the chat workspace.
+  const access = sourceText(join(SOURCE_ROOT, 'pages', 'scope', 'endpoint-access.tsx'))
+  assert.match(access, /'endpoint\.test'/)
+  assert.doesNotMatch(endpointConsole, /endpoint\.test/)
   assert.match(history, /loadInboxMessages\(\)/)
 })
 
-test('plugin management requires plans, revision checks and config validation', () => {
+test('plugin package changes are gateway transactions with a plan, and config validation stays', () => {
   const marketplace = sourceText(join(SOURCE_ROOT, 'pages', 'marketplace.tsx'))
   const detail = sourceText(join(SOURCE_ROOT, 'pages', 'plugin-detail.tsx'))
+  const action = sourceText(join(SOURCE_ROOT, 'pages', 'PackageAction.tsx'))
+  const model = sourceText(join(SOURCE_ROOT, 'pages', 'plugin-package-model.mjs'))
   const config = sourceText(join(SOURCE_ROOT, 'components', 'PluginConfigForm', 'index.tsx'))
 
-  assert.match(marketplace, /plugin:plan-install/)
-  assert.match(marketplace, /plugin:install/)
-  const workflow = sourceText(join(SOURCE_ROOT, 'pages', 'plugin-management-model.mjs'))
-  assert.match(marketplace, /mutationRequest\('plugin:install'/)
-  assert.match(workflow, /expectedRevision: plan\.configurationRevision/)
-  assert.match(workflow, /expectedProjectRevision: plan\.projectRevision/)
+  // ADR 0054 §4: the instance-side install path is gone from every page.
+  for (const text of [marketplace, detail, action, model]) assert.doesNotMatch(text, /'plugin:(?:install|update|uninstall|plan-install|plan-update|plan-uninstall)'/)
+  assert.match(marketplace, /packageAction\.prepare\('install'/)
+  assert.match(action, /GATEWAY_RPC\.PACKAGES_PLAN/)
+  assert.match(action, /GATEWAY_RPC\.PACKAGES_LIST/)
+  assert.match(model, /GATEWAY_RPC\.PACKAGES_INSTALL/)
+  assert.match(model, /GATEWAY_RPC\.PACKAGES_UPDATE/)
+  assert.match(model, /GATEWAY_RPC\.PACKAGES_UNINSTALL/)
+  assert.match(action, /useActionReceipt/)
+  assert.match(action, /ConfigurationNeedsPanel/)
   assert.match(detail, /plugin:diagnose/)
-  assert.match(detail, /plugin:plan-update/)
-  assert.match(detail, /plugin:update/)
-  assert.match(detail, /plugin:plan-uninstall/)
-  assert.match(detail, /plugin:uninstall/)
-  assert.match(detail, /plugin:set-enabled/)
   assert.match(config, /plugin:validate-config/)
   assert.match(config, /missingEnv/)
 })
 
-test('Workroom selection is represented by projectId and runId in the URL', () => {
+test('Workroom records read the Engagement projection the current Host serves', () => {
   const source = sourceText(join(SOURCE_ROOT, 'pages', 'workrooms.tsx'))
-  assert.match(source, /searchParams\.get\('projectId'\)/)
-  assert.match(source, /searchParams\.get\('runId'\)/)
-  assert.match(source, /next\.set\('projectId', projectId\)/)
-  assert.match(source, /next\.set\('runId', runId\)/)
-})
-
-test('Workroom board exposes governed planning and disclosure setup', () => {
   const contract = sourceText(join(SOURCE_ROOT, 'contracts', 'zhin-console.ts'))
-  const source = [
-    sourceText(join(SOURCE_ROOT, 'pages', 'workrooms.tsx')),
-    sourceText(join(SOURCE_ROOT, 'pages', 'workroom-planning.tsx')),
-  ].join('\n')
-
-  assert.match(contract, /WORKROOM_PROFILE_STATUS: 'workroom\.profile\.status'/)
-  assert.match(contract, /WORKROOM_PROFILE_BOOTSTRAP: 'workroom\.profile\.bootstrap'/)
-  assert.match(source, /规划与披露配置/)
-  assert.match(source, /初始化披露能力/)
-  assert.match(source, /disclosureConfigReady/)
-  assert.match(source, /disclosureStatusSupported/)
-  assert.match(source, /response\.ready === true && disclosureStatusSupported && response\.disclosureReady === true/)
-  assert.match(source, /Host 版本待升级/)
-  assert.match(source, /升级 @zhin\.js\/cli 到最新版/)
-  assert.match(source, /expectedRegistryRevision: status\.registryRevision/)
-  assert.match(source, /includeTools: status\.availableTools/)
-  assert.match(source, /includeSkills: status\.availableSkills/)
-  assert.match(source, /模型处理方披露契约/)
-  assert.match(source, /OpenRouter.*ZDR.*data collection/)
+  // ADR 0048 replaced Run/Task/Assignment with Engagements; the removed REST path must not return.
+  for (const text of [source, contract]) assert.doesNotMatch(text, /agent\/workroom\/runs|WORKROOM_RUNS|workroom\.profile/)
+  assert.match(source, /useEngagements\(ENGAGEMENT_LIMIT\)/)
+  assert.match(source, /useEngagementDetail\(selectedId\)/)
+  assert.match(source, /useVenues\(\)/)
+  assert.match(source, /from '@zhin\.js\/client'/)
 })
 
-test('Workroom run errors never masquerade as empty project data', () => {
+test('Workroom selection is represented by engagementId in the URL', () => {
   const source = sourceText(join(SOURCE_ROOT, 'pages', 'workrooms.tsx'))
-  assert.match(source, /const \[runsAvailable, setRunsAvailable\] = useState\(false\)/)
-  assert.match(source, /projectId && runsAvailable/)
-  assert.match(source, /projectId && !runsAvailable/)
-  assert.match(source, /catch \(caught\)[\s\S]*setRuns\(\[\]\)[\s\S]*setSelectedRun\(null\)[\s\S]*setRunsAvailable\(false\)/)
-  assert.match(source, /无法读取 Workroom Run/)
+  assert.match(source, /searchParams\.get\('engagementId'\)/)
+  assert.match(source, /setSearchParams\(\{ engagementId: item\.engagementId \}\)/)
+})
+
+test('Workroom read errors never masquerade as an empty record list', () => {
+  const source = sourceText(join(SOURCE_ROOT, 'pages', 'workrooms.tsx'))
+  assert.match(source, /\) : error \? \(\s*<StatusState error=\{error\}[^\n]*onRetry=\{refresh\} \/>/)
+  assert.match(source, /\) : error \? \([\s\S]*无法读取协作记录[\s\S]*\) : \([\s\S]*还没有协作记录/)
+  assert.match(source, /detail\.summary\.engagementId === selectedId/)
 })
 
 test('Workroom configuration uses the runtime Catalog CAS contract', () => {
@@ -359,34 +355,37 @@ test('Workroom members can bind a dedicated message projection Endpoint', () => 
   assert.match(source, /已由 .* 使用/)
 })
 
-test('Demo-capable mutation pages expose explicit read-only branches', () => {
-  for (const path of [
-    'pages/config.tsx',
-    'pages/env.tsx',
-    'pages/files/files-page.tsx',
-    'pages/database/database-page.tsx',
-    'pages/agent-sessions.tsx',
-    'pages/endpoint-detail/index.tsx',
-    'pages/logs.tsx',
-    'pages/schedules.tsx',
-    'pages/dashboard.tsx',
-    'pages/workroom-catalog.tsx',
-    'pages/workrooms.tsx',
+test('mutation pages derive their read-only state from Host-reported permissions', () => {
+  for (const [path, permission] of [
+    ['pages/env.tsx', 'ops.env.write'],
+    ['pages/files/files-page.tsx', 'ops.files.write'],
+    ['pages/database/database-page.tsx', 'ops.database.write'],
+    ['pages/agent-sessions.tsx', 'endpoint.operate'],
+    ['pages/endpoint-detail/index.tsx', 'endpoint.operate'],
+    ['pages/cron.tsx', 'ops.schedule.write'],
+    ['pages/dashboard.tsx', 'agent.configure'],
+    ['pages/workroom-catalog.tsx', 'agent.configure'],
   ]) {
     const source = sourceText(join(SOURCE_ROOT, path))
-    assert.match(source, /isDemoMode/, `${path} must derive its Demo permission boundary`)
-    assert.match(source, /readOnly|DemoConfigPage|DemoWorkroom/, `${path} must render a read-only Demo state`)
+    // The account workspace checks at its account, so an account- or adapter-scoped binding counts (ADR 0049 §3).
+    assert.ok(source.includes(`const readOnly = !hasConsolePermission('${permission}'`), `${path} must gate writes on ${permission}`)
   }
+  const workspace = sourceText(join(SOURCE_ROOT, 'pages/endpoint-detail/index.tsx'))
+  assert.match(workspace, /hasConsolePermission\('endpoint\.operate', undefined, target\?\.adapter && target\.endpointId\s*\? \{ kind: 'endpoint', adapter: target\.adapter, endpoint: target\.endpointId \}/)
 })
 
-test('Demo config is split before the full-config hook can execute', () => {
-  const source = sourceText(join(SOURCE_ROOT, 'pages', 'config.tsx'))
-  const editableStart = source.indexOf('function EditableConfigPage()')
-  const hookCall = source.indexOf('useConfigSource()', editableStart)
-  const wrapper = source.indexOf('export default function ConfigPage()')
-  assert.ok(editableStart >= 0 && hookCall > editableStart)
-  assert.ok(wrapper > hookCall)
-  assert.match(source.slice(wrapper), /isDemoMode\(\) \? <DemoConfigPage \/> : <EditableConfigPage \/>/)
+test('demo mode is removed: no build flag, bootstrap, onboarding or demo-only branches remain', () => {
+  const clientFiles = ['main.tsx', 'console-app/ConsoleView.tsx', 'host/ConsoleWebHost.tsx'].map(file => join(ROOT, 'client', file))
+  for (const path of [...sourceFiles(), ...clientFiles, join(ROOT, 'farm.config.ts')]) {
+    const source = sourceText(path)
+    assert.doesNotMatch(source, /isDemoMode|VITE_DEMO_MODE|demo-mode|DemoOnboarding|runDemoBootstrap|__ZHIN_DEMO_MODE__/, relative(ROOT, path))
+  }
+  const config = sourceText(join(SOURCE_ROOT, 'pages', 'config.tsx'))
+  assert.match(config.slice(config.indexOf('export default function ConfigPage()')), /return <EditableConfigPage \/>/)
+  const pkg = JSON.parse(sourceText(join(ROOT, 'package.json')))
+  assert.equal(pkg.scripts['dev:demo'], undefined)
+  // The hosted demo deployment still runs build:demo; it must be the plain build, never a demo mode.
+  assert.equal(pkg.scripts['build:demo'], 'farm build')
 })
 
 test('full config editor uses revision-checked source RPCs', () => {
@@ -399,14 +398,31 @@ test('full config editor uses revision-checked source RPCs', () => {
 
 test('released Zhin rich-message renderer is the single Markdown implementation', () => {
   const source = sourceText(join(SOURCE_ROOT, 'pages', 'endpoint-detail', 'MessageBody.tsx'))
-  assert.match(source, /import \{ MarkdownContent, cn, pickMediaRawUrl, resolveMediaSrc \} from '@zhin\.js\/client'/)
+  assert.match(source, /import \{ MarkdownContent, pickMediaRawUrl, resolveMediaSrc \} from '@zhin\.js\/client'/)
+  assert.match(source, /import \{ cn \} from '@zhin\.js\/console-ui'/)
   assert.doesNotMatch(source, /function MarkdownContent\(/)
 })
 
 test('package manifest targets the released Zhin contract generation', () => {
   const manifest = JSON.parse(sourceText(join(ROOT, 'package.json')))
-  assert.equal(manifest.dependencies['@zhin.js/client'], '^2.1.11')
-  assert.equal(manifest.dependencies['@zhin.js/contract'], '^1.0.16')
-  assert.equal(manifest.dependencies['@zhin.js/ai'], '^1.5.6')
+  // One SDK generation (zhin 1.11): the tilde ranges keep npm from resolving the unrelated client 2.x line
+  // or a later minor that has not been checked against this Console.
+  // client 1.5.2 depends exactly on console-ui 1.3.0 (one console-ui in the lockfile).
+  assert.equal(manifest.dependencies['@zhin.js/client'], '~1.5.2')
+  assert.equal(manifest.dependencies['@zhin.js/contract'], '~1.1.34')
+  assert.equal(manifest.dependencies['@zhin.js/ai'], '~1.9.1')
+  assert.equal(manifest.dependencies['@zhin.js/console-protocol'], '~1.10.0')
+  // The component library (ADR 0063 P1a); 1.3 (「柔光卡片」, D34–D41) is taken deliberately.
+  assert.equal(manifest.dependencies['@zhin.js/console-ui'], '~1.3.0')
+  for (const [name, range] of Object.entries(manifest.dependencies)) {
+    if (name.startsWith('@zhin.js/')) assert.match(range, /^~\d+\.\d+\.\d+$/, `${name} uses a tilde range`)
+  }
+  assert.equal(Object.keys(manifest.dependencies).some(name => name.startsWith('@zhin.js/client-')), false)
+  const lock = sourceText(join(ROOT, 'pnpm-lock.yaml'))
+  for (const name of ['client', 'contract', 'console-protocol', 'console-ui', 'ai', 'logger', 'plugin-runtime']) {
+    const versions = new Set([...lock.matchAll(new RegExp(`^  '@zhin\\.js/${name}@([^'(]+)`, 'gm'))].map(match => match[1]))
+    assert.equal(versions.size, 1, `@zhin.js/${name} resolves to ${[...versions].join(', ')}`)
+  }
+  assert.equal(sourceFiles().some(path => /@zhin\.js\/client-sdk|getWebSocketManager|useWebSocket\b/.test(sourceText(path))), false)
   assert.match(manifest.dependencies.zod, /^\^4\./)
 })

@@ -1,9 +1,13 @@
 import test from 'node:test'
+import { UNRESTRICTED_ACCESS, createConsoleAccess } from '../console-ui/src/utils/console-access.mjs'
+import { CONSOLE_BUILTIN_ROLES } from '@zhin.js/console-protocol'
 import { localeModule } from './locale-fixture.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import ts from 'typescript'
 import * as model from '../console-ui/src/pages/inference/model.mjs'
+import * as ambientJudgeModel from '../console-ui/src/pages/inference/ambient-judge-model.mjs'
+import { saveButtonMock } from './helpers/save-button-mock.mjs'
 
 const source = await readFile(
   new URL('../console-ui/src/pages/inference/useInferenceManagement.ts', import.meta.url),
@@ -84,7 +88,7 @@ function hooks() {
     },
   }
 }
-function fixture(storage = new Map(), { preferredOwnerId } = {}) {
+function fixture(storage = new Map(), { preferredOwnerId, access = UNRESTRICTED_ACCESS } = {}) {
   const runtime = hooks(),
     calls = []
   let connection = { scope: 'scope-a', base: 'https://host-a.test/base' }
@@ -102,6 +106,7 @@ function fixture(storage = new Map(), { preferredOwnerId } = {}) {
     '../../i18n': localeModule,
     '../../utils/auth': { apiFetch: fetch, getApiBase: () => connection.base },
     '../../utils/inbox-cache': { isInboxCacheScopeActive: (scope) => scope === connection.scope },
+    '../../hooks/use-console-access': { useConsoleAccess: () => access },
     './model.mjs': model,
   }
   const output = ts.transpileModule(source, {
@@ -216,6 +221,12 @@ async function component(runtime, path, mocks) {
     },
     './SupportInfo': { SupportLabel: 'support-label', SupportNotice: 'support-notice', supportLabel: label => label },
     './inference/SupportInfo': { SupportLabel: 'support-label', SupportNotice: 'support-notice', supportLabel: label => label },
+    '../../components/SaveButton': saveButtonMock,
+    // ADR 0066: Purposes reads the interjection status for the agreement line; no status here.
+    '../../utils/plugin-rpc': { pluginRpc: async () => { throw new Error('ambient status unavailable') } },
+    './ambient-judge-model.mjs': ambientJudgeModel,
+    '../../hooks/use-console-access': { useConsoleAccess: () => UNRESTRICTED_ACCESS }, '../../utils/console-access.mjs': { hasConsolePermission: () => true },
+    '../../utils/useUnsavedChangesGuard': { useUnsavedChangesGuard: () => null },
     ...mocks,
   }
   new Function('require', 'module', 'exports', code)(
@@ -271,7 +282,7 @@ for (const lateResult of ['success', 'failure'])
       '../console-ui/src/pages/inference/PersonalSessions.tsx',
       {
         'react-router-dom': { Link: 'link' },
-        '../../components/ui/button': { Button: 'button' },
+        '@zhin.js/console-ui': { Button: 'button' },
         '../../utils/agent-session': { agentSessionsPath: () => '/session' },
         '../PersonalSessionModelPicker': { PersonalSessionModelPicker: 'picker' },
         '../personal-session-model.mjs': personal,
@@ -348,9 +359,7 @@ test('confirming a rebound Profile saves its complete new account identity; nati
     '../console-ui/src/pages/PersonalSessionModelPicker.tsx',
     {
       'lucide-react': { RefreshCw: 'icon' },
-      '../components/ui/button': { Button: 'button' },
-      '../components/ui/select': { SelectField: 'select' },
-      '../components/error-alert': { ErrorAlert: 'error' },
+      '@zhin.js/console-ui': { Button: 'button', SelectField: 'select', ErrorAlert: 'error' },
       '../utils/auth': {
         apiFetch: async (url, init) => {
           calls.push({ url, init })
@@ -361,6 +370,7 @@ test('confirming a rebound Profile saves its complete new account identity; nati
         },
       },
       '../utils/inbox-cache': { isInboxCacheScopeActive: () => true },
+      '../hooks/use-console-access': { useConsoleAccess: () => UNRESTRICTED_ACCESS },
       './inference/model.mjs': model,
       './personal-session-model.mjs': personal,
     }
@@ -503,6 +513,26 @@ test('unknown apply persists only its ID, survives refresh, and recovery only qu
   refreshed.runtime.unmount()
 })
 
+test('a viewer reads the graph but the hook exposes canConfigure=false and sends no write', async () => {
+  for (const role of ['viewer', 'operator']) {
+    const f = fixture(new Map(), { access: createConsoleAccess({ permissions: CONSOLE_BUILTIN_ROLES[role].permissions }) })
+    await ready(f)
+    assert.equal(f.runtime.value.view.rootId, '/a', `${role} still reads`)
+    assert.equal(f.runtime.value.canConfigure, false)
+    const before = f.calls.length
+    assert.equal(await f.runtime.value.savePlan({ version: 1 }), false)
+    assert.equal(await f.runtime.value.action('/disconnect', { accountId: 'a' }), undefined)
+    await f.runtime.settle()
+    assert.equal(f.calls.length, before, `${role}: no plan, apply or action request`)
+    assert.equal(f.runtime.value.busy, false)
+    f.runtime.unmount()
+  }
+  const owner = fixture()
+  await ready(owner)
+  assert.equal(owner.runtime.value.canConfigure, true)
+  owner.runtime.unmount()
+})
+
 test('browser receipt-storage failure prevents a new untrackable apply without blocking configuration reads', async () => {
   const f = fixture()
   await ready(f)
@@ -588,7 +618,7 @@ test('the single graph editor preserves sibling decision modes and model IDs acr
       accounts: { account: { serviceId: 'service' } },
       services: { service: { models: { decision: { kinds: ['decision'] }, chat: { kinds: ['language'] } } } },
     },
-    active: () => true, busy: false, pending: null,
+    active: () => true, busy: false, pending: null, canConfigure: true,
     request: async path => { requests.push(path); return { adapters: [], endpoints: [], scenes: [], agents: [] } },
     savePlan: async plan => { plans.push(plan); return true },
     setError: error => assert.fail(error),
@@ -596,10 +626,8 @@ test('the single graph editor preserves sibling decision modes and model IDs acr
   management.source = { view: management.view, connectionScope: 'scope', base: 'https://host.test' }
   const { Purposes } = await component(runtime, '../console-ui/src/pages/inference/Purposes.tsx', {
     'lucide-react': { ArrowDown: 'icon', ArrowUp: 'icon', MoreHorizontal: 'icon', Plus: 'icon', Trash2: 'icon' }, './model.mjs': model,
-    '../../components/ui/dropdown-menu': { DropdownMenu: 'dropdown-menu', DropdownMenuContent: 'dropdown-content', DropdownMenuItem: 'dropdown-item', DropdownMenuTrigger: 'dropdown-trigger' }, 
-    '../../components/ui/button': { Button: 'button' }, '../../components/ui/input': { Input: 'input' },
-    '../../components/ui/select': { SelectField: 'select' }, '../../components/ui/searchable-select': { SearchableSelectField: 'select' }, '../../components/ui/card': { Card: 'card' }, '../../components/confirm-dialog': { useConfirm: () => ({ confirm: async () => true, ConfirmDialog: null }) },
-  })
+    '@zhin.js/console-ui': { DropdownMenu: 'dropdown-menu', DropdownMenuContent: 'dropdown-content', DropdownMenuItem: 'dropdown-item', DropdownMenuTrigger: 'dropdown-trigger', Button: 'button', Input: 'input', SelectField: 'select', SearchableSelectField: 'select', Card: 'card', useConfirm: () => ({ confirm: async () => true, ConfirmDialog: null }) }, 
+    })
   runtime.mount(() => Purposes({ management })); await runtime.settle()
   const select = label => nodes(runtime.value).find(node => node.type === 'select' && node.props['aria-label'] === label)
   for (const label of ['技能选择', '工具选择', '记忆选择', 'Agent 选择', '工具审批建议', '旁听参与判断']) {
@@ -612,7 +640,8 @@ test('the single graph editor preserves sibling decision modes and model IDs acr
   assert.equal(select('技能选择模式').props.value, 'shadow')
   assert.equal(select('技能选择模型').props.value, 'decision-two')
   assert.equal(select('工具选择模式').props.value, 'active')
-  assert.deepEqual(plans, []); assert.deepEqual(requests, ['/targets'])
+  // The judge route is read too (an older Host answers it with nothing usable: the page stays legacy).
+  assert.deepEqual(plans, []); assert.deepEqual(requests.filter(path => path !== '/ambient-judge'), ['/targets'])
   await runtime.value.props.onSubmit({ preventDefault() {} })
   assert.deepEqual(plans[0].purposes.decisions, {
     skills: { ...original.decisions.skills, mode: 'shadow', profile: 'decision-two' },
@@ -749,10 +778,8 @@ async function purposeFixture() {
   f.answer('/inference', purposeView(1)); await f.runtime.settle()
   const { Purposes } = await component(runtime, '../console-ui/src/pages/inference/Purposes.tsx', {
     'lucide-react': { ArrowDown: 'icon', ArrowUp: 'icon', MoreHorizontal: 'icon', Plus: 'icon', Trash2: 'icon' }, './model.mjs': model,
-    '../../components/ui/dropdown-menu': { DropdownMenu: 'dropdown-menu', DropdownMenuContent: 'dropdown-content', DropdownMenuItem: 'dropdown-item', DropdownMenuTrigger: 'dropdown-trigger' }, 
-    '../../components/ui/button': { Button: 'button' }, '../../components/ui/input': { Input: 'input' },
-    '../../components/ui/select': { SelectField: 'select' }, '../../components/ui/searchable-select': { SearchableSelectField: 'select' }, '../../components/ui/card': { Card: 'card' }, '../../components/confirm-dialog': { useConfirm: () => ({ confirm: async () => true, ConfirmDialog: null }) },
-  })
+    '@zhin.js/console-ui': { DropdownMenu: 'dropdown-menu', DropdownMenuContent: 'dropdown-content', DropdownMenuItem: 'dropdown-item', DropdownMenuTrigger: 'dropdown-trigger', Button: 'button', Input: 'input', SelectField: 'select', SearchableSelectField: 'select', Card: 'card', useConfirm: () => ({ confirm: async () => true, ConfirmDialog: null }) }, 
+    })
   runtime.mount(() => Purposes({ management: { ...f.runtime.value, savePlan: (plan, options) => {
     submissions.push({ plan, options }); return f.runtime.value.savePlan(plan, options)
   } } }))

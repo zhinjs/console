@@ -1,5 +1,5 @@
 import { translate } from '../i18n/locale.mjs'
-const statuses = Object.freeze({ 'not-installed': '尚未安装', installed: '依赖已安装', declared: '实例已声明', 'missing-config': '未配置', 'pending-restart': '等待应用', enabled: '已应用', degraded: '状态降级' });
+const statuses = Object.freeze({ 'not-installed': '尚未安装', installed: '依赖已安装', declared: '实例已声明', 'missing-config': '需要完善配置', 'pending-restart': '等待应用', enabled: '当前代已应用', degraded: '状态降级' });
 const text = value => typeof value === 'string' && value.trim().length > 0;
 const generation = value => value === null || Number.isSafeInteger(value) && value >= 0;
 export function validateManagementState(state, instanceKey, locale = 'zh-CN') {

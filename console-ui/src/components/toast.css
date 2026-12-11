@@ -1,175 +1,46 @@
+/*
+ * The Console's own notices (ToastProvider): titled, and errors / warnings stay until dismissed, so
+ * they are not the library's one-line `Toast` (`.console-toast`, an inverse pill that leaves after
+ * 2.5 s — plugins use it through `useToast()` and the root `Toaster`). Soft-card look: a raised card
+ * without border, radius 20, shadow-lg; the status icon is a round tile on the status background.
+ */
 @layer components {
-  .console-toast-stack {
-    position: fixed;
-    bottom: max(18px, env(safe-area-inset-bottom));
-    right: 18px;
-    z-index: 100;
-    display: grid;
-    gap: 10px;
-    width: min(400px, calc(100vw - 32px));
-    pointer-events: none;
+  .console-notice-stack { position: fixed; bottom: calc(max(16px, env(safe-area-inset-bottom)) + var(--zc-log-panel-reserve, 0px) + var(--zc-tabbar-reserve, 0px)); right: 16px; z-index: 100; display: grid; gap: var(--console-space-3); width: min(400px, calc(100vw - 32px)); pointer-events: none; }
+  /*
+   * The library's Toaster (one-line toasts) sits 1.5rem above the edge; on phones above the TabBar and
+   * the docked log panel too. [data-slot] outranks the library rule whichever stylesheet loads first.
+   */
+  .console-toaster[data-slot="toaster"] { bottom: calc(1.5rem + var(--zc-log-panel-reserve, 0px) + var(--zc-tabbar-reserve, 0px)); }
+  .console-notice { display: flex; align-items: flex-start; gap: var(--console-space-3); padding: var(--console-space-4); border-radius: var(--console-radius-5); background: hsl(var(--console-raised)); color: hsl(var(--console-ink)); box-shadow: var(--console-elevation-3); pointer-events: auto; }
+  .console-notice-icon { display: grid; place-items: center; flex: none; width: 2rem; height: 2rem; border-radius: var(--console-radius-full); background: hsl(var(--console-sunken)); color: hsl(var(--console-ink)); }
+  .console-notice-icon svg { width: 1.125rem; height: 1.125rem; }
+  .console-notice-success .console-notice-icon { background: hsl(var(--console-ok-bg)); color: hsl(var(--success)); }
+  .console-notice-error .console-notice-icon { background: hsl(var(--console-danger-bg)); color: hsl(var(--console-danger)); }
+  .console-notice-warning .console-notice-icon { background: hsl(var(--console-warn-bg)); color: hsl(var(--console-warn)); }
+  .console-notice-copy { flex: 1; min-width: 0; padding-top: var(--console-space-1); overflow-wrap: anywhere; font-size: var(--console-text-md); line-height: var(--console-leading-md); }
+  .console-notice-copy strong { display: block; font-weight: var(--console-weight-medium); margin-bottom: var(--console-space-1); }
+  .console-notice-copy p { margin: 0; }
+  .console-notice-action { display: inline-flex; align-items: center; margin-top: var(--console-space-1); padding: 0; border: 0; background: transparent; color: hsl(var(--primary)); font-size: var(--console-text-xs); font-weight: var(--console-weight-medium); cursor: pointer; }
+  .console-notice-action:hover { text-decoration: underline; }
+  .console-notice-close { display: grid; place-items: center; flex: none; width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: var(--console-radius-full); background: transparent; color: hsl(var(--console-muted)); cursor: pointer; }
+  .console-notice-close:hover { background: hsl(var(--console-sunken)); color: hsl(var(--console-ink)); }
+  .console-notice-close:focus-visible { outline: var(--console-focus-ring); outline-offset: var(--console-focus-ring-offset); }
+  .console-notice-close svg { width: 1rem; height: 1rem; }
+  @media (width < 48rem) { .console-notice-close { width: 2.75rem; height: 2.75rem; } }
+  .console-notice[data-state="closing"] { pointer-events: none; }
+  /* Enter: rise 8px into the bottom-right corner and fade in (base); exit: fade out (exit). */
+  @media (prefers-reduced-motion: no-preference) {
+    .console-notice { animation: console-notice-in var(--console-motion-base) var(--console-ease-out) both; }
+    .console-notice[data-state="closing"] { animation: console-notice-out var(--console-motion-exit) var(--console-ease-exit) both; }
   }
+}
 
-  .console-toast {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    padding: 14px 16px;
-    border: 1px solid rgba(255, 255, 255, 0.92);
-    border-radius: 18px;
-    background: rgba(255, 255, 255, 0.86);
-    color: hsl(var(--foreground));
-    backdrop-filter: blur(22px) saturate(160%);
-    -webkit-backdrop-filter: blur(22px) saturate(160%);
-    box-shadow: 0 18px 42px -10px rgba(15, 23, 42, 0.16), 0 1px 0 rgba(255, 255, 255, 0.7) inset;
-    pointer-events: auto;
-    animation: console-toast-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
-  }
+@keyframes console-notice-in {
+  from { opacity: 0; transform: translate3d(0, 8px, 0); }
+  to { opacity: 1; transform: none; }
+}
 
-  .dark .console-toast {
-    border-color: rgba(255, 255, 255, 0.12);
-    background: rgba(20, 25, 36, 0.86);
-    box-shadow: 0 22px 50px -12px rgba(0, 0, 0, 0.55), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
-  }
-
-  .console-toast-icon {
-    display: grid;
-    place-items: center;
-    flex: none;
-    width: 28px;
-    height: 28px;
-    border-radius: 10px;
-    background: rgba(100, 116, 139, 0.12);
-    color: hsl(var(--muted-foreground));
-  }
-
-  .console-toast-icon svg {
-    width: 16px;
-    height: 16px;
-  }
-
-  .console-toast-success .console-toast-icon {
-    background: rgba(16, 185, 129, 0.14);
-    color: #059669;
-  }
-  .dark .console-toast-success .console-toast-icon {
-    color: #34d399;
-  }
-
-  .console-toast-error .console-toast-icon {
-    background: rgba(244, 63, 94, 0.14);
-    color: #e11d48;
-  }
-  .dark .console-toast-error .console-toast-icon {
-    color: #fb7185;
-  }
-
-  .console-toast-warning .console-toast-icon {
-    background: rgba(245, 158, 11, 0.16);
-    color: #d97706;
-  }
-  .dark .console-toast-warning .console-toast-icon {
-    color: #fbbf24;
-  }
-
-  .console-toast-info .console-toast-icon {
-    background: rgba(13, 148, 136, 0.14);
-    color: #0d9488;
-  }
-  .dark .console-toast-info .console-toast-icon {
-    color: #2dd4bf;
-  }
-
-  .console-toast-copy {
-    flex: 1;
-    min-width: 0;
-    overflow-wrap: anywhere;
-    line-height: 1.55;
-    font-size: var(--console-text-body);
-  }
-
-  .console-toast-copy strong {
-    display: block;
-    font-weight: 600;
-    margin-bottom: 2px;
-  }
-
-  .console-toast-copy p {
-    margin: 0;
-    color: hsl(var(--muted-foreground));
-  }
-
-  .console-toast-action {
-    display: inline-flex;
-    align-items: center;
-    margin-top: 6px;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: hsl(var(--primary));
-    font-size: 12px;
-    font-weight: 500;
-    cursor: pointer;
-  }
-
-  .console-toast-action:hover {
-    text-decoration: underline;
-  }
-
-  .console-toast-close {
-    display: grid;
-    place-items: center;
-    flex: none;
-    width: 28px;
-    height: 28px;
-    padding: 0;
-    border: 0;
-    border-radius: 9999px;
-    background: transparent;
-    color: hsl(var(--muted-foreground));
-    cursor: pointer;
-    transition: background-color 150ms ease, color 150ms ease;
-  }
-
-  .console-toast-close:hover {
-    background: rgba(15, 23, 42, 0.06);
-    color: hsl(var(--foreground));
-  }
-
-  .dark .console-toast-close:hover {
-    background: rgba(255, 255, 255, 0.1);
-  }
-
-  .console-toast-close svg {
-    width: 15px;
-    height: 15px;
-  }
-
-  @keyframes console-toast-in {
-    from {
-      opacity: 0;
-      transform: translateY(8px) scale(0.98);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .console-toast {
-      animation: none;
-    }
-  }
-
-  @media (max-width: 767px) {
-    .console-toast {
-      padding: 13px 14px;
-      gap: 10px;
-    }
-    .console-toast-close {
-      width: 32px;
-      height: 32px;
-    }
-  }
+@keyframes console-notice-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
 }

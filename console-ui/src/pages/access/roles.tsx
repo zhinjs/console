@@ -1,26 +1,18 @@
-import { useId, useMemo, useState } from 'react'
+import { useId, useMemo, useState, type ReactNode } from 'react'
 import { Copy, Eye, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { useI18n } from '../../i18n'
-import { PageShell } from '../../components/PageShell'
-import { PageHeader } from '../../components/PageHeader'
-import { Badge } from '../../components/ui/badge'
-import { Button } from '../../components/ui/button'
-import { Card } from '../../components/ui/card'
-import { Input } from '../../components/ui/input'
-import { Textarea } from '../../components/ui/textarea'
-import { Skeleton } from '../../components/ui/skeleton'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table'
+import { Badge, Button, Card, ConfirmDialog, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, PageHeader, PageShell, Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Textarea } from '@zhin.js/console-ui'
 import { StatusState } from '../../components/StatusState'
-import { ConfirmDialog } from '../../components/confirm-dialog'
 import { useSaveOutcome } from '../../components/ApplyFeedback'
 import { outcomeFromAccessWrite, recordReadBack } from '../../components/apply-outcome-model.mjs'
 import {
-  IAM_RPC, builtinRoleLabel, copyRoleName, permissionGroups, readPluginPermissionCatalog, readRoles, roleNameProblem, roleReadBackView,
+  IAM_RPC, builtinRoleLabel, copyRoleName, rolePermissionCount, permissionGroups, readPluginPermissionCatalog, readRoles, roleNameProblem, roleReadBackView,
   type IamRole, type PluginPermission,
 } from './access-model.mjs'
-import { FormField, IamLoadError, PermissionChecklist, ReadOnlyNotice } from './access-components'
+import { FormField, IamLoadError, PermissionChecklist, ReadOnlyNotice, RolePermissionView } from './access-components'
 import { iamRequest, useCanManageIam, useIamRead } from './use-iam'
+import { roleWriteCheck, roleWriteUnknown, type RoleWritePlan } from './role-write-outcome.mjs'
+import { useToast } from '../../components/toast'
 import '../admin-pages.css'
 
 interface RolesData { roles: IamRole[]; plugins: PluginPermission[] }
@@ -31,6 +23,9 @@ type Pending =
   | { kind: 'view'; role: IamRole }
   | { kind: 'edit'; role: IamRole | null; draft: { name: string; description: string; permissions: string[] } }
   | { kind: 'delete'; role: IamRole }
+
+/** A role write with an unknown outcome, not yet 核对-ed: every role write stays locked until then. */
+interface RoleHold extends RoleWritePlan { readonly error: unknown; readonly text?: string }
 
 export default function AccessRolesPage() {
   const i18n = useI18n()
@@ -49,6 +44,47 @@ export default function AccessRolesPage() {
   const { roles, plugins } = state.data
   const [pending, setPending] = useState<Pending | null>(null)
   const close = () => setPending(null)
+  const toast = useToast()
+  const [hold, setHold] = useState<RoleHold | null>(null)
+  const [checking, setChecking] = useState(false)
+  const locked = hold !== null
+  // Read-only: lists the roles; never sends the write again. Applies only to the hold it started from.
+  const check = async () => {
+    const current = hold
+    if (!current || checking) return
+    setChecking(true)
+    try {
+      const reply = await iamRequest<unknown>(IAM_RPC.ROLES_LIST, {}, i18n.t)
+      const result = roleWriteCheck(reply, current, i18n.locale)
+      if (!result.settled) setHold(value => value === current ? { ...current, text: result.text } : value)
+      else {
+        setHold(value => value === current ? null : value)
+        // Applied: the editor has nothing left to send. Not applied: it keeps the draft for another try.
+        // A role that is gone cannot be saved either.
+        if (result.applied || result.gone) setPending(value => value?.kind === 'edit' ? null : value)
+        else if (current.action !== 'delete') {
+          // Not applied: an open editor keeps its draft; a closed one reopens with the draft that was sent.
+          const draft = { name: current.name, description: current.description ?? '', permissions: [...(current.permissions ?? [])] }
+          const role = current.action === 'update' ? readRoles(reply).find(item => item.id === current.id) ?? null : null
+          if (current.action === 'create' || role) setPending(value => value ?? { kind: 'edit', role, draft })
+        }
+        toast.info(result.text)
+        state.refresh()
+      }
+    } catch {
+      setHold(value => value === current ? { ...current, text: i18n.t('核对失败：没有读到角色列表，请稍后再核对。') } : value)
+    } finally {
+      setChecking(false)
+    }
+  }
+  const holdState = hold ? (
+    <StatusState compact kind="unknown" error={hold.error} onVerify={() => void check()}
+      description={hold.text ?? (hold.action === 'delete'
+        ? i18n.t('删除请求已发出，但没有收到可信的答复，角色可能已经删除。请先核对，不要直接重新删除。')
+        : hold.action === 'create'
+          ? i18n.t('创建请求已发出，但没有收到可信的答复，角色可能已经创建。请先核对，不要直接重新创建。')
+          : i18n.t('保存请求已发出，但没有收到可信的答复，修改可能已经生效。请先核对，不要直接重新保存。'))} />
+  ) : null
   const groups = useMemo(() => permissionGroups(plugins, roles.flatMap(role => role.permissions)), [plugins, roles])
 
   const startCopy = (role: IamRole) => setPending({
@@ -62,12 +98,13 @@ export default function AccessRolesPage() {
         title={i18n.t("Console 角色")}
         description={i18n.t("Console 角色是一组 Console 权限，决定谁能在 Console 里看和改什么。内置角色只读，可以复制后修改；自定义角色删除时，绑定到它的用户会失去这些权限。机器人在聊天里的权限是「聊天角色」，在账号与会话里设置。")}
         actions={<>
-          <Button variant="outline" size="sm" onClick={state.refresh} disabled={state.loading}><RefreshCw className={state.loading ? 'animate-spin' : ''} />{i18n.t("刷新")}</Button>
-          {canManage ? <Button size="sm" onClick={() => setPending({ kind: 'edit', role: null, draft: { name: '', description: '', permissions: [] } })}><Plus />{i18n.t("新建角色")}</Button> : null}
+          <Button variant="secondary" size="sm" onClick={state.refresh} disabled={state.loading}><RefreshCw className={state.loading ? 'animate-spin' : ''} />{i18n.t("刷新")}</Button>
+          {canManage ? <Button size="sm" disabled={locked} onClick={() => setPending({ kind: 'edit', role: null, draft: { name: '', description: '', permissions: [] } })}><Plus />{i18n.t("新建角色")}</Button> : null}
         </>}
       />
-      {!canManage ? <ReadOnlyNotice /> : null}
+      {!canManage ? <ReadOnlyNotice errorKind={state.errorKind} /> : null}
       {saved.element}
+      {pending?.kind === 'edit' ? null : holdState}
       {state.error ? <IamLoadError error={state.error} kind={state.errorKind} failure={state.failure} onRetry={state.refresh} /> : null}
       <Card className="overflow-hidden p-0">
         {state.loading && !state.loaded ? (
@@ -75,8 +112,8 @@ export default function AccessRolesPage() {
         ) : !roles.length ? (
           <StatusState kind="empty" title={i18n.t("还没有角色")} description={i18n.t("内置角色由 Host 创建。如果这里是空的，请刷新或检查 Host 版本。")}
             actions={<>
-              <Button size="sm" variant="outline" onClick={() => state.refresh()}><RefreshCw />{i18n.t("刷新")}</Button>
-              {canManage ? <Button size="sm" onClick={() => setPending({ kind: 'edit', role: null, draft: { name: '', description: '', permissions: [] } })}><Plus />{i18n.t("新建角色")}</Button> : null}
+              <Button size="sm" variant="secondary" onClick={() => state.refresh()}><RefreshCw />{i18n.t("刷新")}</Button>
+              {canManage ? <Button size="sm" disabled={locked} onClick={() => setPending({ kind: 'edit', role: null, draft: { name: '', description: '', permissions: [] } })}><Plus />{i18n.t("新建角色")}</Button> : null}
             </>} />
         ) : (
           <Table aria-label={i18n.t("角色")}>
@@ -99,15 +136,15 @@ export default function AccessRolesPage() {
                     <code className="console-access-id" title={role.name}>{role.name}</code>
                   </TableCell>
                   <TableCell className="hidden max-w-md text-muted-foreground md:table-cell">{role.description || '—'}</TableCell>
-                  <TableCell numeric>{role.permissions.length}</TableCell>
+                  <TableCell numeric>{rolePermissionCount(role.permissions)}</TableCell>
                   <TableCell className="text-right">
                     <div className="flex flex-wrap justify-end gap-1">
                       {role.builtin || !canManage
                         ? <Button variant="ghost" size="sm" onClick={() => setPending({ kind: 'view', role })}><Eye />{i18n.t("查看")}</Button>
-                        : <Button variant="ghost" size="sm" onClick={() => setPending({ kind: 'edit', role, draft: { name: role.name, description: role.description, permissions: [...role.permissions] } })}><Pencil />{i18n.t("编辑")}</Button>}
-                      {canManage ? <Button variant="ghost" size="sm" onClick={() => startCopy(role)} aria-label={i18n.t("复制 {0}", [role.name])}><Copy />{i18n.t("复制")}</Button> : null}
+                        : <Button variant="ghost" size="sm" disabled={locked} onClick={() => setPending({ kind: 'edit', role, draft: { name: role.name, description: role.description, permissions: [...role.permissions] } })}><Pencil />{i18n.t("编辑")}</Button>}
+                      {canManage ? <Button variant="ghost" size="sm" disabled={locked} onClick={() => startCopy(role)} aria-label={i18n.t("复制 {0}", [role.name])}><Copy />{i18n.t("复制")}</Button> : null}
                       {canManage && !role.builtin
-                        ? <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setPending({ kind: 'delete', role })} aria-label={i18n.t("删除 {0}", [role.name])}><Trash2 />{i18n.t("删除")}</Button>
+                        ? <Button variant="destructive" size="sm" disabled={locked} onClick={() => setPending({ kind: 'delete', role })} aria-label={i18n.t("删除 {0}", [role.name])}><Trash2 />{i18n.t("删除")}</Button>
                         : null}
                     </div>
                   </TableCell>
@@ -125,12 +162,13 @@ export default function AccessRolesPage() {
               <DialogTitle>{builtinRoleLabel(pending.role.name, i18n.t) ?? pending.role.name}</DialogTitle>
               <DialogDescription>{pending.role.builtin ? i18n.t("内置角色不可修改，可以复制后再改。") : pending.role.description}</DialogDescription>
             </DialogHeader>
-            <PermissionChecklist groups={groups} selected={pending.role.permissions} disabled />
+            <RolePermissionView groups={groups} selected={pending.role.permissions} />
           </DialogContent>
         </Dialog>
       ) : null}
       {pending?.kind === 'edit' ? (
         <RoleEditorDialog role={pending.role} initial={pending.draft} roles={roles} groups={groups} onClose={close}
+          held={holdState} onUnknown={(plan, error) => setHold({ ...plan, error })}
           onSaved={(name, expected) => { close(); done(pending.role ? i18n.t("已保存角色 {0}", [name]) : i18n.t("已创建角色 {0}", [name]), name, expected) }} />
       ) : null}
       {pending?.kind === 'delete' ? (
@@ -140,7 +178,13 @@ export default function AccessRolesPage() {
           confirmLabel={i18n.t("删除")}
           confirmText={pending.role.name}
           onConfirm={async () => {
-            await iamRequest(IAM_RPC.ROLES_DELETE, { id: pending.role.id }, i18n.t)
+            try {
+              await iamRequest(IAM_RPC.ROLES_DELETE, { id: pending.role.id }, i18n.t)
+            } catch (caught) {
+              // It may have been deleted: close the confirmation and lock role writes until 「核对」.
+              if (roleWriteUnknown(caught)) { setHold({ action: 'delete', id: pending.role.id, name: pending.role.name, since: Date.now(), error: caught }); return }
+              throw caught
+            }
             done(i18n.t("已删除角色 {0}", [pending.role.name]), pending.role.name, null)
           }} />
       ) : null}
@@ -148,11 +192,14 @@ export default function AccessRolesPage() {
   )
 }
 
-function RoleEditorDialog({ role, initial, roles, groups, onClose, onSaved }: {
+function RoleEditorDialog({ role, initial, roles, groups, held, onUnknown, onClose, onSaved }: {
   role: IamRole | null
   initial: { name: string; description: string; permissions: string[] }
   roles: readonly IamRole[]
   groups: ReturnType<typeof permissionGroups>
+  /** The unknown-outcome notice with 「核对」, while a role write is held; 「保存」/「创建」 stay locked. */
+  held: ReactNode
+  onUnknown: (plan: RoleWritePlan, error: unknown) => void
   onClose: () => void
   onSaved: (name: string, expected: { description: string; permissions: string[] }) => void
 }) {
@@ -167,7 +214,7 @@ function RoleEditorDialog({ role, initial, roles, groups, onClose, onSaved }: {
   const nameError = role ? null : roleNameProblem(name, roles, i18n.t)
   const submit = async () => {
     setTouched(true)
-    if (nameError) return
+    if (nameError || held) return
     setSaving(true)
     setError(null)
     try {
@@ -175,7 +222,13 @@ function RoleEditorDialog({ role, initial, roles, groups, onClose, onSaved }: {
       else await iamRequest(IAM_RPC.ROLES_CREATE, { name: name.trim(), description: description.trim(), permissions }, i18n.t)
       onSaved(role ? role.name : name.trim(), { description: description.trim(), permissions })
     } catch (caught) {
-      setError(caught)
+      if (roleWriteUnknown(caught)) {
+        // The settle wait counts from the failure (the request itself may have taken long).
+        const since = Date.now()
+        onUnknown(role
+          ? { action: 'update', id: role.id, name: role.name, description: description.trim(), permissions, since }
+          : { action: 'create', name: name.trim(), description: description.trim(), permissions, since }, caught)
+      } else setError(caught)
     } finally {
       setSaving(false)
     }
@@ -190,19 +243,19 @@ function RoleEditorDialog({ role, initial, roles, groups, onClose, onSaved }: {
         <form className="space-y-4" onSubmit={event => { event.preventDefault(); void submit() }}>
           <FormField htmlFor={`${id}-name`} label={i18n.t("角色名")} error={touched ? nameError : null}
             hint={role ? i18n.t("角色名创建后不可修改") : i18n.t("小写字母开头，可含数字、_ 与 -")}>
-            <Input id={`${id}-name`} value={name} disabled={Boolean(role) || saving} autoComplete="off" spellCheck={false} onChange={event => setName(event.target.value)} />
+            <Input id={`${id}-name`} value={name} disabled={Boolean(role) || saving || Boolean(held)} autoComplete="off" spellCheck={false} onChange={event => setName(event.target.value)} />
           </FormField>
           <FormField htmlFor={`${id}-description`} label={i18n.t("说明（可选）")}>
-            <Textarea id={`${id}-description`} value={description} rows={2} maxLength={512} disabled={saving} onChange={event => setDescription(event.target.value)} />
+            <Textarea id={`${id}-description`} value={description} rows={2} maxLength={512} disabled={saving || Boolean(held)} onChange={event => setDescription(event.target.value)} />
           </FormField>
           <section className="space-y-2">
             <h3 className="text-sm font-medium">{i18n.t("权限（已选 {0}）", [permissions.length])}</h3>
-            <PermissionChecklist groups={groups} selected={permissions} onChange={setPermissions} disabled={saving} />
+            <PermissionChecklist groups={groups} selected={permissions} onChange={setPermissions} disabled={saving || Boolean(held)} />
           </section>
-          {error ? <StatusState compact error={error} /> : null}
+          {held ?? (error ? <StatusState compact error={error} /> : null)}
           <DialogFooter>
-            <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={saving}>{i18n.t("取消")}</Button>
-            <Button type="submit" size="sm" disabled={saving}>{saving ? i18n.t("处理中...") : role ? i18n.t("保存") : i18n.t("创建")}</Button>
+            <Button type="button" variant="secondary" size="sm" onClick={onClose} disabled={saving}>{held ? i18n.t("关闭") : i18n.t("取消")}</Button>
+            <Button type="submit" size="sm" disabled={saving || Boolean(held)}>{saving ? i18n.t("处理中...") : role ? i18n.t("保存") : i18n.t("创建")}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

@@ -1,15 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronDown, ChevronRight, Eraser, Lock, Pencil, RefreshCw, Save, Search, X } from 'lucide-react'
-import { cn } from '@zhin.js/client'
+import { Alert, AlertDescription, Badge, Button, Card, cn, Input, Skeleton, Switch } from '@zhin.js/console-ui'
 import { useI18n } from '../../i18n'
-import { Alert, AlertDescription } from '../../components/ui/alert'
-import { Badge } from '../../components/ui/badge'
-import { Button } from '../../components/ui/button'
-import { Card } from '../../components/ui/card'
-import { Input } from '../../components/ui/input'
-import { Skeleton } from '../../components/ui/skeleton'
-import { Switch } from '../../components/ui/switch'
 import { StatusState } from '../../components/StatusState'
 import { ActionReceipt, useActionReceipt } from '../../components/ActionReceipt'
 import { outcomeFromFeatureWrite } from '../../components/apply-outcome-model.mjs'
@@ -34,6 +27,8 @@ import {
   type FeatureChange, type FeatureLevelRow, type FeatureRowFilter,
 } from './feature-scope-model.mjs'
 import { useFeatureList } from './use-feature-data'
+import { SwitchHitArea } from './feature-switch'
+import { featureReceiptKey } from './adapter-switch-model.mjs'
 import './feature-level-panel.css'
 
 type I18n = ReturnType<typeof useI18n>
@@ -117,7 +112,7 @@ export function FeatureLevelPanel({ scope }: { scope: Scope }) {
   }
   return (
     <ObjectSection title={copy.title} description={copy.description}
-      actions={<Button variant="outline" size="sm" onClick={refresh} disabled={list.status === 'loading'}><RefreshCw className={list.status === 'loading' ? 'animate-spin' : ''} />{i18n.t('刷新')}</Button>}>
+      actions={<Button variant="secondary" size="sm" onClick={refresh} disabled={list.status === 'loading'}><RefreshCw className={list.status === 'loading' ? 'animate-spin' : ''} />{i18n.t('刷新')}</Button>}>
       <FeatureReadOnlyNote scope={scope} />
       {level === 'conversation' && Object.values(details).some(state => state.value?.persistent === false) ? (
         <Alert role="status" variant="warning"><AlertDescription>{i18n.t('当前数据库不支持持久化，重启后丢失')}</AlertDescription></Alert>
@@ -127,7 +122,7 @@ export function FeatureLevelPanel({ scope }: { scope: Scope }) {
         <StatusState kind="loading" onRetry={list.refresh} placeholder={<div className="space-y-2">{[0, 1, 2].map(index => <Skeleton key={index} className="h-16" />)}</div>} />
       ) : list.value && !features.length ? (
         <StatusState kind="empty" title={i18n.t('没有可在这一层设置的功能')} description={i18n.t('只支持全局配置的功能不会出现在这里；它们在全局「功能」页签里。')}
-          actions={<Button asChild size="sm" variant="outline"><Link to={scopeHref({}, 'features')}>{i18n.t('查看全局功能')}</Link></Button>} />
+          actions={<Button asChild size="sm" variant="secondary"><Link to={scopeHref({}, 'features')}>{i18n.t('查看全局功能')}</Link></Button>} />
       ) : list.value ? (
         <>
           <div className="console-feature-toolbar">
@@ -144,7 +139,7 @@ export function FeatureLevelPanel({ scope }: { scope: Scope }) {
             </label>
           </div>
           {!visible.length ? (
-            <StatusState kind="empty" compact title={i18n.t('没有符合条件的功能')} actions={<Button size="sm" variant="outline" onClick={() => { setFilter('all'); setQuery('') }}>{i18n.t('清除筛选')}</Button>} />
+            <StatusState kind="empty" compact title={i18n.t('没有符合条件的功能')} actions={<Button size="sm" variant="secondary" onClick={() => { setFilter('all'); setQuery('') }}>{i18n.t('清除筛选')}</Button>} />
           ) : (
             <Card className="console-feature-rows overflow-hidden p-0" role="list" aria-label={copy.title}>
               {visible.map(row => {
@@ -165,7 +160,7 @@ export function FeatureLevelPanel({ scope }: { scope: Scope }) {
 function StateBadge({ row }: { row: FeatureLevelRow }) {
   const i18n = useI18n()
   if (row.state === 'locked') return <Badge variant="secondary" size="sm"><Lock className="h-3 w-3" aria-hidden="true" />{i18n.t('已锁定')}</Badge>
-  if (row.state === 'enabled') return <Badge variant="success" size="sm">{i18n.t('启用')}</Badge>
+  if (row.state === 'enabled') return <Badge variant="outline" size="sm">{i18n.t('启用')}</Badge>
   if (row.state === 'disabled') return <Badge variant="outline" size="sm">{i18n.t('已关闭')}</Badge>
   return <Badge variant="outline" size="sm">{i18n.t('状态未知')}</Badge>
 }
@@ -218,7 +213,7 @@ function FeatureRow({ scope, level, levelKey, feature, row, detail, reload, adop
   // Kept per scope + plugin outside the tab (action-receipt-store): leaving 功能 mid-write or with an
   // unknown outcome and coming back shows the same receipt, so the write cannot be sent twice.
   const receipt = useActionReceipt({
-    persistKey: `feature:${level}:${levelKey}:${feature.plugin}`,
+    persistKey: featureReceiptKey(level, levelKey, feature.plugin),
     submit: async plan => {
       const current = pendingOf(plan)
       if (!current) throw new Error('No change')
@@ -347,9 +342,11 @@ function FeatureRow({ scope, level, levelKey, feature, row, detail, reload, adop
           </> : null}
         </div>
         <div className="console-feature-row-switch">
-          <Switch aria-label={i18n.t('{0} · 启用', [row.displayName])} checked={switchState.checked} disabled={switchState.disabled}
-            aria-disabled={switchState.disabled || switchState.busy || undefined} className={switchState.busy ? 'cursor-wait opacity-60' : undefined}
-            title={!canToggle ? i18n.t('当前身份不能启停功能') : undefined} onCheckedChange={checked => { if (!switchState.disabled && !switchState.busy) toggle(checked === true) }} />
+          <SwitchHitArea>
+            <Switch aria-label={i18n.t('{0} · 启用', [row.displayName])} checked={switchState.checked} disabled={switchState.disabled}
+              aria-disabled={switchState.disabled || switchState.busy || undefined} className={switchState.busy ? 'cursor-wait opacity-60' : undefined}
+              title={!canToggle ? i18n.t('当前身份不能启停功能') : undefined} onCheckedChange={checked => { if (!switchState.disabled && !switchState.busy) toggle(checked === true) }} />
+          </SwitchHitArea>
         </div>
       </div>
       {detail.status === 'failed' ? <div className="console-feature-row-body"><StatusState compact error={detail.error} onRetry={reload} /></div> : null}
@@ -361,7 +358,7 @@ function FeatureRow({ scope, level, levelKey, feature, row, detail, reload, adop
             canConfigure={canConfigure} busy={busy} onSave={saveField} onRemove={removeField} canReferenceEnv={canReferenceEnv} envRefused={envRefused} />
           {row.overriddenHere && canConfigure ? (
             <div className="flex justify-end">
-              <Button variant="outline" size="sm" disabled={busy} onClick={clearAll}><Eraser />{i18n.t('移除此层全部覆盖')}</Button>
+              <Button variant="secondary" size="sm" disabled={busy} onClick={clearAll}><Eraser />{i18n.t('移除此层全部覆盖')}</Button>
             </div>
           ) : null}
         </div>

@@ -1,177 +1,28 @@
-/* Crisp neutral monochrome base tokens paired with Fresh Airy Cyan-Teal primary and Mint/Sky/Amber/Rose semantic colors. */
+/*
+ * Console color aliases — on top of @zhin.js/console-ui 1.3.0 (「柔光卡片」, ADR 0063 D34–D41).
+ *
+ * The colors themselves belong to the component library: its tokens.css defines the soft-card
+ * palette (warm greys, black / white primary, five light category tints) and maps every shared name
+ * (--background, --card, --primary, --muted-foreground, --border, --destructive, --chart-*, --im-*)
+ * onto it, for light (`:root` / `.light`), dark (`.dark`) and the opt-in `data-theme="system"`.
+ * The Console no longer redefines any of them (ADR 0063 第 37 条): no palette, no `data-palette`
+ * blocks, no `.dark` color block. Only the few names the library does not have are declared here,
+ * and each one reads a library role, so it follows the theme on its own.
+ */
 @layer base {
-  :root {
-    --background: 0 0% 97.5%;
-    --foreground: 0 0% 9%;
-    --card: 0 0% 100%;
-    --card-foreground: 0 0% 9%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 9%;
-    --primary: 187 85% 30%;
-    --primary-foreground: 0 0% 100%;
-    --primary-action: 187 85% 30%;
-    --primary-action-foreground: 0 0% 100%;
-    --primary-action-border: 187 85% 28%;
-    --console-bg: 204 33% 97.5%;
-    --console-surface: 0 0% 100%;
-    --console-sunken: 204 28% 95%;
-    --console-ink: 215 28% 12%;
-    --console-muted: 215 16% 42%;
-    --console-faint: 215 14% 52%;
-    --console-control: 215 16% 46%;
-    --console-focus: 187 85% 30%;
-    --console-brand: 187 85% 30%;
-    --console-brand-text: 187 85% 26%;
-    --console-brand-foreground: 0 0% 100%;
-    --console-brand-tint: 186 94% 94%;
-    --console-card-radius: 0.875rem;
-    --console-card-edge-radius: 0.875rem;
-    --console-card-border: 1px;
-    --console-card-elevation: 0 1px 2px rgba(15, 23, 42, 0.04);
-    --console-card-hover-elevation: 0 4px 12px rgba(15, 23, 42, 0.06);
-    --console-elevation-1: 0 1px 2px rgba(15, 23, 42, 0.04);
-    --console-elevation-2: 0 6px 18px rgba(15, 23, 42, 0.08);
-    --console-elevation-3: 0 16px 40px rgba(15, 23, 42, 0.12);
-    --console-dialog-radius: 1rem;
-    --console-control-radius: 0.5rem;
-    --console-danger-bg: 350 85% 96%;
-    --console-danger-solid: 350 78% 45%;
-    --console-danger: 350 78% 45%;
-    --secondary: 0 0% 95%;
-    --secondary-foreground: 0 0% 15%;
-    --muted: 0 0% 95.5%;
-    --muted-foreground: 0 0% 42%;
-    --accent: 0 0% 94%;
-    --accent-foreground: 0 0% 10%;
-    --border: 0 0% 89.5%;
-    --input: 0 0% 55%;
-    --ring: 187 85% 30%;
-    --sidebar: 0 0% 98.5%;
-    --sidebar-foreground: 0 0% 34%;
-    --sidebar-primary: 187 85% 30%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 0 0% 94.5%;
-    --sidebar-accent-foreground: 0 0% 9%;
-    --sidebar-border: 0 0% 90%;
-    --sidebar-ring: 187 85% 30%;
-    --im-shell-bg: 0 0% 96.5%;
-    --im-list-bg: 0 0% 98.5%;
-    --im-list-surface: 0 0% 100%;
-    --im-chat-bg: 0 0% 98.5%;
-    --im-chat-wash: 0 0% 94%;
-    --im-line: 0 0% 89%;
-    --im-shadow: 0 0% 10%;
-    --im-bubble-in: 0 0% 100%;
-    --im-bubble-out: 0 0% 94.5%;
-    --im-bubble-out-fg: 0 0% 9%;
-    --im-date-bg: 0 0% 100%;
-    --im-date-fg: 0 0% 42%;
-    --im-at: 0 0% 24%;
-    --im-row-hover: 0 0% 95.5%;
-    --im-row-active: 0 0% 93.5%;
-    --im-row-active-fg: 0 0% 9%;
-    --im-row-active-muted: 0 0% 40%;
-    --im-unread: 0 0% 24%;
-    --destructive: 350 78% 45%;
-    --destructive-foreground: 0 0% 100%;
-    --success: 158 76% 30%;
-    --success-foreground: 0 0% 100%;
-    --info: 192 82% 31%;
-    --info-foreground: 0 0% 100%;
-    --warning: 32 92% 36%;
-    --warning-foreground: 0 0% 100%;
-    --radius: var(--console-radius-md);
-    --status-info: var(--info);
-    --status-success: var(--success);
-    --status-warning: var(--warning);
-    --status-danger: var(--destructive);
-    color-scheme: light;
-  }
-
-  .dark {
-    --background: 0 0% 5%;
-    --foreground: 0 0% 95%;
-    --card: 0 0% 7.5%;
-    --card-foreground: 0 0% 95%;
-    --popover: 0 0% 9%;
-    --popover-foreground: 0 0% 95%;
-    --primary: 182 76% 52%;
-    --primary-foreground: 0 0% 10%;
-    --primary-action: 189 94% 43%;
-    --primary-action-foreground: 210 38% 7%;
-    --primary-action-border: 189 94% 48%;
-    --console-bg: 210 38% 7%;
-    --console-surface: 211 33% 10%;
-    --console-sunken: 210 28% 14%;
-    --console-ink: 210 40% 96%;
-    --console-muted: 215 20% 66%;
-    --console-faint: 215 16% 54%;
-    --console-control: 215 20% 60%;
-    --console-focus: 189 94% 48%;
-    --console-brand: 189 94% 48%;
-    --console-brand-text: 187 92% 60%;
-    --console-brand-foreground: 210 38% 7%;
-    --console-brand-tint: 192 55% 15%;
-    --console-card-radius: 0.875rem;
-    --console-card-edge-radius: 0.875rem;
-    --console-card-border: 1px;
-    --console-card-elevation: 0 1px 2px rgba(0, 0, 0, 0.25);
-    --console-card-hover-elevation: 0 6px 18px rgba(0, 0, 0, 0.36);
-    --console-elevation-1: 0 1px 2px rgba(0, 0, 0, 0.25);
-    --console-elevation-2: 0 8px 24px rgba(0, 0, 0, 0.42);
-    --console-elevation-3: 0 20px 56px rgba(0, 0, 0, 0.56);
-    --console-dialog-radius: 1rem;
-    --console-control-radius: 0.5rem;
-    --console-danger-bg: 350 45% 15%;
-    --console-danger-solid: 350 78% 58%;
-    --console-danger: 352 86% 68%;
-    --secondary: 0 0% 12%;
-    --secondary-foreground: 0 0% 94%;
-    --muted: 0 0% 11.5%;
-    --muted-foreground: 0 0% 64%;
-    --accent: 0 0% 14%;
-    --accent-foreground: 0 0% 96%;
-    --border: 0 0% 15%;
-    --input: 0 0% 46%;
-    --ring: 182 76% 52%;
-    --sidebar: 0 0% 7%;
-    --sidebar-foreground: 0 0% 68%;
-    --sidebar-primary: 182 76% 52%;
-    --sidebar-primary-foreground: 0 0% 10%;
-    --sidebar-accent: 0 0% 13%;
-    --sidebar-accent-foreground: 0 0% 96%;
-    --sidebar-border: 0 0% 14%;
-    --sidebar-ring: 182 76% 52%;
-    --im-shell-bg: 0 0% 5%;
-    --im-list-bg: 0 0% 7.5%;
-    --im-list-surface: 0 0% 10%;
-    --im-chat-bg: 0 0% 6.5%;
-    --im-chat-wash: 0 0% 11%;
-    --im-line: 0 0% 16%;
-    --im-shadow: 0 0% 0%;
-    --im-bubble-in: 0 0% 12%;
-    --im-bubble-out: 0 0% 17%;
-    --im-bubble-out-fg: 0 0% 95%;
-    --im-date-bg: 0 0% 12%;
-    --im-date-fg: 0 0% 66%;
-    --im-at: 0 0% 86%;
-    --im-row-hover: 0 0% 13%;
-    --im-row-active: 0 0% 17%;
-    --im-row-active-fg: 0 0% 96%;
-    --im-row-active-muted: 0 0% 66%;
-    --im-unread: 0 0% 85%;
-    --destructive: 352 86% 68%;
-    --destructive-foreground: 0 0% 10%;
-    --success: 156 68% 54%;
-    --success-foreground: 0 0% 10%;
-    --info: 190 78% 56%;
-    --info-foreground: 0 0% 10%;
-    --warning: 38 92% 60%;
-    --warning-foreground: 0 0% 10%;
-    --status-info: var(--info);
-    --status-success: var(--success);
-    --status-warning: var(--warning);
-    --status-danger: var(--destructive);
-    color-scheme: dark;
+  :root, .light, .dark, [data-theme="light"], [data-theme="dark"], [data-theme="system"] {
+    /*
+     * Status fills (dots, bars, meters): the library's signal fills. Text uses --success /
+     * --warning / --destructive (the library's ok / warn / danger); steady states use neither.
+     */
+    --success-fill: var(--console-signal-success-fill);
+    --warning-fill: var(--console-signal-warning-fill);
+    --destructive-fill: var(--console-signal-danger-fill);
+    --info-fill: var(--console-signal-info-fill);
+    /* Text on a solid status fill: the surface color (white in light, the dark card in dark). */
+    --warning-fill-foreground: var(--console-surface);
+    /* Inactive segment labels: muted (≥ 6.2:1 on sunken in both themes). */
+    --zc-tab-inactive: var(--console-muted);
+    --radius: var(--console-radius-3);
   }
 }

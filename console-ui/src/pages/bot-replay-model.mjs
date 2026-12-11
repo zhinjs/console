@@ -142,13 +142,97 @@ export function reasonLabel(code, locale = 'zh-CN') {
   return Object.hasOwn(REASON_LABELS, code) ? translate(locale, REASON_LABELS[code]) : code
 }
 
-/** 一行 → 页面显示：一句话原因 + 原始机器码（排障时对得上日志）。 */
-export function describeReplayRow(row, locale = 'zh-CN') {
+/**
+ * The key the group lists use for a row's conversation (`<adapter>:<group id>`, as in the ambient
+ * group picker), or null when the row is not in a group.
+ */
+export function replayGroupKey(row) {
+  const match = typeof row?.scene_id === 'string' ? /^group:(.+)$/u.exec(row.scene_id) : null
+  return match && row.platform ? `${row.platform}:${match[1]}` : null
+}
+
+const SCENE = /^(private|group|channel):(.+)$/u
+const SCENE_KIND_LABELS = Object.freeze({ private: '私聊', group: '群聊', channel: '频道' })
+/** Generated conversation ids: a UUID (optionally `<word>-<UUID>`, e.g. `private-<UUID>`) or a long hex string. */
+const GENERATED_ID = /^(?:[a-z]+-)?([0-9a-f]{8})(?:-?[0-9a-f]{4}){3}-?[0-9a-f]{12}$|^(?:[a-z]+-)?([0-9a-f]{8})[0-9a-f]{16,}$/iu
+
+function groupName(row, groupNames) {
+  const key = replayGroupKey(row)
+  const name = key && groupNames instanceof Map ? groupNames.get(key) : undefined
+  return typeof name === 'string' && name.trim() ? name.trim() : ''
+}
+
+/**
+ * Platforms of the rows the group lists did not name (private chats, groups not in a list,
+ * channels): their conversation names are read once per platform (`feature.conversations`).
+ */
+export function replayUnnamedPlatforms(rows, groupNames) {
+  const platforms = new Set()
+  for (const row of Array.isArray(rows) ? rows : []) {
+    if (typeof row?.platform !== 'string' || !row.platform || !SCENE.test(String(row.scene_id ?? ''))) continue
+    if (!groupName(row, groupNames)) platforms.add(row.platform)
+  }
+  return [...platforms].sort()
+}
+
+/**
+ * Conversation names from `feature.conversations` items (`{ adapter, kind, id, name? }`):
+ * platform → `<kind>:<id>` → name. Decision rows do not name the account, so a conversation two
+ * accounts of one platform name differently is left out.
+ */
+export function conversationNamesByPlatform(items) {
+  const byPlatform = new Map()
+  const ambiguous = new Set()
+  for (const item of Array.isArray(items) ? items : []) {
+    if (typeof item?.adapter !== 'string' || !item.adapter || typeof item.name !== 'string' || !item.name.trim()) continue
+    const names = byPlatform.get(item.adapter) ?? new Map()
+    const key = `${item.kind}:${item.id}`
+    const name = item.name.trim()
+    if (names.has(key) && names.get(key) !== name) ambiguous.add(`${item.adapter}\0${key}`)
+    names.set(key, name)
+    byPlatform.set(item.adapter, names)
+  }
+  for (const entry of ambiguous) {
+    const [platform, key] = entry.split('\0')
+    byPlatform.get(platform)?.delete(key)
+  }
+  return byPlatform
+}
+
+/** 「#前 8 位」 of a generated id (UUID-like / long hex), or null for an id that is short enough to show. */
+export function shortGeneratedId(id) {
+  const generated = GENERATED_ID.exec(String(id ?? ''))
+  return generated ? `#${generated[1] ?? generated[2]}` : null
+}
+
+/**
+ * 「平台 · 私聊 名称」 from the platform's conversation names, else 「平台 · 私聊 #前 8 位」 for a generated
+ * id; null when neither applies (the raw id is shown).
+ */
+function conversationWhere(row, locale, conversationNames) {
+  const scene = SCENE.exec(String(row.scene_id ?? ''))
+  if (!scene) return null
+  const [, kind, id] = scene
+  const names = conversationNames instanceof Map ? conversationNames.get(row.platform) : undefined
+  const name = names instanceof Map ? names.get(`${kind}:${id}`) : undefined
+  const label = typeof name === 'string' && name.trim() ? name.trim() : shortGeneratedId(id)
+  return label ? `${row.platform} · ${translate(locale, SCENE_KIND_LABELS[kind])} ${label}` : null
+}
+
+/**
+ * 一行 → 页面显示：一句话原因 + 原始机器码（排障时对得上日志）。
+ * `groupNames`（`<adapter>:<group id>` → 群名）有这个群时，`where` 写群名，原始会话 id 留在 `whereCode`；
+ * 否则按 `conversationNames`（平台 → `<kind>:<id>` → 会话名）写「平台 · 私聊 名称」，没有名字的生成 id 写前 8 位。
+ */
+export function describeReplayRow(row, locale = 'zh-CN', groupNames, conversationNames) {
+  const whereCode = `${row.platform} · ${row.scene_id}`
+  const name = groupName(row, groupNames)
   return {
     id: row.id,
     at: row.ts,
     turnId: row.turn_id,
-    where: `${row.platform} · ${row.scene_id}`,
+    where: name ? `${row.platform} · ${name}` : conversationWhere(row, locale, conversationNames) ?? whereCode,
+    whereCode,
     kind: kindLabel(row.kind, locale),
     outcome: outcomeLabel(row.outcome, locale),
     outcomeCode: row.outcome,
@@ -250,4 +334,62 @@ export function foldReplayRows(rows) {
     entries.push(owner && owner.row === row ? owner : { row, folded: [] })
   }
   return entries
+}
+
+const judgeErrorLabels = t => ({
+  quota_exhausted: t('额度用完'),
+  billing: t('余额不足'),
+  auth: t('密钥被拒'),
+  timeout: t('超时'),
+  no_response: t('无响应'),
+  network: t('网络错误'),
+  server: t('服务异常'),
+  provider_error: t('服务异常'),
+  rate_limit: t('限流'),
+  safety_block: t('内容被拦截'),
+  invalid_response: t('回答无效'),
+  length: t('回答无效'),
+  empty_response: t('回答无效'),
+  non_json_response: t('回答无效'),
+  malformed_tool_call: t('回答无效'),
+  context_overflow: t('上下文超长'),
+  bad_request: t('请求被拒绝'),
+  aborted: t('被取消'),
+  all_unavailable: t('所有模型都在跳过期'),
+  unknown: t('未知原因'),
+})
+
+/**
+ * The judge facts of an `ambient_decision` row (#1250, ADR 0066 D2 / D3): who judged (language or
+ * decision model), which fallback took over, tokens, the error class and the compared model's
+ * verdict. Short lines, `[]` for any other row or an older Host without these keys. Never a reason.
+ */
+export function ambientJudgeFacts(row, locale = 'zh-CN') {
+  if (row?.kind !== 'ambient_decision' || !isPlainObject(row.payload)) return []
+  const t = (message, values) => translate(locale, message, values)
+  const payload = row.payload
+  const text = value => (typeof value === 'string' && value.trim() ? value.trim() : '')
+  const kind = value => value === 'decision' ? t('决策模型') : value === 'language' ? t('语言模型') : ''
+  const errors = judgeErrorLabels(t)
+  const error = value => text(value) ? (Object.hasOwn(errors, value) ? errors[value] : value) : ''
+  const facts = []
+  const judge = text(payload.judge) || text(payload.judgeProfile) || text(payload.judgeModel)
+  if (judge) facts.push(kind(payload.judgeKind) ? t('判断：{0}（{1}）', [judge, kind(payload.judgeKind)]) : t('判断：{0}', [judge]))
+  const from = text(payload.judgeFallbackFrom) || text(payload.judgeFallbackFromProfile) || text(payload.judgeFallbackFromModel)
+  if (from) facts.push(t('备用接手，原来是 {0}', [from]))
+  const usage = isPlainObject(payload.judgeUsage) ? payload.judgeUsage : null
+  if (usage) {
+    const tokens = (Number(usage.inputTokens) || 0) + (Number(usage.outputTokens) || 0)
+    facts.push(t('用量 {0} token', [tokens]))
+  }
+  if (error(payload.judgeError)) facts.push(t('失败：{0}', [error(payload.judgeError)]))
+  if (Array.isArray(payload.judgeAttempts) && payload.judgeAttempts.length) {
+    facts.push(t('尝试过：{0}', [payload.judgeAttempts.filter(isPlainObject)
+      .map(attempt => `${text(attempt.profile) || text(attempt.model)}${error(attempt.error) ? ` (${error(attempt.error)})` : ''}`).join(', ')]))
+  }
+  const compared = text(payload.compareJudge) || text(payload.compareJudgeProfile) || text(payload.compareJudgeModel)
+  if (payload.compare === 'engage') facts.push(compared ? t('对照 {0}：会插话', [compared]) : t('对照：会插话'))
+  else if (payload.compare === 'quiet') facts.push(compared ? t('对照 {0}：不插话', [compared]) : t('对照：不插话'))
+  else if (payload.compare === 'failed') facts.push(compared ? t('对照 {0}：失败（{1}）', [compared, error(payload.compareJudgeError) || t('原因未报告')]) : t('对照：失败'))
+  return facts
 }

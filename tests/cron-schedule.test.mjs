@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { describeCron, relativeUntil } from '../console-ui/src/pages/schedule-expression.mjs'
+import { describeCron, relativeUntil } from '../console-ui/src/pages/cron-schedule.mjs'
 
 test('common six- and five-field cron shapes read as plain schedules', () => {
   assert.equal(describeCron('*/20 * * * * *'), '每 20 秒')

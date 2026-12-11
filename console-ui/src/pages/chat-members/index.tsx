@@ -2,15 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { GitMerge, Pencil, RefreshCw, Scissors, Search, ShieldAlert, UserRound } from 'lucide-react'
 import { useI18n } from '../../i18n'
-import { PageShell } from '../../components/PageShell'
-import { PageHeader } from '../../components/PageHeader'
-import { Alert, AlertDescription } from '../../components/ui/alert'
-import { Badge } from '../../components/ui/badge'
-import { Button } from '../../components/ui/button'
-import { Card } from '../../components/ui/card'
-import { Input } from '../../components/ui/input'
-import { Skeleton } from '../../components/ui/skeleton'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog'
+import { Alert, AlertDescription, Badge, Button, Card, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, PageHeader, PageShell, Skeleton } from '@zhin.js/console-ui'
 import { StatusState } from '../../components/StatusState'
 import { statusFromError } from '../../components/status-state-model.mjs'
 import { requestConsole } from '../../utils/console-rpc'
@@ -18,9 +10,9 @@ import { useConsoleAccess } from '../../hooks/use-console-access'
 import { hasConsolePermission, scopedAdapters } from '../../utils/console-access.mjs'
 import { ObjectSection } from '../../scope/ObjectPageLayout'
 import { IdentityChip, MyChatIdentitySection } from '../../scope/ChatIdentityPanels'
-import { CHAT_ROLE_LABELS } from '../../scope/chat-roles-model.mjs'
+import { CHAT_ROLE_COPY, CHAT_ROLE_LABELS } from '../../scope/chat-roles-model.mjs'
 import {
-  filterPrincipals, isMissingIdentityRpc, lastSeen, mergeRequest, principalActions, principalName, principalsListPlan, readPrincipals, settlePrincipalLists,
+  filterPrincipals, isMissingIdentityRpc, isSimulatedOnly, lastSeen, mergeRequest, principalActions, principalName, principalsListPlan, readPrincipals, settlePrincipalLists,
   renameRequest, splitRequest, type ChatIdentityView, type ChatPrincipalView,
 } from '../../scope/chat-identity-model.mjs'
 import '../admin-pages.css'
@@ -74,7 +66,7 @@ export default function ChatMembersPage() {
     <PageShell>
       <PageHeader title={i18n.t('聊天成员')}
         description={i18n.t('聊天里的「人」：一个人可以有多个平台身份，角色授予属于人。在这里核对身份、归并同一个人在不同平台的账号，或拆分误归并的身份。')}
-        actions={<Button variant="outline" size="sm" onClick={load} disabled={state.status === 'loading'}><RefreshCw className={state.status === 'loading' ? 'animate-spin' : ''} />{i18n.t('刷新')}</Button>} />
+        actions={<Button variant="secondary" size="sm" onClick={load} disabled={state.status === 'loading'}><RefreshCw className={state.status === 'loading' ? 'animate-spin' : ''} />{i18n.t('刷新')}</Button>} />
       <MyChatIdentitySection highlight={params.get('me') === '1'} />
       <ObjectSection title={i18n.t('全部成员')} description={i18n.t('有全局 iam.manage 时列出全部成员；只在部分适配器上有 iam.manage 时，只列出这些适配器上的身份，同一个人在其他适配器上的身份只显示数量。')}>
         {state.status === 'unsupported' ? <StatusState kind="unsupported" description={i18n.t('当前 Host 还没有「聊天成员」（chat-principals.*），升级后可在这里管理。')} />
@@ -86,7 +78,7 @@ export default function ChatMembersPage() {
                 <Alert variant="warning" role="status">
                   <AlertDescription className="flex flex-wrap items-center gap-2">
                     <span>{i18n.t('无法读取这些适配器上的成员：{0}。其他适配器的成员照常列出。', [state.failedAdapters.join(i18n.t('、'))])}</span>
-                    <Button variant="outline" size="sm" onClick={load}><RefreshCw />{i18n.t('重试')}</Button>
+                    <Button variant="secondary" size="sm" onClick={load}><RefreshCw />{i18n.t('重试')}</Button>
                   </AlertDescription>
                 </Alert>
               ) : null}
@@ -123,7 +115,8 @@ function MemberCard({ principal, manage, globalManage, onEdit }: {
         <strong>{principalName(principal)}</strong>
         <code className="console-chat-person-id" title={i18n.t('在聊天中可用 #{0} 引用这个人', [principal.id.slice(0, 9)])}>{principal.stored ? principal.id : i18n.t('单身份')}</code>
         {principal.unverified ? <Badge variant="warning" size="sm" title={i18n.t('有身份是运营者归并的，未经本人证明')}>{i18n.t('未验证')}</Badge> : null}
-        <span className="console-chat-member-seen">{seen ? i18n.t('最近发言 {0}', [new Date(seen).toLocaleString(i18n.locale)]) : i18n.t('90 天内没有发言')}</span>
+        <span className="console-chat-member-seen">{seen ? i18n.t('最近发言 {0}', [new Date(seen).toLocaleString(i18n.locale)])
+          : isSimulatedOnly(principal) ? i18n.t(CHAT_ROLE_COPY.simulatedSender) : i18n.t('90 天内没有发言')}</span>
       </div>
       <div className="console-chat-member-body">
         <div>
@@ -142,7 +135,7 @@ function MemberCard({ principal, manage, globalManage, onEdit }: {
           <span className="console-chat-member-label">{i18n.t('聊天角色')}</span>
           <div className="console-chat-role-list">
             {principal.roles.length ? principal.roles.map((role, index) => (
-              <Badge key={index} variant={role.role === 'owner' ? 'warning' : role.role === 'admin' ? 'info' : 'outline'} size="sm"
+              <Badge key={index} variant={role.role === 'owner' ? 'default' : role.role === 'admin' ? 'secondary' : 'outline'} size="sm"
                 title={role.grantedByName ?? role.grantedBy ? i18n.t('由 {0} 授予', [role.grantedByName ?? role.grantedBy!]) : undefined}>
                 {i18n.t(CHAT_ROLE_LABELS[role.role])} · {role.redacted ? i18n.t('上级授予') : role.key || i18n.t('全局')}
               </Badge>
@@ -156,8 +149,8 @@ function MemberCard({ principal, manage, globalManage, onEdit }: {
       </div>
       {actions.rename || actions.merge || actions.needsGlobal ? (
         <div className="console-chat-member-actions">
-          {actions.rename ? <Button variant="outline" size="sm" onClick={() => onEdit({ kind: 'rename', principal })}><Pencil />{i18n.t('改名')}</Button> : null}
-          {actions.merge ? <Button variant="outline" size="sm" onClick={() => onEdit({ kind: 'merge', principal })}><GitMerge />{i18n.t('归并另一个人…')}</Button> : null}
+          {actions.rename ? <Button variant="secondary" size="sm" onClick={() => onEdit({ kind: 'rename', principal })}><Pencil />{i18n.t('改名')}</Button> : null}
+          {actions.merge ? <Button variant="secondary" size="sm" onClick={() => onEdit({ kind: 'merge', principal })}><GitMerge />{i18n.t('归并另一个人…')}</Button> : null}
           {actions.needsGlobal ? <span className="console-admin-note"><ShieldAlert aria-hidden="true" />{i18n.t('持有全局角色：改名、归并或拆分需要全局 iam.manage')}</span> : null}
         </div>
       ) : null}
@@ -221,7 +214,7 @@ function EditDialog({ editing, principals, onClose, onDone }: {
         ) : null}
         {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={busy}>{i18n.t('取消')}</Button>
+          <Button variant="secondary" onClick={onClose} disabled={busy}>{i18n.t('取消')}</Button>
           <Button onClick={() => { void submit() }} disabled={busy || (editing.kind === 'merge' && !from)}>
             {editing.kind === 'rename' ? i18n.t('保存') : editing.kind === 'split' ? i18n.t('拆分') : i18n.t('归并')}
           </Button>

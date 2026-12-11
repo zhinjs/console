@@ -1,3 +1,4 @@
+import { parseRetryAfterSeconds } from './retry-after.mjs'
 /**
  * What the published SDK's `ConsoleTransport.sendRequest` (@zhin.js/client ~1.1.32) throws away.
  *
@@ -61,7 +62,7 @@ const isRecord = value => value !== null && typeof value === 'object' && !Array.
 
 /**
  * The SDK error with `details` from the recorded reply: `httpStatus`, `serverCode`,
- * `requestOutcome`, `lockedBy`, `retryAfter`, `missingEnv`, `errors`, `needsConfiguration`, `transaction`, `dataCode`, `sqlState`, and
+ * `requestOutcome`, `lockedBy`, `retryAfter`, `missingEnv`, `errors`, `needsConfiguration`, `transaction`, `dataCode`, `dataAgent`, `dataAvailable`, `sqlState`, and
  * `transport` when a reply arrived but was not JSON (`refused` for a 4xx, else `invalid-response`).
  * Returns the same error object (with `details` set).
  */
@@ -83,11 +84,15 @@ export async function enrichRpcError(error, capture) {
       if (isRecord(body.transaction)) details.transaction = body.transaction
       // A database port refusal (`read_only`, `protected_table`, `confirm_required`, …).
       if (isRecord(body.data) && typeof body.data.code === 'string') details.dataCode = body.data.code
+      // A refused schedule Agent (`schedule_agent_not_found`, zhinjs/zhin#1250 b55): the name sent and
+      // the Agents the engine runs, so the form can offer them again.
+      if (isRecord(body.data) && typeof body.data.agent === 'string') details.dataAgent = body.data.agent
+      if (isRecord(body.data) && Array.isArray(body.data.available)) details.dataAvailable = body.data.available.filter(name => typeof name === 'string')
       // The server's SQLSTATE of a failed Console SQL statement (e.g. `42501` from the restricted account, ADR 0059).
       if (isRecord(body.data) && typeof body.data.sqlState === 'string') details.sqlState = body.data.sqlState
     }
-    const seconds = Number(String(capture.retryAfter ?? '').trim())
-    if (capture.retryAfter && Number.isFinite(seconds) && seconds > 0) details.retryAfter = seconds
+    const seconds = parseRetryAfterSeconds(capture.retryAfter)
+    if (seconds && seconds > 0) details.retryAfter = seconds
     // The reply arrived but could not be read (a proxy's HTML page, a body cut off by the timeout):
     // a 4xx was refused before anything ran; anything else may have run.
     // (Without a reply `statusFromError` reads the SDK's `originalError` itself.)

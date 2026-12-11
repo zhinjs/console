@@ -32,34 +32,47 @@ import {
   X,
   Zap,
 } from 'lucide-react'
-import { Button } from '../components/ui/button'
-import { Card, CardContent } from '../components/ui/card'
-import { Badge } from '../components/ui/badge'
-import { Alert, AlertDescription } from '../components/ui/alert'
-import { Skeleton } from '../components/ui/skeleton'
-import { Input } from '../components/ui/input'
-import { Textarea } from '../components/ui/textarea'
-import { Separator } from '../components/ui/separator'
-import { SelectField } from '../components/ui/select'
-import { Tooltip, TooltipContent, TooltipTrigger } from '../components/ui/tooltip'
 import {
-  Dialog, DialogContent, DialogHeader, DialogFooter,
-  DialogTitle, DialogDescription, DialogClose,
-} from '../components/ui/dialog'
+  Alert,
+  AlertDescription,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  PageHeader,
+  PageShell,
+  SelectField,
+  Separator,
+  Skeleton,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  Textarea,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@zhin.js/console-ui'
 import { useToast } from '../components/toast'
-import { PageHeader } from '../components/PageHeader'
 import { EmptyState } from '../components/EmptyState'
 import { UnderlineTabs } from '../components/UnderlineTabs'
-import { PageShell } from '../components/PageShell'
 import { CONSOLE_REST, CONSOLE_RPC, ENDPOINT_RPC } from '../contracts/zhin-console'
 import { requestConsole } from '../utils/console-rpc'
-import { isDemoMode } from '../utils/demo-mode'
-import { describeCron, relativeUntil } from './schedule-expression.mjs'
-import { validateAssistantJobs, explainJobError, type AssistantJob } from './schedule-jobs-model.mjs'
+import { hasConsolePermission } from '../utils/console-access.mjs'
+import { useConsoleAccess } from '../hooks/use-console-access'
+import { describeCron, relativeUntil } from './cron-schedule.mjs'
+import { validateAssistantJobs, explainJobError, type AssistantJob } from './assistant-jobs-model.mjs'
 import { apiFetch } from '../utils/auth'
 import { useInboxCacheScope } from '../utils/useInboxCacheScope'
 import { isInboxCacheScopeActive } from '../utils/inbox-cache'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs'
 import { ScheduleExecutions } from './ScheduleExecutions'
 import './schedules.css'
 
@@ -396,7 +409,7 @@ function PersistentRunStatus({ state, job, now, onViewHistory }: { state?: Assis
   return <div className="console-cron-run-status">
     <div className="console-cron-run-facts">
       <span className="tabular-nums">{i18n.t("下次执行：")}{next ?? (timestamp != null ? new Date(timestamp).toLocaleString(i18n.locale) : '—')}</span>
-      {lastStatus ? <Badge variant={failed ? 'destructive' : lastStatus === 'ok' ? 'success' : 'secondary'}>{failed ? i18n.t("上次执行失败") : lastStatus === 'ok' ? i18n.t("上次执行成功") : lastStatus === 'skipped' ? i18n.t("上次已跳过") : lastStatus}</Badge> : <span>{i18n.t("最近结果：")}{'—'}</span>}
+      {lastStatus ? <Badge variant={failed ? 'destructive' : lastStatus === 'ok' ? 'outline' : 'secondary'}>{failed ? i18n.t("上次执行失败") : lastStatus === 'ok' ? i18n.t("上次执行成功") : lastStatus === 'skipped' ? i18n.t("上次已跳过") : lastStatus}</Badge> : <span>{i18n.t("最近结果：")}{'—'}</span>}
       {state && onViewHistory ? (
         <button
           type="button"
@@ -414,7 +427,7 @@ function PersistentRunStatus({ state, job, now, onViewHistory }: { state?: Assis
 export default function SchedulesPage() {
   const i18n = useI18n()
   const scope = useInboxCacheScope()
-  if (!scope || !isInboxCacheScopeActive(scope)) return <PageShell className="console-resource-page console-schedule-page mx-auto w-full max-w-[1260px]">
+  if (!scope || !isInboxCacheScopeActive(scope)) return <PageShell className="console-resource-page console-schedule-page">
     <PageHeader
       title={i18n.t("定时任务")}
       description={i18n.t("管理 AI 定时任务与插件周期调度，查看下次触发时间与执行记录。")}
@@ -476,7 +489,8 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
   const toast = useToast()
   const toastError = toast.error
   const toastSuccess = toast.success
-  const readOnly = isDemoMode()
+  const access = useConsoleAccess()
+  const readOnly = !hasConsolePermission('ops.schedule.write', access)
 
   const fetchCrons = useCallback(async () => {
     if (!isInboxCacheScopeActive(connectionScope)) return
@@ -832,7 +846,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
 
   const kpiCards = [
     { label: i18n.t("总任务数"), value: totalCount, icon: Clock, tone: 'coral' as const },
-    { label: i18n.t("运行中"), value: runningCount, icon: PlayCircle, tone: 'success' as const },
+    { label: i18n.t("运行中"), value: runningCount, icon: PlayCircle, tone: 'active' as const },
     { label: i18n.t("已暂停"), value: pausedCount, icon: PauseCircle, tone: 'amber' as const },
     { label: i18n.t("最近异常"), value: errorCount, icon: AlertTriangle, tone: errorCount > 0 ? 'destructive' as const : 'rose-muted' as const },
   ]
@@ -891,7 +905,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
   if (!isInboxCacheScopeActive(connectionScope)) return null
 
   return (
-    <PageShell className="console-resource-page console-schedule-page mx-auto w-full max-w-[1260px]">
+    <PageShell className="console-resource-page console-schedule-page">
       {/* Header */}
       <PageHeader
         title={i18n.t("定时任务")}
@@ -960,14 +974,14 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
             const Icon = item.icon
             const barColor = item.tone === 'coral'
               ? '#0891B2'
-              : item.tone === 'success'
+              : item.tone === 'active'
                 ? '#10B981'
                 : item.tone === 'amber'
                   ? '#F59E0B'
                   : '#F43F5E'
             const iconBoxClass = item.tone === 'coral'
               ? 'bg-[#ECFEFF] text-[#0E7490] dark:bg-[#06B6D4]/15 dark:text-cyan-300'
-              : item.tone === 'success'
+              : item.tone === 'active'
                 ? 'bg-[#ECFDF5] text-[#047857] dark:bg-[#10B981]/15 dark:text-emerald-300'
                 : item.tone === 'amber'
                   ? 'bg-[#FFFBEB] text-[#B45309] dark:bg-[#F59E0B]/15 dark:text-amber-300'
@@ -1077,7 +1091,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                   title={i18n.t("还没有定时任务")}
                   description={
                     readOnly
-                      ? i18n.t("演示模式仅展示实例中已存在的定时任务。")
+                      ? i18n.t("当前身份只能查看实例中已存在的任务")
                       : persistentAvailable
                         ? i18n.t("用 Cron 或自然周期创建 AI 定时任务、模板消息推送或工具调用，到点自动执行。")
                         : i18n.t("启用持久化 AI 调度后可在这里创建并管理定时任务。")
@@ -1120,7 +1134,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                     compact
                     icon={Clock}
                     title={i18n.t("暂无持久化定时任务")}
-                    description={readOnly ? i18n.t("Demo 仅展示实例中已存在的任务") : persistentAvailable ? i18n.t("点击「新建任务」添加一个定时 AI 任务") : i18n.t("启用持久化 AI 调度后可在这里管理任务")}
+                    description={readOnly ? i18n.t("当前身份只能查看实例中已存在的任务") : persistentAvailable ? i18n.t("点击「新建任务」添加一个定时 AI 任务") : i18n.t("启用持久化 AI 调度后可在这里管理任务")}
                   />
                 ) : visiblePersistentCrons.length === 0 ? (
                   <EmptyState compact icon={Search} title={i18n.t("没有匹配的任务")} />
@@ -1244,9 +1258,9 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                                     <TooltipTrigger asChild>
                                       <Button
                                         type="button"
-                                        variant="ghost"
+                                        variant="destructive"
                                         size="icon"
-                                        className="console-cron-icon-btn h-8 w-8 rounded-full p-0 text-destructive hover:text-destructive"
+                                        className="console-cron-icon-btn h-8 w-8 rounded-full p-0"
                                         title={i18n.t("删除")}
                                         aria-label={i18n.t("删除")}
                                         disabled={actionBusy}

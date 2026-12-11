@@ -5,8 +5,13 @@ import { createRequire } from 'node:module'
 import ts from 'typescript'
 import { localeModule, isLocaleImport } from './locale-fixture.mjs'
 import * as engagementsModel from '../console-ui/src/pages/engagements-model.mjs'
+import * as featureDisabled from '../console-ui/src/utils/feature-disabled.mjs'
+import * as consoleRoutes from '../console-ui/src/console-routes.mjs'
 import * as workbenchModel from '../console-ui/src/pages/agent-workbench-model.mjs'
+import * as mcpStatus from '../console-ui/src/pages/introspection/mcp-status-model.mjs'
 import * as instanceSections from '../console-ui/src/pages/ops/instance-sections.mjs'
+import * as sessionLabels from '../console-ui/src/utils/session-label.mjs'
+import * as recentSessions from '../console-ui/src/pages/agent-session-recent.mjs'
 
 const { introspectionTotal, fetchAllIntrospection } = workbenchModel
 const require = createRequire(import.meta.url)
@@ -69,16 +74,10 @@ function workroomFixture(initial) {
       useVenues: () => ({ venues: [] }),
     },
     '../hooks/visible-polling.mjs': { startVisiblePolling: () => () => {} },
-    '../components/PageHeader': { PageHeader: 'page-header' }, '../components/PageShell': { PageShell: 'page-shell' },
-    '../components/error-alert': { ErrorAlert: 'error-alert' }, '../components/empty-state': { EmptyState: 'empty-state' },
-    '../components/ui/badge': { Badge: 'span' }, '../components/ui/button': { Button: 'button' },
-    '../components/ui/card': { Card: 'article', CardContent: 'section' },
-    '../components/ui/skeleton': { Skeleton: 'skeleton' }, '../components/ui/list-item-button': { ListItemButton: 'list-item' },
-    '../components/StatusState': { StatusState: 'status-state' },
-    '../components/ui/sheet': { Sheet: 'sheet', SheetContent: 'sheet-content', SheetDescription: 'p', SheetHeader: 'header', SheetTitle: 'h2' },
+    '@zhin.js/console-ui': { cn: (...classes) => classes.filter(Boolean).join(' '), PageHeader: 'page-header', PageShell: 'page-shell', ErrorAlert: 'error-alert', EmptyState: 'empty-state', Badge: 'span', Button: 'button', Card: 'article', CardContent: 'section', Skeleton: 'skeleton', ListItemButton: 'list-item', Sheet: 'sheet', SheetContent: 'sheet-content', SheetDescription: 'p', SheetHeader: 'header', SheetTitle: 'h2' }, '../components/StatusState': { StatusState: 'status-state' },
     '../hooks/useIsMobile': { useIsMobile: () => false },
     '../utils/console-access.mjs': { hasConsolePermission: () => true },
-    './engagements-model.mjs': engagementsModel,
+    './engagements-model.mjs': engagementsModel, '../utils/feature-disabled.mjs': featureDisabled, '../console-routes.mjs': consoleRoutes,
   })
   const view = runtime.mount(() => module.WorkroomBoardPage())
   view.render()
@@ -110,17 +109,50 @@ test('Workroom collaboration list that is genuinely empty shows the empty guidan
   f.close()
 })
 
+// zhinjs/zhin#1250 disabled-feature-as-read-failure: without an Agent the Host answers the Workroom
+// read with 503 「Agent Runtime 尚未就绪」 (the SDK hook keeps only that text). That is a feature that is
+// off — an empty state naming the AI agent and where to set it up — not 「无法读取协作记录」.
+test('Workroom without an Agent shows 「Workroom 未启用」 with the way to AI setup, not a read failure', async () => {
+  const f = workroomFixture()
+  await f.finish({ error: 'Agent Runtime 尚未就绪' })
+  const states = ofType(f.tree, 'status-state')
+  assert.equal(states.length, 1)
+  assert.equal(states[0].props.kind, 'empty', 'not an error state')
+  assert.equal(states[0].props.error, undefined)
+  assert.equal(states[0].props.title, 'Workroom 未启用')
+  assert.match(states[0].props.description, /AI 智能体（@zhin\.js\/agent）/)
+  assert.match(states[0].props.description, /zhin setup --ai/)
+  assert.doesNotMatch(JSON.stringify(states[0].props.description), /无法读取|令牌|权限/)
+  const link = elements(states[0].props.actions).find(node => node.type === 'a')
+  assert.equal(link.props.to, '/features/ai')
+  assert.equal(ofType(f.tree, 'status-state').filter(node => node.props.title === '无法读取协作记录').length, 0)
+  f.close()
+})
+
+test('Workroom keeps 「无法读取协作记录」 for real failures: permission, network and gateway errors', async () => {
+  for (const error of ['HTTP 403', '没有 agent:read 权限', '连接已断开', 'The Zhin instance is not running', 'HTTP 500']) {
+    const f = workroomFixture()
+    await f.finish({ error })
+    const states = ofType(f.tree, 'status-state')
+    assert.equal(states.length, 1, error)
+    assert.equal(states[0].props.title, '无法读取协作记录', error)
+    assert.equal(states[0].props.error, error)
+    f.close()
+  }
+})
+
 // ---------------------------------------------------------------------------
 // Agent workbench tool / binding counts
 // ---------------------------------------------------------------------------
 
 const workbenchSource = await read('pages/agent-workbench.tsx')
 const dashboardHealth = compile(await read('pages/dashboard-health.ts'), {})
-function workbenchFixture(sizes) {
+function workbenchFixture(sizes, { mcpRows } = {}) {
   const runtime = hookRuntime(), requests = []
   const rows = Object.fromEntries(Object.entries(sizes).map(([kind, size]) => [kind, Array.from({ length: size }, (_, i) => (
     kind === 'bindings' ? { name: `agent-${i}`, provider: 'p', model: 'm', mcpServers: [], hasAgentFile: false }
       : kind === 'mcp' ? { name: `mcp-${i}`, connected: true, toolCount: 1 } : { name: `tool-${i}`, description: '' }))]))
+  if (mcpRows) rows.mcp = mcpRows
   const apiFetch = async url => {
     requests.push(url)
     const parsed = new URL(url, 'https://host'), kind = parsed.pathname.split('/').pop()
@@ -140,12 +172,11 @@ function workbenchFixture(sizes) {
     '../utils/agent-session-history': { loadAgentSessionHistory: () => [] },
     '../utils/plugin-rpc': { pluginRpc: async () => { throw Object.assign(new Error('forbidden'), { status: 403 }) } },
     '../utils/agent-session': { agentSessionsPath: key => `/agent/sessions/${key}`, parseImSessionKey: () => null, SESSION_SCOPE_LABELS: {} },
-    '../components/PageHeader': { PageHeader: 'page-header' }, '../components/PageShell': { PageShell: 'page-shell' },
-    './insights/insights.css': {},
+    '@zhin.js/console-ui': { cn: (...classes) => classes.filter(Boolean).join(' '), PageHeader: 'page-header', PageShell: 'page-shell', Button: 'button', buttonVariants: () => '', Skeleton: 'skeleton' }, './insights/insights.css': {},
     '../components/StatusState': { StatusState: 'status-state' }, '../console-routes.mjs': { CONSOLE_PATHS: { opsInstance: '/ops/instance', ai: '/features/ai' } }, './ops/instance-sections.mjs': instanceSections,
-    '../components/ui/button': { Button: 'button', buttonVariants: () => '' },
-    '../components/ui/skeleton': { Skeleton: 'skeleton' },
-    './agent-workbench-model.mjs': workbenchModel,
+    './agent-workbench-model.mjs': workbenchModel, '../utils/session-label.mjs': sessionLabels, './agent-session-recent.mjs': recentSessions,
+    './introspection/mcp-status-model.mjs': mcpStatus,
+    './ambient-judge-usage': { AmbientJudgeUsage: 'ambient-judge-usage' },
   })
   const view = runtime.mount(() => module.default())
   view.render()
@@ -199,4 +230,46 @@ test('introspection model pages until total, trusts consistent totals and stops 
   // Host clamps an out-of-range page back to the last page: never duplicate rows.
   const clamped = await fetchAllIntrospection(async page => ({ items: ['a'], page: 1, total: 3 }), { pageSize: 1 })
   assert.deepEqual(clamped, { note: undefined, items: ['a'], total: 3, truncated: true })
+})
+
+// #1250 batch 28: only a failed MCP connection is a problem; waiting to connect (idle) is neutral.
+test('Agent workbench: servers waiting to connect are shown as such and never sent to check credentials', async () => {
+  const f = workbenchFixture({ tools: 1, bindings: 1 }, { mcpRows: [
+    { name: 'fs', connected: false, toolCount: 0, status: 'idle' },
+    { name: 'notes', connected: false, toolCount: 0, status: 'not_loaded' },
+    { name: 'cal', connected: true, toolCount: 2, status: 'connected' },
+  ] })
+  await f.settle()
+  const all = text(f.tree)
+  assert.match(all, /1 \/ 3 个服务已连接，1 个待连接，1 个未加载/)
+  assert.match(all, /AI 配置与聊天账号已齐备/)
+  assert.doesNotMatch(all, /检查服务地址与凭据/)
+  assert.doesNotMatch(all, /未连接/)
+  f.close()
+})
+
+test('Agent workbench: a failed MCP connection is listed as a problem, waiting ones are not counted', async () => {
+  const f = workbenchFixture({ tools: 1, bindings: 1 }, { mcpRows: [
+    { name: 'fs', connected: false, toolCount: 0, status: 'idle' },
+    { name: 'web', connected: false, toolCount: 0, status: 'failed', lastError: { category: 'auth', message: '401', at: 1 } },
+  ] })
+  await f.settle()
+  const all = text(f.tree)
+  assert.match(all, /可以对话，但有 MCP 服务连接失败/)
+  assert.match(all, /1 个 MCP 服务连接失败，检查服务地址与凭据/)
+  assert.match(all, /0 \/ 2 个服务已连接，1 个连接失败，1 个待连接/)
+  f.close()
+})
+
+test('Agent workbench: rows of an older Host without status keep the total − connected wording', async () => {
+  const f = workbenchFixture({ tools: 1, bindings: 1 }, { mcpRows: [
+    { name: 'a', connected: false, toolCount: 0 },
+    { name: 'b', connected: true, toolCount: 1 },
+  ] })
+  await f.settle()
+  const all = text(f.tree)
+  assert.match(all, /可以对话，但有服务未连接/)
+  assert.match(all, /1 个 MCP 服务未连接，检查服务地址与凭据/)
+  assert.match(all, /1 \/ 2 个服务已连接/)
+  f.close()
 })

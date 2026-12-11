@@ -2,15 +2,13 @@ import { StatusState } from '../components/StatusState'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { useI18n } from '../i18n'
-import { Button } from '../components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
-import { Alert, AlertDescription } from '../components/ui/alert'
-import { ConfirmDialog } from '../components/confirm-dialog'
+import { Alert, AlertDescription, Button, Card, CardContent, CardHeader, CardTitle, ConfirmDialog } from '@zhin.js/console-ui'
 import { captureApiRequestContext, type ApiRequestContext } from '../utils/auth'
 import { pluginRpc } from '../utils/plugin-rpc'
 import { hasConsolePermission } from '../utils/console-access.mjs'
 import { useInboxCacheScope } from '../utils/useInboxCacheScope'
 import { isInboxCacheScopeActive } from '../utils/inbox-cache'
+import { sessionLabel } from '../utils/session-label.mjs'
 import { isKnownApprovalRejection, readToolApprovalCard, readToolApprovals, type ToolApprovalCard, type ToolApprovals } from './tool-approvals-model.mjs'
 
 type Review = { card: ToolApprovalCard; decision: 'approve' | 'deny' }
@@ -38,6 +36,11 @@ export function HostToolApprovalSession({ scope }: { scope?: string }) {
   const [busy, setBusy] = useState(false)
   const [review, setReview] = useState<Review | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // A failed catalog read (kept whole, so StatusState can tell forbidden / unreachable and put the Host's text in 技术详情).
+  const [readFailure, setReadFailure] = useState<unknown>(null)
+  // Read inside `refresh` without making the locale one of its deps (that would restart the session).
+  const localeRef = useRef(i18n.locale)
+  localeRef.current = i18n.locale
   const [uncertain, setUncertain] = useState(false)
   const denied = !hasConsolePermission('agent.configure'), current = isInboxCacheScopeActive(scope)
   const owns = (candidate: Owner) => owner.current === candidate && candidate.active && isInboxCacheScopeActive(scope)
@@ -53,14 +56,15 @@ export function HostToolApprovalSession({ scope }: { scope?: string }) {
       try {
         const next = readToolApprovals(await pluginRpc('root', 'tool-approvals', undefined, {
           signal: active.controller.signal, context: active.context,
-        }))
+        }), localeRef.current)
         if (!owns(active)) return
         setCatalog(next)
         setError(null)
+        setReadFailure(null)
         active.uncertain = false
         setUncertain(false)
       } catch (caught) {
-        if (owns(active)) { setCatalog(null); setError(caught instanceof Error ? caught.message : String(caught)) }
+        if (owns(active)) { setCatalog(null); setReadFailure(caught) }
       } finally {
         active.read = undefined
         if (owns(active)) setLoading(false)
@@ -102,7 +106,7 @@ export function HostToolApprovalSession({ scope }: { scope?: string }) {
       // Do not abort or replay a submitted decision: losing its response does not undo the settlement.
       const settled = readToolApprovalCard(await pluginRpc('root', 'resolve-tool-approval', {
         id: confirmed.card.id, decision: confirmed.decision,
-      }, { context: active.context }))
+      }, { context: active.context }), i18n.locale)
       if (!owns(active)) return
       if (settled.id !== confirmed.card.id || settled.status !== (confirmed.decision === 'approve' ? 'approved' : 'denied')) {
         throw new Error(i18n.t('审批回执与本次请求不一致'))
@@ -132,20 +136,21 @@ export function HostToolApprovalSession({ scope }: { scope?: string }) {
   return <Card id="tool-approvals">
     <CardHeader className="flex-row items-center justify-between gap-3">
       <CardTitle>{i18n.t('Host 工具审批')}</CardTitle>
-      <Button variant="outline" size="sm" disabled={denied || !current || loading || busy} onClick={() => void refresh()} aria-label={i18n.t('刷新工具审批')}><RefreshCw className={loading ? 'animate-spin' : ''} />{i18n.t('刷新')}</Button>
+      <Button variant="secondary" size="sm" disabled={denied || !current || loading || busy} onClick={() => void refresh()} aria-label={i18n.t('刷新工具审批')}><RefreshCw className={loading ? 'animate-spin' : ''} />{i18n.t('刷新')}</Button>
     </CardHeader>
     <CardContent className="space-y-3">
       {error && current && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
       {denied ? <p className="text-sm text-muted-foreground">{i18n.t('只读')}</p>
         : !current ? <p className="text-sm text-muted-foreground">{i18n.t('连接 Host 后读取工具审批')}</p>
         : loading && !catalog ? <StatusState kind="loading" compact title={i18n.t('正在读取工具审批…')} />
+        : readFailure && !catalog ? <StatusState error={readFailure} compact permissions={['agent.configure']} onRetry={() => void refresh()} />
         : catalog?.available === false ? <p className="text-sm text-muted-foreground">{i18n.t('当前 Agent 未提供工具审批队列')}</p>
         : catalog?.pending.length === 0 ? <p className="text-sm text-muted-foreground">{i18n.t('当前没有待审批的工具请求')}</p> : null}
       {current && catalog?.pending.map(card => <article key={card.id} className="space-y-3 rounded-lg border p-4">
         <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-medium break-all">{card.toolName}</h3><time className="text-xs text-muted-foreground">{i18n.t('有效期至 {0}', [new Date(card.expiresAt).toLocaleString(i18n.locale)])}</time></div>
-        <p className="text-xs text-muted-foreground break-all">{i18n.t('发起会话：')}{card.sessionKey}{card.requesterId && <> · {i18n.t('发起人：')}{card.requesterId}</>}</p>
+        <p className="text-xs text-muted-foreground break-all">{i18n.t('发起会话：')}<span title={card.sessionKey}>{sessionLabel(card, i18n.locale)}</span>{card.requesterId && <> · {i18n.t('发起人：')}{card.requesterId}</>}</p>
         <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-all rounded-md bg-muted/40 p-3 text-xs">{JSON.stringify(card.args, null, 2)}</pre>
-        <div className="flex gap-2"><Button size="sm" disabled={disabled} onClick={() => prepare(card, 'approve')}>{i18n.t('批准一次')}</Button><Button size="sm" variant="outline" disabled={disabled} onClick={() => prepare(card, 'deny')}>{i18n.t('拒绝')}</Button></div>
+        <div className="flex gap-2"><Button size="sm" disabled={disabled} onClick={() => prepare(card, 'approve')}>{i18n.t('批准一次')}</Button><Button size="sm" variant="secondary" disabled={disabled} onClick={() => prepare(card, 'deny')}>{i18n.t('拒绝')}</Button></div>
       </article>)}
       <ConfirmDialog open={Boolean(review && current)} onOpenChange={open => {
         const active = owner.current
@@ -155,7 +160,7 @@ export function HostToolApprovalSession({ scope }: { scope?: string }) {
         description={review?.card.toolName} confirmLabel={i18n.t(review?.decision === 'approve' ? '批准一次' : '拒绝')}
         variant={review?.decision === 'deny' ? 'destructive' : 'default'} onConfirm={decide}>
         {review && current && <div className="max-h-[50vh] overflow-auto space-y-2 text-xs">
-          <p className="break-all">{review.card.id}</p><p className="break-all">{review.card.sessionKey}</p>
+          <p className="break-all">{review.card.id}</p><p className="break-all" title={review.card.sessionKey}>{i18n.t('发起会话：')}{sessionLabel(review.card, i18n.locale)}</p>
           <pre className="whitespace-pre-wrap break-all">{JSON.stringify(review.card.args, null, 2)}</pre>
         </div>}
       </ConfirmDialog>

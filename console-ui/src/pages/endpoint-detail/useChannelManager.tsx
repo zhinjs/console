@@ -1,5 +1,5 @@
 import { useI18n } from '../../i18n'
-import { conversationListNotice, type ConversationListNotice } from './conversation-list-notice.mjs'
+import { conversationListNotice, listUnsupported, type ConversationListNotice } from './conversation-list-notice.mjs'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Hash, MessageSquare, User, Users } from 'lucide-react'
 import { useToast } from '../../components/toast'
@@ -48,6 +48,9 @@ import {
 import { setLastReadAt } from './conversation-read-state'
 import { chatRequestKey } from './chat-workspace-model.mjs'
 
+/** What one read of the conversation lists found; `aborted` when the read itself threw. */
+interface ListOutcome { total: number; errors: string[]; causes: unknown[]; historyOnly?: boolean; aborted?: true }
+
 interface ChannelEntry {
   id: string
   name: string
@@ -89,7 +92,11 @@ export function useChannelManager(params: {
   const [groups, setGroups] = useState<GroupsEntry[]>([])
   const [channelList, setChannelList] = useState<ChannelsEntry[]>([])
   const [listLoading, setListLoading] = useState(false)
-  const [listNotice, setListNotice] = useState<ConversationListNotice | null>(null)
+  // What the last list read found; the notice is worded from it and the account's connection state, so a
+  // change of `connected` rewords the notice without reading every list again (#64 `chat-list-double-load`).
+  const [listOutcome, setListOutcome] = useState<ListOutcome | null>(null)
+  /** Lists this adapter says it does not have (e.g. sandbox channels): their sections are hidden, not reported. */
+  const [unsupportedLists, setUnsupportedLists] = useState<ReadonlySet<ConversationSectionId>>(() => new Set())
   const [metaIndex, setMetaIndex] = useState<ConversationMetaIndex>(new Map())
   const [nameIndex, setNameIndex] = useState<ConversationNameIndex>(new Map())
 
@@ -113,7 +120,7 @@ export function useChannelManager(params: {
   useEffect(() => {
     if (previousCacheScope.current !== cacheScope) setSelection(null)
     previousCacheScope.current = cacheScope
-    setListNotice(null)
+    setListOutcome(null)
     setFriends([]); setGroups([]); setChannelList([]); setMetaIndex(new Map()); setNameIndex(new Map())
   }, [cacheScope])
 
@@ -235,9 +242,14 @@ export function useChannelManager(params: {
   const loadLists = useCallback(async () => {
     if (!adapter || !endpointId) return
     setListLoading(true)
-    setListNotice(null)
+    setListOutcome(null)
     const errors: string[] = []
     const causes: unknown[] = []
+    const unsupported = new Set<ConversationSectionId>()
+    const failed = (section: ConversationSectionId, label: string, e: unknown) => {
+      if (listUnsupported(e)) { unsupported.add(section); return }
+      errors.push(i18n.t(label, [(e as Error).message])); causes.push(e)
+    }
     let nextFriends: FriendsEntry[] = []
     let nextGroups: GroupsEntry[] = []
     let nextChannels: ChannelsEntry[] = []
@@ -254,10 +266,10 @@ export function useChannelManager(params: {
             adapter, endpointKey: endpointId,
           })
           nextFriends = normalizeList(f.friends ?? [], normalizeFriendRecord).filter(
-            (x) => x.user_id > 0,
+            (x) => x.user_id !== '',
           )
         } catch (e) {
-          errors.push(i18n.t("好友列表：{0}", [(e as Error).message])); causes.push(e)
+          failed('private', "好友列表：{0}", e)
         }
         try {
           const g = await requestConsole<{ groups: unknown[] }>({
@@ -265,17 +277,17 @@ export function useChannelManager(params: {
             adapter, endpointKey: endpointId,
           })
           nextGroups = normalizeList(g.groups ?? [], normalizeGroupRecord).filter(
-            (x) => x.group_id > 0,
+            (x) => x.group_id !== '',
           )
         } catch (e) {
-          errors.push(i18n.t("群列表：{0}", [(e as Error).message])); causes.push(e)
+          failed('group', "群列表：{0}", e)
         }
       }
 
       try {
         nextChannels = await fetchEndpointChannelCatalog(requestConsole, adapter, endpointId)
       } catch (e) {
-        errors.push(i18n.t("频道列表：{0}", [(e as Error).message])); causes.push(e)
+        failed('channel', "频道列表：{0}", e)
       }
 
       const rpcEmpty =
@@ -297,18 +309,26 @@ export function useChannelManager(params: {
       setFriends(nextFriends)
       setGroups(nextGroups)
       setChannelList(nextChannels)
+      setUnsupportedLists(unsupported)
       await refreshMetadata()
 
       if (!isInboxCacheScopeActive(cacheScope)) return
       const total = nextFriends.length + nextGroups.length + nextChannels.length
-      setListNotice(conversationListNotice({ total, errors, causes, connected: info?.connected, historyOnly: usedInboxFallback }, i18n.locale))
+      setListOutcome({ total, errors, causes, historyOnly: usedInboxFallback })
     } catch (e) {
       if (!isInboxCacheScopeActive(cacheScope)) return
-      setListNotice(conversationListNotice({ total: 0, errors: [(e as Error).message], causes: [e] }, i18n.locale))
+      setListOutcome({ total: 0, errors: [(e as Error).message], causes: [e], aborted: true })
     } finally {
       if (isInboxCacheScopeActive(cacheScope)) setListLoading(false)
     }
-  }, [adapter, endpointId, loadChannelsFromInbox, info?.connected, refreshMetadata, cacheScope, i18n])
+  }, [adapter, endpointId, loadChannelsFromInbox, refreshMetadata, cacheScope, i18n])
+
+  const connected = info?.connected
+  const listNotice = useMemo((): ConversationListNotice | null => listOutcome
+    ? conversationListNotice(listOutcome.aborted
+      ? { total: listOutcome.total, errors: listOutcome.errors, causes: listOutcome.causes }
+      : { total: listOutcome.total, errors: listOutcome.errors, causes: listOutcome.causes, connected, historyOnly: listOutcome.historyOnly }, i18n.locale)
+    : null, [listOutcome, connected, i18n.locale])
 
   useEffect(() => {
     void loadLists()
@@ -383,7 +403,7 @@ export function useChannelManager(params: {
       friends.map((f) =>
         buildEntry(
           String(f.user_id),
-          f.nickname || f.remark || f.user_id.toString(),
+          f.nickname || f.remark || f.user_id,
           'private',
         ),
       ),
@@ -399,9 +419,9 @@ export function useChannelManager(params: {
       channelList.map((c) => buildEntry(c.id, c.name, 'channel', c.parent)),
     ).filter(filterEntry)
 
-    const showPrivate = adapterSupportsPrivateGroups(adapter) || privateEntries.length > 0
-    const showGroup = adapterSupportsPrivateGroups(adapter) || groupEntries.length > 0
-    const showChannel = adapterSupportsChannels(adapter) || channelEntries.length > 0
+    const showPrivate = (adapterSupportsPrivateGroups(adapter) && !unsupportedLists.has('private')) || privateEntries.length > 0
+    const showGroup = (adapterSupportsPrivateGroups(adapter) && !unsupportedLists.has('group')) || groupEntries.length > 0
+    const showChannel = (adapterSupportsChannels(adapter) && !unsupportedLists.has('channel')) || channelEntries.length > 0
 
     const sections: ConversationSection[] = [
       {
@@ -431,7 +451,7 @@ export function useChannelManager(params: {
       return sections.filter((s) => !s.hidden && s.entries.length > 0)
     }
     return sections.filter((s) => !s.hidden)
-  }, [adapter, friends, groups, channelList, listSearch, buildEntry, i18n])
+  }, [adapter, friends, groups, channelList, unsupportedLists, listSearch, buildEntry, i18n])
 
   // A conversation opened from the URL only knows its kind and id. Once the list knows the
   // channel's parent (guild / group) it is added, because sending and history need it.

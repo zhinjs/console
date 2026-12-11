@@ -4,16 +4,8 @@ import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
 import { useI18n } from '../../i18n'
-import { PageShell } from '../../components/PageShell'
-import { PageHeader } from '../../components/PageHeader'
-import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert'
-import { Badge } from '../../components/ui/badge'
-import { Button } from '../../components/ui/button'
-import { Card } from '../../components/ui/card'
-import { SelectField } from '../../components/ui/select'
-import { Skeleton } from '../../components/ui/skeleton'
+import { Alert, AlertDescription, AlertTitle, Badge, Button, Card, ConfirmDialog, PageHeader, PageShell, SelectField, Skeleton } from '@zhin.js/console-ui'
 import { StatusState } from '../../components/StatusState'
-import { ConfirmDialog } from '../../components/confirm-dialog'
 import { useToast } from '../../components/toast'
 import { apiFetch, getApiBase } from '../../utils/auth'
 import { copyText } from '../clipboard-copy.mjs'
@@ -112,7 +104,7 @@ export default function OpsTerminalPage() {
       <PageHeader
         title={i18n.t("终端")}
         description={i18n.t("宿主机 Shell 与白名单里的 SSH 目标。终端等同宿主机的完整 Shell 权限；断开连接即结束会话，不做后台保活。")}
-        actions={<Button variant="outline" size="sm" onClick={load} disabled={loading}><RefreshCw className={loading ? 'animate-spin' : ''} />{i18n.t("刷新目标")}</Button>}
+        actions={<Button variant="secondary" size="sm" onClick={load} disabled={loading}><RefreshCw className={loading ? 'animate-spin' : ''} />{i18n.t("刷新目标")}</Button>}
       />
       {error ? (
         error.kind === 'forbidden'
@@ -323,7 +315,7 @@ function TerminalPane({ target, active }: { target: TerminalTarget; active: bool
     <div className="space-y-2 p-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-sm">
-          <Badge size="sm" variant={status.phase === 'ready' ? 'success' : status.phase === 'connecting' ? 'warning' : 'secondary'}>
+          <Badge size="sm" variant={status.phase === 'ready' ? 'outline' : status.phase === 'connecting' ? 'secondary' : 'warning'}>
             {status.phase === 'ready' ? i18n.t("已连接") : status.phase === 'connecting' ? i18n.t("连接中") : i18n.t("已断开")}
           </Badge>
           <span className="text-muted-foreground">{target.kind === 'local' ? i18n.t("本机 Shell") : i18n.t("SSH：{0}", [target.label])}</span>
@@ -334,7 +326,7 @@ function TerminalPane({ target, active }: { target: TerminalTarget; active: bool
           <Button size="sm" variant="ghost" onClick={() => void paste()} disabled={status.phase !== 'ready'} title="Ctrl+Shift+V"><ClipboardPaste />{i18n.t("粘贴")}</Button>
           <Button size="sm" variant="ghost" onClick={() => term.current?.clear()}><Eraser />{i18n.t("清屏")}</Button>
           {status.phase === 'ended'
-            ? <Button size="sm" variant="outline" onClick={() => setAttempt(value => value + 1)}><RotateCcw />{i18n.t("重新连接")}</Button>
+            ? <Button size="sm" variant="secondary" onClick={() => setAttempt(value => value + 1)}><RotateCcw />{i18n.t("重新连接")}</Button>
             : <Button size="sm" variant="ghost" onClick={() => connection.current?.dispose()}><Unplug />{i18n.t("断开")}</Button>}
         </div>
       </div>

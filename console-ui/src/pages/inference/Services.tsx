@@ -1,13 +1,7 @@
 import { useI18n } from '../../i18n'
 import { useState, type FormEvent } from 'react'
 import { Plus, Pencil, Trash2 } from 'lucide-react'
-import { Button } from '../../components/ui/button'
-import { Input } from '../../components/ui/input'
-import { SelectField } from '../../components/ui/select'
-import { Card } from '../../components/ui/card'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../components/ui/dialog'
-import { ErrorAlert } from '../../components/error-alert'
-import { useConfirm } from '../../components/confirm-dialog'
+import { Button, Card, Dialog, DialogContent, DialogHeader, DialogTitle, ErrorAlert, Input, SelectField, useConfirm } from '@zhin.js/console-ui'
 import { SchemaFields } from './SchemaFields'
 import { SupportLabel, SupportNotice, supportLabel } from './SupportInfo'
 import { driverKey, serviceDriver, type Service, type ObjectValue } from './model.mjs'
@@ -21,6 +15,8 @@ export function Services({ management: m }: { management: InferenceManagement })
     null
   )
   const { confirm, ConfirmDialog: dialog } = useConfirm()
+  // Writes need `agent.configure`; without it every action here stays visible but disabled.
+  const locked = !m.canConfigure || m.busy || !!m.pending
   async function remove(service: Service) {
     const source = m.source!
     if (
@@ -37,7 +33,7 @@ export function Services({ management: m }: { management: InferenceManagement })
       {dialog}
       <div className="flex items-center justify-between gap-3">
         <h3 className="font-semibold">{i18n.t("服务")}</h3>
-        <Button disabled={m.busy || !!m.pending} onClick={() => setEditing({ source: m.source! })}>
+        <Button disabled={locked} onClick={() => setEditing({ source: m.source! })}>
           <Plus />
           {i18n.t("添加服务")}
         </Button>
@@ -45,7 +41,7 @@ export function Services({ management: m }: { management: InferenceManagement })
       {!Object.keys(view.services).length ? (
         <Card className="p-8 text-center text-muted-foreground">{i18n.t("添加一个模型服务。")}</Card>
       ) : (
-        <div className="divide-y rounded-lg border">
+        <div className="console-card divide-y overflow-hidden">
           {Object.values(view.services).map((service) => (
             <div key={service.id} className="flex items-center justify-between gap-4 p-4">
               <div className="min-w-0">
@@ -65,7 +61,7 @@ export function Services({ management: m }: { management: InferenceManagement })
                     variant="ghost"
                     size="icon"
                     aria-label={i18n.t("编辑服务 {0}", [service.label ?? service.id])}
-                    disabled={m.busy || !!m.pending}
+                    disabled={locked}
                     onClick={() => setEditing({ service, source: m.source! })}
                   >
                     <Pencil />
@@ -74,7 +70,7 @@ export function Services({ management: m }: { management: InferenceManagement })
                     variant="ghost"
                     size="icon"
                     aria-label={i18n.t("删除服务 {0}", [service.label ?? service.id])}
-                    disabled={m.busy || !!m.pending}
+                    disabled={locked}
                     onClick={() => void remove(service)}
                   >
                     <Trash2 />
@@ -163,7 +159,7 @@ function ServiceForm({
   }
   return (
     <form onSubmit={(event) => void submit(event)}>
-      <fieldset disabled={m.busy || !!m.pending} className="space-y-4">
+      <fieldset disabled={!m.canConfigure || m.busy || !!m.pending} className="space-y-4">
         {error ? <ErrorAlert error={error} /> : null}
         {m.error ? <ErrorAlert error={m.error} /> : null}
         {driver ? <SupportNotice support={driver.support} /> : null}

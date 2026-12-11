@@ -3,19 +3,7 @@ import { useI18n } from '../../i18n'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { RefreshCw, Download, Upload } from 'lucide-react'
-import { Button } from '../../components/ui/button'
-import { SelectField } from '../../components/ui/select'
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/tabs'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from '../../components/ui/dialog'
-import { ErrorAlert } from '../../components/error-alert'
-import { Alert, AlertDescription } from '../../components/ui/alert'
-import { Textarea } from '../../components/ui/textarea'
+import { Alert, AlertDescription, AlertTitle, Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, ErrorAlert, HeroCard, SelectField, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, useConfirm } from '@zhin.js/console-ui'
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml'
 import { useInferenceManagement, type InferenceSource, type InferenceManagement } from './useInferenceManagement'
 import { Profiles } from './Profiles'
@@ -23,13 +11,16 @@ import { Services } from './Services'
 import { Accounts } from './Accounts'
 import { Purposes } from './Purposes'
 import { PersonalSessions } from './PersonalSessions'
-import { inferenceFocusAccount, inferenceTabParams, resolveInferenceTab } from './models-entry.mjs'
+import { inferenceFocusAccount, inferenceFocusPurpose, inferencePurposeParams, inferenceTabParams, resolveInferenceTab } from './models-entry.mjs'
+import { planWarningText, type PlanWarning } from './ambient-judge-model.mjs'
 
 export function InferenceWorkspace({ connectionScope }: { connectionScope?: string }) {
   const i18n = useI18n()
   const m = useInferenceManagement(connectionScope),
     [importing, setImporting] = useState<InferenceSource | null>(null),
-    [source, setSource] = useState('')
+    [source, setSource] = useState(''),
+    // Deprecated forms the last import used, converted by the Host (ADR 0066): shown until dismissed.
+    [importWarnings, setImportWarnings] = useState<PlanWarning[]>([])
   async function exportPlan() {
     const result = await m.request('/export')
     if (!m.active()) return
@@ -62,7 +53,7 @@ export function InferenceWorkspace({ connectionScope }: { connectionScope?: stri
             variant="ghost"
             size="sm"
             onClick={() => setImporting(m.source)}
-            disabled={!m.view || m.busy || !!m.pending}
+            disabled={!m.canConfigure || !m.view || m.busy || !!m.pending}
           >
             <Upload />
             {i18n.t("导入")}
@@ -79,7 +70,7 @@ export function InferenceWorkspace({ connectionScope }: { connectionScope?: stri
             {i18n.t("导出")}
           </Button>
           <Button
-            variant="outline"
+            variant="secondary"
             size="icon"
             aria-label={i18n.t("重新读取模型配置")}
             onClick={() => void m.load()}
@@ -89,19 +80,35 @@ export function InferenceWorkspace({ connectionScope }: { connectionScope?: stri
           </Button>
         </div>
       </div>
+      {m.view && !m.canConfigure ? (
+        <Alert role="note" data-inference-read-only="">
+          <AlertDescription>{i18n.t("当前身份只能查看，修改模型配置需要 agent.configure 权限。")}</AlertDescription>
+        </Alert>
+      ) : null}
       {m.error ? <ErrorAlert error={m.error} /> : null}
       {m.pending ? (
         <Alert>
           <AlertDescription className="flex flex-wrap items-center gap-3">
             <span>{i18n.t("上次保存结果待确认。")}</span>
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={() => void m.queryPending()}
               disabled={m.busy}
             >
               {i18n.t("查询保存结果")}
             </Button>
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      {importWarnings.length ? (
+        <Alert variant="warning" role="status">
+          <AlertTitle>{i18n.t("已导入，有旧写法被换算")}</AlertTitle>
+          <AlertDescription className="space-y-2">
+            <ul className="list-disc space-y-1 pl-5" role="list">
+              {importWarnings.map((warning, index) => <li key={index}>{planWarningText(warning, i18n.locale)}</li>)}
+            </ul>
+            <Button type="button" size="sm" variant="secondary" onClick={() => setImportWarnings([])}>{i18n.t("知道了")}</Button>
           </AlertDescription>
         </Alert>
       ) : null}
@@ -139,6 +146,7 @@ export function InferenceWorkspace({ connectionScope }: { connectionScope?: stri
                 if (importing && await m.savePlan(parsed.plan ?? parsed, {
                   source: importing,
                   bindings: parsed.bindings ?? {},
+                  onWarnings: setImportWarnings,
                 })) {
                   setImporting(null)
                   setSource('')
@@ -155,7 +163,7 @@ export function InferenceWorkspace({ connectionScope }: { connectionScope?: stri
               onChange={(event) => setSource(event.target.value)}
               required
             />
-            <Button type="submit" disabled={m.busy || !!m.pending}>
+            <Button type="submit" disabled={!m.canConfigure || m.busy || !!m.pending}>
               {i18n.t("保存")}
             </Button>
           </form>
@@ -176,11 +184,45 @@ function InferencePages({ management: m, connectionScope }: { management: Infere
   const i18n = useI18n()
   const [searchParams, setSearchParams] = useSearchParams()
   const focusAccount = inferenceFocusAccount(searchParams.get('account'))
+  // `?purpose=` opens 用途 at a section or override row (the 「谁在用」 links on 模型).
+  const focusPurpose = inferenceFocusPurpose(searchParams.get('purpose'))
   const tab = resolveInferenceTab(searchParams.get('tab'), m.view?.hostAdministrator, focusAccount)
-  const setTab = (next: string) => setSearchParams(current => inferenceTabParams(current, next), { replace: true })
+  // #64 purposes-no-unsaved-guard: switching tabs unmounts 用途 and its draft, so unsaved changes there are asked about first.
+  const [purposesDirty, setPurposesDirty] = useState(false)
+  const { confirm, ConfirmDialog: leaveTabDialog } = useConfirm()
+  const setTab = async (next: string) => {
+    if (tab === 'purposes' && next !== 'purposes' && purposesDirty && !(await confirm({
+      title: i18n.t("放弃未保存的修改？"),
+      description: i18n.t("切换页签后，「用途」里尚未保存的修改将会丢失。"),
+      confirmLabel: i18n.t("放弃修改并离开"),
+      variant: 'destructive',
+    }))) return
+    setSearchParams(current => inferenceTabParams(current, next), { replace: true })
+  }
+  // 「添加模型」 on an account card: switch to 模型 and open its add dialog with that account.
+  const [addModelFor, setAddModelFor] = useState<string | null>(null)
   if (!m.view) return null
+  // The Models design's hero-2: the default chat model and its fallback chain, the page's one most important thing.
+  const chatId = m.view.purposes?.defaults?.chat
+  const chatProfile = chatId ? m.view.profiles[chatId] : undefined
+  const chatFallbacks = m.view.purposes?.defaults?.chatFallbacks?.length ?? 0
+  const chatAccount = chatProfile ? m.view.accounts[chatProfile.accountId] : undefined
   return (
+      <>
+        {chatId ? (
+          <HeroCard variant="hero-2" className="flex flex-wrap items-center gap-6" aria-label={i18n.t("默认聊天模型")}>
+            <div className="flex min-w-0 flex-1 basis-80 flex-col gap-1">
+              <span className="text-sm text-muted-foreground">{i18n.t("默认聊天模型")}</span>
+              <h2 className="console-hero-title">{chatProfile ? [chatAccount?.label, chatProfile.model].filter(Boolean).join(' · ') : chatId}</h2>
+              <span className="text-sm text-muted-foreground">{chatFallbacks ? i18n.t("失败时依次换到 {0} 个备用模型", [chatFallbacks]) : i18n.t("没有备用模型")}</span>
+            </div>
+            {m.view.hostAdministrator && tab !== 'purposes' ? (
+              <Button variant="white" size="sm" onClick={() => void setTab('purposes')}>{i18n.t("换模型")}</Button>
+            ) : null}
+          </HeroCard>
+        ) : null}
         <Tabs value={tab} onValueChange={setTab}>
+          {leaveTabDialog}
           <TabsList>
             <TabsTrigger value="profiles">{i18n.t("模型", undefined, 'plural')}</TabsTrigger>
             <TabsTrigger value="accounts">{i18n.t("账号", undefined, 'plural')}</TabsTrigger>
@@ -192,15 +234,16 @@ function InferencePages({ management: m, connectionScope }: { management: Infere
             )}
           </TabsList>
           <TabsContent value="profiles">
-            <Profiles management={m} onCreateAccount={() => setTab('accounts')} />
+            <Profiles management={m} onCreateAccount={() => setTab('accounts')} addModelFor={addModelFor} onAddModelOpened={() => setAddModelFor(null)}
+              onOpenPurpose={m.view.hostAdministrator ? (focus) => setSearchParams(current => inferencePurposeParams(current, focus), { replace: true }) : undefined} />
           </TabsContent>
           <TabsContent value="services"><Services management={m} /></TabsContent>
           <TabsContent value="accounts">
-            <Accounts management={m} focusAccount={tab === 'accounts' ? focusAccount : undefined} />
+            <Accounts management={m} focusAccount={tab === 'accounts' ? focusAccount : undefined} onAddModel={accountId => { setAddModelFor(accountId); setTab('profiles') }} />
           </TabsContent>
           {m.view.hostAdministrator ? (
             <TabsContent value="purposes">
-              <Purposes management={m} />
+              <Purposes management={m} focus={tab === 'purposes' ? focusPurpose : undefined} onDirtyChange={setPurposesDirty} />
             </TabsContent>
           ) : (
             <TabsContent value="sessions">
@@ -208,5 +251,6 @@ function InferencePages({ management: m, connectionScope }: { management: Infere
             </TabsContent>
           )}
         </Tabs>
+      </>
   )
 }

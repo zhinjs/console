@@ -1,4 +1,8 @@
 import { translate } from '../i18n/locale.mjs'
+import { hasConsolePermission } from '../utils/console-access.mjs'
+import { scheduleIdOfKey, scheduleNamesFromList, sessionLabel, sessionShortKey, splitSessionKey, withScheduleName } from '../utils/session-label.mjs'
+
+export { scheduleNamesFromList, splitSessionKey }
 /**
  * 「机器人 → Token 用量」的纯逻辑：校验 Host 的 plugin.root.usage-stats 返回，
  * 把筛选翻成 RPC 参数，做数字格式化、按模型稳定配色、会话 key 拆分和排序。
@@ -123,15 +127,274 @@ export function cacheLinePoints(series) {
   }))
 }
 
+/** Series / colour key of a model row; a row already merged under a display label (provider '') is keyed by that label. */
 export function modelKey(provider, model) {
-  return `${provider}/${model}`
+  return provider ? `${provider}/${model}` : model
 }
 
-// 色盲友好的分类色（Okabe-Ito 变体），亮 / 暗主题都可读。
+const label = value => (typeof value === 'string' && value.trim() ? value.trim() : '')
+
+/** `services:` / `accounts:` / `profiles:` ids are opaque (a UUID behind them): never a name to show. */
+const OPAQUE_ID = /(?:^|[\s(（·])(?:services|accounts|profiles):/u
+export function isOpaqueProviderId(provider) {
+  return typeof provider === 'string' && /^(?:services|accounts|profiles):/u.test(provider)
+}
+function hasOpaqueId(text) {
+  return OPAQUE_ID.test(text)
+}
+
+/**
+ * Service name of a byModel row / prompt-cache hint: the Host's `providerLabel` (or `label` on a
+ * hint), else the provider id when it is a readable driver name (`deepseek`), else 「未知服务」.
+ */
+export function usageProviderLabel(row, locale = 'zh-CN') {
+  const own = label(row?.providerLabel) || label(row?.serviceLabel)
+  if (own && !hasOpaqueId(own)) return own
+  const provider = label(row?.provider)
+  return provider && provider !== 'unknown' && !isOpaqueProviderId(provider) ? provider : translate(locale, '未知服务')
+}
+
+/**
+ * Display name of a byModel row, from what the Host sends (zhinjs/zhin `plugin.root.usage-stats`):
+ * `displayName` (「服务名 · 模型」), else `modelLabels["<provider>/<model>"]`, else `providerLabel` +
+ * model; older field names `label` / `serviceLabel` + `modelLabel` are still read. A name that is only
+ * the model (the Host could not resolve the service) or carries an opaque `services:<uuid>` id becomes
+ * 「未知服务 · 模型」: the raw id is never the main name.
+ */
+export function usageModelLabel(row, modelLabels, locale = 'zh-CN') {
+  if (!row) return ''
+  const model = label(row.modelLabel) || label(row.model)
+  const labels = isPlainObject(modelLabels) ? modelLabels : null
+  const candidates = [
+    label(row.displayName),
+    labels ? label(labels[modelKey(row.provider, row.model)]) : '',
+    label(row.label),
+  ]
+  for (const name of candidates) {
+    if (!name || hasOpaqueId(name)) continue
+    // Just the model: the Host had no service name for an opaque or unknown provider.
+    if (name === label(row.model) && !label(row.providerLabel)) break
+    return name
+  }
+  return `${usageProviderLabel(row, locale)} · ${model}`
+}
+
+/** A raw series key (`<provider>/<model>`) the byModel rows do not explain: named without its opaque id. */
+function seriesKeyLabel(key, modelLabels, locale) {
+  const mapped = isPlainObject(modelLabels) ? label(modelLabels[key]) : ''
+  if (mapped && !hasOpaqueId(mapped)) return mapped
+  const slash = key.indexOf('/')
+  // A key without a model part: an opaque id alone is still never a name.
+  if (slash <= 0) return isOpaqueProviderId(key) || hasOpaqueId(key) ? translate(locale, '未知服务') : key
+  return usageModelLabel({ provider: key.slice(0, slash), model: key.slice(slash + 1) }, modelLabels, locale)
+}
+
+/** Service part of a stray series key (one no byModel row explains). */
+function seriesKeyService(key, modelLabels, locale) {
+  const slash = key.indexOf('/')
+  if (slash <= 0) return translate(locale, '未知服务')
+  const mapped = isPlainObject(modelLabels) ? label(modelLabels[key]) : ''
+  const dot = mapped && !hasOpaqueId(mapped) ? mapped.indexOf(' · ') : -1
+  return dot > 0 ? mapped.slice(0, dot) : usageProviderLabel({ provider: key.slice(0, slash) }, locale)
+}
+
+const TOKEN_SUM_KEYS = ['calls', 'inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWriteTokens']
+
+/**
+ * One row per display name (`usageModelLabel`): the same model reached as `services:<id>` and
+ * `accounts:<id>`, or two ids of a service with one name, become one row; `series[].byModel` is
+ * re-keyed to match. Two services with one name but different Drivers (`driverLabel`, zhin 第 58 批)
+ * stay apart and carry the Driver in their name. Merged rows keep their raw keys (`rawKeys`) and
+ * recorded provider ids (`providerIds`) for the detail view, plus `serviceName` / `modelName` for the
+ * service → model table; the main view only shows `model` (the display name). `modelServices` maps
+ * every series key to its service name (the 「按服务」 trend).
+ */
+export function mergeUsageModels(stats, locale = 'zh-CN') {
+  if (!stats || !Array.isArray(stats.byModel)) return stats
+  const modelLabels = stats.modelLabels
+  // Display names shared by services of different Drivers get the Driver as a qualifier.
+  const drivers = new Map()
+  for (const row of stats.byModel) {
+    const display = usageModelLabel(row, modelLabels, locale)
+    const set = drivers.get(display) ?? new Set()
+    set.add(label(row.driverLabel))
+    drivers.set(display, set)
+  }
+  const rename = new Map()
+  const merged = new Map()
+  const modelServices = {}
+  for (const row of stats.byModel) {
+    const raw = modelKey(row.provider, row.model)
+    const base = usageModelLabel(row, modelLabels, locale)
+    const driver = label(row.driverLabel)
+    const split = (drivers.get(base)?.size ?? 0) > 1 && driver
+    // 「服务（驱动）」 in Chinese, 「Service (Driver)」 in English.
+    const service = split ? translate(locale, '{0}（{1}）', [usageProviderLabel(row, locale), driver]) : usageProviderLabel(row, locale)
+    const modelName = label(row.modelLabel) || label(row.model)
+    const display = split ? `${service} · ${modelName}` : base
+    rename.set(raw, display)
+    modelServices[display] = service
+    const ids = Array.isArray(row.providerIds) && row.providerIds.length ? row.providerIds.filter(id => typeof id === 'string') : [row.provider].filter(Boolean)
+    const into = merged.get(display)
+    if (!into) {
+      merged.set(display, { ...row, provider: '', model: display, displayName: display, serviceName: service, modelName, rawKeys: [raw], providerIds: [...new Set(ids)] })
+      continue
+    }
+    for (const field of TOKEN_SUM_KEYS) {
+      if (typeof row[field] === 'number' || typeof into[field] === 'number') into[field] = (into[field] ?? 0) + (row[field] ?? 0)
+    }
+    if (typeof row.claimsWithoutToolCall === 'number') into.claimsWithoutToolCall = (into.claimsWithoutToolCall ?? 0) + row.claimsWithoutToolCall
+    // A Profile name only describes the merged row while every part ran on the same one.
+    if (label(into.profileName) !== label(row.profileName)) { delete into.profileName; delete into.profileId }
+    into.rawKeys = [...into.rawKeys, raw]
+    into.providerIds = [...new Set([...into.providerIds, ...ids])]
+    // A per-row cache share cannot be summed; recompute from the merged counts.
+    delete into.cacheShare
+  }
+  const series = stats.series.map(point => {
+    const byModel = {}
+    for (const [key, value] of Object.entries(point.byModel)) {
+      let target = rename.get(key)
+      if (!target) {
+        target = seriesKeyLabel(key, modelLabels, locale)
+        modelServices[target] ??= seriesKeyService(key, modelLabels, locale)
+      }
+      byModel[target] = (byModel[target] ?? 0) + value
+    }
+    return { ...point, byModel }
+  })
+  return { ...stats, byModel: [...merged.values()].sort((a, b) => b.inputTokens - a.inputTokens), series, modelServices }
+}
+
+/**
+ * The Profile name a model row shows next to its model, or '' (no subtitle): the Host leaves
+ * `profileName` out when calls of the row ran on different or unknown Profiles, and an opaque id is
+ * never a name.
+ */
+export function usageProfileName(row) {
+  const name = label(row?.profileName)
+  return name && !hasOpaqueId(name) && !isOpaqueProviderId(name) && name !== label(row?.modelName) ? name : ''
+}
+
+/** Raw ids behind a (merged) model row, for the hover / detail view: merge keys, then recorded provider ids. */
+export function usageModelIds(row) {
+  return usageModelIdGroups(row).flatMap(group => group.ids)
+}
+
+/**
+ * The same ids in two groups, so a count next to them always matches what is listed: `keys` — the
+ * `<provider>/<model>` statistics keys merged into the row; `services` — the recorded service /
+ * account ids. An id appears once.
+ */
+export function usageModelIdGroups(row) {
+  const valid = list => (Array.isArray(list) ? list : []).filter(id => typeof id === 'string' && id)
+  const keys = [...new Set(valid(row?.rawKeys).length ? valid(row.rawKeys) : row ? [modelKey(row.provider, row.model)].filter(Boolean) : [])]
+  const services = [...new Set(valid(row?.providerIds))].filter(id => !keys.includes(id))
+  return [{ kind: 'keys', ids: keys }, { kind: 'services', ids: services }].filter(group => group.ids.length)
+}
+
+/**
+ * Session names live in `utils/session-label.mjs` (shared with 聊天记录 / 机器人状态 / 工具审批);
+ * the Token 用量 names keep their own exports.
+ */
+export const usageSessionLabel = sessionLabel
+export const usageSessionShortKey = sessionShortKey
+
+/**
+ * Whether the task names may be read: only once the signed-in principal is known (`/auth/me`, or a
+ * pre-RBAC Host) — before that every permission reads as granted — and it holds `ops.schedule.read`.
+ */
+export function usageScheduleNamesAllowed(session, access) {
+  return Boolean(session && (session.me || session.legacy)) && hasConsolePermission('ops.schedule.read', access)
+}
+
+/** Whether any session row is a scheduled task (`schedule:<id>`): only then is `schedule:list` worth reading. */
+export function usageHasScheduleSessions(stats) {
+  return (stats?.bySession ?? []).some(row => !!scheduleIdOfKey(row?.sessionKey))
+}
+
+/**
+ * The stats with the names of their scheduled tasks (`schedule:list`, id → name): 「定时任务 每日群聊摘要」
+ * instead of 「定时任务 sched_…」. The same object when no name is known.
+ */
+export function usageWithScheduleNames(stats, names) {
+  if (!stats || !names?.size) return stats
+  let changed = false
+  const bySession = stats.bySession.map(row => {
+    const next = withScheduleName(row, names)
+    if (next !== row) changed = true
+    return next
+  })
+  return changed ? { ...stats, bySession } : stats
+}
+
+/** 「会话 / 群」 choices for session rows: their names, and a qualifier when two rows share one. */
+export function usageSessionOptions(rows, locale = 'zh-CN') {
+  const names = usageSessionNames(rows, locale)
+  return (rows ?? []).map(row => {
+    const name = names.get(row.sessionKey)
+    return { value: row.sessionKey, label: name.name, ...(name.qualifier ? { description: name.qualifier } : {}) }
+  })
+}
+
+/** The account's display name (`accountLabel`) when it is a real name: never an opaque id or the raw endpoint. */
+function readableAccountName(row) {
+  const own = label(row?.accountLabel)
+  if (!own || hasOpaqueId(own) || isOpaqueProviderId(own)) return ''
+  const parts = splitSessionKey(row ?? {})
+  return own === label(parts.endpoint) || own === label(row?.shortKey) || own === label(row?.sessionKey) ? '' : own
+}
+
+/**
+ * Names of a list of session rows: `name` per row, and `qualifier` (shown greyed out after the name —
+ * on phones too, not only in a tooltip) for every row whose name another row of the list shares
+ * (several HTTP sessions, groups with one name on different accounts). The qualifier is readable:
+ * the account's display name (`accountLabel`) when it tells the row apart, else its position among
+ * the rows of that name (「#1」/「#2」, in list order — the Host sends them by usage). Raw keys,
+ * short keys and endpoints never become a qualifier: they belong in the tooltip and the Sheet.
+ */
+export function usageSessionNames(rows, locale = 'zh-CN') {
+  const names = new Map()
+  const byName = new Map()
+  for (const row of rows ?? []) {
+    const name = usageSessionLabel(row, locale)
+    names.set(row.sessionKey, name)
+    byName.set(name, [...(byName.get(name) ?? []), row])
+  }
+  const qualifiers = new Map()
+  for (const group of byName.values()) {
+    if (group.length < 2) continue
+    const accounts = group.map(readableAccountName)
+    const uses = new Map()
+    for (const account of accounts) if (account) uses.set(account, (uses.get(account) ?? 0) + 1)
+    group.forEach((row, index) => {
+      const account = accounts[index]
+      qualifiers.set(row.sessionKey, account && uses.get(account) === 1 ? account : translate(locale, '#{0}', [index + 1]))
+    })
+  }
+  const result = new Map()
+  for (const row of rows ?? []) result.set(row.sessionKey, { name: names.get(row.sessionKey), qualifier: qualifiers.get(row.sessionKey) ?? '' })
+  return result
+}
+
+/**
+ * The account of a session row: the Host's `accountLabel`, else the recorded endpoint (the Host leaves
+ * the label out when the account's name is just its endpoint id or several platforms share it), else
+ * ''. An opaque id is never shown as the name.
+ */
+export function usageAccountLabel(row) {
+  const own = label(row?.accountLabel)
+  if (own && !hasOpaqueId(own) && !isOpaqueProviderId(own)) return own
+  const endpoint = label(splitSessionKey(row ?? {}).endpoint)
+  return endpoint && !isOpaqueProviderId(endpoint) ? endpoint : ''
+}
+
+// 分类色来自 theme-tokens.css 的 --chart-1..8，随亮 / 暗主题切换。
 export const MODEL_PALETTE = Object.freeze([
-  '#0891b2', '#10b981', '#f59e0b', '#e11d48', '#0d9488', '#06b6d4', '#14b8a6', '#64748b',
+  'hsl(var(--chart-1))', 'hsl(var(--chart-2))', 'hsl(var(--chart-3))', 'hsl(var(--chart-4))',
+  'hsl(var(--chart-5))', 'hsl(var(--chart-6))', 'hsl(var(--chart-7))', 'hsl(var(--chart-8))',
 ])
-export const OTHER_COLOR = '#9aa0a6'
+export const OTHER_COLOR = 'hsl(var(--chart-other))'
 
 function hashKey(text) {
   let hash = 2166136261
@@ -239,27 +502,6 @@ export function segmentValues(segments) {
   return SEGMENT_KEYS.map(key => ({ key, value: segments[key] ?? 0 }))
 }
 
-/**
- * 拆 sessionKey：真实格式是 `platform:endpoint:scope:sceneId`（sceneId 里允许再有冒号）。
- * 优先用 Host 给的 platform / endpoint / scope / sceneId；缺失时按上面拆，
- * 少于 4 段（如 `schedule:assistant-profile-weatherReport`）不猜，整条 key 当作会话 ID 显示。
- */
-export function splitSessionKey(row) {
-  const parts = String(row.sessionKey).split(':')
-  const fallback = parts.length >= 4
-    ? { platform: parts[0], endpoint: parts[1], scope: parts[2], sceneId: parts.slice(3).join(':') }
-    : { platform: '', endpoint: '', scope: '', sceneId: row.sessionKey }
-  return {
-    sessionKey: row.sessionKey,
-    platform: row.platform || fallback.platform,
-    endpoint: row.endpoint || fallback.endpoint,
-    scope: row.scope || fallback.scope,
-    sceneId: row.sceneId || fallback.sceneId,
-  }
-}
-
-export const SESSION_SORT_KEYS = Object.freeze(['turns', 'calls', 'inputTokens', 'outputTokens', 'cacheReadTokens', 'cache'])
-
 function sortValue(row, key) {
   return key === 'cache' ? cacheRatio(row) : row[key] ?? 0
 }
@@ -342,4 +584,216 @@ export function formatBucketLabel(ms, bucket, locale = 'zh-CN') {
   return bucket === 'hour'
     ? new Intl.DateTimeFormat(locale, { month: 'numeric', day: 'numeric', hour: 'numeric', hour12: false }).format(date)
     : new Intl.DateTimeFormat(locale, { month: 'numeric', day: 'numeric' }).format(date)
+}
+
+/**
+ * Prompt-cache notes of the usage page (zhinjs/zhin#1250 `usage-cache-unsupported-hint`), from the
+ * Host's `promptCacheHints`: one line per service that likely does not support or pass through
+ * prompt caching (a long run of calls without a cache read while adjacent requests shared their
+ * prefix), and `missed` when no request of the range read the cache although none is suspect.
+ * Null on a Host without `promptCacheHints` (the page then shows what it showed before).
+ */
+export function promptCacheNotices(stats, locale = 'zh-CN') {
+  if (!isPlainObject(stats) || !Array.isArray(stats.promptCacheHints)) return null
+  const hints = []
+  for (const hint of stats.promptCacheHints) {
+    if (!isPlainObject(hint) || typeof hint.provider !== 'string' || !hint.provider) continue
+    if (!isCount(hint.zeroCacheCalls) || !isCount(hint.sessions)) continue
+    const ratio = typeof hint.samePrefixRatio === 'number' && Number.isFinite(hint.samePrefixRatio) ? hint.samePrefixRatio : null
+    const name = usageProviderLabel({ providerLabel: hint.label, provider: hint.provider }, locale)
+    hints.push({
+      key: hint.provider,
+      name,
+      text: ratio === null
+        ? translate(locale, '{0}：最近连续 {1} 次请求（{2} 个会话）没有命中提示缓存，该服务可能不支持或没有透传提示缓存。', [name, hint.zeroCacheCalls, hint.sessions])
+        : translate(locale, '{0}：最近连续 {1} 次请求（{2} 个会话）没有命中提示缓存，而相邻请求有 {3} 的前缀相同——该服务可能不支持或没有透传提示缓存。',
+          [name, hint.zeroCacheCalls, hint.sessions, formatPercent(ratio, locale)]),
+    })
+  }
+  const totals = stats.totals
+  const missed = !hints.length && isPlainObject(totals) && totals.calls > 0 && totals.inputTokens > 0 && totals.cacheReadTokens === 0
+  return { hints, missed }
+}
+
+// ── 第 59 批：版面重排（汇总环比、服务 → 模型、Agent / 用途维度）────────────────────────────────
+// zhin 第 58 批起 Host 多发一些可选字段（`schemaVersion: 2`）；下面的函数只在字段存在且形状正确时用它们，
+// 旧 Host 的返回照常显示（隐藏对应页签 / 由 Console 自己再请求一次上一周期）。
+
+/** 「输入 + 输出」：汇总卡的总 tokens。 */
+export function totalTokens(row) {
+  return (isCount(row?.inputTokens) ? row.inputTokens : 0) + (isCount(row?.outputTokens) ? row.outputTokens : 0)
+}
+
+function isTokenRow(row) {
+  return isPlainObject(row) && TOKEN_KEYS.every(key => isCount(row[key]))
+}
+
+/**
+ * The window right before `input`, as long as it: what the Console asks for when the Host sends no
+ * usable `previous`. It keeps the main request's `session` and `timeZone` — the request's own zone,
+ * else the one the Host answered the main request in (`stats.range.timeZone`) — so both windows are
+ * cut the same way.
+ */
+export function previousUsageInput(input, stats) {
+  if (!input || !isCount(input.since) || !isCount(input.until) || input.since >= input.until) return null
+  const length = input.until - input.since
+  const since = input.since - length
+  // A window cut short by the epoch would compare unlike lengths: no previous window then.
+  if (since < 0) return null
+  const timeZone = label(input.timeZone) || label(stats?.range?.timeZone)
+  return { since, until: input.since, bucket: input.bucket, ...(input.session ? { session: input.session } : {}), ...(timeZone ? { timeZone } : {}) }
+}
+
+/**
+ * Totals of the previous window the Host computed (`compare: 'previous'`, zhin 第 58 批), or null:
+ * absent (older Host), malformed, or cut short (`truncated: true` — rare: the Host returns the full
+ * previous window of any range up to 31 days, 「近 30 天」 included; a change against a shorter window
+ * would mislead).
+ */
+export function hostPreviousTotals(stats) {
+  const previous = stats?.previous
+  if (!isPlainObject(previous) || previous.truncated === true) return null
+  const totals = previous.totals
+  if (!isTokenRow(totals) || !isCount(totals.turns)) return null
+  return totals
+}
+
+/**
+ * Where the summary's 「较上一周期」 comes from: `{ totals }` — the Host's `previous` (no further
+ * request); `{ request }` — the RPC input of the previous window, only when the Host sent none (an
+ * older Host); `{}` — no change to show: the Host cut its window short (`truncated: true`, only near
+ * the epoch — asking again would return the same short window), or no full previous window exists.
+ */
+export function previousUsagePlan(stats, input) {
+  const totals = hostPreviousTotals(stats)
+  if (totals) return { totals }
+  if (isPlainObject(stats?.previous) && stats.previous.truncated === true) return {}
+  const request = previousUsageInput(input, stats)
+  return request ? { request } : {}
+}
+
+/**
+ * Change against the previous window: `{ kind: 'change', ratio }` (+0.12 = 12 % more),
+ * `{ kind: 'new' }` when the previous window had nothing, `{ kind: 'same' }` for 0 → 0, null without
+ * a previous value. For a ratio (cache hit) pass `points: true`: `ratio` is then the difference in
+ * percentage points (0..1 scale).
+ */
+export function usageDelta(current, previous, { points = false } = {}) {
+  if (!Number.isFinite(current) || !Number.isFinite(previous)) return null
+  if (points) return { kind: current === previous ? 'same' : 'change', ratio: current - previous }
+  if (previous === 0) return current === 0 ? { kind: 'same' } : { kind: 'new' }
+  return { kind: current === previous ? 'same' : 'change', ratio: (current - previous) / previous }
+}
+
+/** A rise worth a warning colour: tokens / calls at least doubled, or the cache hit rate down 20 points. */
+export function isNotableDelta(delta, { points = false } = {}) {
+  if (!delta || delta.kind !== 'change') return false
+  return points ? delta.ratio <= -0.2 : delta.ratio >= 1
+}
+
+/** 「↑12%」/「↓3.2 个百分点」. */
+export function formatDelta(delta, locale = 'zh-CN', { points = false } = {}) {
+  if (!delta) return ''
+  if (delta.kind === 'new') return translate(locale, '上一周期没有用量')
+  if (delta.kind === 'same') return translate(locale, '与上一周期持平')
+  const arrow = delta.ratio > 0 ? '↑' : '↓'
+  const size = Math.abs(delta.ratio)
+  if (points) return translate(locale, '{0}{1} 个百分点', [arrow, new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(size * 100)])
+  return `${arrow}${new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: size >= 10 ? 0 : 1 }).format(size)}`
+}
+
+const AGENT_NAMES = Object.freeze({ '@main': '主助手', '@unrecorded': '未记录' })
+const PURPOSE_NAMES = Object.freeze({
+  chat: '对话', agent: '子 Agent', summary: '摘要', ambient: '插话判断', 'ambient-judge': '插话判断', perception: '媒体理解',
+  intent: '意图识别', inference: '推理', discovery: '发现', approval: '审批', authorization: '授权判断', preparation: '准备', '@unrecorded': '未记录',
+})
+
+/** Name of a `byAgent` row in the UI language (the Host's `label` is Chinese for the main assistant). */
+export function usageAgentLabel(row, locale = 'zh-CN') {
+  const agent = label(row?.agent)
+  if (AGENT_NAMES[agent]) return translate(locale, AGENT_NAMES[agent])
+  return agent || label(row?.label) || translate(locale, '未记录')
+}
+
+/** Name of a `byPurpose` row in the UI language: known purposes translated, others as recorded. */
+export function usagePurposeLabel(row, locale = 'zh-CN') {
+  const purpose = label(row?.purpose)
+  if (PURPOSE_NAMES[purpose]) return translate(locale, PURPOSE_NAMES[purpose])
+  return purpose || label(row?.label) || translate(locale, '未记录')
+}
+
+/**
+ * What this Host sends beyond the base shape (zhin 第 58 批), each checked on its own:
+ * `agents` / `purposes` (well-formed rows of `byAgent` / `byPurpose`), `others` (`sessionsTotal` /
+ * `othersTotals`). The Host sends no per-bucket Agent split, so the trend has no 「按 Agent」.
+ * Malformed optional fields are left out instead of failing the page.
+ */
+export function usageCapabilities(stats) {
+  const rows = (list, key) => Array.isArray(list) ? list.filter(row => isTokenRow(row) && typeof row[key] === 'string' && row[key]) : []
+  const agents = rows(stats?.byAgent, 'agent')
+  const purposes = rows(stats?.byPurpose, 'purpose')
+  const others = isPlainObject(stats?.othersTotals) && isTokenRow(stats.othersTotals) && isCount(stats.othersTotals.sessions) && isCount(stats?.sessionsTotal)
+    ? { sessions: stats.othersTotals.sessions, total: stats.sessionsTotal, totals: stats.othersTotals }
+    : null
+  return { schemaVersion: isCount(stats?.schemaVersion) ? stats.schemaVersion : 1, agents, purposes, others }
+}
+
+/**
+ * Service → model rows of the 「服务与模型」 table, from merged byModel rows: one group per service
+ * (`serviceName`), its models by input, the services by input. `share` is the service's part of all
+ * input tokens.
+ */
+export function usageServiceGroups(byModel, locale = 'zh-CN') {
+  const groups = new Map()
+  for (const row of byModel ?? []) {
+    const name = label(row.serviceName) || usageProviderLabel(row, locale)
+    const group = groups.get(name) ?? { key: name, name, models: [], calls: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, claimsWithoutToolCall: 0 }
+    group.models.push(row)
+    for (const field of ['calls', 'inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWriteTokens', 'claimsWithoutToolCall']) group[field] += isCount(row[field]) ? row[field] : 0
+    groups.set(name, group)
+  }
+  const total = [...groups.values()].reduce((sum, group) => sum + group.inputTokens, 0)
+  return [...groups.values()]
+    .map(group => ({
+      ...group,
+      share: total > 0 ? group.inputTokens / total : 0,
+      models: group.models.sort((a, b) => b.inputTokens - a.inputTokens),
+      driverLabel: [...new Set(group.models.map(row => label(row.driverLabel)).filter(Boolean))].join(' / '),
+      providerIds: [...new Set(group.models.flatMap(row => Array.isArray(row.providerIds) ? row.providerIds : []))],
+    }))
+    .sort((a, b) => b.inputTokens - a.inputTokens || a.name.localeCompare(b.name))
+}
+
+/**
+ * The trend re-keyed by dimension: `model` (the merged series) or `service` (summed through
+ * `modelServices`). Keys are display names.
+ */
+export function usageTrendSeries(stats, dimension, locale = 'zh-CN') {
+  const series = Array.isArray(stats?.series) ? stats.series : []
+  if (dimension === 'service') {
+    const services = isPlainObject(stats.modelServices) ? stats.modelServices : {}
+    return series.map(point => {
+      const byModel = {}
+      for (const [key, value] of Object.entries(point.byModel)) {
+        const service = services[key] ?? translate(locale, '未知服务')
+        byModel[service] = (byModel[service] ?? 0) + value
+      }
+      return { ...point, byModel }
+    })
+  }
+  return series
+}
+
+/** Series keys by total, largest first: the legend order and the first `limit` that get their own colour. */
+export function topSeriesKeys(series, limit = 6) {
+  const totals = new Map()
+  for (const point of series ?? []) for (const [key, value] of Object.entries(point.byModel ?? {})) totals.set(key, (totals.get(key) ?? 0) + value)
+  return [...totals.entries()].filter(([, value]) => value > 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, limit).map(([key]) => key)
+}
+
+/** Every key of a (re-keyed) series. */
+export function seriesKeys(series) {
+  const keys = new Set()
+  for (const point of series ?? []) for (const key of Object.keys(point.byModel ?? {})) keys.add(key)
+  return [...keys]
 }

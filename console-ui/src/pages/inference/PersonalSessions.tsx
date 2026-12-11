@@ -1,7 +1,7 @@
 import { useI18n } from '../../i18n'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Button } from '../../components/ui/button'
+import { Button } from '@zhin.js/console-ui'
 import { agentSessionsPath } from '../../utils/agent-session'
 import { PersonalSessionModelPicker } from '../PersonalSessionModelPicker'
 import { readPersonalSessionRows, type PersonalSessionRow } from '../personal-session-model.mjs'
@@ -55,7 +55,7 @@ export function PersonalSessions({
   return (
     <div className="space-y-4">
       <h3 className="font-semibold">{i18n.t("个人会话", undefined, 'plural')}</h3>
-      <div className="divide-y rounded-lg border">
+      <div className="console-card divide-y overflow-hidden">
         {rows.map((row) => (
           <div key={row.sessionKey} className="flex items-center justify-between gap-3 p-4">
             <div className="min-w-0 text-sm break-all">
@@ -63,7 +63,7 @@ export function PersonalSessions({
               {row.address.conversation.threadId ? ` / ${row.address.conversation.threadId}` : ''}
             </div>
             <div className="flex gap-2">
-              <Button variant="outline" size="sm" onClick={() => setSelected(row)}>
+              <Button variant="secondary" size="sm" onClick={() => setSelected(row)}>
                 {i18n.t("选择模型")}
               </Button>
               <Button variant="ghost" size="sm" asChild>
@@ -83,7 +83,7 @@ export function PersonalSessions({
         <p className="text-sm text-muted-foreground">{i18n.t("暂无已保存的个人会话。")}</p>
       ) : null}
       {hasMore ? (
-        <Button variant="outline" onClick={() => void load()} disabled={loading}>
+        <Button variant="secondary" onClick={() => void load()} disabled={loading}>
           {i18n.t("加载更多")}
         </Button>
       ) : null}

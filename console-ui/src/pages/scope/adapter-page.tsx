@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react'
 import { BookOpen, Cable, Plus, RefreshCw, Settings2, X } from 'lucide-react'
 import { AdapterConsolePage, type AdapterConsoleToolbarControls } from '@zhin.js/client'
 import { useI18n } from '../../i18n'
-import { Badge } from '../../components/ui/badge'
-import { Button } from '../../components/ui/button'
+import { Badge, Button } from '@zhin.js/console-ui'
 import { StatusState } from '../../components/StatusState'
 import { useConsoleAccess } from '../../hooks/use-console-access'
 import { hasConsolePermission } from '../../utils/console-access.mjs'
@@ -36,8 +35,8 @@ export function AdapterObjectPage({ scope }: { scope: Scope & { level: 'adapter'
       description={i18n.t('该适配器下的账号、连接与功能覆盖。')}
       icon={Cable}
       platform={platform !== scope.adapter ? i18n.t(platform) : undefined}
-      status={data.loaded ? <Badge variant={accounts.length && online === accounts.length ? 'success' : online ? 'warning' : 'outline'}>{i18n.t('{0} / {1} 在线', [online, accounts.length])}</Badge> : null}
-      actions={<Button variant="outline" size="sm" onClick={refresh} disabled={data.loading}><RefreshCw className={data.loading ? 'animate-spin' : ''} />{i18n.t('刷新')}</Button>}
+      status={data.loaded ? <Badge variant={online < accounts.length ? 'warning' : 'outline'}>{i18n.t('{0} / {1} 在线', [online, accounts.length])}</Badge> : null}
+      actions={<Button variant="secondary" size="sm" onClick={refresh} disabled={data.loading}><RefreshCw className={data.loading ? 'animate-spin' : ''} />{i18n.t('刷新')}</Button>}
       panels={{
         // One account state for the table rows (status, switch, 编辑 / 删除) and 「管理连接」 (add form,
         // editor); without the right to manage connections the provider is a no-op and 「管理连接」 keeps the SDK's cards.
@@ -72,14 +71,16 @@ function ConnectionManagement({ adapter, refreshKey }: { adapter: string; refres
     if (!editing) return
     const details = document.querySelector<HTMLDetailsElement>('details.console-connection-manager')
     if (details) details.open = true
-    details?.querySelector<HTMLElement>('.zk-account-editor-host')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    details?.querySelector<HTMLElement>('.zk-account-editor-host input:not([disabled])')?.focus({ preventScroll: true })
+    // The SDK marks its account editor with `data-adapter-account-editor` (@zhin.js/client ≥ 1.3).
+    const editor = details?.querySelector<HTMLElement>('[data-adapter-account-editor]')
+    editor?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    editor?.querySelector<HTMLElement>('input:not([disabled])')?.focus({ preventScroll: true })
   }, [editing])
   const toolbar = ({ docsUrl, add }: AdapterConsoleToolbarControls) => (docsUrl || add) ? (
     <div className="console-adapter-console-toolbar">
-      {docsUrl ? <Button asChild variant="outline" size="sm"><a href={docsUrl} target="_blank" rel="noreferrer"><BookOpen />{i18n.t('文档')}</a></Button> : null}
+      {docsUrl ? <Button asChild variant="secondary" size="sm"><a href={docsUrl} target="_blank" rel="noreferrer"><BookOpen />{i18n.t('文档')}</a></Button> : null}
       {add ? (
-        <Button size="sm" variant={add.open ? 'outline' : 'default'} disabled={add.disabled} aria-expanded={add.open} aria-controls={add.controls} onClick={add.toggle}>
+        <Button size="sm" variant={add.open ? 'outline' : 'soft'} disabled={add.disabled} aria-expanded={add.open} aria-controls={add.controls} onClick={add.toggle}>
           {add.open ? <X /> : <Plus />}{add.open ? i18n.t('取消') : i18n.t('添加账号')}
         </Button>
       ) : null}

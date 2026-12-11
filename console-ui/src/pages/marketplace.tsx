@@ -6,25 +6,12 @@ import {
   marketplaceListView, isCardActivationKey, classifyUpdateCheck, updateCheckFeedback, readInstalledPackages, installedFromPackageList,
   marketplacePluginStatus, pluginManageUrl, pluginConfigUrl, installFollowUps, type UpdateCheckOutcome, type InstalledPackages,
 } from './marketplace-view-model.mjs'
-import { useEffect, useState, useCallback, useRef } from 'react'
+import { useEffect, useId, useState, useCallback, useRef } from 'react'
+import { tabPanelProps, tabTriggerProps } from '../utils/tab-panel-link.mjs'
 import {
-  Search, Package, Download, ExternalLink, RefreshCw, Copy, Check, GitBranch, Settings, CheckCircle2, ToggleLeft,
+  Search, Package, Download, ExternalLink, RefreshCw, Copy, Check, Settings, CheckCircle2, ToggleLeft,
 } from 'lucide-react'
-import { Card, CardContent } from '../components/ui/card'
-import { Badge } from '../components/ui/badge'
-import { Button } from '../components/ui/button'
-import { Input } from '../components/ui/input'
-import { SelectField } from '../components/ui/select'
-import { Alert, AlertDescription } from '../components/ui/alert'
-import { Skeleton } from '../components/ui/skeleton'
-import { Separator } from '../components/ui/separator'
-import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs'
-import {
-  Dialog, DialogContent, DialogHeader, DialogFooter,
-  DialogTitle, DialogDescription, DialogClose,
-} from '../components/ui/dialog'
-import { PageHeader } from '../components/PageHeader'
-import { PageShell } from '../components/PageShell'
+import { Chip, Alert, AlertDescription, Badge, Button, Card, CardContent, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, InlineCode, Input, PageHeader, PageShell, SelectField, Separator, Skeleton, Tabs, TabsList, TabsTrigger } from '@zhin.js/console-ui'
 import { StatusState } from '../components/StatusState'
 import { apiFetch } from '../utils/auth'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -113,12 +100,12 @@ function formatDownloads(n: number): string {
   return String(n)
 }
 
-export default function MarketplacePage() {
+export default function MarketplacePage({ embedded = false }: { embedded?: boolean } = {}) {
   const scope = useInboxCacheScope()
-  return <MarketplaceSession key={scope ?? 'public-market'} scope={scope} />
+  return <MarketplaceSession key={scope ?? 'public-market'} scope={scope} embedded={embedded} />
 }
 
-function MarketplaceSession({ scope }: { scope?: string }) {
+function MarketplaceSession({ scope, embedded = false }: { scope?: string; embedded?: boolean }) {
   const i18n = useI18n()
   const messages = useRef(i18n)
   messages.current = i18n
@@ -157,6 +144,8 @@ function MarketplaceSession({ scope }: { scope?: string }) {
   const [detailLoading, setDetailLoading] = useState(false)
   const [detail, setDetail] = useState<PluginDetail | null>(null)
   const [detailTab, setDetailTab] = useState<DetailTab>('readme')
+  // The README / 版本 / 依赖 tabs switch the block below them (it sits outside the Tabs, see tabPanelProps).
+  const detailTabsId = useId()
   const [copied, setCopied] = useState(false)
   const [declaredKey, setDeclaredKey] = useState<string | null>(null)
 
@@ -333,37 +322,39 @@ function MarketplaceSession({ scope }: { scope?: string }) {
   }) : []
   const actionIdle = receiptPhase === 'idle' && !packageAction.planning && !packageAction.needs.length
 
-  return (
-    <PageShell className="console-marketplace-page">
+  const content = (
+    <>
       {welcomeRequested && <Alert><AlertDescription className="space-y-2"><p>{welcomePackage ? i18n.t("群欢迎用途 · Host 指定包 {0}。这里只打开详情；请自行审阅版本与安装计划，尚未执行安装。", [welcomePackage]) : welcomeError ?? i18n.t("正在读取 Host 的群欢迎用途；不会按 URL 包名猜测插件。")}</p><Link className="underline" to={welcomeReturnUrl()}>{i18n.t("返回群欢迎流程并选择实例")}</Link></AlertDescription></Alert>}
-      <PageHeader
-        title={i18n.t("插件市场")}
-        description={i18n.t("探索 Zhin.js 生态中的插件。列表为发现索引，打开详情后核验注册表 latest；安装由管理网关作为依赖事务执行。")}
-        actions={<>
-          <Button variant="outline" size="sm" asChild><Link to="/plugins"><Package />{i18n.t("插件")}</Link></Button>
-          <Button variant="outline" size="sm" onClick={() => checkUpdates()} disabled={updatesLoading} aria-busy={updatesLoading || undefined}>
-            <RefreshCw className={updatesLoading ? 'animate-spin' : ''} />
-            {updatesLoading ? i18n.t("检查中…") : i18n.t("检查更新")}</Button>
-        </>}
-      />
+      {embedded ? null : (
+        <PageHeader
+          title={i18n.t("插件市场")}
+          description={i18n.t("探索 Zhin.js 生态中的插件。列表为发现索引，打开详情后核验注册表 latest；安装由管理网关作为依赖事务执行。")}
+          actions={<>
+            <Button variant="secondary" size="sm" asChild><Link to="/plugins"><Package />{i18n.t("插件")}</Link></Button>
+            <Button variant="secondary" size="sm" onClick={() => checkUpdates()} disabled={updatesLoading} aria-busy={updatesLoading || undefined}>
+              <RefreshCw className={updatesLoading ? 'animate-spin' : ''} />
+              {updatesLoading ? i18n.t("检查中…") : i18n.t("检查更新")}</Button>
+          </>}
+        />
+      )}
 
       {/* Updates banner */}
       {updates.length > 0 && !updatesDismissed && (
         <Alert>
           <div className="flex items-start justify-between gap-2 w-full">
             <div className="flex items-start gap-2 min-w-0">
-              <RefreshCw className="h-4 w-4 mt-0.5 shrink-0" />
+              <RefreshCw className="h-4 w-4 mt-1 shrink-0" />
               <AlertDescription className="space-y-2 min-w-0">
                 <p>{i18n.t("有 ")}{updates.length} {i18n.t(" 个插件的本地版本与注册表 latest 不同：")}</p>
-                <ul className="space-y-1.5" aria-label={i18n.t("可更新插件")}>
+                <ul className="space-y-2" aria-label={i18n.t("可更新插件")}>
                   {updates.slice(0, 5).map(u => {
                     const status = marketplacePluginStatus(u.name, installed, updates)
                     return (
                       <li key={u.name} className="flex flex-wrap items-center gap-2">
-                        <Badge variant="secondary" className="max-w-full truncate font-mono" title={u.name}>
+                        <InlineCode className="max-w-full truncate text-sm" title={u.name}>
                           {u.name}：{u.current} → latest {u.latest}
-                        </Badge>
-                        <Button variant="outline" size="sm" asChild>
+                        </InlineCode>
+                        <Button variant="secondary" size="sm" asChild>
                           <Link to={pluginManageUrl(u.name, status.instanceKey)} aria-label={i18n.t("前往 {0} 的插件详情更新", [u.name])}>
                             {i18n.t("去更新")}
                           </Link>
@@ -396,11 +387,11 @@ function MarketplaceSession({ scope }: { scope?: string }) {
             aria-label={i18n.t("搜索插件名称、描述...")}
             value={search}
             onChange={e => setSearch(e.target.value)}
-            className="pl-9"
+            className="pl-10"
           />
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant={officialOnly ? 'default' : 'outline'} size="sm" aria-pressed={officialOnly} onClick={() => setOfficialOnly(!officialOnly)}>
+          <Button variant={officialOnly ? 'soft' : 'outline'} size="sm" aria-pressed={officialOnly} onClick={() => setOfficialOnly(!officialOnly)}>
             <Package />{i18n.t("仅 @zhin.js")}</Button>
           <SelectField
             value={sortKey}
@@ -411,25 +402,10 @@ function MarketplaceSession({ scope }: { scope?: string }) {
           />
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={i18n.t("分类")}>
-        {CATEGORIES.map(c => {
-          const active = category === c.value
-          return (
-            <button
-              key={c.value || 'all'}
-              type="button"
-              aria-pressed={active}
-              className={`inline-flex h-7 items-center rounded-lg border px-2.5 text-xs font-medium transition-colors cursor-pointer ${
-                active
-                  ? 'border-[#0891B2]/40 bg-[#ECFEFF] text-[#0891B2] dark:border-cyan-400/40 dark:bg-cyan-400/15 dark:text-cyan-300'
-                  : 'border-[#E2EBF0] bg-white text-muted-foreground hover:text-foreground dark:border-white/[0.08] dark:bg-[#111922]'
-              }`}
-              onClick={() => setCategory(c.value)}
-            >
-              {i18n.t(c.label)}
-            </button>
-          )
-        })}
+      <div className="console-marketplace-categories flex flex-wrap gap-2" role="group" aria-label={i18n.t("分类")}>
+        {CATEGORIES.map(c => (
+          <Chip key={c.value || 'all'} pressed={category === c.value} onPressedChange={() => setCategory(c.value)}>{i18n.t(c.label)}</Chip>
+        ))}
       </div>
 
       {/* Results info */}
@@ -477,8 +453,8 @@ function MarketplaceSession({ scope }: { scope?: string }) {
                   <div className="flex flex-wrap justify-end gap-1 shrink-0">
                     {(() => {
                       const status = marketplacePluginStatus(plugin.name, installed, updates)
-                      if (status.kind === 'update') return <Badge variant="warning" size="sm" title={i18n.t("本地 {0}，latest {1}", [status.current, status.latest])}>{i18n.t("有更新")}</Badge>
-                      if (status.kind === 'installed') return <Badge variant="success" size="sm" title={status.version ? i18n.t("本地版本 {0}", [status.version]) : undefined}>{i18n.t("已安装")}</Badge>
+                      if (status.kind === 'update') return <Badge variant="default" size="sm" title={i18n.t("本地 {0}，latest {1}", [status.current, status.latest])}>{i18n.t("有更新")}</Badge>
+                      if (status.kind === 'installed') return <Badge variant="outline" size="sm" title={status.version ? i18n.t("本地版本 {0}", [status.version]) : undefined}>{i18n.t("已安装")}</Badge>
                       return null
                     })()}
                     {belongsToZhinScope(plugin.name) && (
@@ -498,7 +474,7 @@ function MarketplaceSession({ scope }: { scope?: string }) {
                   <div className="flex items-center gap-3 shrink-0">
                     <span className="font-mono">{plugin.versionSource === 'registry' ? 'latest' : i18n.t("索引")} v{plugin.version}</span>
                     {plugin.downloads?.monthly > 0 && (
-                      <span className="flex items-center gap-0.5">
+                      <span className="flex items-center gap-1">
                         <Download className="w-3 h-3" />
                         {formatDownloads(plugin.downloads.monthly)}{i18n.t("/月")}</span>
                     )}
@@ -525,12 +501,12 @@ function MarketplaceSession({ scope }: { scope?: string }) {
 
       {listView === 'empty' && (
         <StatusState kind="empty" title={i18n.t("未找到插件")} description={i18n.t("尝试调整搜索条件或分类筛选")}
-          actions={search || category || officialOnly ? <Button size="sm" variant="outline" onClick={() => { setSearch(''); setCategory(''); setOfficialOnly(false) }}>{i18n.t("清除筛选")}</Button> : undefined} />
+          actions={search || category || officialOnly ? <Button size="sm" variant="secondary" onClick={() => { setSearch(''); setCategory(''); setOfficialOnly(false) }}>{i18n.t("清除筛选")}</Button> : undefined} />
       )}
 
       {listView === 'results' && hasMore && (
         <div className="flex justify-center">
-          <Button variant="outline" size="sm" disabled={loading} aria-busy={loading || undefined} onClick={() => setPage(p => p + 1)}>
+          <Button variant="secondary" size="sm" disabled={loading} aria-busy={loading || undefined} onClick={() => setPage(p => p + 1)}>
             {loading ? i18n.t("加载中…") : i18n.t("加载更多")}
           </Button>
         </div>
@@ -583,7 +559,7 @@ function MarketplaceSession({ scope }: { scope?: string }) {
                             <Link to={pluginConfigUrl(detailStatus.instanceKey)}><Settings />{readOnly ? i18n.t("查看配置") : i18n.t("去配置")}</Link>
                           </Button>
                         )}
-                        <Button variant="outline" size="sm" asChild>
+                        <Button variant="secondary" size="sm" asChild>
                           <Link to={pluginManageUrl(detail.name, detailStatus.instanceKey)}>{detailStatus.kind === 'update' ? i18n.t("去更新") : i18n.t("插件详情")}</Link>
                         </Button>
                       </div>
@@ -596,7 +572,7 @@ function MarketplaceSession({ scope }: { scope?: string }) {
                 {followUps.length > 0 && (
                   <nav className="flex flex-wrap gap-2" aria-label={i18n.t("安装后的下一步")}>
                     {followUps.map(link => (
-                      <Button key={link.kind} size="sm" variant={link.kind === 'configure' || link.kind === 'welcome' ? 'default' : 'outline'} asChild>
+                      <Button key={link.kind} size="sm" variant={link.kind === 'configure' || link.kind === 'welcome' ? 'soft' : 'outline'} asChild>
                         <Link to={link.to}>
                           {link.kind === 'configure' ? <Settings /> : link.kind === 'features' ? <ToggleLeft /> : null}
                           {i18n.t(FOLLOW_UP_LABELS[link.kind])}
@@ -613,6 +589,7 @@ function MarketplaceSession({ scope }: { scope?: string }) {
                         <TabsTrigger
                           key={key}
                           value={key}
+                          {...tabTriggerProps(detailTabsId, key)}
                           className="rounded-none border-b-2 border-transparent px-3 py-2 data-[state=active]:border-primary data-[state=active]:bg-transparent max-md:min-h-11"
                         >
                           {label}
@@ -622,41 +599,40 @@ function MarketplaceSession({ scope }: { scope?: string }) {
                   </TabsList>
                 </Tabs>
 
-                {detailTab === 'readme' && (
-                  detail.readme ? (
-                    <pre className="whitespace-pre-wrap text-xs text-muted-foreground leading-relaxed bg-muted rounded-md p-3 overflow-x-auto max-h-64 overflow-y-auto">
-                      {detail.readme}
-                    </pre>
-                  ) : <StatusState compact kind="empty" title={i18n.t("暂无 README")} description={i18n.t("包没有发布 README，可在 npm 或源码页查看说明。")} />
-                )}
+                <div {...tabPanelProps(detailTabsId, detailTab)}>
+                  {detailTab === 'readme' && (
+                    detail.readme ? (
+                      <pre className="whitespace-pre-wrap text-xs text-muted-foreground leading-relaxed bg-muted rounded-md p-3 overflow-x-auto max-h-64 overflow-y-auto">
+                        {detail.readme}
+                      </pre>
+                    ) : <StatusState compact kind="empty" title={i18n.t("暂无 README")} description={i18n.t("包没有发布 README，可在 npm 或源码页查看说明。")} />
+                  )}
 
-                {detailTab === 'versions' && (
-                  <div>
-                    {detail.versions?.length > 0 ? (
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                        {detail.versions.slice(-20).reverse().map(v => (
-                          <span key={v} className="inline-flex items-center gap-1 px-2 py-1 rounded border text-xs font-mono bg-muted/40 min-w-0 truncate" title={v}>
-                            <GitBranch className="w-3 h-3 text-muted-foreground shrink-0" />
-                            <span className="truncate">{v}</span>
-                          </span>
-                        ))}
-                      </div>
-                    ) : <StatusState compact kind="empty" title={i18n.t("暂无版本信息")} description={i18n.t("注册表没有返回版本列表。")} />}
-                    {detail.versions?.length > 20 && (
-                      <p className="text-xs text-muted-foreground mt-2">
-                        {i18n.t("最近 20 个版本（共 ")}{detail.versions.length} {i18n.t(" 个）")}</p>
-                    )}
-                  </div>
-                )}
+                  {detailTab === 'versions' && (
+                    <div>
+                      {detail.versions?.length > 0 ? (
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                          {detail.versions.slice(-20).reverse().map(v => (
+                            <InlineCode key={v} className="min-w-0 truncate py-1 text-xs" title={v}>{v}</InlineCode>
+                          ))}
+                        </div>
+                      ) : <StatusState compact kind="empty" title={i18n.t("暂无版本信息")} description={i18n.t("注册表没有返回版本列表。")} />}
+                      {detail.versions?.length > 20 && (
+                        <p className="text-xs text-muted-foreground mt-2">
+                          {i18n.t("最近 20 个版本（共 ")}{detail.versions.length} {i18n.t(" 个）")}</p>
+                      )}
+                    </div>
+                  )}
 
-                {detailTab === 'deps' && (
-                  <div className="space-y-3">
-                    {detail.peerDependencies && Object.keys(detail.peerDependencies).length > 0 ? (
-                      <DependencyList title="Peer Dependencies" entries={detail.peerDependencies} />
-                    ) : <StatusState compact kind="empty" title={i18n.t("无 peer dependencies")} description={i18n.t("这个包不要求宿主额外安装其他包。")} />}
-                    {detail.engines && Object.keys(detail.engines).length > 0 && <DependencyList title="Engines" entries={detail.engines} />}
-                  </div>
-                )}
+                  {detailTab === 'deps' && (
+                    <div className="space-y-3">
+                      {detail.peerDependencies && Object.keys(detail.peerDependencies).length > 0 ? (
+                        <DependencyList title="Peer Dependencies" entries={detail.peerDependencies} />
+                      ) : <StatusState compact kind="empty" title={i18n.t("无 peer dependencies")} description={i18n.t("这个包不要求宿主额外安装其他包。")} />}
+                      {detail.engines && Object.keys(detail.engines).length > 0 && <DependencyList title="Engines" entries={detail.engines} />}
+                    </div>
+                  )}
+                </div>
 
                 <div>
                   <h4 className="console-section-title mb-2">{i18n.t("安装命令")}</h4>
@@ -665,7 +641,7 @@ function MarketplaceSession({ scope }: { scope?: string }) {
                       pnpm add {detail.name}@latest
                     </code>
                     <Button
-                      variant="outline"
+                      variant="secondary"
                       size="sm"
                       onClick={() => handleCopyInstall(detail.name)}
                       aria-label={copied ? i18n.t("已复制安装命令") : i18n.t("复制安装命令")}
@@ -680,13 +656,13 @@ function MarketplaceSession({ scope }: { scope?: string }) {
 
               <DialogFooter className="gap-2 flex-wrap shrink-0 pt-2">
                 {detail.homepage && (
-                  <Button variant="outline" size="sm" asChild>
+                  <Button variant="secondary" size="sm" asChild>
                     <a href={detail.homepage} target="_blank" rel="noopener noreferrer">
                       <ExternalLink className="w-3 h-3 mr-1" /> {i18n.t(" 主页")}</a>
                   </Button>
                 )}
                 {detail.repository && (
-                  <Button variant="outline" size="sm" asChild>
+                  <Button variant="secondary" size="sm" asChild>
                     <a
                       href={detail.repository.replace(/^git\+/, '').replace(/\.git$/, '')}
                       target="_blank"
@@ -695,7 +671,7 @@ function MarketplaceSession({ scope }: { scope?: string }) {
                       <ExternalLink className="w-3 h-3 mr-1" /> {i18n.t(" 源码")}</a>
                   </Button>
                 )}
-                <Button variant="outline" size="sm" asChild>
+                <Button variant="secondary" size="sm" asChild>
                   <a
                     href={detail.npm || `https://www.npmjs.com/package/${detail.name}`}
                     target="_blank"
@@ -721,17 +697,23 @@ function MarketplaceSession({ scope }: { scope?: string }) {
           )}
         </DialogContent>
       </Dialog>
-    </PageShell>
+    </>
+  )
+
+  return embedded ? (
+    <div className="console-marketplace-page space-y-5">{content}</div>
+  ) : (
+    <PageShell className="console-marketplace-page">{content}</PageShell>
   )
 }
 
 function DependencyList({ title, entries }: { title: string; entries: Record<string, string> }) {
   return (
     <div>
-      <h4 className="text-xs font-medium mb-1.5 text-muted-foreground">{title}</h4>
+      <h4 className="text-xs font-medium mb-2 text-muted-foreground">{title}</h4>
       <div className="space-y-1">
         {Object.entries(entries).map(([name, ver]) => (
-          <div key={name} className="flex items-center justify-between gap-2 px-3 py-1.5 rounded border text-xs bg-muted/40 min-w-0">
+          <div key={name} className="flex items-center justify-between gap-2 px-3 py-2 rounded border text-xs bg-muted/40 min-w-0">
             <span className="font-mono truncate min-w-0" title={name}>{name}</span>
             <span className="text-muted-foreground shrink-0 truncate max-w-[40%] font-mono" title={String(ver)}>{String(ver)}</span>
           </div>

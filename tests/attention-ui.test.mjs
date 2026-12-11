@@ -6,6 +6,7 @@ import ts from 'typescript'
 import { translate } from '../console-ui/src/i18n/locale.mjs'
 import * as model from '../console-ui/src/pages/attention/attention-model.mjs'
 import * as visiblePolling from '../console-ui/src/hooks/visible-polling.mjs'
+import * as mcpStatus from '../console-ui/src/pages/introspection/mcp-status-model.mjs'
 
 const require = createRequire(import.meta.url)
 const source = path => readFile(new URL(`../console-ui/src/${path}`, import.meta.url), 'utf8')
@@ -40,20 +41,19 @@ function environment(locale = 'zh-CN') {
   }
   const common = {
     react, 'lucide-react': icons, 'react-router-dom': { Link: 'Link' }, '@zhin.js/client': { cn: (...names) => names.filter(Boolean).join(' ') },
-    '../../i18n': { useI18n: () => ({ t, locale }) }, '../../components/ui/button': { Button: 'Button' }, './attention-model.mjs': model,
+    '../../i18n': { useI18n: () => ({ t, locale }) }, '@zhin.js/console-ui': { cn: (...names) => names.filter(Boolean).join(' '), Button: 'Button' }, './attention-model.mjs': model, '../../console-routes.mjs': { CONSOLE_PATHS: { sandbox: '/sandbox' } },
   }
   return { t, state, common }
 }
 
 async function components(locale, attention) {
   const env = environment(locale)
-  const row = compile(await source('pages/attention/AttentionItemRow.tsx'), env.common)
+  const more = compile(await source('pages/attention/AttentionMore.tsx'), env.common)
+  const row = compile(await source('pages/attention/AttentionItemRow.tsx'), { ...env.common, './AttentionMore': more })
   const page = compile(await source('pages/attention/index.tsx'), {
     ...env.common,
-    '../../components/PageHeader': { PageHeader: ({ title, description, actions }) => ({ type: 'header', props: { children: [title, description, actions] } }) },
-    '../../components/PageShell': { PageShell: ({ children }) => ({ type: 'main', props: { children } }) },
+    '@zhin.js/console-ui': { ...(env.common)?.['@zhin.js/console-ui'], PageHeader: ({ title, description, actions }) => ({ type: 'header', props: { children: [title, description, actions] } }), PageShell: ({ children }) => ({ type: 'main', props: { children } }), Skeleton: 'Skeleton' },
     '../../components/StatusState': { StatusState: props => ({ type: 'status-state', props: { ...props, children: [props.title, props.description] } }) },
-    '../../components/ui/skeleton': { Skeleton: 'Skeleton' },
     './AttentionItemRow': row,
     './use-attention': { useAttention: () => attention },
   })
@@ -94,7 +94,7 @@ test('the page groups items by severity, each with reason, since, 去处理, 稍
   assert.equal(link.props.to, '/scope/icqq/10001?tab=access')
   assert.equal(link.props.title, '去处理登录')
   assert.match(text(link), /去处理/)
-  const buttons = nodes(rows[1]).filter(node => node.type === 'Button' && node.props.onClick)
+  const buttons = nodes(rows[1]).filter(node => node.type === 'Button' && node.props.onClick && !('aria-expanded' in node.props))
   assert.deepEqual(buttons.map(text), ['稍后提醒', '忽略'])
   buttons[0].props.onClick(); buttons[1].props.onClick()
   assert.deepEqual(fake.calls, [['snooze', 'endpoint.offline:2'], ['ignore', 'endpoint.offline:2']])
@@ -112,7 +112,7 @@ test('the empty state says 一切正常 with the last check time, in both langua
   const en = (await components('en', attention({ snoozed: [item()] }))).page()
   const emptyEn = nodes(en).find(node => node.props?.className === 'console-attention-empty')
   assert.match(text(emptyEn), /All clear/)
-  assert.match(text(emptyEn), /1 more items are snoozed or ignored/)
+  assert.match(text(emptyEn), /1 more item is snoozed or ignored/)
   assert.match(text(emptyEn), /Last checked/)
 })
 
@@ -201,6 +201,7 @@ test('one shared read: refresh every 30 s while visible, on focus and on push ev
         onConsoleEventRecoveryGap: fn => { gap = fn; return () => { gap = null } },
       }) },
       '../../utils/console-access.mjs': { hasConsolePermission: () => true },
+      '../introspection/mcp-status-model.mjs': mcpStatus,
       '../../utils/console-rpc': { requestConsole: async request => { requests.push(request); return { items: [], generatedAt: new Date().toISOString() } } },
       '../../utils/instance-availability.mjs': { onInstanceRecovered: fn => { recovered = fn; return () => { recovered = null } } },
       '../../utils/read-error.mjs': { readErrorSummary: () => '' },
@@ -266,6 +267,7 @@ test('while the instance starts the shared read asks /pub/health and reads again
       '../../utils/auth': { apiFetch: async () => { throw new Error('unused') }, getApiBase: () => 'http://host', probeHealth: async () => health },
       '../../utils/console-client': { getConsoleTransport: () => ({ onConsoleEvent: () => () => {}, onConsoleEventRecoveryGap: () => () => {} }) },
       '../../utils/console-access.mjs': { hasConsolePermission: () => true },
+      '../introspection/mcp-status-model.mjs': mcpStatus,
       '../../utils/console-rpc': { requestConsole: async request => {
         requests.push(request)
         throw Object.assign(new Error('instance unavailable'), { details: { serverCode: 'instance_unavailable', httpStatus: 503 } })
@@ -309,7 +311,7 @@ test('the dashboard shows the top items from the shared model with 查看全部 
   assert.equal(layout.match(/<AttentionBadge \/>/g)?.length, 1, 'one element in the top bar')
   assert.match(layout, /<ConsoleCommandCenter routes=\{routes\} \/>\n\s+<LogPanelButton \/>\n\s+<AttentionBadge \/>/)
   const css = await source('pages/attention/attention.css')
-  assert.match(css, /@media \(max-width: 767px\)[\s\S]*\.console-attention-row-actions \{ grid-column: 1 \/ -1; display: grid; grid-template-columns: 1fr 1fr; \}[\s\S]*\.console-attention-row-actions > \* \{ width: 100%; min-height: 44px; \}/)
+  assert.match(css, /@media \(width < 48rem\)[\s\S]*\.console-attention-row-actions \{ grid-column: 1 \/ -1; display: grid; grid-template-columns: 1fr 1fr; \}[\s\S]*\.console-attention-row-actions > \* \{ width: 100%; min-height: 44px; \}/)
   assert.doesNotMatch(css, /#[0-9a-f]{3,6}\b|rgb\(/iu, 'design tokens only')
 })
 
@@ -344,6 +346,7 @@ test('a Host without attention.list is asked once per session, not on every 30 s
       '../../utils/read-error.mjs': { readErrorSummary: () => '' },
       '../dashboard-health': { summarizeOptional: () => ({}) },
       '../logs/read-state.mjs': { logPayloadAvailability: () => ({ available: true }) },
+      '../introspection/mcp-status-model.mjs': mcpStatus,
       './attention-model.mjs': model,
     })
     const off = store.subscribeAttention(() => {})

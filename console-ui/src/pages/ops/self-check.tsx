@@ -2,11 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, CheckCircle2, CircleSlash, Loader2, RefreshCw, XCircle } from 'lucide-react'
 import { useI18n } from '../../i18n'
-import { PageShell } from '../../components/PageShell'
-import { PageHeader } from '../../components/PageHeader'
-import { Badge } from '../../components/ui/badge'
-import { Button } from '../../components/ui/button'
-import { Card } from '../../components/ui/card'
+import { Badge, Button, Card, PageHeader, PageShell } from '@zhin.js/console-ui'
 import { getApiBase, getToken } from '../../utils/auth'
 import { CONSOLE_PATHS } from '../../console-routes.mjs'
 import {
@@ -16,7 +12,7 @@ import {
 import './self-check.css'
 
 const STATUS_ICONS = { pass: CheckCircle2, fail: XCircle, warn: AlertTriangle, skip: CircleSlash } as const
-const STATUS_BADGES = { pass: 'success', fail: 'destructive', warn: 'warning', skip: 'outline' } as const
+const STATUS_BADGES = { pass: 'outline', fail: 'destructive', warn: 'warning', skip: 'outline' } as const
 
 const NGINX_SNIPPET = `location /zhin/ {
   proxy_pass http://127.0.0.1:8086/;
@@ -93,7 +89,7 @@ export default function SelfCheckPage() {
       <PageHeader
         title={i18n.t('连接自检')}
         description={i18n.t('在这个浏览器里检查 Console 到 Host 的每一段连接，找出一直「正在连接」的原因。')}
-        actions={<Button variant="outline" onClick={start} disabled={running}>
+        actions={<Button variant="secondary" onClick={start} disabled={running}>
           {running ? <Loader2 className="animate-spin" /> : <RefreshCw />}{running ? i18n.t('检查中…') : i18n.t('重新检查')}
         </Button>}
       />
@@ -128,7 +124,7 @@ export default function SelfCheckPage() {
                 <p className="console-self-check-explain">{copy.explain}</p>
                 {detail ? <p className="console-self-check-detail">{detail}</p> : null}
                 {id === 'websocket' && check?.detail === 'ws-on-demand' ? (
-                  <div><Button size="sm" variant="outline" onClick={checkSocket} disabled={socketChecking || running}>
+                  <div><Button size="sm" variant="secondary" onClick={checkSocket} disabled={socketChecking || running}>
                     {socketChecking ? <Loader2 className="animate-spin" /> : <RefreshCw />}{i18n.t('检查 WebSocket 升级')}
                   </Button></div>
                 ) : null}

@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router-dom'
 import { Loader2, RefreshCw, Stethoscope, Unplug } from 'lucide-react'
-import { cn, useConsoleClient } from '@zhin.js/client'
+import { Button, cn, Popover, PopoverContent, PopoverTrigger } from '@zhin.js/console-ui'
+import { useConsoleClient } from '@zhin.js/client'
 import { useI18n } from '../i18n'
-import { Button } from './ui/button'
-import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
 import { CONSOLE_PATHS } from '../console-routes.mjs'
 import {
   EVENT_STREAM_REASON_COPY, connectionIndicatorView, getEventStreamFailure, subscribeEventStreamFailure,
@@ -77,7 +76,7 @@ export function ConnectionIndicator() {
         </p>
         {reason ? <p className="console-connection-popover-text">{i18n.t('原因：{0}', [reason])}</p> : null}
         <div className="console-connection-popover-actions">
-          <Button size="sm" variant="outline" onClick={retry} disabled={retrying}><RefreshCw className={retrying ? 'animate-spin' : ''} />{i18n.t('重试')}</Button>
+          <Button size="sm" variant="secondary" onClick={retry} disabled={retrying}><RefreshCw className={retrying ? 'animate-spin' : ''} />{i18n.t('重试')}</Button>
           <Button asChild size="sm" variant="ghost"><Link to={CONSOLE_PATHS.opsSelfCheck}><Stethoscope />{i18n.t('连接自检')}</Link></Button>
         </div>
       </PopoverContent>

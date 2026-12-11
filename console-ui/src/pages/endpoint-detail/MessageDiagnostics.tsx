@@ -2,8 +2,7 @@ import { StatusState } from '../../components/StatusState'
 import { useI18n } from '../../i18n'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { RefreshCw, Stethoscope } from 'lucide-react'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../../components/ui/dialog'
-import { Button } from '../../components/ui/button'
+import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@zhin.js/console-ui'
 import { apiFetch } from '../../utils/auth'
 import { hasConsolePermission } from '../../utils/console-access.mjs'
 import { useInboxCacheScope } from '../../utils/useInboxCacheScope'
@@ -83,7 +82,7 @@ export function MessageDiagnosticsAction({ message, endpoint, selection }: { mes
         <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{i18n.t("只读查看实际处理阶段，不发送或重放消息。")}{i18n.t(DIAGNOSTIC_RETENTION)}</DialogDescription></DialogHeader>
         {reason ? <p role="status" className="text-sm text-muted-foreground">{reason} {i18n.t(" 可从会话顶部查看“最近诊断”。")}</p> : <>
           <div className="flex items-center justify-between gap-3"><span className="text-xs text-muted-foreground">{message ? i18n.t("按原始完整会话与平台消息 ID 查询") : i18n.t("按当前完整会话查询最近 50 条记录")}</span>
-            <Button variant="outline" size="sm" disabled={loading || denied} onClick={() => void load()}><RefreshCw className={`h-3.5 w-3.5 mr-1 ${loading ? 'animate-spin' : ''}`} />{i18n.t("刷新")}</Button></div>
+            <Button variant="secondary" size="sm" disabled={loading || denied} onClick={() => void load()}><RefreshCw className={`h-3.5 w-3.5 mr-1 ${loading ? 'animate-spin' : ''}`} />{i18n.t("刷新")}</Button></div>
           {visible && error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           {visible && loading && <StatusState kind="loading" compact title={i18n.t("正在读取处理记录…")} />}
           {visible && !loading && !error && !records.length && <p role="status" className="text-sm text-muted-foreground">{i18n.t("没有找到该范围的近期记录。")}{i18n.t(DIAGNOSTIC_RETENTION)}</p>}
@@ -93,7 +92,7 @@ export function MessageDiagnosticsAction({ message, endpoint, selection }: { mes
             {record.command && <div className="break-all">{i18n.t("命中指令：")}{record.command}</div>}
             <p className="text-xs text-muted-foreground">{new Date(record.startedAt).toLocaleString(i18n.locale)} {i18n.t(" · 入站处理结束不等于业务、Agent 或平台投递已完成。")}</p>
             {record.truncated && <p className="text-xs text-warning">{i18n.t("步骤或投递超过保留上限，记录不完整，请结合日志排查。")}</p>}
-            <ol className="space-y-1" aria-label={i18n.t("实际处理步骤")}>{record.steps.map((step, index) => <li key={index} className="flex flex-wrap gap-x-2"><span className="text-muted-foreground tabular-nums">{index + 1}.</span><span>{diagnosticLabel(step.stage, i18n.locale)}</span><span>{diagnosticLabel(step.status, i18n.locale)}</span><span className="text-xs text-muted-foreground">+{Math.max(0, step.at - record.startedAt)} ms</span></li>)}</ol>
+            <ol className="space-y-1" aria-label={i18n.t("实际处理步骤")}>{record.steps.map((step, index) => <li key={index} className="flex flex-wrap gap-x-2"><span className="text-muted-foreground">{index + 1}.</span><span>{diagnosticLabel(step.stage, i18n.locale)}</span><span>{diagnosticLabel(step.status, i18n.locale)}</span><span className="text-xs text-muted-foreground">+{Math.max(0, step.at - record.startedAt)} ms</span></li>)}</ol>
             <div className="space-y-2" aria-label={i18n.t("实际投递记录")}>{record.deliveries.map((delivery, index) => <div key={index} className="rounded-md bg-muted/50 p-2 text-xs space-y-1">
               <div className="font-medium">{i18n.t("投递 ")}{index + 1}：{delivery.deliveryUnknown ? i18n.t("结果不确定") : diagnosticLabel(delivery.status, i18n.locale)}</div>
               <div>{i18n.t("实际目标：")}<ConversationLabel conversation={delivery.conversation} /></div>

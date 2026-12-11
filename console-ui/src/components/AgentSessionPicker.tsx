@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   Bot,
   Check,
@@ -13,11 +13,9 @@ import {
   User,
   Users,
 } from 'lucide-react'
-import { cn } from '@zhin.js/client'
-import { useI18n } from '../i18n'
-import { Button } from './ui/button'
-import { Input } from './ui/input'
 import {
+  Button,
+  cn,
   Dialog,
   DialogClose,
   DialogContent,
@@ -25,7 +23,9 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from './ui/dialog'
+  Input,
+} from '@zhin.js/console-ui'
+import { useI18n } from '../i18n'
 import {
   buildSessionKey,
   isLikelySessionKey,
@@ -36,6 +36,7 @@ import {
 import { ENDPOINT_RPC } from '../contracts/zhin-console'
 import { requestConsole } from '../utils/console-rpc'
 import { relativeSince, type RecentSession } from '../pages/agent-session-recent.mjs'
+import { sessionLabelParts } from '../utils/session-label.mjs'
 
 interface AgentSessionPickerProps {
   value: string
@@ -172,26 +173,32 @@ function ScopeIcon({ scope }: { scope: ImSessionScope }) {
 function SessionIdentity({ sessionKey, activity }: { sessionKey: string; activity?: RecentSession }) {
   const i18n = useI18n()
   const parsed = parseImSessionKey(sessionKey)
+  const meta = activity ? <>{i18n.t("{0} 轮", [activity.turns])} · {relativeSince(activity.lastAt, Date.now(), i18n.locale)}</> : null
   if (!parsed) {
+    // Hashed keys (`personal-session:v1:<sha>`) name no conversation: the shared label from what the
+    // Host sent (else 「私聊会话 #前 8 位」); the full key stays in the candidate's tooltip. A group's
+    // shared and personal sessions share the name, so 「群聊 / 个人会话」 leads the second line, where
+    // the narrow list does not cut it off.
+    const { name, kind } = sessionLabelParts({ ...activity, sessionKey }, i18n.locale)
     return (
       <span className="min-w-0 flex-1 text-left">
-        <span className="block truncate text-sm font-semibold">{i18n.t("自定义会话")}</span>
-        <code className="mt-1 block truncate text-xs text-muted-foreground">{sessionKey}</code>
+        <span className="block truncate text-sm font-semibold">{name}</span>
+        {kind || meta ? <span className="mt-1 block truncate text-xs text-muted-foreground">{kind}{kind && meta ? ' · ' : null}{meta}</span> : null}
       </span>
     )
   }
 
   return (
     <span className="min-w-0 flex-1 text-left">
-      <span className="flex min-w-0 items-center gap-1.5">
-        <span className="truncate text-sm font-semibold">{parsed.sceneId}</span>
+      <span className="flex min-w-0 items-center gap-2">
+        <span className="truncate text-sm font-semibold" title={parsed.sceneId}>{activity?.sceneLabel || parsed.sceneId}</span>
         <span className="shrink-0 text-xs text-muted-foreground">
           {i18n.t(SESSION_SCOPE_LABELS[parsed.scope])}
         </span>
       </span>
       <span className="mt-1 block truncate text-xs text-muted-foreground">
         {parsed.platform} · {parsed.endpointId}
-        {activity ? <> · {i18n.t("{0} 轮", [activity.turns])} · {relativeSince(activity.lastAt, Date.now(), i18n.locale)}</> : null}
+        {meta ? <> · {meta}</> : null}
       </span>
     </span>
   )

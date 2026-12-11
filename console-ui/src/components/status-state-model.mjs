@@ -207,7 +207,7 @@ export function statusFromError(error) {
   if (needs.length || serverCode === 'needs_configuration' || serverCode === 'configuration_required') {
     return { ...base, kind: 'needs-configuration', ...(needs.length ? { needsConfiguration: needs } : {}), ...(missingEnv.length ? { missingEnv } : {}) }
   }
-  if (serverCode === 'forbidden' || serverCode === 'permission_denied' || httpStatus === 401 || httpStatus === 403 || /\bHTTP 40[13]\b|\bforbidden\b|permission denied|not allowed|scope does not allow|没有\s*\S+\s*权限|无权|权限不足/iu.test(message)) {
+  if (serverCode === 'forbidden' || serverCode === 'permission_denied' || httpStatus === 401 || httpStatus === 403 || /\bHTTP 40[13]\b|\bforbidden\b|permission denied|\bnot allowed to\b|scope does not allow|没有\s*\S+\s*权限|缺少\s*权限|missing permission|无权|权限不足/iu.test(message)) {
     return { ...base, kind: 'forbidden' }
   }
   if (serverCode === 'not_installed' || serverCode === 'plugin_not_found' || /plugin (?:is )?not installed|未安装/iu.test(message)) {
@@ -236,7 +236,7 @@ export const STATUS_COPY = Object.freeze({
   forbidden: Object.freeze({ title: '无权限', description: '当前身份没有查看或修改这里的权限。选择范围不会授予权限。' }),
   'not-installed': Object.freeze({ title: '未安装', description: '所需的插件或适配器尚未安装。' }),
   unsupported: Object.freeze({ title: '需要新版 Host', description: '当前 Host 还不支持这项功能。升级 Host 后再试。' }),
-  empty: Object.freeze({ title: '暂无数据', description: '这里还没有内容。' }),
+  empty: Object.freeze({ title: '还没有内容', description: '有了新内容会显示在这里。' }),
   locked: Object.freeze({ title: '已锁定', description: '上级已禁用此功能，这一层不能修改。' }),
   conflict: Object.freeze({ title: '内容已被修改', description: '读取之后别人改过这里。请重新读取最新内容，再决定是否修改。' }),
   'instance-unavailable': Object.freeze({ title: '实例不可用', description: 'Zhin 实例暂时没有响应。管理网关仍可用，可以去「实例」页查看。' }),

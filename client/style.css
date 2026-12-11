@@ -1,16 +1,38 @@
 @import "tailwindcss";
 @config "./tailwind.config.js";
 @import "../console-ui/src/design-system.css";
-@import "../console-ui/src/agent-playground.css";
 @import "../console-ui/src/settings.css";
 @import "../console-ui/src/pages/resource-pages.css";
 @import "../console-ui/src/im-workspace.css";
 @import "../console-ui/src/markdown-content.css";
 
-/* Tailwind's `text-xs` is the Console caption size (13px): secondary text never drops to 12px. */
+/*
+ * Tailwind's type keys follow the component library's 8-step scale (console-ui 1.3.0, 「柔光卡片」):
+ * xs 12 · sm 13 · md 14 · lg 15 · xl 17 · 2xl 22 · title 26 · display 32. The library's own classes
+ * are generated here as well (tailwind.config.js scans its dist), so the two must agree.
+ */
 @theme {
-  --text-xs: 0.8125rem;
-  --text-xs--line-height: 1.25rem;
+  /* Tailwind's font-sans / font-mono follow the Console stacks (self-hosted Inter / JetBrains Mono). */
+  --font-sans: var(--console-font-sans);
+  --font-mono: var(--console-font-mono);
+  --text-xs: var(--console-text-xs);
+  --text-xs--line-height: var(--console-leading-xs);
+  --text-sm: var(--console-text-sm);
+  --text-sm--line-height: var(--console-leading-sm);
+  --text-md: var(--console-text-md);
+  --text-md--line-height: var(--console-leading-md);
+  --text-base: var(--console-text-md);
+  --text-base--line-height: var(--console-leading-md);
+  --text-lg: var(--console-text-lg);
+  --text-lg--line-height: var(--console-leading-lg);
+  --text-xl: var(--console-text-xl);
+  --text-xl--line-height: var(--console-leading-xl);
+  --text-2xl: var(--console-text-2xl);
+  --text-2xl--line-height: var(--console-leading-2xl);
+  --text-title: var(--console-text-title);
+  --text-title--line-height: var(--console-leading-title);
+  --text-display: var(--console-text-display);
+  --text-display--line-height: var(--console-leading-display);
 }
 
 /* ============================================
@@ -54,7 +76,7 @@
 
 ::-webkit-scrollbar-thumb {
   background: hsl(var(--muted-foreground) / 0.3);
-  border-radius: 4px;
+  border-radius: var(--console-radius-1);
 }
 
 ::-webkit-scrollbar-thumb:hover {
@@ -100,8 +122,13 @@
    ============================================ */
 
 *:focus-visible {
-  outline: var(--console-focus-width) solid hsl(var(--ring));
+  outline: var(--console-border-focus) solid hsl(var(--ring));
   outline-offset: 2px;
+}
+
+/* The ⌘K search field is the dialog's whole top row: no ring or border of its own inside the dialog. */
+.console-command-search input:focus-visible {
+  outline: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -120,33 +147,34 @@
 .menu-item {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.5rem 0.75rem;
-  border-radius: calc(var(--radius) + 2px);
-  transition: background-color 180ms ease, color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+  gap: var(--console-space-3);
+  padding: var(--console-space-2) var(--console-space-3);
+  border-radius: var(--console-radius-3);
+  transition: background-color var(--console-motion-fast) var(--console-ease-out), color var(--console-motion-fast) var(--console-ease-out), transform var(--console-motion-fast) var(--console-ease-out), box-shadow var(--console-motion-fast) var(--console-ease-out);
   cursor: pointer;
   text-decoration: none;
   color: hsl(var(--muted-foreground));
-  font-size: 0.875rem;
-  font-weight: 500;
+  font-size: var(--console-text-body);
+  font-weight: var(--console-weight-medium);
 }
 
 .menu-item:hover:not(.active) {
   background-color: hsl(var(--sidebar-accent) / 0.72);
   color: hsl(var(--sidebar-accent-foreground));
-  box-shadow: inset 0 0 0 1px var(--console-border-subtle);
+  outline: var(--console-border-hairline) solid var(--console-border-subtle);
+  outline-offset: calc(var(--console-border-hairline) * -1);
 }
 
 .menu-item.active {
   background: hsl(var(--sidebar-accent));
   color: hsl(var(--sidebar-accent-foreground));
-  box-shadow: var(--console-shadow-xs);
+  box-shadow: var(--console-elevation-0);
 }
 
 .dark .menu-item.active {
   background: hsl(var(--sidebar-accent));
   color: hsl(var(--sidebar-accent-foreground));
-  box-shadow: var(--console-shadow-xs);
+  box-shadow: var(--console-elevation-0);
 }
 
 /* ============================================
@@ -260,17 +288,38 @@
 .dark .console-brand-mark {
   background: #111922 !important;
   color: #22d3ee !important;
-  border: 1px solid rgba(34, 211, 238, 0.35) !important;
+  border: var(--console-border-hairline) solid rgba(34, 211, 238, 0.35) !important;
+}
+
+.console-glass-card {
+  background: hsl(var(--card));
+  border: var(--console-border-hairline) solid hsl(var(--border));
+  border-radius: var(--console-radius-3);
+  box-shadow: var(--console-elevation-1);
+  transition: border-color var(--console-motion-fast) var(--console-ease-out), box-shadow var(--console-motion-fast) var(--console-ease-out);
+}
+
+.console-glass-card:hover {
+  border-color: var(--console-border-strong);
+}
+
+.console-glass-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--console-radius-full);
+  background: hsl(var(--card));
+  border: var(--console-border-hairline) solid hsl(var(--border));
+  box-shadow: var(--console-elevation-1);
 }
 
 .console-stat-card,
 .console-record-card,
 .zhin-stat-card,
 .zhin-card {
-  border-radius: 0.875rem !important;
-  border: 1px solid #e2ebf0 !important;
+  border-radius: var(--console-radius-3) !important;
+  border: var(--console-border-hairline) solid #e2ebf0 !important;
   background: #ffffff !important;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+  box-shadow: var(--console-elevation-1) !important;
 }
 
 .dark .console-stat-card,
@@ -279,7 +328,7 @@
 .dark .zhin-card {
   border-color: rgba(255, 255, 255, 0.08) !important;
   background: #111922 !important;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25) !important;
+  box-shadow: var(--console-elevation-1) !important;
 }
 
 .console-stat-card::before,
@@ -294,6 +343,7 @@
 .console-stat-card[aria-pressed="true"] {
   border-color: #0891b2 !important;
   background: #ecfeff !important;
+  /* stylelint-disable-next-line console/scale-values -- crisp 1px focus-style pressed outline matching cyan accent */
   box-shadow: 0 0 0 1px rgba(8, 145, 178, 0.16) !important;
 }
 
@@ -301,6 +351,7 @@
 .dark .console-stat-card[aria-pressed="true"] {
   border-color: rgba(34, 211, 238, 0.5) !important;
   background: rgba(34, 211, 238, 0.1) !important;
+  /* stylelint-disable-next-line console/scale-values -- crisp 1px focus-style pressed outline matching dark cyan accent */
   box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.18) !important;
 }
 
@@ -336,7 +387,7 @@
   background: #f1f6f9 !important;
   color: #0f172a !important;
   border-color: #e2ebf0 !important;
-  border-radius: 0.5rem !important;
+  border-radius: var(--console-radius-1) !important;
   box-shadow: none !important;
 }
 
@@ -351,10 +402,11 @@
 
 /* High-density log stream & anti-word-break inspector labels */
 .console-log-row {
-  padding-top: 0.375rem !important;
-  padding-bottom: 0.375rem !important;
+  padding-top: var(--console-space-1) !important;
+  padding-bottom: var(--console-space-1) !important;
+  /* stylelint-disable-next-line console/scale-values -- compact 34px row height for dense log stream */
   min-height: 2.125rem !important;
-  font-size: 0.8125rem !important;
+  font-size: var(--console-text-sm) !important;
 }
 
 .console-inspector-props dt {

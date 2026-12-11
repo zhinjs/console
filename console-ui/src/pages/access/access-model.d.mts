@@ -87,6 +87,11 @@ export function levelLabel(level: string, t: Translate): string
 export function permissionPlugin(permission: string): string
 export function readPluginPermissionCatalog(payload: unknown): PluginPermission[]
 export function permissionGroups(pluginCatalog?: readonly PluginPermission[], extra?: readonly string[]): PermissionGroup[]
+export interface GrantedPermissionView { readonly groups: PermissionGroup[]; readonly total: number; readonly plugin: number; readonly catalogSize: number; readonly unlisted: string[] }
+/** Distinct permissions of a role; the roles list and the view dialog both count this way. */
+export function rolePermissionCount(permissions: readonly string[]): number
+/** Only the groups and permissions a role holds; `total` counts distinct permissions like the roles list. */
+export function grantedPermissionView(groups: readonly PermissionGroup[], selected: readonly string[]): GrantedPermissionView
 export function togglePermissions(selected: readonly string[], permissions: readonly string[], checked: boolean): string[]
 export function groupCheckState(selected: readonly string[], permissions: readonly string[]): boolean | 'indeterminate'
 export function readScope(value: unknown): BindingScope | null
@@ -106,7 +111,7 @@ export function readTokens(payload: unknown): IamToken[]
 export function tokenExpired(token: IamToken, now?: number): boolean
 export function readAuditPage(payload: unknown): { entries: IamAuditEntry[]; next: number | null }
 export function actorLabel(actor: string, usersById: ReadonlyMap<string, IamUser>, t: Translate): string
-export function outcomeVariant(outcome: string): 'success' | 'warning' | 'destructive' | 'outline'
+export function outcomeVariant(outcome: string): 'warning' | 'destructive' | 'outline' | null
 export function localDateTimeToMs(value: string | undefined): number | undefined
 export function auditQuery(filter?: AuditFilter, before?: number): Record<string, unknown>
 export function usernameProblem(value: string, t: Translate): string | null

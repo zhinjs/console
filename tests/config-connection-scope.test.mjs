@@ -6,17 +6,22 @@ import { createRequire } from 'node:module'
 import ts from 'typescript'
 import { createInboxCacheAuthority } from '../console-ui/src/utils/inbox-cache-scope.mjs'
 import { createDiagnosticRequestGate } from '../console-ui/src/pages/endpoint-detail/message-diagnostics.mjs'
-import { configErrorReducer } from '../console-ui/src/hooks/config-error-state.mjs'
+import * as configErrorState from '../console-ui/src/hooks/config-error-state.mjs'
+import * as statusStateModel from '../console-ui/src/components/status-state-model.mjs'
 import * as sourceModel from '../console-ui/src/components/PluginConfigForm/source-model.mjs'
 import * as schemaModel from '../console-ui/src/components/PluginConfigForm/schema-model.mjs'
 import { createConfigDraftGuard } from '../console-ui/src/components/PluginConfigForm/draft-guard.mjs'
 import * as configNavigation from '../console-ui/src/pages/config-navigation.mjs'
-import * as modelPolicyModel from '../console-ui/src/pages/model-policy-model.mjs'
 import * as settingsModel from '../console-ui/src/pages/settings-model.mjs'
+import * as modelsEntry from '../console-ui/src/pages/inference/models-entry.mjs'
 import { numericFieldIssue } from '../console-ui/src/components/PluginConfigForm/numeric-validation.mjs'
 import { isConversationScopeField } from '../console-ui/src/components/PluginConfigForm/conversation-scope-model.mjs'
 import { translate } from '../console-ui/src/i18n/locale.mjs'
 import * as configEvidenceModel from '../console-ui/src/components/PluginConfigForm/config-evidence-model.mjs'
+import * as configLiveStatus from '../console-ui/src/components/PluginConfigForm/config-live-status.mjs'
+import * as unsavedChangesGuard from '../console-ui/src/utils/unsaved-changes-guard.mjs'
+import * as applyOutcomeModel from '../console-ui/src/components/apply-outcome-model.mjs'
+import { saveButtonMock } from './helpers/save-button-mock.mjs'
 
 const require = createRequire(import.meta.url)
 const files = await Promise.all(['hooks/useConfigSource.ts', 'components/PluginConfigForm/usePluginConfigDraft.ts', 'components/PluginConfigForm/index.tsx', 'pages/config.tsx', 'components/PluginConfigForm/SchemaFieldEditor.tsx']
@@ -56,23 +61,27 @@ function hookRuntime() {
     },
     async settle() { for (let i = 0; i < 12; i++) { await Promise.resolve(); if (dirty || effects.length) this.render() }; return value },
     unmount() { for (const slot of slots) slot?.cleanup?.(); effects = [] },
+    invalidate() { dirty = true },
     get value() { return value },
   }
 }
 
 function fixture(query = '') {
+  // The address bar: setSearchParams writes it (recording replace vs push) and the next render reads it.
+  const url = { query, writes: [] }
   let locale = 'zh-CN'
   let messages = localeModule.useI18n()
   const localized = { ...localeModule, useI18n: () => messages }
   const runtime = hookRuntime(); let connection = { host: 'https://host-a', credential: 'credential-a' }, nextScope = 0
   const authority = createInboxCacheAuthority(() => connection, () => `opaque-${++nextScope}`)
   const calls = []
-  const successes = [], errors = []
+  const successes = [], errors = [], unsavedGuard = []
   const requestConsole = input => new Promise((resolve, reject) => { calls.push({ input, scope: authority.current(), resolve, reject, answered: false }) })
   const mocks = {
     react: { ...runtime.hooks, useId: () => 'test-field', createElement: require('react').createElement },
-    '@zhin.js/client': { getWebSocketManager: () => ({ isConnected: () => true, onConnectionChange: () => () => {} }) },
-    './config-error-state.mjs': { configErrorReducer },
+    '../utils/console-client': { getConsoleTransport: () => ({ isConnected: () => true, onConnectionChange: () => () => {} }) },
+    './config-error-state.mjs': configErrorState,
+    '../components/status-state-model.mjs': statusStateModel,
     '../utils/console-rpc': { requestConsole }, '../../utils/console-rpc': { requestConsole },
     '../utils/useInboxCacheScope': { useInboxCacheScope: () => authority.current() }, '../../utils/useInboxCacheScope': { useInboxCacheScope: () => authority.current() },
     '../utils/inbox-cache': { getInboxCacheScope: () => authority.current(), isInboxCacheScopeActive: scope => authority.active(scope) },
@@ -80,30 +89,27 @@ function fixture(query = '') {
     '../pages/endpoint-detail/message-diagnostics.mjs': { createDiagnosticRequestGate }, '../../pages/endpoint-detail/message-diagnostics.mjs': { createDiagnosticRequestGate },
     './source-model.mjs': sourceModel, './schema-model.mjs': schemaModel, './draft-guard.mjs': { createConfigDraftGuard },
     './numeric-validation.mjs': { numericFieldIssue }, './conversation-scope-model.mjs': { isConversationScopeField }, './ConversationScopeEditor': { ConversationScopeEditor: 'scope-editor' },
-    '../ui/input': { Input: 'input' }, '../ui/textarea': { Textarea: 'textarea' }, '../ui/switch': { Switch: 'switch' },
-    '../ui/select': { SelectField: 'select-field', Select: 'select-root', SelectContent: 'select-content', SelectItem: 'option', SelectTrigger: 'select-trigger', SelectValue: 'select-value' },
-  '../ui/radio-group': { RadioGroup: 'radio-group', RadioGroupItem: 'radio' }, '../ui/checkbox': { Checkbox: 'checkbox' },
-    '../../pages/files/code-editor': { CodeEditor: 'code-editor' }, './files/code-editor': { CodeEditor: 'code-editor' },
-    './config-evidence-model.mjs': configEvidenceModel, './ConfigApplicationEvidence': { ConfigApplicationEvidence: 'config-evidence' },
+    '@zhin.js/console-ui': { Input: 'input', Textarea: 'textarea', Switch: 'switch', SelectField: 'select-field', Select: 'select-root', SelectContent: 'select-content', SelectItem: 'option', SelectTrigger: 'select-trigger', SelectValue: 'select-value', RadioGroup: 'radio-group', RadioGroupItem: 'radio', Checkbox: 'checkbox', Card: 'article', Badge: 'span', Button: 'button', Table: 'table', TableHeader: 'thead', TableBody: 'tbody', TableRow: 'tr', TableHead: 'th', TableCell: 'td', Alert: 'aside', AlertDescription: 'p', Card: 'article', CardContent: 'section', ListItemButton: 'button', Button: 'button', Alert: 'aside', AlertDescription: 'p', Badge: 'span', Tabs: 'tabs', TabsList: 'tabs-list', TabsTrigger: 'tabs-trigger', TabsContent: 'tabs-content', Textarea: 'textarea', Input: 'input', Skeleton: 'div', Separator: 'hr', Switch: 'switch', PageHeader: 'header' }, '../../pages/files/code-editor': { CodeEditor: 'code-editor' }, './files/code-editor': { CodeEditor: 'code-editor' },
+    './config-evidence-model.mjs': configEvidenceModel,
+    './config-live-status.mjs': configLiveStatus,
+    '../ApplyFeedback': { ApplyFeedback: 'apply-feedback' }, '../apply-outcome-model.mjs': applyOutcomeModel,
+    './ConfigurationLiveStatus': { ConfigurationLiveStatus: 'configuration-live-status' },
+    '../components/PluginConfigForm/ConfigurationLiveStatus': { ConfigurationLiveStatus: 'configuration-live-status' },
     '../components/PluginConfigForm/config-evidence-model.mjs': configEvidenceModel,
-    'react-router-dom': { Link: 'a', useSearchParams: () => [new URLSearchParams(query), () => {}] },
+    '../components/PluginConfigForm/config-live-status.mjs': configLiveStatus,
+    'react-router-dom': { Link: 'a', Navigate: 'navigate', useSearchParams: () => [new URLSearchParams(url.query), (next, options) => {
+      const value = typeof next === 'function' ? next(new URLSearchParams(url.query)) : new URLSearchParams(next)
+      url.query = value.toString(); url.writes.push({ query: url.query, replace: options?.replace === true }); runtime.invalidate()
+    }] },
     'lucide-react': new Proxy({}, { get: () => 'i' }),
-    './ConfigFieldExplanation': { ConfigFieldExplanation: 'field-explanation' },
-    './AgentPresetsEditor': { AgentPresetsEditor: 'agent-presets-editor' }, '../../pages/model-policy-model.mjs': modelPolicyModel,
-    './ModelPolicySettings': { ModelPolicySettings: 'model-policy-settings' },
-    './SchemaFieldEditor': { SchemaFieldEditor: 'field-editor' }, '../ui/card': { Card: 'article' }, '../ui/badge': { Badge: 'span' },
-    '../ui/button': { Button: 'button' }, '../ui/alert': { Alert: 'aside', AlertDescription: 'p' },
-    '../components/ui/card': { Card: 'article', CardContent: 'section' }, '../components/ui/button': { Button: 'button' },
-    '../components/ui/alert': { Alert: 'aside', AlertDescription: 'p' }, '../components/ui/badge': { Badge: 'span' },
-    '../components/ui/tabs': { Tabs: 'tabs', TabsList: 'tabs-list', TabsTrigger: 'tabs-trigger', TabsContent: 'tabs-content' },
-    '../components/ui/textarea': { Textarea: 'textarea' }, '../components/ui/input': { Input: 'input' },
-    '../components/ui/skeleton': { Skeleton: 'div' }, '../components/ui/separator': { Separator: 'hr' },
-    '../components/ui/switch': { Switch: 'switch' }, '../components/PageHeader': { PageHeader: 'header' },
-    '../components/toast': { useToast: () => ({ success: message => successes.push(message), error: message => errors.push(message) }) },
-    '../utils/read-error.mjs': { readErrorSummary: value => value }, '../utils/demo-mode': { isDemoMode: () => false },
+    './AgentPresetsEditor': { AgentPresetsEditor: 'agent-presets-editor' }, '../SaveButton': saveButtonMock,
+    './inference/models-entry.mjs': modelsEntry,
+    './SchemaFieldEditor': { SchemaFieldEditor: 'field-editor' }, '../StatusState': { StatusState: 'status-state' }, '../components/StatusState': { StatusState: 'status-state' }, '../components/toast': { useToast: () => ({ success: message => successes.push(message), error: message => errors.push(message) }) },
+    '../utils/read-error.mjs': { readErrorSummary: value => value }, '../utils/console-access.mjs': { hasConsolePermission: () => true },
     './config-navigation.mjs': configNavigation, './settings-model.mjs': settingsModel,
     './WelcomeFlowContext': { WelcomeFlowContext: 'welcome-flow-context' },
-    './env': { default: 'env-manage-page' },
+    '../utils/useUnsavedChangesGuard': { useUnsavedChangesGuard: active => { unsavedGuard.push(active); return 'unsaved-guard-dialog' } },
+    '../utils/unsaved-changes-guard.mjs': unsavedChangesGuard,
   }
   function compile(source) {
     const module = { exports: {} }
@@ -117,7 +123,9 @@ function fixture(query = '') {
   mocks['../hooks/useConfigSource'] = source; mocks['../components/PluginConfigForm'] = form
   const page = compile(`${files[3]}\nexport { EditableConfigPage, EditableConfigSession };`)
   const editor = compile(`${files[4]}\nexport { JsonValueEditor, UnionValueEditor, ObjectValueEditor, SequenceValueEditor, SecretTextEditor };`)
-  return { runtime, calls, source, plugin, form, page, editor, authority, successes, errors,
+  return { runtime, calls, source, plugin, form, page, editor, authority, successes, errors, unsavedGuard, url,
+    /** Another page's link to the settings page: only the query changes, so the page stays mounted. */
+    visit(next) { url.query = next; runtime.invalidate() },
     switchLocale(next) { locale = next; messages = { ...localeModule.useI18n(), locale, t: (message, values) => translate(locale, message, values) } },
     switchHost() { connection = { host: 'https://host-b', credential: 'credential-b' } },
     switchCredential() { connection = { ...connection, credential: 'credential-b' } },
@@ -142,6 +150,205 @@ async function loadedSource(f, name = 'A') {
   const pending = f.runtime.value.load(); f.answer('config:get-source', snapshot(name)); await pending; await f.runtime.settle()
   return f.runtime.value
 }
+
+test('source save keeps the Host application receipt separate from the confirmed file revision', async () => {
+  const f = fixture(), initial = await loadedSource(f)
+  const application = { operationId: 'config:2', sourceRevision: 'saved-r2', saved: true, generation: 3, applicationRevision: 1,
+    groups: [{ id: 'http', paths: [['http', 'port']], effect: 'restart-process', status: 'restart-pending', dependsOn: [] }] }
+  const saving = initial.saveBound(initial.source, initial.snapshot)
+  f.answer('config:replace-source', { success: true, revision: 'saved-r2', restartRequired: true, application })
+  await saving; await f.runtime.settle()
+  assert.equal(f.runtime.value.snapshot.revision, 'saved-r2')
+  assert.deepEqual(f.runtime.value.snapshot.application, application)
+  f.runtime.unmount()
+})
+
+const liveApplication = (revision = 'same-revision', statuses = ['applied']) => ({ operationId: 'config:3', sourceRevision: revision, saved: true,
+  generation: 4, applicationRevision: 3, groups: statuses.map((status, index) => ({ id: `change-${index}`, paths: [['http', 'port']],
+    effect: 'restart-process', status, dependsOn: [] })) })
+async function loadedApplication(f, extra = {}) {
+  f.runtime.mount(() => f.source.useConfigSource({ autoLoad: false }))
+  const reading = f.runtime.value.load()
+  f.answer('config:get-source', { ...snapshot('A'), application: liveApplication(), ...extra })
+  await reading; await f.runtime.settle()
+  return f.runtime.value
+}
+
+test('explicit configuration application uses one CAS-bound config:apply and displays pending groups honestly', async () => {
+  const f = fixture(), current = await loadedApplication(f)
+  const first = current.applyConfiguration(), duplicate = current.applyConfiguration()
+  const application = liveApplication('same-revision', ['applied', 'restart-pending'])
+  const request = f.answer('config:apply', { status: 'applied', application })
+  assert.deepEqual(request.input, { type: 'config:apply', expectedRevision: 'same-revision' })
+  await Promise.all([first, duplicate]); await f.runtime.settle()
+  assert.deepEqual(f.runtime.value.snapshot.application, application)
+  assert.equal(configLiveStatus.configurationRuntimeStatus(f.runtime.value.snapshot, 'same-revision').kind, 'partial')
+  assert.equal(f.calls.filter(call => call.input.type === 'config:apply').length, 1)
+  assert.equal(f.calls.some(call => ['plugin:apply', 'config:replace-source', 'config:set'].includes(call.input.type)), false)
+  f.runtime.unmount()
+})
+
+test('a valid unchanged configuration is confirmed active and stays operable after readback', async () => {
+  const f = fixture(), application = liveApplication('same-revision', [])
+  const current = await loadedApplication(f, { application })
+  assert.equal(configLiveStatus.configurationRuntimeStatus(current.snapshot, current.revision).kind, 'applied')
+  const pending = current.applyConfiguration()
+  f.answer('config:apply', { status: 'applied', application })
+  await pending; await f.runtime.settle()
+  assert.equal(f.runtime.value.snapshot.applicationError, undefined)
+  assert.equal(f.runtime.value.applyBlocked, false)
+  const reading = f.runtime.value.load()
+  f.answer('config:get-source', { ...snapshot('A'), application })
+  await reading; await f.runtime.settle()
+  assert.equal(f.runtime.value.applyBlocked, false)
+  const again = f.runtime.value.applyConfiguration()
+  f.answer('config:apply', { status: 'applied', application })
+  await again; await f.runtime.settle()
+  assert.equal(f.calls.filter(call => call.input.type === 'config:apply').length, 2)
+  f.runtime.unmount()
+})
+
+for (const failure of ['conflict', 'unconfirmed', 'transport']) test(`configuration apply ${failure} does not retry until a read verifies the current state`, async () => {
+  const f = fixture(), current = await loadedApplication(f)
+  const pending = current.applyConfiguration()
+  f.answer('config:apply', failure === 'transport' ? new Error('private server details') : { status: failure, revision: 'new-file', message: 'private server details' }, undefined, failure === 'transport')
+  await pending; await f.runtime.settle()
+  assert.equal(f.runtime.value.applyBlocked, true)
+  assert.doesNotMatch(f.runtime.value.applyError, /private server/)
+  await f.runtime.value.applyConfiguration()
+  assert.equal(f.calls.filter(call => call.input.type === 'config:apply').length, 1)
+  const reading = f.runtime.value.load()
+  f.answer('config:get-source', { ...snapshot('A'), application: { ...liveApplication(), operationId: failure === 'conflict' ? 'config:3' : 'config:4' } })
+  await reading; await f.runtime.settle()
+  assert.equal(f.runtime.value.applyBlocked, false)
+  assert.equal(f.runtime.value.applyError, null)
+  f.runtime.unmount()
+})
+
+test('known validation refusal is distinct from an unknown application outcome', async () => {
+  const f = fixture(), current = await loadedApplication(f)
+  const pending = current.applyConfiguration()
+  f.answer('config:apply', { status: 'invalid', message: 'private validation details' })
+  await pending; await f.runtime.settle()
+  assert.match(f.runtime.value.applyError, /校验失败/)
+  assert.equal(f.runtime.value.snapshot.applicationError, 'invalid')
+  assert.equal(f.runtime.value.applyBlocked, false)
+  f.runtime.unmount()
+})
+
+test('a known superseded application needs a fresh read but does not keep the unknown-operation guard', async () => {
+  const f = fixture(), current = await loadedApplication(f)
+  const pending = current.applyConfiguration()
+  f.answer('config:apply', { status: 'applied', application: liveApplication('same-revision', ['superseded']) })
+  await pending; await f.runtime.settle()
+  assert.equal(configLiveStatus.configurationRuntimeStatus(f.runtime.value.snapshot, 'same-revision').kind, 'stale')
+  const reading = f.runtime.value.load()
+  f.answer('config:get-source', { ...snapshot('A'), application: liveApplication('same-revision', ['superseded']) })
+  await reading; await f.runtime.settle()
+  assert.equal(f.runtime.value.applyBlocked, false)
+  f.runtime.unmount()
+})
+
+test('an old unknown application does not block a newer externally saved revision from explicit application', async () => {
+  const f = fixture(), current = await loadedApplication(f)
+  const pending = current.applyConfiguration()
+  f.answer('config:apply', { status: 'unconfirmed', message: 'Not confirmed' })
+  await pending; await f.runtime.settle()
+  assert.equal(f.runtime.value.applyBlocked, true)
+  const reading = f.runtime.value.load()
+  f.answer('config:get-source', { ...snapshot('new external file'), revision: 'new-revision', application: liveApplication(), applicationError: 'unconfirmed' })
+  await reading; await f.runtime.settle()
+  assert.equal(f.runtime.value.applyBlocked, false)
+  const applying = f.runtime.value.applyConfiguration()
+  const call = f.answer('config:apply', { status: 'applied', application: liveApplication('new-revision') })
+  assert.equal(call.input.expectedRevision, 'new-revision')
+  await applying; await f.runtime.settle()
+  assert.equal(configLiveStatus.configurationRuntimeStatus(f.runtime.value.snapshot, 'new-revision').kind, 'applied')
+  f.runtime.unmount()
+})
+
+test('a read during application cannot erase a later timeout or use the old operation as proof', async () => {
+  const f = fixture(), current = await loadedApplication(f)
+  const pending = current.applyConfiguration()
+  const reading = f.runtime.value.load()
+  f.answer('config:get-source', { ...snapshot('A'), application: liveApplication() })
+  await reading; await f.runtime.settle()
+  assert.equal(f.runtime.value.applyLoading, true)
+  assert.equal(f.runtime.value.loading, true)
+  f.answer('config:apply', new Error('lost response after the old read'), undefined, true)
+  await pending; await f.runtime.settle()
+  assert.equal(f.runtime.value.applyBlocked, true)
+  assert.match(f.runtime.value.applyError, /未确认/)
+  await f.runtime.value.applyConfiguration()
+  assert.equal(f.calls.filter(call => call.input.type === 'config:apply').length, 1)
+  const oldRead = f.runtime.value.load()
+  f.answer('config:get-source', { ...snapshot('A'), application: liveApplication() })
+  await oldRead; await f.runtime.settle()
+  assert.equal(f.runtime.value.applyBlocked, true)
+  const confirmed = f.runtime.value.load()
+  f.answer('config:get-source', { ...snapshot('A'), application: { ...liveApplication(), operationId: 'config:4' } })
+  await confirmed; await f.runtime.settle()
+  assert.equal(f.runtime.value.applyBlocked, false)
+  f.runtime.unmount()
+})
+
+test('a late old read cannot replace an application receipt that settled after the read began', async () => {
+  const f = fixture(), current = await loadedApplication(f)
+  const applying = current.applyConfiguration()
+  const reading = f.runtime.value.load()
+  const application = { ...liveApplication(), operationId: 'config:4' }
+  f.answer('config:apply', { status: 'applied', application })
+  await applying; await f.runtime.settle()
+  f.answer('config:get-source', { ...snapshot('A'), application: liveApplication() })
+  await reading; await f.runtime.settle()
+  assert.equal(f.runtime.value.snapshot.application.operationId, 'config:4')
+  assert.equal(f.runtime.value.loading, false)
+  f.runtime.unmount()
+})
+
+test('language changes reformat an unconfirmed application without another request or clearing its guard', async () => {
+  const f = fixture(), current = await loadedApplication(f)
+  const applying = current.applyConfiguration()
+  f.answer('config:apply', { status: 'unconfirmed', message: 'Not confirmed' })
+  await applying; await f.runtime.settle()
+  const requests = f.calls.length
+  f.switchLocale('en'); f.runtime.render()
+  assert.match(f.runtime.value.applyError, /unconfirmed/)
+  assert.equal(f.runtime.value.applyBlocked, true)
+  assert.equal(f.calls.length, requests)
+  f.runtime.unmount()
+})
+
+test('a late apply response cannot publish evidence into another Host and malformed metadata does not hide configuration', async () => {
+  const f = fixture(), current = await loadedApplication(f)
+  const scope = f.authority.current(), pending = current.applyConfiguration()
+  f.switchHost(); f.runtime.render()
+  f.answer('config:apply', { status: 'applied', application: liveApplication() }, scope)
+  await pending; await f.runtime.settle()
+  assert.equal(f.runtime.value.snapshot, null)
+  const reading = f.runtime.value.load()
+  f.answer('config:get-source', { ...snapshot('B'), application: { groups: 'invalid metadata' } })
+  await reading; await f.runtime.settle()
+  assert.equal(f.runtime.value.loaded, true)
+  assert.equal(f.runtime.value.error, null)
+  assert.match(f.runtime.value.source, /B/)
+  f.runtime.unmount()
+})
+
+test('a superseded save stays a confirmed save and a later old-Host receipt clears old application evidence', async () => {
+  const f = fixture(), current = await loadedApplication(f)
+  const pending = current.saveBound(current.source, current.snapshot)
+  f.answer('config:replace-source', { success: true, revision: 'new-file', applicationError: 'superseded' })
+  await pending; await f.runtime.settle()
+  assert.equal(f.runtime.value.error, null)
+  assert.equal(configLiveStatus.configurationRuntimeStatus(f.runtime.value.snapshot, 'new-file').kind, 'stale')
+  const next = f.runtime.value.saveBound(f.runtime.value.source, f.runtime.value.snapshot)
+  f.answer('config:replace-source', { success: true, revision: 'next-file', restartRequired: false })
+  await next; await f.runtime.settle()
+  assert.equal(f.runtime.value.snapshot.application, undefined)
+  assert.equal(f.runtime.value.snapshot.applicationError, undefined)
+  f.runtime.unmount()
+})
 async function loadedPlugin(f, name = 'A') {
   f.runtime.mount(() => f.plugin.usePluginConfigDraft('group-suite'))
   f.answer('config:get-source', snapshot(name)); f.answer('schema:get', schema); await f.runtime.settle()
@@ -360,6 +567,25 @@ test('the normal form validation/save path still saves edited content and report
   f.runtime.unmount()
 })
 
+test('a form reports its unsaved draft to the settings page and clears it after a successful save', async () => {
+  const f = fixture(), reports = [], connectionScope = f.authority.current()
+  f.runtime.mount(() => f.form.PluginConfigFormSession({ pluginName: 'group-suite', connectionScope, onDirtyChange: dirty => reports.push(dirty) }))
+  f.answer('config:get-source', snapshot('A')); f.answer('schema:get', schema); await f.runtime.settle()
+  assert.equal(reports.at(-1) ?? false, false, 'a freshly loaded form is clean')
+  elements(f.runtime.value).find(item => item.type === 'field-editor' && item.props.name === 'welcomeMessage').props.onChange('changed'); await f.runtime.settle()
+  assert.equal(reports.at(-1), true)
+  button(f.runtime.value, '保存配置').props.onClick(); f.answer('plugin:validate-config', valid); await f.runtime.settle()
+  f.answer('config:replace-source', Error('CAS conflict'), undefined, true); await f.runtime.settle()
+  assert.equal(reports.at(-1), true, 'a failed save keeps the draft guarded')
+  button(f.runtime.value, '保存配置').props.onClick(); f.answer('plugin:validate-config', valid); await f.runtime.settle()
+  f.answer('config:replace-source', { success: true, revision: 'saved-r2', restartRequired: false }); await f.runtime.settle()
+  assert.equal(reports.at(-1), false, 'a successful save no longer blocks leaving')
+  f.answer('config:get-source', snapshot('changed')); f.answer('schema:get', schema); await f.runtime.settle()
+  assert.equal(reports.at(-1), false)
+  f.runtime.unmount()
+  assert.equal(reports.at(-1), false, 'an unmounted form cannot leave a stale dirty owner behind')
+})
+
 test('canonical scalar forms remount on credential change and cannot save the previous scalar draft', async () => {
   const f = fixture(), scopeA = f.authority.current()
   const scalar = name => ({ source: JSON.stringify({ log_level: name, sibling: { keep: true } }), format: 'json', revision: 'same', configKeys: ['log_level'], configPaths: { log_level: ['log_level'] } })
@@ -402,7 +628,7 @@ test('empty object needs no fields, missing Schema stays explicit, and all known
   assert.ok(label(empty.runtime.value).includes('此项无需配置。')); assert.ok(!label(empty.runtime.value).includes('配置需要源码编辑')); empty.runtime.unmount()
   const missing = await customForm({}, null)
   assert.ok(label(missing.runtime.value).includes('配置字段定义不可用')); assert.equal(button(missing.runtime.value, '保存配置'), undefined)
-  assert.ok(elements(missing.runtime.value).some(item => item.type === 'a' && item.props.to === '/files')); missing.runtime.unmount()
+  assert.ok(elements(missing.runtime.value).some(item => item.type === 'a' && item.props.to === '/ops/files')); missing.runtime.unmount()
   const full = await customForm({ optional: 'kept' }, { type: 'object', object: { optional: { type: 'string' }, extra: { type: 'number' } } })
   assert.deepEqual(elements(full.runtime.value).filter(item => item.type === 'field-editor').map(item => item.props.name), ['optional', 'extra']); full.runtime.unmount()
 })
@@ -778,33 +1004,31 @@ test('scoped scalar defaults are displayed without writes and restore-default re
 
 const settingsSnapshot = {
   source: JSON.stringify({ locale: 'zh-CN', http: { port: 8068 },
-    ai: { providers: { service: { apiKey: '${MODEL_KEY}', models: ['model-a'] } }, agents: { zhin: { provider: 'service', model: 'model-a' } } },
+    ai: { enabled: true, agents: { zhin: {} } },
     plugins: { 'calendar-custom': '@example/calendar' }, 'calendar-custom': { provider: 'none' }, unknown_saved: { untouched: true } }),
   format: 'json', revision: 'settings-original', configKeys: ['locale', 'http', 'ai', 'calendar-custom'],
   configPaths: { locale: ['locale'], http: ['http'], ai: ['ai'], 'calendar-custom': ['calendar-custom'] },
 }
 const pageForm = (f, name) => elements(f.runtime.value).filter(element => element.type === f.form.PluginConfigForm && element.props.pluginName === name)
-async function settingsPage() {
-  const f = fixture(), root = f.page.EditableConfigPage()
+async function settingsPage(query = '') {
+  const f = fixture(query), root = f.page.EditableConfigPage()
   f.runtime.mount(() => f.page.EditableConfigSession(root.props)); f.answer('config:get-source', settingsSnapshot); await f.runtime.settle()
   return f
 }
 
-test('actual settings page separates four categories and retains one owner form across model, preset and AI capability views', async () => {
+test('actual settings leaves runtime model management to /agent/models and keeps the single static AI behavior and role owner', async () => {
   const f = await settingsPage()
-  for (const title of ['通用设置', '模型', 'Agent 预设', '插件配置', '环境变量']) assert.ok(button(f.runtime.value, title))
+  for (const title of ['通用设置', 'Agent 预设', '插件配置']) assert.ok(button(f.runtime.value, title))
   const navigation = elements(f.runtime.value).find(element => element.type === 'nav' && element.props['aria-label'] === '设置分类')
-  assert.deepEqual(elements(navigation).filter(element => element.type === 'button').map(label), ['通用设置', '模型', 'Agent 预设', '插件配置', '环境变量'])
+  // Model management has one entry (/agent/models); settings no longer embeds a second copy.
+  assert.deepEqual(elements(navigation).filter(element => element.type === 'button').map(label), ['通用设置', 'Agent 预设', '插件配置'])
   assert.ok(!label(navigation).includes('高级')); assert.ok(!label(navigation).includes('完整源码')); assert.ok(!label(navigation).includes('插件声明'))
   assert.ok(!label(f.runtime.value).includes('已读取文件版本：'))
   assert.equal(pageForm(f, 'ai').length, 0, 'category landing does not request every form')
-  button(f.runtime.value, '模型').props.onClick(); await f.runtime.settle()
-  elements(f.runtime.value).find(item => item.type === 'button' && label(item).includes('部署模型')).props.onClick(); await f.runtime.settle()
-  let forms = pageForm(f, 'ai'); assert.equal(forms.length, 1); assert.deepEqual(forms[0].props.fieldNames, ['modelCatalog'])
-  const formType = forms[0].type, ownerSection = elements(f.runtime.value).find(element => element.type === 'section' && element.key === 'ai')
-  assert.ok(ownerSection); assert.equal(ownerSection.props.hidden, false)
+  assert.equal(elements(f.runtime.value).some(item => item.type === 'inference-workspace'), false)
+  let forms
   button(f.runtime.value, 'Agent 预设').props.onClick(); await f.runtime.settle()
-  forms = pageForm(f, 'ai'); assert.equal(forms.length, 1); assert.equal(forms[0].type, formType); assert.deepEqual(forms[0].props.fieldNames, ['agents'])
+  forms = pageForm(f, 'ai'); assert.equal(forms.length, 1); assert.deepEqual(forms[0].props.fieldNames, ['agents'])
   assert.equal(elements(f.runtime.value).filter(element => element.type === 'section' && element.key === 'ai').length, 1)
   button(f.runtime.value, '插件配置').props.onClick(); await f.runtime.settle()
   assert.equal(elements(f.runtime.value).find(element => element.type === 'section' && element.key === 'ai').props.hidden, true)
@@ -812,11 +1036,31 @@ test('actual settings page separates four categories and retains one owner form 
   capability.props.onClick(); await f.runtime.settle()
   forms = pageForm(f, 'ai'); assert.equal(forms.length, 1); assert.deepEqual(forms[0].props.fieldNames, ['enabled', 'agent'])
   assert.ok(!label(f.runtime.value).includes('保存会包含这份草稿中的全部修改'), 'clean settings do not display a shared-draft warning')
-  button(f.runtime.value, '环境变量').props.onClick(); await f.runtime.settle()
-  assert.equal(elements(f.runtime.value).find(element => element.type === 'section' && element.key === 'ai').props.hidden, true)
-  const envSection = elements(f.runtime.value).find(element => element.type === 'section' && element.props['aria-label'] === '环境变量')
-  assert.ok(envSection); assert.equal(envSection.props.hidden, false)
   assert.equal(f.calls.filter(call => call.input.type === 'config:replace-source').length, 0, 'navigation never writes configuration')
+  f.runtime.unmount()
+})
+
+test('settings page guards leaving while any form is dirty, keeps hidden drafts mounted and marks where they are', async () => {
+  const f = await settingsPage()
+  assert.equal(f.unsavedGuard.at(-1), false, 'a clean settings page does not guard navigation')
+  button(f.runtime.value, '通用设置').props.onClick(); await f.runtime.settle()
+  elements(f.runtime.value).find(element => element.type === 'button' && label(element).includes('连接与访问')).props.onClick(); await f.runtime.settle()
+  const httpForm = pageForm(f, 'http')[0]
+  assert.ok(httpForm); httpForm.props.onDirtyChange(true); await f.runtime.settle()
+  assert.equal(f.unsavedGuard.at(-1), true, 'refresh, close and in-app links are guarded')
+  assert.ok([f.runtime.value.props.children].flat(Infinity).includes('unsaved-guard-dialog'), 'the leave confirmation is rendered by the page')
+  button(f.runtime.value, '插件配置').props.onClick(); await f.runtime.settle()
+  const hidden = elements(f.runtime.value).find(element => element.type === 'section' && element.key === 'http')
+  assert.equal(hidden.props.hidden, true)
+  assert.equal(pageForm(f, 'http').length, 1, 'switching categories keeps the dirty form mounted, so its draft is not discarded')
+  assert.equal(f.unsavedGuard.at(-1), true)
+  const navigation = elements(f.runtime.value).find(element => element.type === 'nav' && element.props['aria-label'] === '设置分类')
+  assert.ok(label(button(navigation, '通用设置未保存') ?? {}).length, 'the category holding the draft is marked as unsaved')
+  button(f.runtime.value, '通用设置未保存').props.onClick(); await f.runtime.settle()
+  assert.ok(elements(f.runtime.value).some(element => element.type === 'button' && label(element).includes('连接与访问') && label(element).includes('未保存')))
+  pageForm(f, 'http')[0].props.onDirtyChange(false); await f.runtime.settle()
+  assert.equal(f.unsavedGuard.at(-1), false, 'saving or discarding the draft releases the guard')
+  assert.ok(button(f.runtime.value, '通用设置'))
   f.runtime.unmount()
 })
 
@@ -834,9 +1078,115 @@ test('actual settings page searches catalog metadata and explains an unknown sav
   assert.equal(pageForm(f, 'unknown_saved').length, 0)
   assert.ok(label(f.runtime.value).includes('此项暂不支持表单编辑。'))
   assert.equal(f.calls.filter(call => call.input.type === 'schema:get').length, 0)
-  assert.ok(elements(f.runtime.value).some(element => element.type === 'a' && element.props.to === '/files'))
+  assert.ok(elements(f.runtime.value).some(element => element.type === 'a' && element.props.to === '/ops/files'))
   assert.equal(f.calls.filter(call => call.input.type === 'config:replace-source').length, 0)
   f.runtime.unmount()
+})
+
+const visibleSection = (f, key) => elements(f.runtime.value).find(element => element.type === 'section' && element.key === key)
+const entryButton = (f, text) => elements(f.runtime.value).find(element => element.type === 'button' && element.props.className === 'console-settings-entry' && label(element).includes(text))
+const settingsSearch = f => elements(f.runtime.value).find(element => element.type === 'input' && element.props['aria-label'] === '搜索设置')
+
+test('settings location is written to the URL with replace and a refresh restores the same group and entry', async () => {
+  const f = await settingsPage()
+  button(f.runtime.value, '插件配置').props.onClick(); await f.runtime.settle()
+  assert.deepEqual(f.url.writes.at(-1), { query: 'section=plugins', replace: true }, 'the group is in the URL without a new history entry')
+  entryButton(f, 'calendar-custom').props.onClick(); await f.runtime.settle()
+  assert.deepEqual(f.url.writes.at(-1), { query: 'plugin=calendar-custom', replace: true }, 'an entry uses the same ?plugin= link other pages build')
+  assert.equal(visibleSection(f, 'calendar-custom').props.hidden, false)
+  button(f.runtime.value, '返回 插件配置').props.onClick(); await f.runtime.settle()
+  assert.deepEqual(f.url.writes.at(-1), { query: 'section=plugins', replace: true })
+  entryButton(f, '对话与执行').props.onClick(); await f.runtime.settle()
+  assert.deepEqual(f.url.writes.at(-1), { query: 'plugin=ai', replace: true })
+  button(f.runtime.value, '返回 插件配置').props.onClick(); await f.runtime.settle()
+  entryButton(f, '会话与上下文').props.onClick(); await f.runtime.settle()
+  assert.deepEqual(f.url.writes.at(-1), { query: 'section=ai%3Asessions', replace: true })
+  assert.ok(f.url.writes.every(write => write.replace), 'switching categories never adds history entries')
+  const saved = f.url.query
+  f.runtime.unmount()
+
+  const reloaded = await settingsPage(saved)
+  const forms = pageForm(reloaded, 'ai')
+  assert.equal(forms.length, 1); assert.deepEqual(forms[0].props.fieldNames, ['sessions', 'context'])
+  assert.equal(visibleSection(reloaded, 'ai').props.hidden, false)
+  const groups = elements(reloaded.runtime.value).find(element => element.type === 'nav' && element.props['aria-label'] === '设置分类')
+  assert.equal(elements(groups).find(element => element.props?.['aria-current'] === 'page').props.children[1].props.children, '插件配置')
+  reloaded.runtime.unmount()
+  for (const [query, title] of [['section=plugins', '插件配置'], ['section=general', '通用设置'], ['', '通用设置']]) {
+    const page = await settingsPage(query)
+    assert.equal(elements(page.runtime.value).find(element => element.props?.id === 'settings-category-title').props.children, title)
+    page.runtime.unmount()
+  }
+})
+
+test('switching categories through the URL keeps a hidden dirty draft mounted and the leave guard active', async () => {
+  const f = await settingsPage('plugin=http')
+  pageForm(f, 'http')[0].props.onDirtyChange(true); await f.runtime.settle()
+  button(f.runtime.value, '插件配置').props.onClick(); await f.runtime.settle()
+  assert.equal(f.url.query, 'section=plugins')
+  assert.equal(visibleSection(f, 'http').props.hidden, true)
+  assert.equal(pageForm(f, 'http').length, 1, 'the draft form stays mounted')
+  assert.equal(f.unsavedGuard.at(-1), true)
+  f.visit('plugin=http'); await f.runtime.settle()
+  assert.equal(visibleSection(f, 'http').props.hidden, false)
+  f.runtime.unmount()
+})
+
+test('links from other pages select their entry even after the user moved elsewhere, and package names resolve to their instance', async () => {
+  const f = await settingsPage('plugin=calendar-custom')
+  assert.equal(visibleSection(f, 'calendar-custom').props.hidden, false)
+  button(f.runtime.value, '通用设置').props.onClick(); await f.runtime.settle()
+  assert.equal(visibleSection(f, 'calendar-custom').props.hidden, true)
+  f.visit('plugin=calendar-custom'); await f.runtime.settle()
+  assert.equal(visibleSection(f, 'calendar-custom').props.hidden, false, 'the same "去配置" link opens the plugin again')
+  f.visit(''); await f.runtime.settle()
+  assert.equal(elements(f.runtime.value).find(element => element.props?.id === 'settings-category-title').props.children, '通用设置')
+  f.runtime.unmount()
+  const byPackage = await settingsPage('plugin=%40example%2Fcalendar')
+  assert.equal(visibleSection(byPackage, 'calendar-custom').props.hidden, false)
+  assert.ok(!label(byPackage.runtime.value).includes('已显示'))
+  byPackage.runtime.unmount()
+})
+
+test('an unknown ?plugin= or ?section= explains where the page landed instead of silently showing general settings', async () => {
+  for (const [query, text, detail] of [
+    ['plugin=missing-plugin', '当前 Host 没有名为「missing-plugin」的插件配置，已显示通用设置。', '/plugins/missing-plugin'],
+    ['section=nowhere', '链接中的设置位置「nowhere」不存在，已显示通用设置。', undefined],
+  ]) {
+    const f = await settingsPage(query)
+    assert.ok(label(f.runtime.value).includes(text), text)
+    assert.equal(elements(f.runtime.value).find(element => element.type === 'a')?.props.to, detail)
+    button(f.runtime.value, '插件配置').props.onClick(); await f.runtime.settle()
+    assert.ok(!label(f.runtime.value).includes('已显示'), 'the notice goes away once the user picks a location')
+    f.runtime.unmount()
+  }
+  const declared = fixture('plugin=declared-only'), root = declared.page.EditableConfigPage()
+  declared.runtime.mount(() => declared.page.EditableConfigSession(root.props))
+  declared.answer('config:get-source', { ...settingsSnapshot, source: JSON.stringify({ plugins: { 'declared-only': '@example/plain' } }) }); await declared.runtime.settle()
+  assert.ok(label(declared.runtime.value).includes('插件「declared-only」没有可在此编辑的配置项，已显示通用设置。'))
+  declared.runtime.unmount()
+})
+
+test('settings search covers every group, labels the owning group and opens the result where it lives', async () => {
+  const f = await settingsPage()
+  assert.equal(elements(f.runtime.value).find(element => element.props?.id === 'settings-category-title').props.children, '通用设置')
+  settingsSearch(f).props.onChange({ target: { value: '会话' } }); await f.runtime.settle()
+  assert.deepEqual(f.url.writes.at(-1), { query: 'q=%E4%BC%9A%E8%AF%9D', replace: true }, 'the search survives a refresh')
+  const results = elements(f.runtime.value).filter(element => element.type === 'section' && element.props['aria-label']?.endsWith('中的搜索结果'))
+  assert.deepEqual(results.map(element => element.props['aria-label']), ['插件配置中的搜索结果'])
+  const result = entryButton(f, '会话与上下文')
+  assert.ok(label(result).includes('插件配置 · 内置能力'), 'each result names its group')
+  result.props.onClick(); await f.runtime.settle()
+  assert.equal(f.url.query, 'section=ai%3Asessions')
+  assert.deepEqual(pageForm(f, 'ai')[0].props.fieldNames, ['sessions', 'context'])
+  button(f.runtime.value, '返回 插件配置').props.onClick(); await f.runtime.settle()
+  settingsSearch(f).props.onChange({ target: { value: '连接' } }); await f.runtime.settle()
+  assert.ok(entryButton(f, '连接与访问'), 'a general setting is found from the plugins group')
+  f.runtime.unmount()
+  const restored = await settingsPage('q=calendar')
+  assert.equal(settingsSearch(restored).props.value, 'calendar')
+  assert.ok(entryButton(restored, 'calendar-custom'))
+  restored.runtime.unmount()
 })
 
 test('whole-root settings with an empty exclusion retain scalar, array and dictionary editors without guessing defaults', async () => {
@@ -947,6 +1297,31 @@ test('actual root scalar restore-default saves YAML with the override absent rat
   f.runtime.unmount()
 })
 
+test('a save whose read-back is superseded by the page refresh is still verified against the newer read', async () => {
+  const f = fixture(), connectionScope = f.authority.current()
+  const props = { pluginName: 'group-suite', connectionScope, excludedFieldNames: [], sourceRevision: 'r1' }
+  f.runtime.mount(() => f.form.PluginConfigFormSession(props))
+  const source = value => ({ source: JSON.stringify({ 'group-suite': { token: value } }), format: 'json', configKeys: ['group-suite'], configPaths: { 'group-suite': ['group-suite'] } })
+  const schema = { type: 'object', object: { token: { type: 'string' } } }
+  f.answer('config:get-source', { ...source('old'), revision: 'r1' }); f.answer('schema:get', schema); await f.runtime.settle()
+  elements(f.runtime.value).find(item => item.type === 'field-editor' && item.props.name === 'token').props.onChange('new'); await f.runtime.settle()
+  button(f.runtime.value, '保存配置').props.onClick()
+  f.answer('plugin:validate-config', { valid: true, schemaAvailable: true, errors: [], missingEnv: [] }); await f.runtime.settle()
+  f.answer('config:replace-source', { success: true, revision: 'r2', restartRequired: true }); await f.runtime.settle()
+  // The page refreshes after the save (new sourceRevision): a second read starts while the first is pending.
+  props.sourceRevision = 'r2'; f.runtime.render(); await f.runtime.settle()
+  const pending = type => f.calls.filter(call => !call.answered && call.input.type === type)
+  assert.equal(pending('config:get-source').length, 2, 'the save read-back and the refresh read are both in flight')
+  const [older, newer] = pending('config:get-source'), [olderSchema, newerSchema] = pending('schema:get')
+  newer.answered = true; newer.resolve({ ...source('new'), revision: 'r2' }); newerSchema.answered = true; newerSchema.resolve(schema); await f.runtime.settle()
+  older.answered = true; older.resolve({ ...source('new'), revision: 'r2' }); olderSchema.answered = true; olderSchema.resolve(schema); await f.runtime.settle()
+  const outcome = elements(f.runtime.value).find(item => item.type === 'apply-feedback')
+  assert.ok(outcome)
+  assert.equal(outcome.props.unverified, false, 'the superseded read takes the newer read as its read-back')
+  assert.equal(outcome.props.mismatch, null)
+  f.runtime.unmount()
+})
+
 test('all settings forms offer only Save and report required errors through automatic save validation', async () => {
   const f = fixture(), connectionScope = f.authority.current()
   f.runtime.mount(() => f.form.PluginConfigFormSession({
@@ -975,7 +1350,12 @@ test('all settings forms offer only Save and report required errors through auto
   f.answer('config:replace-source', { success: true, revision: 'r2', restartRequired: true }); await f.runtime.settle()
   f.answer('config:get-source', { source: '{"group-suite":{"token":"configured"}}', format: 'json', revision: 'r2', configKeys: ['group-suite'], configPaths: { 'group-suite': ['group-suite'] } })
   f.answer('schema:get', { type: 'object', object: { token: { type: 'string', required: true } } }); await f.runtime.settle()
-  assert.ok(label(f.runtime.value).includes('配置已保存'))
+  // The save's outcome sits next to 保存: the Host said a restart is needed, and the read-back matches.
+  const outcome = elements(f.runtime.value).find(item => item.type === 'apply-feedback')
+  assert.ok(outcome, 'the save shows its outcome')
+  assert.deepEqual([outcome.props.outcome.kind, outcome.props.outcome.basis], ['restart', 'restart-flag'])
+  assert.equal(outcome.props.mismatch, null)
+  assert.equal(outcome.props.unverified, false)
   assert.equal(elements(f.runtime.value).some(item => item.type === 'alert'), false)
   f.runtime.unmount()
 })
@@ -1001,6 +1381,15 @@ test('AI settings save all owner modifications without redundant paths or preven
   f.runtime.unmount()
 })
 
+test('old settings model links redirect to the single model entry and keep their tab', () => {
+  for (const [query, to] of [['section=models', '/features/ai'], ['section=ai%3Ainference&tab=accounts', '/features/ai?tab=accounts'], ['section=models&tab=purposes', '/features/ai?tab=purposes']]) {
+    const element = fixture(query).page.default()
+    assert.equal(element.type, 'navigate', query)
+    assert.deepEqual(element.props, { to, replace: true })
+  }
+  for (const query of ['', 'section=presets', 'plugin=ai']) assert.notEqual(fixture(query).page.default().type, 'navigate', query)
+})
+
 test('settings page has no file editor or refresh path, and actual read-error retry stays isolated across Hosts', async () => {
   const f = fixture(), rootA = f.page.EditableConfigPage(), scopeA = rootA.props.connectionScope
   f.runtime.mount(() => f.page.EditableConfigSession(rootA.props))
@@ -1019,11 +1408,49 @@ test('settings page has no file editor or refresh path, and actual read-error re
   assert.equal(button(f.runtime.value, '刷新'), undefined)
   assert.equal(button(f.runtime.value, '保存'), undefined)
   assert.equal(elements(f.runtime.value).some(item => item.type === 'code-editor'), false)
-  button(f.runtime.value, '模型').props.onClick(); await f.runtime.settle()
-  elements(f.runtime.value).find(item => item.type === 'button' && label(item).includes('部署模型')).props.onClick(); await f.runtime.settle()
-  assert.equal(pageForm(f, 'ai')[0].props.onOpenYaml, undefined)
+  assert.equal(button(f.runtime.value, '模型'), undefined, 'model management is reached through /agent/models')
+  assert.equal(pageForm(f, 'ai').length, 0)
   assert.equal(f.calls.some(call => call.input.type === 'config:replace-source'), false)
   f.runtime.unmount()
+})
+
+test('a read refused for lack of ops.config.read shows the 无权限 panel, never 重试读取', async () => {
+  const f = fixture(), root = f.page.EditableConfigPage()
+  f.runtime.mount(() => f.page.EditableConfigSession(root.props))
+  // An operator (no ops.config.*) reaching 运维 → 配置文件 by its address: 403 `forbidden` from the Host.
+  const refused = Object.assign(new Error('缺少权限 ops.config.read'), { details: { httpStatus: 403, serverCode: 'forbidden' } })
+  f.answer('config:get-source', refused, root.props.connectionScope, true); await f.runtime.settle()
+  const panel = elements(f.runtime.value).find(item => item.type === 'status-state')
+  assert.equal(panel?.props.kind, 'forbidden')
+  assert.deepEqual(panel.props.permissions, ['ops.config.read'])
+  assert.equal(panel.props.onRetry, undefined, 'no retry: reading again cannot succeed')
+  assert.equal(button(f.runtime.value, '重试读取'), undefined)
+  assert.equal(label(f.runtime.value).includes('配置读取失败'), false)
+  f.runtime.unmount()
+})
+
+test('a 401 while reading is a read failure (sign in again), not a missing ops.config.read', async () => {
+  const f = fixture(), root = f.page.EditableConfigPage()
+  f.runtime.mount(() => f.page.EditableConfigSession(root.props))
+  const expired = Object.assign(new Error('Invalid or missing token'), { details: { httpStatus: 401, serverCode: 'unauthorized' } })
+  f.answer('config:get-source', expired, root.props.connectionScope, true); await f.runtime.settle()
+  assert.equal(elements(f.runtime.value).some(item => item.type === 'status-state' && item.props.kind === 'forbidden'), false)
+  assert.ok(label(f.runtime.value).includes('Invalid or missing token'))
+  assert.ok(button(f.runtime.value, '重试读取'))
+  f.runtime.unmount()
+})
+
+test('isReadDenied accepts only 403 and the forbidden / permission_denied codes', () => {
+  const { isReadDenied } = configErrorState
+  const err = (message, details) => Object.assign(new Error(message), details ? { details } : {})
+  assert.equal(isReadDenied(err('缺少权限 ops.config.read', { httpStatus: 403 })), true)
+  assert.equal(isReadDenied(err('缺少权限 ops.config.read', { serverCode: 'forbidden' })), true)
+  assert.equal(isReadDenied(Object.assign(new Error('x'), { code: 'permission_denied' })), true)
+  assert.equal(isReadDenied(err('Invalid or missing token', { httpStatus: 401, serverCode: 'unauthorized' })), false)
+  assert.equal(isReadDenied(err('HTTP 401 Forbidden')), false, 'message text alone never makes a 无权限 panel')
+  assert.equal(isReadDenied(err('Method not allowed', { httpStatus: 405 })), false)
+  assert.equal(isReadDenied(new Error('network unavailable')), false)
+  assert.equal(isReadDenied(null), false)
 })
 
 test('a loaded form offers read retry only for an actual read failure and keeps its edited draft and CAS baseline', async () => {
@@ -1049,30 +1476,23 @@ test('a loaded form offers read retry only for an actual read failure and keeps 
   f.runtime.unmount()
 })
 
-test('first deployment catalog, initial chat and one role conversion share the original AI source CAS', async () => {
-  const f = fixture(), connectionScope = f.authority.current(); let fields = ['modelCatalog']
-  const before = { providers: { old: { sdk: 'ollama', baseUrl: 'https://old.test', models: ['old'] } },
-    agents: { zhin: { provider: 'old', model: 'old', nickname: 'Main', permission: { task: { '*': 'deny' } }, mcpServers: ['readonly'] } }, future: { keep: true } }
-  const catalog = { connections: { main: { revision: 1, sdk: 'ollama', baseUrl: 'https://new.test' } },
-    models: { next: { connectionId: 'main', model: 'new-model', capabilities: {} } }, presets: { chosen: { modelId: 'next' } } }
+test('static role metadata edits preserve the original source CAS without writing runtime model selections', async () => {
+  const f = fixture(), connectionScope = f.authority.current()
+  const before = { agents: { zhin: { nickname: 'Main', permission: { task: { '*': 'deny' } }, mcpServers: ['readonly'] } }, future: { keep: true } }
   const original = { source: JSON.stringify({ ai: before, other: { preserved: true } }), format: 'json', revision: 'original-ai-cas', configKeys: ['ai'], configPaths: { ai: ['ai'] } }
-  f.runtime.mount(() => f.form.PluginConfigFormSession({ pluginName: 'ai', connectionScope, fieldNames: fields }))
-  f.answer('config:get-source', original); f.answer('schema:get', { type: 'object', object: { modelCatalog: { type: 'object', object: {} }, agents: { type: 'dict', inner: { type: 'object', object: {} } } } }); await f.runtime.settle()
-  elements(f.runtime.value).find(item => item.type === 'field-editor' && item.props.name === 'modelCatalog').props.onChange(catalog); await f.runtime.settle()
-  const initial = elements(f.runtime.value).find(item => item.type === 'select-field' && item.props['aria-label'] === '初始聊天模型')
-  assert.ok(initial); initial.props.onValueChange('chosen'); await f.runtime.settle()
-  fields = ['agents']; f.runtime.render(); await f.runtime.settle()
+  f.runtime.mount(() => f.form.PluginConfigFormSession({ pluginName: 'ai', connectionScope, fieldNames: ['agents'] }))
+  f.answer('config:get-source', original); f.answer('schema:get', { type: 'object', object: { agents: { type: 'dict', inner: { type: 'object', object: {} } } } }); await f.runtime.settle()
   const role = elements(f.runtime.value).find(item => item.type === 'agent-presets-editor')
-  role.props.onChange(modelPolicyModel.selectAgentPreset(role.props.value, 'zhin', 'chosen')); await f.runtime.settle()
+  role.props.onChange({ zhin: { ...before.agents.zhin, nickname: 'Updated' } }); await f.runtime.settle()
   button(f.runtime.value, '保存全部修改').props.onClick(); const validation = f.answer('plugin:validate-config', valid); await f.runtime.settle()
-  assert.deepEqual(validation.input.data.modelCatalog, catalog)
-  assert.deepEqual(validation.input.data.modelPolicy, { defaults: { chat: 'chosen' } })
-  assert.deepEqual(validation.input.data.agents.zhin, { preset: 'chosen', nickname: 'Main', permission: before.agents.zhin.permission, mcpServers: ['readonly'] })
+  assert.equal(validation.input.data.agents.zhin.nickname, 'Updated')
+  assert.deepEqual(validation.input.data.agents.zhin.permission, before.agents.zhin.permission)
   assert.deepEqual(validation.input.data.future, before.future)
+  assert.equal(Object.hasOwn(validation.input.data,'modelCatalog'),false)
+  assert.equal(Object.hasOwn(validation.input.data,'modelPolicy'),false)
   const saved = f.answer('config:replace-source', { success: true, revision: 'next', restartRequired: true }); await f.runtime.settle()
   assert.equal(saved.input.expectedRevision, 'original-ai-cas')
   assert.deepEqual(JSON.parse(saved.input.source), { ai: validation.input.data, other: { preserved: true } })
   assert.equal(f.calls.filter(item => item.input.type === 'config:replace-source').length, 1)
-  assert.equal(JSON.stringify(saved.input).includes('refsOverride'), false)
   f.runtime.unmount()
 })

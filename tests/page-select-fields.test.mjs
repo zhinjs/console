@@ -8,13 +8,9 @@ import { SCENARIO_PROFILES } from '../console-ui/src/pages/scenario-lab/scenario
 import { EXPORT_WINDOWS, REPLAY_KINDS, REPLAY_OUTCOMES, kindLabel, outcomeLabel } from '../console-ui/src/pages/bot-replay-model.mjs'
 
 const require = createRequire(import.meta.url)
-const selectSource = await readFile(new URL('../console-ui/src/components/ui/select.tsx', import.meta.url), 'utf8')
-const selectModule = { exports: {} }
-const compiledSelect = ts.transpileModule(selectSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText
-// Only the unrelated CSS class combiner is substituted; the shared dropdown,
-// Radix components, encoding and page callbacks all execute production code.
-new Function('require', 'exports', 'module', compiledSelect)(name => name === '@zhin.js/client' ? { cn: (...classes) => classes.filter(Boolean).join(' ') } : require(name), selectModule.exports, selectModule)
-const { SelectField, Select, SelectItem } = selectModule.exports
+// The shared dropdown (published @zhin.js/console-ui), Radix components, encoding and page callbacks
+// all execute production code.
+const { SelectField, Select, SelectItem } = await import('@zhin.js/console-ui')
 const pages = new Map()
 async function page(file) {
   if (!pages.has(file)) {
@@ -92,7 +88,11 @@ test('replay filters preserve raw sibling filters, empty all-values and export w
   range.choose(String(EXPORT_WINDOWS[0].value)); assert.equal(windowChoice, String(EXPORT_WINDOWS[0].value))
 })
 
-test('welcome instance changes retain their original callbacks', async () => {
+test('assistant task filtering and welcome instance changes retain their original callbacks', async () => {
+  let status = 'all'
+  const filter = await field('assistant-jobs', '助手任务状态', { status, setStatus: value => { status = value } })
+  filter.choose('paused'); assert.equal(status, 'paused')
+  filter.choose('all'); assert.equal(status, 'all')
   let observed = true, target = { kind: 'group', id: 'old' }, params
   const welcome = await field('welcome-use-case', '群欢迎实例', { selected: true, instanceKey: 'welcome-a', catalog: { instances: [{ instanceKey: 'welcome-a', status: 'active' }, { instanceKey: 'welcome-b', status: 'inactive' }] }, setObserved: value => { observed = value }, setTarget: value => { target = value }, setParams: value => { params = value } })
   welcome.choose('welcome-b'); assert.equal(observed, false); assert.deepEqual(target, { kind: 'group' }); assert.deepEqual(params, { instance: 'welcome-b' })

@@ -5,6 +5,7 @@ import ts from 'typescript'
 import { localeModule } from './locale-fixture.mjs'
 import { pageRuntime, nodes } from './helpers/inference-page-runtime.mjs'
 import * as entry from '../console-ui/src/pages/inference/models-entry.mjs'
+import * as ambientJudgeModel from '../console-ui/src/pages/inference/ambient-judge-model.mjs'
 import { buildSettingsCatalog, resolveSettingsSelection } from '../console-ui/src/pages/settings-model.mjs'
 import { ROUTE_SEARCH_HINTS } from '../console-ui/src/components/command-center-model.mjs'
 
@@ -52,7 +53,7 @@ test('settings no longer embeds a second model workspace, so model management ha
 async function workspace({ query = '', hostAdministrator = true } = {}) {
   const runtime = pageRuntime(), url = { query, writes: [] }
   const view = { rootId: '/host', ownerId: 'host', revision: 1, hostAdministrator, deployment: [], profiles: {}, accounts: {}, services: {}, statuses: {}, drivers: [] }
-  const management = () => ({ source: { view }, view, owners: [], ownerId: 'host', busy: false, pending: null, error: '',
+  const management = () => ({ source: { view }, view, owners: [], ownerId: 'host', busy: false, pending: null, canConfigure: true, error: '',
     request: async () => ({}), active: () => true, setError: assert.fail, savePlan: async () => false, save: async () => false, load() {} })
   const dependencies = {
     react: runtime.api,
@@ -63,12 +64,8 @@ async function workspace({ query = '', hostAdministrator = true } = {}) {
     }] },
     'lucide-react': new Proxy({}, { get: () => 'icon' }),
     '../../i18n': localeModule,
-    '../../components/ui/button': { Button: 'button' }, '../../components/StatusState': { StatusState: 'status-state' }, '../../components/ui/select': { SelectField: 'select' },
-    '../../components/ui/tabs': { Tabs: 'tabs', TabsList: 'tabs-list', TabsTrigger: 'tab', TabsContent: 'tab-content' },
-    '../../components/ui/dialog': { Dialog: () => null, DialogContent: 'content', DialogHeader: 'header', DialogTitle: 'title', DialogDescription: 'description' },
-    '../../components/error-alert': { ErrorAlert: 'error' }, '../../components/ui/alert': { Alert: 'alert', AlertDescription: 'alert-description' },
-    '../../components/ui/textarea': { Textarea: 'textarea' }, yaml: { parse: JSON.parse, stringify: JSON.stringify },
-    './useInferenceManagement': { useInferenceManagement: management }, './models-entry.mjs': entry,
+    '@zhin.js/console-ui': { Button: 'button', SelectField: 'select', Tabs: 'tabs', TabsList: 'tabs-list', TabsTrigger: 'tab', TabsContent: 'tab-content', Dialog: () => null, DialogContent: 'content', DialogHeader: 'header', DialogTitle: 'title', DialogDescription: 'description', ErrorAlert: 'error', Alert: 'alert', AlertDescription: 'alert-description', Textarea: 'textarea', useConfirm: () => ({ confirm: async () => true, ConfirmDialog: null }) }, '../../components/StatusState': { StatusState: 'status-state' }, yaml: { parse: JSON.parse, stringify: JSON.stringify },
+    './useInferenceManagement': { useInferenceManagement: management }, './models-entry.mjs': entry, './ambient-judge-model.mjs': ambientJudgeModel,
     './Services': { Services: 'services' }, './Profiles': { Profiles: 'profiles' }, './Accounts': { Accounts: 'accounts' }, './Purposes': { Purposes: 'purposes' }, './PersonalSessions': { PersonalSessions: 'sessions' },
   }
   const source = await readFile(new URL('../console-ui/src/pages/inference/Workspace.tsx', import.meta.url), 'utf8')

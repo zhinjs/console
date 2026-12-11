@@ -1,21 +1,9 @@
 import { useI18n } from '../../i18n'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Plus, Pencil, KeyRound, LogIn, Unplug, Trash2, Activity } from 'lucide-react'
-import { Button } from '../../components/ui/button'
-import { Input } from '../../components/ui/input'
-import { SelectField } from '../../components/ui/select'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from '../../components/ui/dialog'
-import { ErrorAlert } from '../../components/error-alert'
+import { Button, Card, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, ErrorAlert, Input, SelectField, useConfirm } from '@zhin.js/console-ui'
 import { SupportLabel, SupportNotice, supportLabel } from './SupportInfo'
-import { driverLabel, serviceDriver } from './model.mjs'
-import { Card } from '../../components/ui/card'
-import { useConfirm } from '../../components/confirm-dialog'
+import { accountFailureDetails, accountHasModels, driverLabel, effectiveAuthMethod, oauthCallbackProblem, serviceDriver } from './model.mjs'
 import {
   driverKey,
   canReferenceEnvironment,
@@ -33,7 +21,7 @@ import { SchemaFields } from './SchemaFields'
 import type { InferenceManagement, InferenceSource } from './useInferenceManagement'
 
 type Translate = ReturnType<typeof useI18n>['t']
-function accountStatusLabel(status: AccountStatus | undefined, t: Translate): string {
+function accountStatusLabel(status: AccountStatus | undefined, t: Translate, hasModels = true): string {
   // An env:// Host account gets its credential record on first use (#1250 ai-account-status-stale).
   if (status?.environment === 'present') return t('环境变量就绪（待首次使用）')
   if (status?.environment === 'missing') return t('环境变量未设置')
@@ -44,7 +32,8 @@ function accountStatusLabel(status: AccountStatus | undefined, t: Translate): st
     return t('认证响应异常')
   }
   switch (status?.status) {
-    case 'ready': return t('可用')
+    // Usable, but nothing to pick in 用途 until a model is added under it.
+    case 'ready': return hasModels ? t('可用') : t('可用 · 还没有模型')
     case 'authenticated': return t('待完成准备')
     case 'not-authorized': return t('未授权')
     case 'disconnected': return t('已断开')
@@ -58,7 +47,7 @@ function accountStatusLabel(status: AccountStatus | undefined, t: Translate): st
 function accountRowId(id: string): string {
   return `inference-account-${encodeURIComponent(id)}`
 }
-export function Accounts({ management: m, focusAccount }: { management: InferenceManagement; focusAccount?: string }) {
+export function Accounts({ management: m, focusAccount, onAddModel }: { management: InferenceManagement; focusAccount?: string; onAddModel?: (accountId: string) => void }) {
   const i18n = useI18n()
   const focused = focusAccount && Object.hasOwn(m.view!.accounts, focusAccount) ? focusAccount : undefined
   useEffect(() => {
@@ -78,9 +67,17 @@ export function Accounts({ management: m, focusAccount }: { management: Inferenc
     challenge: { loginId: string; authorizationUrl: string; redirectUri: string }
   } | null>(null)
   const [callback, setCallback] = useState(''),
+    [callbackChecked, setCallbackChecked] = useState(false),
     [clientSecret, setClientSecret] = useState('')
   const { confirm, ConfirmDialog: dialog } = useConfirm()
-  const disabled = m.busy || !!m.pending
+  const callbackProblem = login && callbackChecked ? oauthCallbackProblem(callback, login.challenge.redirectUri) : null
+  const callbackError = callbackProblem === 'empty' ? i18n.t("请粘贴授权后浏览器地址栏里的完整网址。")
+    : callbackProblem === 'not-url' ? i18n.t("这不是一个完整的网址：请从浏览器地址栏复制，以 http:// 或 https:// 开头。")
+      : callbackProblem === 'other-address' ? i18n.t("这不是本次登录的回调地址：网址应以 {0} 开头。", [login?.challenge.redirectUri ?? ''])
+        : callbackProblem === 'no-code' ? i18n.t("网址里没有授权码（code=…）：请在授权完成、浏览器跳转之后再复制地址栏。")
+          : null
+  // Writes (including tests, logins and disconnects) need `agent.configure`; without it they stay visible but disabled.
+  const disabled = !m.canConfigure || m.busy || !!m.pending
   async function disconnect(account: Account) {
     if (
       await confirm({
@@ -150,10 +147,12 @@ export function Accounts({ management: m, focusAccount }: { management: Inferenc
           {i18n.t("添加一个模型账号，开始配置模型。")}
         </Card>
       ) : (
-        <div className="divide-y rounded-lg border">
+        <div className="console-card divide-y overflow-hidden">
           {Object.values(view.accounts).map((account) => {
             const service = view.services[account.serviceId],
-              status = view.statuses[account.id]
+              status = view.statuses[account.id],
+              hasModels = accountHasModels(view, account.id),
+              failureDetails = accountFailureDetails(status?.status === 'uncertain' ? status.failure : undefined, i18n.locale)
             return (
               <div
                 key={account.id}
@@ -170,8 +169,14 @@ export function Accounts({ management: m, focusAccount }: { management: Inferenc
                   </p>
                   <p className="text-sm text-muted-foreground break-all">
                     {service.label ?? service.driver.id} ·{' '}
-                    {accountStatusLabel(status, i18n.t)}
+                    {accountStatusLabel(status, i18n.t, hasModels)}
                   </p>
+                  {failureDetails ? (
+                    <details className="text-sm text-muted-foreground">
+                      <summary className="cursor-pointer py-3 sm:py-1">{i18n.t("查看详情")}</summary>
+                      {failureDetails.map(line => <p key={line} className="break-all">{line}</p>)}
+                    </details>
+                  ) : null}
                   {tests[account.id] ? (
                     <p
                       className={`text-sm ${tests[account.id]!.status === 'ok' ? 'text-muted-foreground' : 'text-destructive'}`}
@@ -184,6 +189,12 @@ export function Accounts({ management: m, focusAccount }: { management: Inferenc
                   ) : null}
                 </div>
                 <div className="flex flex-wrap gap-2">
+                  {!hasModels && onAddModel ? (
+                    <Button variant="secondary" size="sm" onClick={() => onAddModel(account.id)} disabled={disabled}>
+                      <Plus />
+                      {i18n.t("添加模型")}
+                    </Button>
+                  ) : null}
                   <Button
                     variant="ghost"
                     size="sm"
@@ -214,7 +225,7 @@ export function Accounts({ management: m, focusAccount }: { management: Inferenc
                   ) : null}
                   {account.authentication.method === 'api-key' ? (
                     <Button
-                      variant="outline"
+                      variant="secondary"
                       size="sm"
                       onClick={() => setCredential({ account, source: m.source! })}
                       disabled={disabled}
@@ -226,7 +237,7 @@ export function Accounts({ management: m, focusAccount }: { management: Inferenc
                   {account.authentication.method === 'oauth' && view.hostAdministrator ? (
                     <>
                       <Button
-                        variant="outline"
+                        variant="secondary"
                         size="sm"
                         disabled={disabled}
                         onClick={() => void begin(account)}
@@ -244,7 +255,7 @@ export function Accounts({ management: m, focusAccount }: { management: Inferenc
                       </Button>
                       {status?.preparation === 'required' ? (
                         <Button
-                          variant="outline"
+                          variant="secondary"
                           size="sm"
                           disabled={disabled}
                           onClick={() =>
@@ -357,7 +368,7 @@ export function Accounts({ management: m, focusAccount }: { management: Inferenc
                 {supportsConnectionTest(credential.source.view) ? (
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="secondary"
                     disabled={disabled}
                     onClick={() => {
                       const account = credential.account
@@ -433,13 +444,14 @@ export function Accounts({ management: m, focusAccount }: { management: Inferenc
           if (!open) {
             setLogin(null)
             setCallback('')
+            setCallbackChecked(false)
           }
         }}
       >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{i18n.t("登录 {0}", [login?.account.label ?? ''])}</DialogTitle>
-            <DialogDescription>{i18n.t("在浏览器中授权后，粘贴最终回调地址。")}</DialogDescription>
+            <DialogDescription>{i18n.t("在浏览器中授权后，浏览器会跳到下面的回调地址，并显示「无法访问此网站」之类的错误页：这是正常的。复制那一页地址栏里的完整网址，粘贴到这里。")}</DialogDescription>
           </DialogHeader>
           {m.error ? <ErrorAlert error={m.error} /> : null}
           {login ? (
@@ -450,8 +462,11 @@ export function Accounts({ management: m, focusAccount }: { management: Inferenc
               className="space-y-4"
               onSubmit={async (event) => {
                 event.preventDefault()
+                // A malformed paste is caught here, before the one-time login is spent on it.
+                if (oauthCallbackProblem(callback, login.challenge.redirectUri)) { setCallbackChecked(true); return }
                 const callbackUrl = callback
                 setCallback('')
+                setCallbackChecked(false)
                 if (
                   await m.action('/login/complete', {
                     accountId: login.account.id,
@@ -463,7 +478,7 @@ export function Accounts({ management: m, focusAccount }: { management: Inferenc
                 }
               }}
             >
-              <Button asChild variant="outline">
+              <Button asChild variant="secondary">
                 <a href={login.challenge.authorizationUrl} target="_blank" rel="noreferrer">
                   {i18n.t("打开授权页面")}
                 </a>
@@ -477,16 +492,21 @@ export function Accounts({ management: m, focusAccount }: { management: Inferenc
                   value={callback}
                   type="url"
                   autoComplete="off"
-                  onChange={(event) => setCallback(event.target.value)}
+                  placeholder={`${login.challenge.redirectUri}?code=…`}
+                  aria-invalid={callbackError ? true : undefined}
+                  onChange={(event) => { setCallback(event.target.value); setCallbackChecked(false) }}
+                  onBlur={() => { if (callback.trim()) setCallbackChecked(true) }}
                   required
                 />
+                {callbackError ? <span role="alert" className="block text-xs text-destructive">{callbackError}</span>
+                  : <span className="block text-xs text-muted-foreground">{i18n.t("网址里带着一次性的授权码：提交后可以关掉那个标签页。")}</span>}
               </label>
               <div className="flex gap-2">
                 <Button type="submit" disabled={disabled}>
                   {i18n.t("完成登录")}
                 </Button>
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   type="button"
                   disabled={disabled}
                   onClick={async () => {
@@ -543,7 +563,9 @@ function AccountForm({
   const canEditService = !service || service.ownerId === view.ownerId
   const methods =
     driver?.authentication.filter((value) => view.hostAdministrator || value !== 'oauth') ?? []
-  const disabled = m.busy || !!m.pending
+  // A new account whose service type offers one method starts with it (an existing account keeps its own).
+  const authMethod = updating ? method : effectiveAuthMethod(method, methods)
+  const disabled = !m.canConfigure || m.busy || !!m.pending
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -552,7 +574,7 @@ function AccountForm({
     const targetAccount = updating ? account!.id : `account-${crypto.randomUUID()}`
     const authentication = updating
       ? account!.authentication
-      : { method, ...(method === 'api-key' && authSource ? { source: authSource } : {}) }
+      : { method: authMethod, ...(authMethod === 'api-key' && authSource ? { source: authSource } : {}) }
     const updateService = !service || (updating && canEditService)
     const saved = await m.savePlan({
       version: 1,
@@ -604,6 +626,9 @@ function AccountForm({
               })),
             ]}
           />
+          {!updating && !serviceId ? (
+            <span className="block text-xs text-muted-foreground">{i18n.t("在这里新增服务，和「服务」页签的「添加服务」是一样的：建好后其他账号也能选用。")}</span>
+          ) : null}
         </label>
         {!service ? (
           <label className="block space-y-2 text-sm">
@@ -655,7 +680,7 @@ function AccountForm({
             <span>{i18n.t("认证方式")}</span>
             <SelectField
               disabled={updating}
-              value={method}
+              value={authMethod}
               onValueChange={setMethod}
               options={[
                 { value: '', label: i18n.t("选择认证方式") },
@@ -668,7 +693,7 @@ function AccountForm({
             />
           </label>
         ) : null}
-        {method === 'api-key' && (canReferenceEnvironment(view) || (updating && authSource)) ? (
+        {authMethod === 'api-key' && (canReferenceEnvironment(view) || (updating && authSource)) ? (
           <label className="block space-y-2 text-sm">
             <span>{i18n.t("环境变量引用（可选）")}</span>
             <Input
@@ -680,16 +705,16 @@ function AccountForm({
             />
             {!updating ? (
               <span className="block text-muted-foreground">
-                {i18n.t("只能引用以 _API_KEY 结尾的变量；服务需为已有服务或内置服务的官方地址。")}
+                {i18n.t("只能引用以 _API_KEY 结尾的变量。env:// 引用保存后不能在 Console 修改（首次调用或测试连接成功时激活）；要随时重设，请在「设置密钥」里填写 ${VAR:-}。")}
               </span>
             ) : null}
           </label>
-        ) : method === 'api-key' && !updating ? (
+        ) : authMethod === 'api-key' && !updating ? (
           <p className="text-sm text-muted-foreground">
             {i18n.t("Console 用户的账号不能引用 Host 环境变量，请直接填写密钥，或由 Host 管理员在本机用命令添加（zhin ai account add）")}
           </p>
         ) : null}
-        <Button type="submit" disabled={!optionsValid || !method || !driver}>
+        <Button type="submit" disabled={!optionsValid || !authMethod || !driver}>
           {i18n.t("保存")}
         </Button>
       </fieldset>

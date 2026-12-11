@@ -1,13 +1,9 @@
 import { useEffect, useState } from 'react'
 import { CheckCircle2, Loader2, RefreshCw, ServerOff } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { cn } from '@zhin.js/client'
+import { Button, cn, PageHeader, PageShell, Skeleton } from '@zhin.js/console-ui'
 import { useI18n } from '../../i18n'
-import { PageHeader } from '../../components/PageHeader'
-import { PageShell } from '../../components/PageShell'
 import { StatusState } from '../../components/StatusState'
-import { Button } from '../../components/ui/button'
-import { Skeleton } from '../../components/ui/skeleton'
 import { attentionInstanceNotice, attentionSeverityLabel, groupAttention } from './attention-model.mjs'
 import { AttentionItemRow, AttentionSeverityIcon } from './AttentionItemRow'
 import { useAttention } from './use-attention'
@@ -49,7 +45,7 @@ export default function AttentionPage() {
       title={i18n.t('需要你处理')}
       description={i18n.t('登录、账号、插件、配置、审批等需要你动手的事项都汇总在这里，点「去处理」直达修复的位置。')}
       actions={(
-        <Button variant="outline" onClick={attention.refresh} disabled={state.refreshing}>
+        <Button variant="secondary" onClick={attention.refresh} disabled={state.refreshing}>
           <RefreshCw className={state.refreshing ? 'animate-spin' : ''} />
           {i18n.t('刷新')}
         </Button>
@@ -87,7 +83,7 @@ export default function AttentionPage() {
             {checkedAt ? ` ${i18n.t('上次检查 {0}', [checkedAt])}` : ''}
           </p>
           <div className="console-attention-empty-actions">
-            <Button variant="outline" size="sm" onClick={attention.refresh} disabled={state.refreshing}>
+            <Button variant="secondary" size="sm" onClick={attention.refresh} disabled={state.refreshing}>
               <RefreshCw className={state.refreshing ? 'animate-spin' : ''} />
               {i18n.t('重试')}
             </Button>

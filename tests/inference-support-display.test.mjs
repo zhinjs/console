@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { UNRESTRICTED_ACCESS } from '../console-ui/src/utils/console-access.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
@@ -9,7 +10,9 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { pageRuntime, nodes } from './helpers/inference-page-runtime.mjs'
 import { translate } from '../console-ui/src/i18n/locale.mjs'
 import * as model from '../console-ui/src/pages/inference/model.mjs'
+import * as ambientJudgeModel from '../console-ui/src/pages/inference/ambient-judge-model.mjs'
 import * as personal from '../console-ui/src/pages/personal-session-model.mjs'
+import { saveButtonMock } from './helpers/save-button-mock.mjs'
 
 const experiment = '实验 · 不受官方支持 · 可能违反供应商条款 · 风险由使用者自行承担。'
 const authorization = '未经 OpenAI 对第三方客户端的明确授权。'
@@ -58,19 +61,13 @@ async function fixture() {
     react: runtime.api, 'react/jsx-runtime': jsxRuntime,
     '../../i18n': { useI18n: () => ({ locale, t: (message, values, context) => translate(locale, message, values, context) }) },
     '../i18n': { useI18n: () => ({ locale, t: (message, values, context) => translate(locale, message, values, context) }) },
-    '../../components/ui/badge': { Badge: props => createElement('span', { 'data-experimental-badge': true }, props.children) },
-    '../../components/ui/button': { Button: 'button' }, '../../components/StatusState': { StatusState: 'status-state' }, '../components/ui/button': { Button: 'button' },
-    '../../components/ui/input': { Input: 'input' },
-    '../../components/ui/select': { SelectField: 'select' }, '../../components/ui/searchable-select': { SearchableSelectField: 'select' }, '../components/ui/select': { SelectField: 'select' },
-    '../../components/ui/card': { Card: 'card' },
-    '../../components/error-alert': { ErrorAlert: 'error' }, '../components/error-alert': { ErrorAlert: 'error' },
-    '../../components/ui/dialog': { Dialog: props => props.open ? createElement('dialog', props) : null,
-      DialogContent: 'content', DialogHeader: 'header', DialogTitle: 'title', DialogDescription: 'description' },
-    '../../components/confirm-dialog': { useConfirm: () => ({ confirm: () => false, ConfirmDialog: null }) },
-    './SchemaFields': { SchemaFields: 'schema' }, './ModelCapabilities': { ModelCapabilities: 'capabilities' },
+    '@zhin.js/console-ui': { Badge: props => createElement('span', { 'data-experimental-badge': true }, props.children), Button: 'button', Button: 'button', Input: 'input', SelectField: 'select', SearchableSelectField: 'select', SelectField: 'select', Card: 'card', ErrorAlert: 'error', ErrorAlert: 'error', Dialog: props => props.open ? createElement('dialog', props) : null, DialogContent: 'content', DialogHeader: 'header', DialogTitle: 'title', DialogDescription: 'description', useConfirm: () => ({ confirm: () => false, ConfirmDialog: null }), DropdownMenu: 'dropdown-menu', DropdownMenuContent: 'dropdown-content', DropdownMenuItem: 'dropdown-item', DropdownMenuTrigger: 'dropdown-trigger' },
+    '../../components/StatusState': { StatusState: 'status-state' }, './SchemaFields': { SchemaFields: 'schema' }, './ModelCapabilities': { ModelCapabilities: 'capabilities' },
     'lucide-react': { Plus: 'icon', Pencil: 'icon', Trash2: 'icon', RefreshCw: 'icon', KeyRound: 'icon', LogIn: 'icon', Unplug: 'icon', ArrowDown: 'icon', ArrowUp: 'icon', MoreHorizontal: 'icon' },
-    '../../components/ui/dropdown-menu': { DropdownMenu: 'dropdown-menu', DropdownMenuContent: 'dropdown-content', DropdownMenuItem: 'dropdown-item', DropdownMenuTrigger: 'dropdown-trigger' }, 
     './model.mjs': model, './inference/model.mjs': model, './personal-session-model.mjs': personal,
+    '../../utils/plugin-rpc': { pluginRpc: async () => { throw new Error('ambient status unavailable') } }, './ambient-judge-model.mjs': ambientJudgeModel,
+    '../../utils/useUnsavedChangesGuard': { useUnsavedChangesGuard: () => null },
+    '../../hooks/use-console-access': { useConsoleAccess: () => UNRESTRICTED_ACCESS }, '../../utils/console-access.mjs': { hasConsolePermission: () => true },
   }
   async function load(filename, extra = {}) {
     const path = process.env.CONSOLE_FIXTURE_SOURCE_ROOT && basename(filename) !== 'SupportInfo.tsx'
@@ -85,7 +82,8 @@ async function fixture() {
   }
   const support = await load('inference/SupportInfo.tsx')
   dependencies['./SupportInfo'] = support; dependencies['./inference/SupportInfo'] = support
-  const management = view => ({ view, source: { view, connectionScope: 'connection', base: 'https://host.test' }, busy: false, pending: null,
+  dependencies['../../components/SaveButton'] = saveButtonMock
+  const management = view => ({ view, source: { view, connectionScope: 'connection', base: 'https://host.test' }, busy: false, pending: null, canConfigure: true,
     error: '', active: () => true, revisionEpoch: 1, setError: assert.fail,
     request: async path => { calls.push(path); return path === '/targets' ? { adapters: [], endpoints: [], scenes: [], agents: [] } : { inputSchema: {} } },
     action: async path => { calls.push(path); return { loginId: 'synthetic-login', authorizationUrl: 'https://fixture.test/login', redirectUri: 'https://fixture.test/callback' } },
@@ -161,7 +159,8 @@ test('all purpose candidates show the same short mark without notices or metadat
   await f.runtime.value.props.onSubmit({ preventDefault() {} })
   assert.equal(saved[0].purposes.decisions.skills.profile, 'experimental')
   assert.equal(JSON.stringify(saved).includes('support'), false)
-  assert.deepEqual(f.calls, ['/targets'])
+  // ADR 0066: the interjection judge route is read as well; nothing else is requested.
+  assert.deepEqual(f.calls.filter(path => path !== '/ambient-judge'), ['/targets'])
   f.runtime.unmount()
 })
 
@@ -171,7 +170,7 @@ for (const member of [false, true])
     const address = { rootId: '/host', platform: 'qq', endpoint: 'bot', subjectId: 'alice', conversation: { endpoint: { adapter: 'qq', id: 'adapter' }, kind: 'private', id: 'alice' } }
     const sessionKey = `personal-session:v1:${'a'.repeat(64)}`
     const { PersonalSessionModelPicker } = await f.load('PersonalSessionModelPicker.tsx', {
-      '../utils/inbox-cache': { isInboxCacheScopeActive: () => true },
+      '../utils/inbox-cache': { isInboxCacheScopeActive: () => true }, '../hooks/use-console-access': { useConsoleAccess: () => UNRESTRICTED_ACCESS },
       '../utils/auth': { apiFetch: async (url, init) => { calls.push({ url, init }); return Response.json({ success: true, data: {
         identity: { key: sessionKey, address }, revision: 1,
         selection: init?.method === 'PUT' ? JSON.parse(init.body).selection : { kind: 'inherit' },
@@ -233,7 +232,7 @@ for (const principal of ['operator', 'member'])
       const calls = [], sessionKey = `personal-session:v1:${'b'.repeat(64)}`
       const address = { rootId: view.rootId, platform: 'qq', endpoint: 'synthetic', subjectId: 'member', conversation: { endpoint: { adapter: 'qq', id: 'adapter' }, kind: 'private', id: 'member' } }
       const { PersonalSessionModelPicker } = await f.load('PersonalSessionModelPicker.tsx', {
-        '../utils/inbox-cache': { isInboxCacheScopeActive: () => true },
+        '../utils/inbox-cache': { isInboxCacheScopeActive: () => true }, '../hooks/use-console-access': { useConsoleAccess: () => UNRESTRICTED_ACCESS },
         '../utils/auth': { apiFetch: async (url, init) => { calls.push({ url, init }); return Response.json({ success: true, data: { identity: { key: sessionKey, address }, revision: 1, selection: { kind: 'inherit' } } }) } },
       })
       f.runtime.mount(() => createElement(PersonalSessionModelPicker, { sessionKey, address, models: view, ownerId: view.ownerId, connectionScope: 'connection' })); await f.runtime.settle()

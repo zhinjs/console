@@ -2,10 +2,7 @@ import { StatusState } from '../components/StatusState'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { useI18n } from '../i18n'
-import { Button } from '../components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
-import { Alert, AlertDescription } from '../components/ui/alert'
-import { ConfirmDialog } from '../components/confirm-dialog'
+import { Alert, AlertDescription, Button, Card, CardContent, CardHeader, CardTitle, ConfirmDialog } from '@zhin.js/console-ui'
 import { captureApiRequestContext, type ApiRequestContext } from '../utils/auth'
 import { pluginRpc } from '../utils/plugin-rpc'
 import { hasConsolePermission } from '../utils/console-access.mjs'
@@ -73,6 +70,11 @@ export function HostSelfChangeSession({ scope }: { scope?: string }) {
   const [busy, setBusy] = useState(false)
   const [review, setReview] = useState<Review | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // A failed catalog read (kept whole, so StatusState can tell forbidden / unreachable and put the Host's text in 技术详情).
+  const [readFailure, setReadFailure] = useState<unknown>(null)
+  // Read inside `refresh` without making the locale one of its deps (that would restart the session).
+  const localeRef = useRef(i18n.locale)
+  localeRef.current = i18n.locale
   const [uncertain, setUncertain] = useState(false)
   const denied = !hasConsolePermission('agent.configure')
   const current = isInboxCacheScopeActive(scope)
@@ -91,16 +93,17 @@ export function HostSelfChangeSession({ scope }: { scope?: string }) {
           signal: active.controller.signal,
           context: active.context,
         })
-        const next = readSelfChanges(response)
+        const next = readSelfChanges(response, localeRef.current)
         if (!owns(active)) return
         setCatalog(next)
         setError(null)
+        setReadFailure(null)
         active.uncertain = false
         setUncertain(false)
       } catch (caught) {
         if (owns(active)) {
           setCatalog(null)
-          setError(caught instanceof Error ? caught.message : String(caught))
+          setReadFailure(caught)
         }
       } finally {
         active.read = undefined
@@ -140,7 +143,7 @@ export function HostSelfChangeSession({ scope }: { scope?: string }) {
         signal: active.controller.signal,
         context: active.context,
       })
-      const next = readSelfChangeDetail(response)
+      const next = readSelfChangeDetail(response, i18n.locale)
       if (!owns(active)) return
       if (next.change.id !== change.id) throw new Error(i18n.t('变更详情与所选变更不一致'))
       setDetail(next)
@@ -183,7 +186,7 @@ export function HostSelfChangeSession({ scope }: { scope?: string }) {
       const response = confirmed.decision === 'handled'
         ? await pluginRpc('root', 'mark-self-change-handled', { id: confirmed.change.id }, { context: active.context })
         : await pluginRpc('root', 'resolve-self-change', { id: confirmed.change.id, decision: confirmed.decision }, { context: active.context })
-      const settled = readSelfChangeCard(response)
+      const settled = readSelfChangeCard(response, i18n.locale)
       if (!owns(active)) return
       if (settled.id !== confirmed.change.id || !matchesDecision(settled, confirmed.decision)) {
         throw new Error(i18n.t('审批回执与本次请求不一致'))
@@ -233,12 +236,12 @@ export function HostSelfChangeSession({ scope }: { scope?: string }) {
       {skipped.length > 0 && <p className="text-xs text-warning break-all">{i18n.t('试跑跳过：')}{skipped.join('，')}</p>}
       {change.error && <p className="text-xs text-destructive break-all">{change.error}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="outline" disabled={denied || !current || detailLoading} onClick={() => void loadDetail(change)}>{i18n.t('查看完整 diff')}</Button>
+        <Button size="sm" variant="secondary" disabled={denied || !current || detailLoading} onClick={() => void loadDetail(change)}>{i18n.t('查看完整 diff')}</Button>
         {actions === 'pending' && <>
           <Button size="sm" disabled={disabled} onClick={() => prepare(change, 'approve')}>{i18n.t('批准变更')}</Button>
-          <Button size="sm" variant="outline" disabled={disabled} onClick={() => prepare(change, 'reject')}>{i18n.t('驳回变更')}</Button>
+          <Button size="sm" variant="secondary" disabled={disabled} onClick={() => prepare(change, 'reject')}>{i18n.t('驳回变更')}</Button>
         </>}
-        {actions === 'failed' && <Button size="sm" variant="outline" disabled={disabled} onClick={() => prepare(change, 'handled')}>{i18n.t('标记已处理')}</Button>}
+        {actions === 'failed' && <Button size="sm" variant="secondary" disabled={disabled} onClick={() => prepare(change, 'handled')}>{i18n.t('标记已处理')}</Button>}
       </div>
       {detailId === change.id && <SelfChangeDetailView detail={detail} loading={detailLoading} error={detailError} onClose={closeDetail} />}
     </article>
@@ -247,13 +250,14 @@ export function HostSelfChangeSession({ scope }: { scope?: string }) {
   return <Card id="self-changes">
     <CardHeader className="flex-row items-center justify-between gap-3">
       <CardTitle>{i18n.t('自我变更审批')}</CardTitle>
-      <Button variant="outline" size="sm" disabled={denied || !current || loading || busy} onClick={() => void refresh()} aria-label={i18n.t('刷新自我变更')}><RefreshCw className={loading ? 'animate-spin' : ''} />{i18n.t('刷新')}</Button>
+      <Button variant="secondary" size="sm" disabled={denied || !current || loading || busy} onClick={() => void refresh()} aria-label={i18n.t('刷新自我变更')}><RefreshCw className={loading ? 'animate-spin' : ''} />{i18n.t('刷新')}</Button>
     </CardHeader>
     <CardContent className="space-y-3">
       {error && current && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
       {denied ? <p className="text-sm text-muted-foreground">{i18n.t('只读')}</p>
         : !current ? <p className="text-sm text-muted-foreground">{i18n.t('连接 Host 后读取自我变更')}</p>
         : loading && !catalog ? <StatusState kind="loading" compact title={i18n.t('正在读取自我变更…')} />
+        : readFailure && !catalog ? <StatusState error={readFailure} compact permissions={['agent.configure']} onRetry={() => void refresh()} />
         : catalog?.available === false ? <p className="text-sm text-muted-foreground">{i18n.t('当前 Agent 未启用自我变更')}</p>
         : catalog?.pending.length === 0 ? <p className="text-sm text-muted-foreground">{i18n.t('当前没有待审批的自我变更')}</p> : null}
       {current && catalog?.available && <p className="text-xs text-muted-foreground">{i18n.t('暂存区占用：{0}', [formatBytes(catalog.usageBytes)])}</p>}

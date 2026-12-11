@@ -9,6 +9,7 @@ import * as viewModel from '../console-ui/src/pages/marketplace-view-model.mjs'
 import * as welcomeModel from '../console-ui/src/pages/welcome-use-case-model.mjs'
 import * as clipboard from '../console-ui/src/pages/clipboard-copy.mjs'
 import * as gatewayModel from '../console-ui/src/pages/ops/gateway-model.mjs'
+import * as tabPanelLink from '../console-ui/src/utils/tab-panel-link.mjs'
 
 const require = createRequire(import.meta.url)
 const source = await readFile(new URL('../console-ui/src/pages/marketplace.tsx', import.meta.url), 'utf8')
@@ -38,7 +39,7 @@ function fixture({ search = async () => json({ success: true, data: [], total: 0
   }
   const toast = variant => (description, title) => { toasts.push({ variant, title, description }) }
   const mocks = {
-    react: { ...require('react'), ...hooks, useEffect: fn => effects.push(fn), useCallback: fn => fn, useMemo: fn => fn() },
+    react: { ...require('react'), ...hooks, useEffect: fn => effects.push(fn), useCallback: fn => fn, useMemo: fn => fn(), useId: () => ':r0:' },
     '../i18n': localeModule, '../i18n/locale.mjs': { translate },
     './clipboard-copy.mjs': clipboard,
     '../components/toast': { useToast: () => ({ success: toast('success'), error: toast('error'), warning: toast('warning'), info: toast('info'), toast: () => {} }) },
@@ -50,15 +51,7 @@ function fixture({ search = async () => json({ success: true, data: [], total: 0
       usePackageAction: () => ({ receipt: { state: { phase: 'idle' } }, planning: false, busy: false, needs: [], operation: null, reset() {},
         prepare: async (operation, subject) => { prepared.push({ operation, subject }) }, ...action }),
     },
-    './plugins.css': {}, '../components/PageHeader': { PageHeader: 'page-header' }, '../components/PageShell': { PageShell: 'main' },
-    '../components/StatusState': { StatusState: 'status-state' },
-    '../components/ui/card': { Card: 'card', CardContent: 'card-content' }, '../components/ui/badge': { Badge: 'badge' },
-    '../components/ui/button': { Button: 'button' }, '../components/ui/input': { Input: 'input' },
-    '../components/ui/select': { SelectField: 'select-field' }, '../components/ui/alert': { Alert: 'alert', AlertDescription: 'alert-description' },
-    '../components/ui/skeleton': { Skeleton: 'skeleton' }, '../components/ui/separator': { Separator: 'hr' },
-    '../components/ui/tabs': { Tabs: 'tabs', TabsList: 'tabs-list', TabsTrigger: 'tabs-trigger' },
-    '../components/ui/dialog': { Dialog: 'dialog', DialogContent: 'dialog-content', DialogHeader: 'dialog-header', DialogFooter: 'dialog-footer',
-      DialogTitle: 'dialog-title', DialogDescription: 'dialog-description', DialogClose: 'dialog-close' },
+    './plugins.css': {}, '@zhin.js/console-ui': { PageHeader: 'page-header', PageShell: 'main', Card: 'card', CardContent: 'card-content', Badge: 'badge', Button: 'button', Input: 'input', SelectField: 'select-field', Alert: 'alert', AlertDescription: 'alert-description', Skeleton: 'skeleton', Separator: 'hr', Tabs: 'tabs', TabsList: 'tabs-list', TabsTrigger: 'tabs-trigger', Dialog: 'dialog', DialogContent: 'dialog-content', DialogHeader: 'dialog-header', DialogFooter: 'dialog-footer', DialogTitle: 'dialog-title', DialogDescription: 'dialog-description', DialogClose: 'dialog-close' }, '../components/StatusState': { StatusState: 'status-state' },
     '../utils/auth': { apiFetch: async path => {
       calls.push(path)
       if (path.startsWith('/pub/marketplace/search')) return search(path)
@@ -72,6 +65,7 @@ function fixture({ search = async () => json({ success: true, data: [], total: 0
     '../utils/useInboxCacheScope': { useInboxCacheScope: () => 'scope-a' },
     '../utils/inbox-cache': { isInboxCacheScopeActive: scope => scope === 'scope-a' },
     '../contracts/zhin-console': { CONSOLE_REST: { TASK_USE_CASES: '/api/task-use-cases' } },
+    '../utils/tab-panel-link.mjs': tabPanelLink,
   }
   const module = { exports: {} }
   new Function('require', 'exports', 'module', code)(name => mocks[name] ?? require(name), module.exports, module)

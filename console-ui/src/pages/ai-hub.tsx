@@ -11,15 +11,13 @@ import {
   Sparkles,
   UserCog,
 } from 'lucide-react'
-import { cn } from '@zhin.js/client'
+import { Alert, AlertDescription, Card, cn, PageHeader, PageShell } from '@zhin.js/console-ui'
 import { useI18n } from '../i18n'
 import { useDeveloperMode } from '../hooks/useDeveloperMode'
 import { useInboxCacheScope } from '../utils/useInboxCacheScope'
 import { isInboxCacheScopeActive } from '../utils/inbox-cache'
-import { isDemoMode } from '../utils/demo-mode'
-import { PageShell } from '../components/PageShell'
-import { PageHeader } from '../components/PageHeader'
-import { Card } from '../components/ui/card'
+import { hasConsolePermission } from '../utils/console-access.mjs'
+import { useConsoleAccess } from '../hooks/use-console-access'
 import { ModelPolicySettings } from './ModelPolicySettings'
 import PersonalModelsPage from './personal-models'
 import AmbientEngagementPage from './ambient-engagement'
@@ -83,7 +81,8 @@ export default function AiHubPage(): React.ReactElement {
   const [developerMode] = useDeveloperMode()
   const [searchParams, setSearchParams] = useSearchParams()
   const scope = useInboxCacheScope()
-  const readOnly = isDemoMode()
+  const access = useConsoleAccess()
+  const readOnly = !hasConsolePermission('agent.configure', access)
   const activeSection = resolveSection(searchParams)
 
   const groups: readonly NavGroup[] = [
@@ -136,7 +135,7 @@ export default function AiHubPage(): React.ReactElement {
   const allVisibleItems = visibleGroups.flatMap((g) => g.items)
 
   return (
-    <PageShell className="mx-auto min-w-0 w-full max-w-[1280px] overflow-x-hidden">
+    <PageShell className="min-w-0 w-full overflow-x-hidden">
       <PageHeader
         title={i18n.t('AI 中心')}
         description={i18n.t('统一管理模型池、用途分配、群聊插话、技能与运行观测。')}
@@ -213,16 +212,19 @@ export default function AiHubPage(): React.ReactElement {
           className="min-w-0 w-full max-w-full overflow-x-hidden [&_.console-page]:min-w-0 [&_.console-page]:max-w-full [&_.console-page]:gap-5 [&_header.console-page-header]:items-center [&_header.console-page-header]:gap-3 [&_header.console-page-header_h1]:hidden [&_.console-page-description]:mt-0 [&_.console-page-description]:text-xs"
         >
           {activeSection === 'policy' ? (
-            readOnly ? (
-              <Card className="p-5 text-sm text-muted-foreground" role="status">
-                {i18n.t('演示模式下暂不支持修改全局模型策略，连接自己的 Host 后可进行配置。')}
-              </Card>
-            ) : !scope || !isInboxCacheScopeActive(scope) ? (
+            !scope || !isInboxCacheScopeActive(scope) ? (
               <Card className="p-5 text-sm text-muted-foreground" role="status">
                 {i18n.t('连接身份已变化，请登录当前 Host 后重新读取配置。')}
               </Card>
             ) : (
-              <ModelPolicySettings key={scope} connectionScope={scope} />
+              <>
+                {readOnly ? (
+                  <Alert className="mb-4" role="status">
+                    <AlertDescription>{i18n.t('当前身份没有执行此操作的权限。')}</AlertDescription>
+                  </Alert>
+                ) : null}
+                <ModelPolicySettings key={scope} connectionScope={scope} />
+              </>
             )
           ) : null}
           {activeSection === 'personal' ? <PersonalModelsPage /> : null}

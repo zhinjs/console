@@ -1,13 +1,55 @@
 import { translate } from '../../i18n/locale.mjs'
+import { getConsoleAccess, hasConsolePermission } from '../../utils/console-access.mjs'
 const base = '/api/agent/inference'
 export class InferenceRequestError extends Error {
-  constructor(code, status = 503, mutationOutcome, reason) {
+  constructor(code, status = 503, mutationOutcome, reason, path, details) {
     super(code)
     this.code = code
     this.status = status
     this.mutationOutcome = mutationOutcome
     if (reason) this.reason = reason
+    if (path) this.path = path
+    if (details) this.details = details
   }
+}
+/** Short enum-like codes only (`onboard-operation`, `UNSUPPORTED_CLIENT`, `invalid_grant`); never free text or a URL. */
+const DIAGNOSTIC_CODE = /^[A-Za-z][A-Za-z0-9_.-]{0,63}$/u
+/**
+ * The diagnostics of an expected failure (`details`, zhinjs/zhin#1270): failed step, upstream reason
+ * code and HTTP status, driver code. Anything that is not a short code is dropped.
+ */
+function failureDetails(result) {
+  const raw = result?.details
+  if (!raw || typeof raw !== 'object') return undefined
+  const details = {}
+  for (const key of ['step', 'reason', 'preparationCode'])
+    if (typeof raw[key] === 'string' && DIAGNOSTIC_CODE.test(raw[key])) details[key] = raw[key]
+  if (Number.isInteger(raw.upstreamStatus) && raw.upstreamStatus >= 100 && raw.upstreamStatus <= 599) details.upstreamStatus = raw.upstreamStatus
+  return Object.keys(details).length ? details : undefined
+}
+const PREPARATION_STEPS = {
+  identity: (locale) => translate(locale, '读取账号身份'),
+  'load-code-assist': (locale) => translate(locale, '读取项目'),
+  'onboard-user': (locale) => translate(locale, '开通项目'),
+  'onboard-operation': (locale) => translate(locale, '等待开通完成'),
+}
+/** 「（原因 UNSUPPORTED_CLIENT · 步骤：等待开通完成（onboard-operation） · 上游 HTTP 400）」, or '' without diagnostics. */
+function detailsSuffix(details, locale) {
+  if (!details) return ''
+  const t = (message, values) => translate(locale, message, values)
+  const parts = []
+  if (details.reason) parts.push(t('原因 {0}', [details.reason]))
+  if (details.step)
+    parts.push(Object.hasOwn(PREPARATION_STEPS, details.step)
+      ? t('步骤：{0}（{1}）', [PREPARATION_STEPS[details.step](locale), details.step])
+      : t('步骤 {0}', [details.step]))
+  if (details.upstreamStatus) parts.push(t('上游 HTTP {0}', [details.upstreamStatus]))
+  return parts.length ? t('（{0}）', [parts.join(' · ')]) : ''
+}
+/** The configuration path a refusal names (`details.path`, #1250), e.g. `purposes.ambient.fallbacks[1]`. */
+function refusalPath(result) {
+  const path = result?.details?.path ?? result?.path
+  return typeof path === 'string' && /^[A-Za-z0-9_.[\]:@/-]{1,200}$/u.test(path) ? path : undefined
 }
 /** Closed-set Host refusal reasons (#1250); the Host never sends values or provider text. */
 const REFUSAL_TEXT = {
@@ -48,17 +90,44 @@ export async function inferenceRequest(fetch, { path = '', ownerId, body, method
       result.mutationOutcome === 'not-committed' || result.requestOutcome === 'not-dispatched'
         ? 'not-committed'
         : undefined,
-      typeof result.reason === 'string' && Object.hasOwn(REFUSAL_TEXT, result.reason) ? result.reason : undefined
+      typeof result.reason === 'string' && Object.hasOwn(REFUSAL_TEXT, result.reason) ? result.reason : undefined,
+      refusalPath(result),
+      failureDetails(result)
     )
   return result.data
 }
+/**
+ * `GET /agent/inference/*` needs only `agent.view`; every other method needs this permission
+ * (`CONSOLE_HTTP_PERMISSIONS`). Built-in operator and viewer roles do not hold it.
+ */
+export const INFERENCE_CONFIGURE_PERMISSION = 'agent.configure'
+/** Whether `access` may change models, accounts, services and purposes (an unreported session may). */
+export function inferenceCanConfigure(access = getConsoleAccess()) {
+  return hasConsolePermission(INFERENCE_CONFIGURE_PERMISSION, access)
+}
 export function inferenceError(error, locale = 'zh-CN') {
+  const message = inferenceErrorText(error, locale)
+  return error instanceof InferenceRequestError && !error.reason ? message + detailsSuffix(error.details, locale) : message
+}
+function inferenceErrorText(error, locale) {
   const code = error instanceof InferenceRequestError ? error.code : 'unavailable'
   if (error instanceof InferenceRequestError && error.reason) return REFUSAL_TEXT[error.reason](locale)
+  // A failed account preparation (424 since zhinjs/zhin#1260); the driver code may also come as `details.preparationCode`.
+  const preparation = [code, error?.details?.preparationCode].find(value => value === 'project-unavailable' || value === 'identity-unavailable')
+  if (preparation === 'project-unavailable')
+    return translate(locale, '完成准备失败：服务没有为这个账号开通项目。请确认这个账号已在对应服务中使用过，然后重试「完成准备」。')
+  if (preparation === 'identity-unavailable')
+    return translate(locale, '完成准备失败：无法读取账号身份。请重新登录这个账号后再试。')
   if (code === 'forbidden') return translate(locale, '当前身份无权执行此操作。')
   if (code === 'plan-conflict') return translate(locale, '连接或模型身份发生变化，请新增账号或模型并明确重新绑定。')
   if (['conflict', 'stale-reference', 'revision-conflict'].includes(code))
     return translate(locale, '配置已变化，请重新读取；已有草稿需重新打开编辑后再保存。')
+  if (['invalid-plan', 'invalid-graph'].includes(code) && error.path) {
+    const where = configPathLabel(error.path, locale)
+    return code === 'invalid-graph'
+      ? translate(locale, '{0} 引用的模型配置不存在或类型不对（删除模型配置前请先从这里移除）。', [where])
+      : translate(locale, '{0} 无效，请检查后再保存。', [where])
+  }
   if (['invalid-input', 'invalid-plan', 'invalid-graph'].includes(code))
     return translate(locale, '请检查必填项、参数和模型能力。')
   if (code === 'identity-change') return translate(locale, '凭据属于不同或无法核实的账号，请新增账号并重新绑定模型。')
@@ -79,6 +148,37 @@ export function inferenceError(error, locale = 'zh-CN') {
   if (code === 'outcome-unknown') return translate(locale, '操作结果尚未确认，请查询结果后再操作。')
   return translate(locale, '操作未完成，请稍后重新读取。')
 }
+/**
+ * What 「认证响应异常」 means for an account (#64 `inference-error-details-ignored`): the kind of
+ * reply, the upstream HTTP status and OAuth error code when the Host recorded them, and what to do.
+ * `null` for outcomes whose label already says it all (temporary, unknown).
+ */
+export function accountFailureDetails(failure, locale = 'zh-CN') {
+  if (!failure || (failure.kind !== 'response-error' && failure.kind !== 'invalid-response')) return null
+  const t = (message, values) => translate(locale, message, values)
+  const lines = [failure.kind === 'response-error' ? t('认证服务返回了错误。') : t('认证服务的回复无法识别。')]
+  if (Number.isInteger(failure.status) && failure.status >= 100 && failure.status <= 599) lines.push(t('认证服务返回 HTTP {0}', [failure.status]))
+  if (typeof failure.oauthError === 'string' && DIAGNOSTIC_CODE.test(failure.oauthError)) lines.push(t('错误码 {0}', [failure.oauthError]))
+  lines.push(t('可以重新「登录」这个账号；已经登录过的，先试「完成准备」。'))
+  return lines
+}
+const AMBIENT_FIELD_LABELS = t => ({
+  profile: t('插话判断模型'), fallbacks: t('备用链'), compare: t('对照模型'),
+  minConfidence: t('门槛'), mode: t('只观察'), timeoutMs: t('决策模型超时'),
+})
+/**
+ * A configuration path as people read it: `purposes.ambient.fallbacks[1]` → 「插话判断 · 备用链 第 2 项（purposes.ambient.fallbacks[1]）」;
+ * other paths are shown as the Host sent them.
+ */
+export function configPathLabel(path, locale = 'zh-CN') {
+  const t = (message, values) => translate(locale, message, values)
+  const match = /^purposes\.ambient(?:\.([A-Za-z]+)(?:\[(\d+)\])?)?$/u.exec(path)
+  if (!match) return t('配置 {0}', [path])
+  const labels = AMBIENT_FIELD_LABELS(t)
+  const field = match[1] && Object.hasOwn(labels, match[1]) ? labels[match[1]] : match[1]
+  const item = match[2] !== undefined ? t('{0} 第 {1} 项', [field, Number(match[2]) + 1]) : field
+  return t('{0}（{1}）', [item ? t('插话判断 · {0}', [item]) : t('插话判断'), path])
+}
 export function resourceBindings(view) {
   return Object.fromEntries(
     ['services', 'accounts', 'profiles'].map((kind) => [
@@ -94,6 +194,90 @@ export function driverKey(driver) {
 export function serviceDriver(view, serviceId) {
   const service = view.services[serviceId]
   return service && view.drivers.find(driver => driverKey(driver) === driverKey(service.driver))
+}
+/**
+ * How the「模型」field of the add / edit model dialog reads (#64 `model-add-empty-catalog`).
+ * With no catalog entries (nothing built in, nothing read from the service yet) a picker would only
+ * hold its placeholder, so the field is a text input with a hint instead, and there is nothing to
+ * switch back to. Editing keeps the text input it always had.
+ */
+export function modelEntryView({ editing = false, manualEntry = false, choiceCount = 0, discovery = false, discovered = false } = {}) {
+  if (editing) return { input: true, canToggle: true, hint: null }
+  if (choiceCount > 0) return { input: manualEntry, canToggle: true, hint: null }
+  return {
+    input: true,
+    canToggle: false,
+    hint: discovered ? 'none-returned' : discovery ? 'discoverable' : 'manual-only',
+  }
+}
+/**
+ * Defaults for the model capability form (#64 `model-capability-no-defaults`). A language model takes
+ * text unless said otherwise, so ticking 「语言模型」 with no input declared ticks 「文字」 too; a
+ * protocol whose contract offers a single kind selects that kind. Everything stays editable.
+ */
+export function withModelKind(value, kind, checked) {
+  if (!checked) return { ...value, kinds: value.kinds.filter(item => item !== kind) }
+  const next = { ...value, kinds: value.kinds.includes(kind) ? value.kinds : [...value.kinds, kind] }
+  if (kind === 'language' && !(value.input?.length)) next.input = ['text']
+  return next
+}
+export function withModelProtocol(value, protocol, driver) {
+  const contract = driver?.modelContracts?.find(item => item.protocol === protocol)
+  const base = { id: value.id, protocol, kinds: [] }
+  return contract?.kinds?.length === 1 ? withModelKind(base, contract.kinds[0], true) : base
+}
+/**
+ * A language model whose inputs were all unticked. A declaration that never listed `input` (catalog
+ * entries from a service) is left alone, as the Host accepts it.
+ */
+export function languageInputMissing(value) {
+  return Boolean(value?.kinds?.includes('language')) && Array.isArray(value.input) && value.input.length === 0
+}
+/**
+ * Accounts with no model under them (#64 `account-ready-without-models`): such an account cannot be
+ * picked in 用途, so its card says so next to 「可用」 and offers 「添加模型」.
+ */
+export function accountHasModels(view, accountId) {
+  return Object.values(view?.profiles ?? {}).some(profile => profile?.accountId === accountId)
+}
+/**
+ * What is wrong with a pasted OAuth callback address (#64 `oauth-callback-dead-page`), or null when it
+ * can be submitted. After authorizing, the browser lands on the callback address (e.g.
+ * `http://localhost:1455/auth/callback?code=…`), which nothing on this machine answers, so it shows a
+ * 「无法访问」 page; the address bar still holds the code. `redirectUri` is the challenge's address.
+ */
+export function oauthCallbackProblem(value, redirectUri) {
+  const text = typeof value === 'string' ? value.trim() : ''
+  if (!text) return 'empty'
+  let pasted
+  try { pasted = new URL(text) } catch { return 'not-url' }
+  // `localhost:1455/…` parses with `localhost:` as its scheme: only a web address counts.
+  if (pasted.protocol !== 'http:' && pasted.protocol !== 'https:') return 'not-url'
+  let expected = null
+  try { expected = redirectUri ? new URL(redirectUri) : null } catch { expected = null }
+  if (expected && (pasted.origin !== expected.origin || pasted.pathname.replace(/\/$/, '') !== expected.pathname.replace(/\/$/, ''))) return 'other-address'
+  // The provider may answer with `error=` instead of a code; the Host reports that one itself.
+  if (!pasted.searchParams.get('code') && !pasted.searchParams.get('error')) return 'no-code'
+  return null
+}
+/**
+ * The authentication method a new account form uses (#64 `account-auth-single-option`): the one chosen,
+ * or, when the service type offers exactly one, that one, so 「保存」 does not wait on a pick with no choice.
+ */
+export function effectiveAuthMethod(chosen, methods) {
+  if (typeof chosen === 'string' && chosen) return chosen
+  return Array.isArray(methods) && methods.length === 1 ? methods[0] : ''
+}
+/**
+ * The declaration a model ID that is not in the catalog starts from (#64 `model-edit-id-resets-capabilities`):
+ * the draft being edited, else the catalog declaration of the ID it replaces (so renaming a model keeps
+ * its protocol, kinds and inputs), else the driver's defaults. `inherited` names the catalog model whose
+ * declaration was carried over, so the form can ask to confirm it.
+ */
+export function draftForModelId(id, { previous = null, replaced = null, defaults }) {
+  if (previous) return { draft: { ...previous, id }, inherited: null }
+  if (replaced && replaced.id !== id) return { draft: { ...structuredClone(replaced), id }, inherited: replaced.id }
+  return { draft: defaults(id), inherited: null }
 }
 export function profileSupport(view, profile) {
   return serviceDriver(view, view.accounts[profile.accountId].serviceId)?.support
@@ -202,7 +386,21 @@ export function schemaField(schema = {}) {
  * chain the page holds (`<key>Fallbacks`, `agentFallbacks`, the Host's graph shape) goes back with
  * it. `fallbacks: false` (a Host without fallback chains) never writes `fallbacks`.
  */
-export function purposePlan(draft, original = draft, { fallbacks = true } = {}) {
+const canonical = value => Array.isArray(value) ? value.map(canonical)
+  : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])]))
+  : value
+
+/**
+ * Whether the 用途 draft would save anything (#64 `purposes-no-unsaved-guard`): the plan built from it
+ * differs from the plan of what was read. Compared as saved, so key order and empty containers do not count.
+ */
+export function purposesDirty(draft, original, { fallbacks = true } = {}) {
+  if (!draft || !original) return false
+  const plan = value => JSON.stringify(canonical(purposePlan(value, original, { fallbacks })))
+  return plan(draft) !== plan(original)
+}
+
+export function purposePlan(draft, original = draft, { fallbacks = true, ambientJudge } = {}) {
   const ref = (id, chain) => (id ? languageReference(id, fallbacks ? chain : undefined) : null)
   const selection = (value) => ({ chat: ref(value?.chat, value?.chatFallbacks), perception: value?.perception ?? null })
   const map = (current, before, convert) =>
@@ -213,13 +411,19 @@ export function purposePlan(draft, original = draft, { fallbacks = true } = {}) 
       ])
     )
   const defaults = draft.defaults
+  // ADR 0066: with the merged interjection judge, `purposes.ambient` is the policy object (written
+  // only when it changed) and `decisions.ambient` is no longer a decision purpose.
+  const merged = ambientJudge !== undefined
+  const withoutAmbient = (value) => (merged && value ? Object.fromEntries(Object.entries(value).filter(([task]) => task !== 'ambient')) : value)
   return {
     chat: ref(defaults.chat, defaults.chatFallbacks),
     summary: ref(defaults.summary, defaults.summaryFallbacks),
-    ambient: ref(defaults.ambient, defaults.ambientFallbacks),
+    ...(merged
+      ? ambientJudge.entry === undefined ? {} : { ambient: ambientJudge.entry }
+      : { ambient: ref(defaults.ambient, defaults.ambientFallbacks) }),
     image: defaults.image ? { profile: defaults.image } : null,
     perception: defaults.perception ?? null,
-    decisions: map(draft.decisions, original.decisions, (value) => value),
+    decisions: map(withoutAmbient(draft.decisions), withoutAmbient(original.decisions), (value) => value),
     agents: map(draft.agents, original.agents, (id, key) => ref(id, draft.agentFallbacks?.[key])),
     adapters: map(draft.adapters, original.adapters, selection),
     endpoints: map(draft.endpoints, original.endpoints, selection),
@@ -292,7 +496,7 @@ export function describeUnavailability(entry, locale = 'zh-CN') {
 const PURPOSE_NAMES = {
   chat: (locale) => translate(locale, '聊天'),
   summary: (locale) => translate(locale, '摘要'),
-  ambient: (locale) => translate(locale, '旁听'),
+  ambient: (locale) => translate(locale, '插话判断'),
   perception: (locale) => translate(locale, '识图'),
 }
 function purposeName(purpose, locale) {
@@ -367,8 +571,9 @@ export function driverLabel(driver, drivers) {
 }
 
 /**
- * 「谁在用」：一个模型（Profile）被哪些用途引用。只读现有的用途配置（`view.purposes`），
- * 不推测运行时实际调用。纯函数。
+ * 「谁在用」：一个模型（Profile）被哪些用途引用。读用途配置（`view.purposes`），Host 管理员还读
+ * `purposeEffects`（ADR 0066 D7）：插话判断按实际的判断器链列出（含跟随聊天时的聊天模型），
+ * 没有生效的引用标 `ignored` 并带原因（插话未开启、决策已关闭），由页面灰显。纯函数。
  */
 
 const decisionLabels = t => ({
@@ -380,6 +585,21 @@ const decisionLabels = t => ({
   ambient: t('旁听参与判断'),
 })
 
+const IGNORED_REASONS = t => ({
+  'ambient-not-configured': t('插话未开启'),
+  'no-conversations': t('没有群开启插话'),
+  'mode-off': t('决策已关闭'),
+  'binding-name': t('同名的 Agent 绑定优先'),
+  ambiguous: t('有多个同名子 Agent'),
+  'no-target': t('没有这个名字的 Agent'),
+})
+
+/** Why a usage does not take effect, in words. */
+export function ignoredReasonText(reason, locale = 'zh-CN') {
+  const reasons = IGNORED_REASONS(message => translate(locale, message))
+  return Object.hasOwn(reasons, reason) ? reasons[reason] : translate(locale, '未生效')
+}
+
 function scopeUses(models, profileId) {
   const uses = []
   if (models?.chat === profileId || models?.chatFallbacks?.includes(profileId)) uses.push('chat')
@@ -387,28 +607,61 @@ function scopeUses(models, profileId) {
   return uses
 }
 
+const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value)
+
 /**
- * `[{ key, label, level }]`，`level` 为 `default` / `decision` / `agent` / `adapter` / `endpoint` / `scene`。
- * 没有用途配置（个人身份看不到用途）时返回 null，表示「不知道」而不是「没人用」。
+ * The interjection judge rows of one Profile (ADR 0066): 插话判断 / 插话判断（第 N 个备用）/
+ * 插话判断（对照）, 「跟随聊天」 when the chain is the chat model's. From `purposeEffects.ambient`
+ * when the Host sends it (the chain really used), else from the stored `purposes.ambient`.
  */
-export function profileUsages(purposes, profileId, locale = 'zh-CN') {
+function ambientUsages(purposes, effects, profileId, t) {
+  const effect = isRecord(effects?.ambient) ? effects.ambient : null
+  const policy = isRecord(purposes?.ambient) ? purposes.ambient : null
+  const chain = effect && Array.isArray(effect.chain) ? effect.chain.map(member => member?.profile)
+    : policy?.profile ? [policy.profile, ...(Array.isArray(policy.fallbacks) ? policy.fallbacks : [])] : []
+  const compare = effect ? effect.compare?.profile : policy?.compare
+  const inherited = effect?.inheritedFrom === 'chat'
+  const ignored = effect?.status === 'ignored' ? { ignored: true, reason: effect.reason ?? '' } : {}
+  const rows = []
+  chain.forEach((id, index) => {
+    if (id !== profileId) return
+    const label = index === 0
+      ? inherited ? t('插话判断（跟随聊天）') : t('插话判断')
+      : inherited ? t('插话判断（跟随聊天，第 {0} 个备用）', [index]) : t('插话判断（第 {0} 个备用）', [index])
+    rows.push({ key: `ambient:${index}`, level: 'ambient', label, ...ignored })
+  })
+  if (compare === profileId) rows.push({ key: 'ambient:compare', level: 'ambient', label: t('插话判断（对照）'), ...ignored })
+  return rows
+}
+
+/**
+ * `[{ key, label, level, ignored?, reason? }]`，`level` 为 `default` / `ambient` / `decision` / `agent` /
+ * `adapter` / `endpoint` / `scene`。没有用途配置（个人身份看不到用途）时返回 null，表示「不知道」而不是「没人用」。
+ * `effects` 是管理视图的 `purposeEffects`；旧实例没有它（也没有 `purposes.ambient`）时按原来的两项列出。
+ */
+export function profileUsages(purposes, profileId, locale = 'zh-CN', effects) {
   if (!purposes || typeof purposes !== 'object') return null
   const t = (text, values) => translate(locale, text, values)
   const rows = []
   const defaults = purposes.defaults ?? {}
+  // ADR 0066: the merged judge replaces 默认旁听 and the decision 旁听参与判断.
+  const merged = isRecord(purposes.ambient) || isRecord(effects?.ambient)
   const defaultLabels = { chat: t('默认聊天'), summary: t('默认摘要'), ambient: t('默认旁听'), image: t('默认图片生成') }
-  for (const key of ['chat', 'summary', 'ambient', 'image']) {
+  for (const key of ['chat', 'summary', ...(merged ? [] : ['ambient']), 'image']) {
     if (defaults[key] === profileId) rows.push({ key: `default:${key}`, level: 'default', label: defaultLabels[key] })
     else if (defaults[`${key}Fallbacks`]?.includes(profileId))
       rows.push({ key: `default:${key}-fallback`, level: 'default', label: t('{0}（备选）', [defaultLabels[key]]) })
   }
   if (defaults.perception?.profile === profileId) rows.push({ key: 'default:perception', level: 'default', label: t('默认识图') })
   else if (defaults.perception?.fallbacks?.includes(profileId)) rows.push({ key: 'default:perception-fallback', level: 'default', label: t('默认识图（备选）') })
+  if (merged) rows.push(...ambientUsages(purposes, effects, profileId, t))
   const decisions = decisionLabels(t)
   for (const [task, policy] of Object.entries(purposes.decisions ?? {})) {
-    if (policy?.profile !== profileId) continue
+    if (policy?.profile !== profileId || (merged && task === 'ambient')) continue
     const name = Object.hasOwn(decisions, task) ? decisions[task] : task
-    rows.push({ key: `decision:${task}`, level: 'decision', label: t('决策：{0}', [name]) })
+    const effect = isRecord(effects?.[`decisions.${task}`]) ? effects[`decisions.${task}`] : null
+    rows.push({ key: `decision:${task}`, level: 'decision', label: t('决策：{0}', [name]),
+      ...(effect?.status === 'ignored' ? { ignored: true, reason: effect.reason ?? '' } : {}) })
   }
   for (const [agent, profile] of Object.entries(purposes.agents ?? {})) {
     if (profile === profileId) rows.push({ key: `agent:${agent}`, level: 'agent', label: t('Agent {0}', [agent]) })
@@ -428,6 +681,49 @@ export function profileUsages(purposes, profileId, locale = 'zh-CN') {
     if (models?.chat === profileId || models?.chatFallbacks?.includes(profileId)) rows.push({ key: `scene:${key}`, level: 'scene', label: t('会话 {0} 的聊天', [key]) })
   }
   return rows
+}
+
+/**
+ * The badge of the default chat model (#64 `current-chat-badge-default-only`): 「当前聊天模型」 only when
+ * no adapter, account or conversation chats through another model; otherwise 「默认聊天模型 · N 处改用其他模型」
+ * with the overrides in `title`. `null` for any other model, or without purposes.
+ */
+export function chatModelBadge(purposes, profileId, locale = 'zh-CN') {
+  if (!isRecord(purposes) || purposes.defaults?.chat !== profileId) return null
+  const t = (text, values) => translate(locale, text, values)
+  const overrides = []
+  const scopes = [['adapters', key => t('适配器 {0}', [key])], ['endpoints', key => t('账号 {0}', [key])], ['scenes', key => t('会话 {0}', [key])]]
+  for (const [field, label] of scopes) {
+    for (const [key, models] of Object.entries(isRecord(purposes[field]) ? purposes[field] : {})) {
+      if (typeof models?.chat === 'string' && models.chat && models.chat !== profileId) overrides.push(label(key))
+    }
+  }
+  if (!overrides.length) return { label: t('当前聊天模型'), title: null, overrides }
+  return {
+    label: t('默认聊天模型 · {0} 处改用其他模型', [overrides.length]),
+    title: t('这些地方的聊天改用了其他模型：{0}', [overrides.join(t('、'))]),
+    overrides,
+  }
+}
+
+/**
+ * Where a 「谁在用」 usage is set on the 用途 tab (#64 `profile-usage-not-linked`), as the `?purpose=`
+ * value: `defaults` / `ambient` / `decisions` / `agents`, or `<level>:<key>` for an adapter, account or
+ * conversation override. Undefined for a key this Console does not know.
+ */
+export function usagePurposeFocus(key) {
+  if (typeof key !== 'string') return undefined
+  const scoped = /^(adapter|endpoint):(.+):(?:chat|perception)$/u.exec(key)
+  if (scoped) return `${scoped[1]}s:${scoped[2]}`
+  if (key.startsWith('scene:') && key.length > 'scene:'.length) return `scenes:${key.slice('scene:'.length)}`
+  const section = { default: 'defaults', ambient: 'ambient', decision: 'decisions', agent: 'agents' }[key.split(':')[0]]
+  return section
+}
+
+/** DOM id of a section (or an override row) on the 用途 tab, so a `?purpose=` link can bring it into view. */
+export function purposeElementId(focus) {
+  if (focus?.section === 'scopes' && focus.level && focus.key) return `inference-purpose-${focus.level}-${encodeURIComponent(focus.key)}`
+  return `inference-purpose-${focus?.section ?? ''}`
 }
 
 /** A profile label written for an Agent binding, e.g. 「子 Agent · 小编 planner · DeepSeek Flash」. */
@@ -574,4 +870,15 @@ export function newlyBoundLanguageProfiles(draft, original) {
   }
   const before = collect(original)
   return [...collect(draft)].filter((id) => !before.has(id))
+}
+
+/**
+ * When a purpose switches to its fallback models (zhinjs/zhin `docs/ai/model-policy.md` 备用模型), in
+ * the interface language. The rules live in the Host (`packages/im/ai/src/llm/model-fallback.ts`).
+ */
+export function fallbackDocUrl(locale = 'zh-CN') {
+  // VitePress slugs the heading 「备用模型（fallbacks）」 as `备用模型-fallbacks` (checked on zhin.js.org). Kept
+  // percent-encoded: this directory allows no Chinese literal outside t() (tests/localization.test.mjs);
+  // tests/console-small-1250.test.mjs checks it equals encodeURIComponent of that id.
+  return locale === 'en' ? 'https://zhin.js.org/en/ai/model-policy#fallback-models' : 'https://zhin.js.org/ai/model-policy#%E5%A4%87%E7%94%A8%E6%A8%A1%E5%9E%8B-fallbacks'
 }

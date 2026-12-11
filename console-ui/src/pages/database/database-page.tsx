@@ -1,18 +1,11 @@
 import { useI18n } from '../../i18n'
-import { useState, useMemo, useRef, type CSSProperties } from 'react'
+import { useId, useState, useMemo, useRef, type CSSProperties } from 'react'
+import { tabPanelProps, tabTriggerProps } from '../../utils/tab-panel-link.mjs'
 import { useDatabaseConsole, databaseAdmin } from './use-database-console'
 import type { DatabaseType, TableInfo } from '@zhin.js/client'
-import { Database as DatabaseIcon, Table2, Trash2, RefreshCw, Key, ArrowLeft, TerminalSquare, Plus } from 'lucide-react'
-import { Card, CardContent } from '../../components/ui/card'
-import { Button } from '../../components/ui/button'
+import { Table2, Trash2, RefreshCw, Key, ArrowLeft, TerminalSquare, Plus } from 'lucide-react'
+import { Badge, Button, Card, CardContent, ConfirmDialog, EmptyState, PageHeader, ScrollArea, Skeleton, Tabs, TabsList, TabsTrigger } from '@zhin.js/console-ui'
 import { OpsLoadState } from '../ops/load-state'
-import { EmptyState } from '../../components/empty-state'
-import { Badge } from '../../components/ui/badge'
-import { Skeleton } from '../../components/ui/skeleton'
-import { ScrollArea } from '../../components/ui/scroll-area'
-import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs'
-import { PageHeader } from '../../components/PageHeader'
-import { ConfirmDialog } from '../../components/confirm-dialog'
 import { StatusState } from '../../components/StatusState'
 import { DB_TYPE_LABELS, DIALECT_LABELS } from './constants'
 import { RelatedTableView } from './related-table-view'
@@ -20,8 +13,10 @@ import { DocumentCollectionView } from './document-collection-view'
 import { KvBucketView } from './kv-bucket-view'
 import { SqlConsole } from './sql-console'
 import { SchemaEditor, CreateTableEditor } from './schema-editor'
+import { ddlFailure, dropCheckResult } from './ddl-outcome-model.mjs'
+import { DdlCheckNotice, DdlErrorDetails, useDdlCheck } from './ddl-outcome'
 import { SplitHandle, useSplitWidth } from './resizable-split'
-import { databaseCapabilities, needsConsoleRole, sqlUnavailableReason } from './database-console-model.mjs'
+import { databaseCapabilities, databaseDescription, needsConsoleRole, sqlUnavailableReason } from './database-console-model.mjs'
 import { hasConsolePermission } from '../../utils/console-access.mjs'
 import { useToast } from '../../components/toast'
 import { withoutDroppedTables, type DroppedTables } from './drop-table-model.mjs'
@@ -44,8 +39,18 @@ export default function DatabasePage() {
   const [selectedTable, setSelectedTable] = useState<string | null>(null)
   const [tool, setTool] = useState<'sql' | 'create' | null>(null)
   const [mode, setMode] = useState<DetailMode>('data')
+  // 数据 / 结构 switch the region below the header (it sits outside the Tabs, see tabPanelProps).
+  const modeTabsId = useId()
   const [dataVersion, setDataVersion] = useState(0)
   const [deleteTarget, setDeleteTarget] = useState<{ name: string; label: string } | null>(null)
+  // The Host's message of a failed drop, under 「技术详情」 in the still-open confirmation.
+  const [dropDetails, setDropDetails] = useState<string | null>(null)
+  // A drop whose outcome is unknown (#64): no drop is offered again until 「核对」 reads the table list.
+  const dropCheck = useDdlCheck<{ name: string; label: string }>(async ({ name }) => {
+    const result = dropCheckResult(await loadTables(), name, i18n.locale)
+    if (result.applied) setSelectedTable(current => current === name ? null : current)
+    return result
+  })
   // Tables already dropped while the list could not be refreshed: never offer them again from the stale snapshot.
   const [dropped, setDropped] = useState<DroppedTables<TableInfo> | null>(null)
   const split = useSplitWidth()
@@ -70,7 +75,7 @@ export default function DatabasePage() {
     <div className="space-y-4 sm:space-y-6">
       <PageHeader
         title={i18n.t("数据库")}
-        description={!info ? i18n.t("浏览和管理项目数据库中的数据；数据库由 Zhin 实例提供。") : readOnly ? i18n.t("浏览 {0} 中的数据（只读）。", [i18n.t(DB_TYPE_LABELS[dbType])]) : i18n.t("浏览和管理 {0} 中的数据；左栏选择对象，右侧查看与编辑。", [i18n.t(DB_TYPE_LABELS[dbType])])}
+        description={databaseDescription({ dialectLabel: info ? DIALECT_LABELS[info.dialect] || info.dialect : '', readOnly }, i18n.locale)}
         actions={
           <div className="flex items-center gap-2">
             {info && (
@@ -78,7 +83,7 @@ export default function DatabasePage() {
                 {DIALECT_LABELS[info.dialect] || info.dialect} · {i18n.t(DB_TYPE_LABELS[info.type])}
               </Badge>
             )}
-            <Button variant="outline" size="sm" onClick={refreshAll} disabled={loading}>
+            <Button variant="secondary" size="sm" onClick={refreshAll} disabled={loading}>
               <RefreshCw className={`w-4 h-4 mr-1 ${loading ? 'animate-spin' : ''}`} />{i18n.t("刷新")}</Button>
           </div>
         }
@@ -87,6 +92,8 @@ export default function DatabasePage() {
       {error && (
         <OpsLoadState error={error} resource={i18n.t("数据库信息")} permissions={['ops.database.read']} onRetry={refreshAll} />
       )}
+
+      <DdlCheckNotice controller={dropCheck} />
 
       {/* A failed first read shows only its state: an empty explorer would read as "no tables". */}
       {error && !loaded && !tables.length ? null : <Card className="overflow-hidden border-border/80 shadow-sm">
@@ -108,9 +115,10 @@ export default function DatabasePage() {
                     data-action="create-table" onClick={() => openTool('create')}><Plus className="w-3.5 h-3.5" /></Button>
                 ) : null}
               </div>
-              {showTools ? (
+              {/* Every SQL statement, read-only queries included, needs `ops.database.schema` (`db:query` / `db:execute`). */}
+              {showTools && canSchema ? (
                 <button type="button" data-tool="sql" aria-current={tool === 'sql' ? 'true' : undefined}
-                  className={`flex items-center gap-2 px-3 py-1.5 text-sm text-left border-b hover:bg-accent transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset ${tool === 'sql' ? 'bg-accent text-accent-foreground font-medium' : ''}`}
+                  className={`flex items-center gap-2 px-3 py-2 text-sm text-left border-b hover:bg-accent transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset ${tool === 'sql' ? 'bg-accent text-accent-foreground font-medium' : ''}`}
                   onClick={() => openTool('sql')}>
                   <TerminalSquare className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                   <span className="truncate">{i18n.t('SQL 查询')}</span>
@@ -125,7 +133,7 @@ export default function DatabasePage() {
                   ) : !visibleTables.length && (!loaded || error) ? (
                     <EmptyState compact title={error ? i18n.t("数据库对象尚未读取成功") : i18n.t("等待读取数据库对象")} />
                   ) : !visibleTables.length ? (
-                    <EmptyState compact title={i18n.t("暂无数据")} />
+                    <EmptyState compact illustration="table" title={i18n.t("这个数据库还没有表")} description={i18n.t("建表后会列在这里。")} />
                   ) : visibleTables.map((t: TableInfo) => (
                     <button
                       key={t.name}
@@ -134,7 +142,7 @@ export default function DatabasePage() {
                       aria-current={selectedTable === t.name ? 'true' : undefined}
                       title={t.name}
                       className={`
-                        w-full flex items-center gap-2 px-3 py-1.5 text-sm text-left
+                        w-full flex items-center gap-2 px-3 py-2 text-sm text-left
                         hover:bg-accent transition-colors rounded-sm cursor-pointer
                         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset
                         ${selectedTable === t.name ? 'bg-accent text-accent-foreground font-medium' : ''}
@@ -159,25 +167,25 @@ export default function DatabasePage() {
             >
               {tool ? (
                 <>
-                  <div className="flex items-center gap-2 px-3 sm:px-4 py-2.5 border-b bg-muted/20 min-w-0 shrink-0">
+                  <div className="flex items-center gap-2 px-3 sm:px-4 py-3 border-b bg-muted/20 min-w-0 shrink-0">
                     <Button type="button" variant="ghost" size="sm" className="md:hidden shrink-0 -ml-1 px-2" onClick={closeDetail} aria-label={i18n.t("返回{0}列表", [objectLabel])}>
                       <ArrowLeft className="w-4 h-4 mr-1" />{i18n.t("返回")}</Button>
                     <h2 className="text-base sm:text-lg font-semibold truncate min-w-0">{tool === 'sql' ? i18n.t('SQL 查询') : i18n.t('新建表')}</h2>
                   </div>
                   <div className="flex-1 min-h-0 min-w-0 p-3 sm:p-4 overflow-hidden">
                     {tool === 'sql' ? (
-                      <SqlConsole admin={databaseAdmin} canWrite={canSchema} supported={capabilities.sql} reason={capabilities.sql ? undefined : (sqlUnavailableReason(capabilities) || unsupportedReason)} needsRole={needsConsoleRole(capabilities)}
+                      <SqlConsole admin={databaseAdmin} supported={capabilities.sql} reason={capabilities.sql ? undefined : (sqlUnavailableReason(capabilities) || unsupportedReason)} needsRole={needsConsoleRole(capabilities)}
                         dialect={info?.dialect ?? ''} dialectLabel={DIALECT_LABELS[info?.dialect ?? ''] || info?.dialect || ''} />
                     ) : (
                       <CreateTableEditor admin={databaseAdmin} supported={capabilities.schema} reason={capabilities.schema ? undefined : unsupportedReason}
                         onCancel={closeDetail}
-                        onCreated={name => { void loadTables().catch(() => {}); openTable(name); setMode('structure') }} />
+                        onCreated={name => { void loadTables().catch(() => {}); openTable(name); setMode('structure') }} listTables={loadTables} />
                     )}
                   </div>
                 </>
               ) : selectedTable ? (
                 <>
-                  <div className="flex flex-wrap items-center gap-2 max-sm:gap-y-1 px-3 sm:px-4 py-2.5 border-b bg-muted/20 min-w-0 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 max-sm:gap-y-1 px-3 sm:px-4 py-3 border-b bg-muted/20 min-w-0 shrink-0">
                     <Button
                       type="button"
                       variant="ghost"
@@ -199,8 +207,8 @@ export default function DatabasePage() {
                     {showTools ? (
                       <Tabs value={mode} onValueChange={value => setMode(value as DetailMode)} className="shrink-0">
                         <TabsList className="h-8">
-                          <TabsTrigger value="data" className="text-xs px-2.5" data-tab="data">{i18n.t('数据')}</TabsTrigger>
-                          <TabsTrigger value="structure" className="text-xs px-2.5" data-tab="structure">{i18n.t('结构')}</TabsTrigger>
+                          <TabsTrigger value="data" className="text-xs px-3" data-tab="data" {...tabTriggerProps(modeTabsId, 'data')}>{i18n.t('数据')}</TabsTrigger>
+                          <TabsTrigger value="structure" className="text-xs px-3" data-tab="structure" {...tabTriggerProps(modeTabsId, 'structure')}>{i18n.t('结构')}</TabsTrigger>
                         </TabsList>
                       </Tabs>
                     ) : null}
@@ -219,10 +227,11 @@ export default function DatabasePage() {
                     {!readOnly && (
                       <Button
                         type="button"
-                        variant="outline"
+                        variant="destructive-outline"
                         size="sm"
                         data-action="drop-table"
-                        className="ml-auto order-last shrink-0 text-destructive"
+                        disabled={Boolean(dropCheck.held)}
+                        className="ml-auto order-last shrink-0"
                         aria-label={i18n.t("删除{0} {1}", [objectLabel, selectedTable])}
                         onClick={() => setDeleteTarget({ name: selectedTable, label: objectLabel })}
                       >
@@ -232,7 +241,7 @@ export default function DatabasePage() {
                     )}
                   </div>
 
-                  <div className="flex-1 min-h-0 min-w-0 p-3 sm:p-4 overflow-hidden">
+                  <div className="flex-1 min-h-0 min-w-0 p-3 sm:p-4 overflow-hidden" {...(showTools ? tabPanelProps(modeTabsId, mode) : {})}>
                     {showTools && mode === 'structure' ? (
                       dbType === 'related' ? (
                         <SchemaEditor key={selectedTable} tableName={selectedTable} admin={databaseAdmin} canEdit={canSchema}
@@ -277,13 +286,9 @@ export default function DatabasePage() {
                   </div>
                 </>
               ) : (
-                <div className="flex items-center justify-center h-full text-muted-foreground p-4">
-                  <div className="text-center">
-                    <DatabaseIcon className="w-12 h-12 mx-auto mb-3 opacity-30" />
-                    <p className="text-sm">
-                      {error || !loaded ? i18n.t("数据库对象尚未读取成功，请先重试或使用有权限的身份连接。") : i18n.t("在左侧选择一个{0}{1}", [objectLabel, readOnly ? i18n.t("查看数据") : i18n.t("开始管理")])}
-                    </p>
-                  </div>
+                <div className="flex items-center justify-center h-full p-4">
+                  <EmptyState illustration="table"
+                    description={error || !loaded ? i18n.t("数据库对象尚未读取成功，请先重试或使用有权限的身份连接。") : i18n.t("在左侧选择一个{0}{1}", [objectLabel, readOnly ? i18n.t("查看数据") : i18n.t("开始管理")])} />
                 </div>
               )}
             </div>
@@ -293,17 +298,32 @@ export default function DatabasePage() {
     </div>
     {!readOnly && <ConfirmDialog
       open={!!deleteTarget}
-      onOpenChange={(open) => { if (!open) setDeleteTarget(null) }}
+      onOpenChange={(open) => { if (!open) { setDeleteTarget(null); setDropDetails(null) } }}
       title={i18n.t("删除{0}", [deleteTarget?.label || ''])}
       description={i18n.t("确定要删除{0} \"{1}\" 吗？此操作不可撤销！", [deleteTarget?.label || '', deleteTarget?.name])}
       variant="destructive"
       confirmLabel={i18n.t("删除")}
       confirmText={deleteTarget?.name}
       onConfirm={async () => {
-        if (!deleteTarget) return
+        if (!deleteTarget || dropCheck.held) return
         const { name, label } = deleteTarget
-        // A failed drop rejects here and ConfirmDialog shows the error; only the drop decides that.
-        const { refreshError } = await dropTable(name)
+        setDropDetails(null)
+        let refreshError: unknown
+        try {
+          ({ refreshError } = await dropTable(name))
+        } catch (failed) {
+          const failure = ddlFailure(failed, 'drop', i18n.locale)
+          if (failure.unknown) {
+            // The drop may have run: close without offering it again; 「核对」 reads the table list.
+            dropCheck.hold({ subject: { name, label }, text: failure.text, details: failure.details })
+            setDeleteTarget(null)
+            return
+          }
+          // A failed drop rejects here so ConfirmDialog shows why (in the UI language) and keeps the table.
+          setDropDetails(failure.details)
+          throw new Error(failure.text)
+        }
+        dropCheck.clearResult()
         if (selectedTable === name) setSelectedTable(null)
         setDeleteTarget(null)
         if (refreshError) {
@@ -313,7 +333,9 @@ export default function DatabasePage() {
           toast.success(i18n.t("已删除{0} \"{1}\"", [label, name]))
         }
       }}
-    />}
+    >
+      <DdlErrorDetails details={dropDetails} />
+    </ConfirmDialog>}
     </>
   )
 }

@@ -13,6 +13,31 @@ export function validatePluginList(payload, locale = 'zh-CN') {
 }
 
 const CATALOG_PLUGINS = new Set(['adapter', 'ai', 'market'])
+const PLUGIN_NAME = /(^|\/)(zhin-|plugin-|adapter-)|^@zhin\.js\//u
+/**
+ * The framework, never a plugin row. `zhin.js` is the facade and `@zhin.js/core` its Feature carrier
+ * (the gateway's `instance-declarations.ts` resolves it as such): both declare
+ * `package.json#zhin.type: "plugin"`, so the gateway reports them as `kind: plugin`, yet the instance
+ * never lists them in `/api/plugins`. Same rule as `zhin packages list` (zhin CLI
+ * `basic/cli/src/utils/project-packages.ts` `groupOf`: `zhin.js` and `type: "feature"` packages are
+ * the framework), plus `@zhin.js/core`, which that `groupOf` still files as a plugin.
+ */
+const FRAMEWORK_PACKAGES = new Set(['zhin.js', '@zhin.js/core'])
+
+/**
+ * Whether a gateway package belongs in the 插件 list (#1250 `plugins-page-deps-as-plugins`), shared by
+ * the list and the plugin detail page. Framework packages never do. The gateway reports `kind` from
+ * `package.json#zhin.type`: once it reports one, only `plugin` packages are plugins (adapters included);
+ * `feature`, `library` and kinds this Console does not know (`other`, see `readPackageList`) are
+ * ordinary dependencies, even when an install catalog lists them. Older gateways send no `kind`: then
+ * the catalog decides, and with the instance down a plugin-like name too.
+ */
+export function isPluginPackage(item, instanceAnswered = true) {
+  if (!item?.name || FRAMEWORK_PACKAGES.has(item.name)) return false
+  if (typeof item.kind === 'string') return item.kind === 'plugin'
+  if (CATALOG_PLUGINS.has(item.catalog)) return true
+  return !instanceAnswered && PLUGIN_NAME.test(item.name)
+}
 const clean = value => typeof value === 'string' && value ? value : ''
 
 /**
@@ -34,8 +59,8 @@ export function pluginHealth(plugin) {
 }
 
 /**
- * Rows of the 插件 list: every instance plugin (`/api/plugins`), plus catalog packages the
- * gateway installed (`gateway.packages.list`) that no instance plugin uses yet (`undeclared`:
+ * Rows of the 插件 list: every instance plugin (`/api/plugins`), plus plugin packages the
+ * gateway installed (`gateway.packages.list`, see `isPluginPackage`) that no instance plugin uses yet (`undeclared`:
  * installed, waiting for its first configuration). When the instance cannot answer, `plugins` is
  * null and the gateway packages are listed as `unreported`.
  */
@@ -56,8 +81,7 @@ export function pluginInventory(plugins, packageList) {
   }
   for (const item of packages) {
     if (!item?.name || used.has(item.name) || !item.installedVersion || item.dependencyType === 'devDependencies') continue
-    if (Array.isArray(plugins) && !CATALOG_PLUGINS.has(item.catalog)) continue
-    if (!Array.isArray(plugins) && !CATALOG_PLUGINS.has(item.catalog) && !/(^|\/)(zhin-|plugin-|adapter-)|^@zhin\.js\//u.test(item.name)) continue
+    if (!isPluginPackage(item, Array.isArray(plugins))) continue
     rows.push({
       key: `package:${item.name}`, kind: 'package', name: item.name, instanceKey: item.name, packageName: item.name, description: '',
       version: item.installedVersion, health: Array.isArray(plugins) ? 'undeclared' : 'unreported', plugin: null,
@@ -65,6 +89,15 @@ export function pluginInventory(plugins, packageList) {
     })
   }
   return rows
+}
+
+/**
+ * Whether the plugins page is still on its first read (#64 `plugins-loading-looks-final`): until the
+ * instance's plugin list arrives or fails, the gateway's packages alone would read as 「all unreported,
+ * none running」. A failed read shows those packages (instance down); a failed refresh keeps the last list.
+ */
+export function pluginsFirstReadPending({ loaded, error }) {
+  return !loaded && !error
 }
 
 export function inventoryCounts(rows) {
@@ -99,6 +132,17 @@ export function pluginType(row) {
   return 'feature'
 }
 
+/**
+ * Icon kind of one row (console#125): adapter / AI / function plugin when the row says so, null when
+ * it cannot tell (a package row with no catalog type and no adapter / AI name) - then no icon is drawn.
+ * Unlike pluginType there is no 功能插件 fallback for unknown package rows.
+ */
+export function pluginIconType(row) {
+  const type = pluginType(row)
+  if (type !== 'feature') return type
+  return row.kind === 'plugin' ? 'feature' : null
+}
+
 /** Where the code comes from: 官方 (`@zhin.js/…`), npm (another package) or 本地 (no package: project plugin). */
 export function pluginSource(row) {
   if (!row.packageName) return 'local'
@@ -122,6 +166,18 @@ function compareVersions(a, b) {
     return String(x).localeCompare(String(y))
   }
   return 0
+}
+
+/** The columns the inventory sorts by, in the order the controls list them. */
+export const INVENTORY_SORT_KEYS = Object.freeze(['name', 'type', 'source', 'version', 'status'])
+
+/**
+ * Writes a sort into the page's `?sort=&dir=` parameters (name ascending, the default, removes both), so the
+ * table header and the card-mode 「排序」 control (#64 `plugins-sort-hidden-mobile`) change the same state.
+ */
+export function applyInventorySort(params, key, direction) {
+  if (key === 'name' && direction === 'asc') { params.delete('sort'); params.delete('dir') } else { params.set('sort', key); params.set('dir', direction) }
+  return params
 }
 
 /** Rows sorted by `name` / `type` / `source` / `version` / `status`; ties keep name order. */

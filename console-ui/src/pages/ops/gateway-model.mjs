@@ -5,8 +5,11 @@
  */
 
 import { declaredDefaults, initialSchemaValue } from '../../components/PluginConfigForm/schema-model.mjs'
+import { parseRetryAfterSeconds } from '../../utils/retry-after.mjs'
 
-import { GATEWAY_INSTANCE_RPC, GATEWAY_PACKAGES_RPC, GATEWAY_PLUGINS_RPC } from '@zhin.js/console-protocol'
+import {
+  GATEWAY_INSTANCE_RPC, GATEWAY_PACKAGES_RPC, GATEWAY_PLUGINS_RPC, GATEWAY_VERSION_MIGRATE_COMMAND, GATEWAY_VERSION_RPC,
+} from '@zhin.js/console-protocol'
 
 /** Gateway RPC names (`@zhin.js/console-protocol`) under the flat keys the ops pages use. */
 export const GATEWAY_RPC = Object.freeze({
@@ -23,6 +26,7 @@ export const GATEWAY_RPC = Object.freeze({
   PLUGINS_DECLARE: GATEWAY_PLUGINS_RPC.DECLARE,
   PLUGINS_ENABLE: GATEWAY_PLUGINS_RPC.ENABLE,
   PLUGINS_DISABLE: GATEWAY_PLUGINS_RPC.DISABLE,
+  VERSION_CHECK: GATEWAY_VERSION_RPC.CHECK,
 })
 
 export { GATEWAY_PACKAGES_PROGRESS } from '@zhin.js/console-protocol'
@@ -87,7 +91,8 @@ export function readGatewayReply(status, json, t, retryAfterHeader) {
   }
   if (effective === 401) throw new GatewayRequestError(t('登录已失效，请重新登录。'), { status: effective, code: code || 'unauthorized', hostMessage })
   if (effective === 403 && !hostMessage) throw new GatewayRequestError(t('当前身份没有执行此操作的权限。'), { status: effective, code: 'forbidden', hostMessage })
-  const retryAfter = /^\d+$/u.test(String(retryAfterHeader ?? '').trim()) ? Number(String(retryAfterHeader).trim()) : undefined
+  const retryAfterSeconds = parseRetryAfterSeconds(retryAfterHeader)
+  const retryAfter = retryAfterSeconds && retryAfterSeconds > 0 ? retryAfterSeconds : undefined
   const requestOutcome = typeof body.requestOutcome === 'string' ? body.requestOutcome : undefined
   if (code === 'database_busy') {
     throw new GatewayRequestError(retryAfter ? t('网关的数据库正忙，请在 {0} 秒后重试。', [retryAfter]) : t('网关的数据库正忙，请稍后重试。'), { status: effective, code, hostMessage, retryAfter })
@@ -161,12 +166,27 @@ export function instanceStateLabel(state, t) {
   }
 }
 
-/** Badge variant for a state. */
+/**
+ * Badge variant for a state. Running is the steady state (neutral outline, console#125); a crash is an error, waiting
+ * to restart after one needs a look; starting / stopping are expected transitions.
+ */
 export function instanceStateTone(state) {
-  if (state === 'running') return 'success'
+  if (state === 'running') return 'outline'
   if (state === 'crashed') return 'destructive'
-  if (state === 'backoff' || state === 'starting' || state === 'stopping') return 'warning'
+  if (state === 'backoff') return 'warning'
   return 'secondary'
+}
+
+/**
+ * StatusDot tone for a state (the design's glossary: 运行中 is the ok dot). Only a transition (starting / stopping)
+ * pulses as progress; a stopped instance is a still, neutral dot.
+ */
+export function instanceStatusDotTone(state) {
+  if (state === 'running') return 'ok'
+  if (state === 'crashed') return 'danger'
+  if (state === 'backoff') return 'warn'
+  if (state === 'starting' || state === 'stopping') return 'progress'
+  return 'neutral'
 }
 
 /** Which lifecycle buttons make sense in `state`. The gateway decides in the end. */
@@ -276,6 +296,8 @@ export function mergeLogLines(existing, incoming, cap = MAX_LOG_LINES) {
   return merged.length > cap ? merged.slice(merged.length - cap) : merged
 }
 
+const PACKAGE_KINDS = new Set(['plugin', 'feature', 'library'])
+
 export function readPackageList(value) {
   if (!isRecord(value)) return { packageManager: '', packages: [] }
   const packages = (Array.isArray(value.packages) ? value.packages : []).filter(item => isRecord(item) && typeof item.name === 'string').map(item => ({
@@ -284,6 +306,10 @@ export function readPackageList(value) {
     dependencyType: ['dependencies', 'optionalDependencies', 'devDependencies'].includes(item.dependencyType) ? item.dependencyType : 'dependencies',
     installedVersion: typeof item.installedVersion === 'string' ? item.installedVersion : null,
     ...(typeof item.catalog === 'string' ? { catalog: item.catalog } : {}),
+    // What the package is to Zhin (#1250, `package.json#zhin.type`); absent on older gateways. A kind
+    // this Console does not know is kept as `other`: the gateway did report one, so the catalog rule of
+    // older gateways must not come back (`isPluginPackage`).
+    ...(typeof item.kind === 'string' ? { kind: PACKAGE_KINDS.has(item.kind) ? item.kind : 'other' } : {}),
   })).sort((a, b) => a.name.localeCompare(b.name))
   return { packageManager: typeof value.packageManager === 'string' ? value.packageManager : '', packages }
 }
@@ -362,6 +388,48 @@ export function operationLabel(operation, t) {
   if (operation === 'update') return t('更新')
   if (operation === 'declare') return t('声明')
   return String(operation)
+}
+
+// ---- dependency table selection (batch update / uninstall) ----
+
+/** Drops names no longer listed; returns the same set when nothing changed. */
+export function pruneSelection(selected, names) {
+  const listed = new Set(names)
+  let changed = false
+  const next = new Set()
+  for (const name of selected) {
+    if (listed.has(name)) next.add(name)
+    else changed = true
+  }
+  return changed ? next : selected
+}
+
+/** Adds or removes one name. */
+export function toggleSelection(selected, name, on) {
+  if (on === selected.has(name)) return selected
+  const next = new Set(selected)
+  if (on) next.add(name)
+  else next.delete(name)
+  return next
+}
+
+/** Selects every listed name, or clears the selection. */
+export function toggleAllSelection(names, on) {
+  return on ? new Set(names) : new Set()
+}
+
+/** The header checkbox: `true` when every listed name is selected, `'indeterminate'` for some. */
+export function selectionHeaderState(selected, names) {
+  if (!names.length) return false
+  let count = 0
+  for (const name of names) if (selected.has(name)) count += 1
+  if (count === 0) return false
+  return count === names.length ? true : 'indeterminate'
+}
+
+/** Why the selection cannot be sent in one transaction (gateway MAX_PACKAGES), or null. */
+export function selectionLimitProblem(count, t) {
+  return count > MAX_PACKAGE_SPECS ? t('一次最多选择 {0} 个包，请减少选择。', [MAX_PACKAGE_SPECS]) : null
 }
 
 export const EMPTY_PROGRESS = Object.freeze({ id: null, operation: null, packages: [], phases: [], output: '', result: null })
@@ -532,4 +600,136 @@ export function parseDeclarationJson(text, t) {
   } catch {
     return { config: null, problem: t('不是有效的 JSON。') }
   }
+}
+
+// ---- gateway.version.check (zhinjs/console#64 version-update) ----
+
+/**
+ * The gateway's read-only version check (`status.view`, `GATEWAY_VERSION_RPC.CHECK` since
+ * `@zhin.js/console-protocol` 1.8). Gateways before 1.7 do not know it — the pages then show
+ * nothing ({@link versionCheckUnsupported}).
+ */
+export const GATEWAY_VERSION_CHECK_RPC = GATEWAY_RPC.VERSION_CHECK
+
+/**
+ * What the Console offers for an upgrade outside the declared range (ADR 0062: the Console never
+ * changes framework ranges; `zhin migrate` does).
+ */
+export const VERSION_MIGRATE_COMMAND = GATEWAY_VERSION_MIGRATE_COMMAND
+
+/** `zhin migrate` in the CLI reference, in the interface language. */
+export function migrateDocsHref(locale) {
+  return locale === 'en' ? 'https://zhin.js.org/en/cli/#migrate' : 'https://zhin.js.org/cli/#migrate'
+}
+
+const VERSION_TEXT = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/u
+const versionOrNull = value => (typeof value === 'string' && VERSION_TEXT.test(value) ? value : null)
+
+/** A `gateway.version.check` reply, defensively; null when it is not a report. */
+export function readVersionReport(value) {
+  if (!isRecord(value) || !Array.isArray(value.packages)) return null
+  const packages = value.packages.filter(item => isRecord(item) && typeof item.name === 'string' && item.name).map(item => ({
+    name: item.name,
+    range: typeof item.range === 'string' ? item.range : null,
+    installed: versionOrNull(item.installed),
+    latest: versionOrNull(item.latest),
+    wanted: versionOrNull(item.wanted),
+    latestInRange: item.latestInRange === true,
+    updateAvailable: item.updateAvailable === true,
+    needsMigrate: item.needsMigrate === true,
+  }))
+  return {
+    gateway: versionOrNull(value.gateway),
+    packages,
+    checkedAt: numberOr(value.checkedAt, 0),
+    registryReachable: value.registryReachable !== false,
+    /** Installed plugins were left out (more than the gateway reports); the core packages stay. */
+    truncated: value.truncated === true,
+    /** The check hit its deadline before every package was looked up (the registry did answer). */
+    incomplete: value.incomplete === true,
+  }
+}
+
+/**
+ * A Host without the version check: an older gateway forwards or refuses the unknown type
+ * (`unsupported`: "Unknown RPC type" / `unmapped`), a newer one answers `unknown_rpc` (404).
+ * Neither is a failure worth showing.
+ */
+export function versionCheckUnsupported(error) {
+  if (!(error instanceof GatewayRequestError)) return false
+  return error.code === 'unsupported' || error.code === 'unknown_rpc' || error.code === 'unmapped' || error.status === 404
+}
+
+const versionRank = name => (name === 'zhin.js' ? 0 : name === '@zhin.js/gateway' ? 1 : name.startsWith('@zhin.js/console-') ? 2 : 3)
+
+/** Display name of a checked package: Zhin / 网关 / Console … / the package name. */
+export function versionPackageLabel(name, t) {
+  if (name === 'zhin.js') return 'Zhin'
+  if (name === '@zhin.js/gateway') return t('网关')
+  if (name.startsWith('@zhin.js/console-')) return `Console ${name.slice('@zhin.js/console-'.length)}`
+  return name.replace(/^@zhin\.js\//u, '')
+}
+
+/**
+ * Rows of the 版本 card. `state`: `migrate` (latest is outside the declared range — only
+ * `zhin migrate`), `update` (a newer release within the range — the dependency 更新 reaches it),
+ * `current`, `pending` (the registry answered but this package was not looked up before the
+ * gateway's deadline — a refresh may fill it in), or `unknown` (the registry could not be checked).
+ * A row can be both: `update` carries
+ * {@link wanted} even when the state is `migrate`.
+ */
+export function versionRows(report, t) {
+  if (!report) return []
+  return [...report.packages]
+    .sort((a, b) => versionRank(a.name) - versionRank(b.name) || a.name.localeCompare(b.name))
+    .map(item => {
+      const state = item.latest === null
+        ? (report.incomplete && report.registryReachable ? 'pending' : 'unknown')
+        : item.needsMigrate ? 'migrate' : item.updateAvailable ? 'update' : 'current'
+      return {
+        name: item.name,
+        label: versionPackageLabel(item.name, t),
+        range: item.range,
+        installed: item.installed,
+        latest: item.latest,
+        wanted: item.updateAvailable ? item.wanted : null,
+        state,
+        /** The dependency 更新 applies (a direct dependency with a newer in-range release). */
+        update: item.updateAvailable && item.range !== null,
+        /** Listed under 项目依赖 (not the global / CLI gateway). */
+        dependency: item.range !== null,
+      }
+    })
+}
+
+export function versionStateLabel(state, t) {
+  switch (state) {
+    case 'migrate': return t('需要迁移')
+    case 'update': return t('可更新')
+    case 'current': return t('已是最新')
+    case 'pending': return t('未查完')
+    default: return t('无法检查')
+  }
+}
+
+export function versionStateTone(state) {
+  if (state === 'migrate') return 'warning'
+  if (state === 'update') return 'secondary'
+  return 'outline'
+}
+
+/**
+ * The light global hint (首页「进程与资源」): `none` when nothing is newer or nothing is known (an
+ * unreachable registry or an older Host is not alarming), else how many packages have a newer release.
+ */
+export function versionNotice(report) {
+  if (!report) return { kind: 'none', count: 0 }
+  const newer = report.packages.filter(item => item.latest !== null && (item.needsMigrate || item.updateAvailable))
+  if (!newer.length) return { kind: 'none', count: 0 }
+  return { kind: newer.some(item => item.needsMigrate) ? 'migrate' : 'update', count: newer.length }
+}
+
+/** Version of a checked package that the report knows (`zhin.js` → installed). */
+export function reportedVersion(report, name) {
+  return report?.packages.find(item => item.name === name)?.installed ?? (name === '@zhin.js/gateway' ? report?.gateway ?? null : null)
 }

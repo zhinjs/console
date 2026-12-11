@@ -1,12 +1,8 @@
 import { useI18n } from '../../i18n'
 import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Play, History, Trash2, Loader2, Eye, EyeOff, ShieldAlert } from 'lucide-react'
-import { Button } from '../../components/ui/button'
-import { Textarea } from '../../components/ui/textarea'
-import { Badge } from '../../components/ui/badge'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table'
+import { Badge, Button, ConfirmDialog, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Textarea } from '@zhin.js/console-ui'
 import { StatusState } from '../../components/StatusState'
-import { ConfirmDialog } from '../../components/confirm-dialog'
 import {
   affectedRows, cellText, clearSqlHistory, databaseRefusalCode, isPrivilegeRefusal, isSensitiveColumn, isUnsupportedRpcError, MASK,
   pushSqlHistory, readSqlHistory, sqlLooksReadOnly, type SqlHistoryEntry,
@@ -25,12 +21,11 @@ type Outcome =
 
 /**
  * Raw SQL console. Reads (`db:query`) run in a read-only transaction on the Host; anything else is a
- * write (`db:execute`, `ops.database.schema`) that is dry-run first to show the affected rows.
+ * write (`db:execute`) that is dry-run first to show the affected rows. Both need `ops.database.schema`,
+ * so the page only offers the console to identities that hold it (#64 `sql-console-permission`).
  */
-export function SqlConsole({ admin, canWrite, supported, reason, needsRole, dialect, dialectLabel }: {
+export function SqlConsole({ admin, supported, reason, needsRole, dialect, dialectLabel }: {
   admin: DatabaseAdmin
-  /** The principal holds `ops.database.schema`. */
-  canWrite: boolean
   /** The Host reports `capabilities.sql`. */
   supported: boolean
   reason?: string
@@ -62,7 +57,7 @@ export function SqlConsole({ admin, canWrite, supported, reason, needsRole, dial
     setRevealed(new Set())
     const started = performance.now()
     try {
-      if (sqlLooksReadOnly(text) || !canWrite) {
+      if (sqlLooksReadOnly(text)) {
         const result = await admin.query(text)
         setOutcome({ kind: 'rows', result, sql: text })
         remember(text, true)
@@ -78,7 +73,7 @@ export function SqlConsole({ admin, canWrite, supported, reason, needsRole, dial
     } finally {
       setRunning(false)
     }
-  }, [sql, running, canWrite, admin, remember])
+  }, [sql, running, admin, remember])
 
   const applyWrite = async () => {
     if (!pendingWrite) return
@@ -118,7 +113,7 @@ export function SqlConsole({ admin, canWrite, supported, reason, needsRole, dial
       <div className="flex flex-wrap items-center gap-2 shrink-0">
         <Badge variant="secondary" size="sm">{dialectLabel || dialect}</Badge>
         <span className="text-xs text-muted-foreground">
-          {canWrite ? i18n.t('只读语句直接执行；写语句会先预估影响行数并要求确认。') : i18n.t('只能执行单条只读语句（SELECT / WITH / EXPLAIN 等），最多返回 1000 行。')}
+          {i18n.t('只读语句直接执行；写语句会先预估影响行数并要求确认。')}
         </span>
         <Button type="button" size="sm" variant="ghost" className="ml-auto" aria-expanded={showHistory} onClick={() => setShowHistory(open => !open)}>
           <History className="w-3.5 h-3.5 mr-1" />{i18n.t('历史')}{history.length ? ` (${history.length})` : ''}</Button>
@@ -129,7 +124,7 @@ export function SqlConsole({ admin, canWrite, supported, reason, needsRole, dial
           {history.length ? <ul className="divide-y">
             {history.map(entry => (
               <li key={`${entry.at}-${entry.sql}`}>
-                <button type="button" className="w-full px-3 py-1.5 text-left font-mono text-xs hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                <button type="button" className="w-full px-3 py-2 text-left font-mono text-xs hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                   onClick={() => { setSql(entry.sql); setShowHistory(false); editor.current?.focus() }}>
                   <span className={entry.ok ? 'text-foreground' : 'text-destructive'}>{entry.sql.length > 160 ? `${entry.sql.slice(0, 160)}…` : entry.sql}</span>
                   <span className="ml-2 text-muted-foreground">{new Date(entry.at).toLocaleString(i18n.locale)}</span>
@@ -137,7 +132,7 @@ export function SqlConsole({ admin, canWrite, supported, reason, needsRole, dial
               </li>
             ))}
           </ul> : <p className="p-3 text-xs text-muted-foreground">{i18n.t('还没有执行过语句。历史只保存在这个浏览器里。')}</p>}
-          {history.length ? <div className="border-t p-1.5 text-right">
+          {history.length ? <div className="border-t p-2 text-right">
             <Button type="button" size="sm" variant="ghost" onClick={() => setHistory(clearSqlHistory(storage))}><Trash2 className="w-3.5 h-3.5 mr-1" />{i18n.t('清空历史')}</Button>
           </div> : null}
         </div>
@@ -169,7 +164,7 @@ export function SqlConsole({ admin, canWrite, supported, reason, needsRole, dial
                 <StatusState compact kind={refusal || privilege ? 'error' : undefined} error={outcome.error}
                   title={refusal === 'read_only' ? i18n.t('这条语句会修改数据') : refusal === 'protected_table' ? i18n.t('受保护的表') : refusal === 'multi_statement' ? i18n.t('一次只能执行一条语句') : privilege ? i18n.t('受限账号没有这项权限') : i18n.t('执行失败')}
                   description={refusal === 'read_only'
-                    ? (canWrite ? i18n.t('Host 判断这是写语句，请检查语句类型。') : i18n.t('写 SQL 需要 ops.database.schema 权限；当前身份只能执行只读语句。'))
+                    ? i18n.t('Host 判断这是写语句，请检查语句类型。')
                     : refusal === 'protected_table' ? i18n.t('网关账号与审计表不能从实例访问；迁移记录与系统表不能修改。')
                       : privilege ? (dialect === 'pg'
                         ? i18n.t('PostgreSQL 上 SQL 控制台用受限账号执行，不能建表、改表或删表（CREATE / ALTER / DROP）。请改用「新建表」或表的「结构」编辑器；读写行不受影响。')
@@ -201,7 +196,7 @@ export function SqlConsole({ admin, canWrite, supported, reason, needsRole, dial
                         const key = `${rowIndex}:${column}`
                         const masked = isSensitiveColumn(column) && row[column] != null && !revealed.has(key)
                         return (
-                          <TableCell key={column} className="whitespace-nowrap py-1.5 font-mono text-xs">
+                          <TableCell key={column} className="whitespace-nowrap py-2 font-mono text-xs">
                             {isSensitiveColumn(column) && row[column] != null ? (
                               <button type="button" className="inline-flex items-center gap-1 rounded-sm hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 aria-label={masked ? i18n.t('显示 {0} 的值', [column]) : i18n.t('隐藏 {0} 的值', [column])}

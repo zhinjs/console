@@ -2,10 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Database, ShieldCheck, UserRoundPlus, Loader2, CheckCircle2, AlertCircle, LogOut } from 'lucide-react'
 import { useI18n } from '../../i18n'
 import { LanguageSelect } from '../../components/LanguageSelect'
-import { Button } from '../../components/ui/button'
-import { Input } from '../../components/ui/input'
-import { SelectField } from '../../components/ui/select'
-import { RadioGroup, RadioGroupItem } from '../../components/ui/radio-group'
+import { BrandMark, Button, Input, RadioGroup, RadioGroupItem, SelectField } from '@zhin.js/console-ui'
 import {
   createFirstOwner, getSetupDatabase, getSetupStatus, hostAnswers, saveSetupDatabase, testSetupDatabase,
 } from '../../utils/console-auth-api'
@@ -179,7 +176,7 @@ export default function SetupWizard({ onComplete, onCancel }: SetupWizardProps) 
   return <div className="console-login console-setup">
     <div className="console-setup-layout">
       <header className="console-setup-head">
-        <div className="console-login-brand"><span className="console-login-mark" aria-hidden="true">Z</span><span>Zhin Console</span></div>
+        <BrandMark size={36} withText className="console-login-brand" />
         <div className="console-setup-head-actions">
           <LanguageSelect />
           {onCancel
@@ -226,7 +223,7 @@ export default function SetupWizard({ onComplete, onCancel }: SetupWizardProps) 
 
         {phase === 'ready' && step === 'database' && choices && <div className="console-setup-body">
           <h2>{i18n.t('选择数据库')}</h2>
-          <p className="console-setup-note">{i18n.t('账号、角色与审计日志存放在这里。可以先保持当前数据库，以后在「运维 → 配置文件」里修改。每一步都会保存在 Host 上，中途关闭页面后用同一个初始化链接回来会从这里继续。')}</p>
+          <p className="console-setup-note">{i18n.t('插件数据、聊天记录等存放在这里；Console 账号由网关单独保存。可以先保持当前数据库，以后在「运维 → 配置文件」里修改。每一步都会保存在 Host 上，中途关闭页面后用同一个初始化链接回来会从这里继续。')}</p>
           <RadioGroup aria-label={i18n.t('选择数据库')} name="setup-database" value={choice} onValueChange={selectDriver}>
             <label className="console-choice-card">
               <RadioGroupItem value={KEEP_DATABASE} className="mt-1" />
@@ -281,7 +278,7 @@ export default function SetupWizard({ onComplete, onCancel }: SetupWizardProps) 
           <div className="console-setup-actions">
             {driver
               ? <>
-                <Button type="button" variant="outline" disabled={busy !== null} onClick={() => void runTest()}>
+                <Button type="button" variant="secondary" disabled={busy !== null} onClick={() => void runTest()}>
                   {busy === 'test' ? i18n.t('测试中…') : i18n.t('测试连接')}</Button>
                 <Button type="button" disabled={busy !== null || !tested} onClick={() => void save()}
                   title={tested ? undefined : i18n.t('先测试连接，成功后才能保存')}>

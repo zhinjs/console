@@ -7,7 +7,7 @@ import { useConversationTraces } from './useConversationTraces'
 import './conversation-trace.css'
 import type { DiagnosticConversation } from './endpoint-detail/types'
 import './agent-sessions.css'
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs'
+import { Alert, AlertDescription, Badge, Button, cn, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState, ErrorAlert, PageHeader, Skeleton, StatCard, StatGrid, Tabs, TabsContent, TabsList, TabsTrigger } from '@zhin.js/console-ui'
 import { SessionMessageDetails } from './SessionMessageDetails'
 import { useInboxCacheScope } from '../utils/useInboxCacheScope'
 import { isInboxCacheScopeActive } from '../utils/inbox-cache'
@@ -16,29 +16,19 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { CheckCircle, Loader2, MessageSquare, MessagesSquare, Repeat2, Users, AlertTriangle, X } from 'lucide-react'
 import { apiFetch } from '../utils/auth'
 import { isLikelySessionKey, parseSessionKeyFromQuery, parseImSessionKey } from '../utils/agent-session'
+import { isKeyOnlySessionKey, scheduleIdOfKey, sessionLabel } from '../utils/session-label.mjs'
 import { loadAgentSessionHistory, pushAgentSessionHistory } from '../utils/agent-session-history'
-import { PageHeader } from '../components/PageHeader'
-import { ErrorAlert } from '../components/error-alert'
-import { EmptyState } from '../components/empty-state'
-import { Alert, AlertDescription } from '../components/ui/alert'
-import { Badge } from '../components/ui/badge'
-import { Button } from '../components/ui/button'
-import { Skeleton } from '../components/ui/skeleton'
 import { AgentSessionPicker } from '../components/AgentSessionPicker'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogFooter,
-  DialogTitle,
-  DialogDescription,
-  DialogClose,
-} from '../components/ui/dialog'
-import { cn } from '@zhin.js/client'
 import { CONSOLE_REST } from '../contracts/zhin-console'
+import { CONSOLE_PATHS } from '../console-routes.mjs'
+import { featureUnavailableState } from '../utils/feature-disabled.mjs'
 import { hasConsolePermission } from '../utils/console-access.mjs'
-import { readRecentSessions, summarizeRecentSessions, type RecentSession, type RecentSessionSummary } from './agent-session-recent.mjs'
-import { StatCard, StatGrid } from '../components/StatCard'
+import { httpRouteAccess } from '../utils/http-permission.mjs'
+import { sessionsPageDescription } from './agent-sessions-description.mjs'
+import { permissionLabel } from './access/access-model.mjs'
+import { readRecentSessions, sessionsNeedingGroupNames, summarizeRecentSessions, withGroupNames, type RecentSession, type RecentSessionSummary } from './agent-session-recent.mjs'
+import { useAmbientGroupCatalog } from './AmbientGroupPicker'
+import { groupNamesFromCatalog } from './ambient-group-picker-model.mjs'
 import { sessionConversationScope, sessionKeyInScope } from './scope/records-model.mjs'
 import { readScopeFilterParams } from './insights/scope-filter.mjs'
 import { scopeHref, scopeIdentity } from '../scope/scope-tree.mjs'
@@ -64,6 +54,10 @@ interface SessionTree {
 export default function AgentSessionsPage() {
   const i18n = useI18n()
   const readOnly = !hasConsolePermission('endpoint.operate')
+  // 「从这里继续」 sends POST /agent/sessions/<key>/leaf: allowed exactly when the Host allows it
+  // (agent.configure in protocol 1.10), not by endpoint.operate (#64 session-leaf-permission-mismatch).
+  const leafAccess = httpRouteAccess('POST', '/agent/sessions/_/leaf', name => hasConsolePermission(name))
+  const canSwitchLeaf = leafAccess.allowed
   const scope = useInboxCacheScope()
   const [searchParams, setSearchParams] = useSearchParams()
   const sessionKeyFromUrl = parseSessionKeyFromQuery(searchParams.get('sessionKey'))
@@ -77,19 +71,32 @@ export default function AgentSessionsPage() {
   const [resolvedConversation, setResolvedConversation] = useState<{ identity: string; conversation?: DiagnosticConversation; error?: string; retry?: () => void } | null>(null)
   const resolved = resolvedConversation?.identity === JSON.stringify([scope, selectedKey]) ? resolvedConversation : null
   const personal = isPersonalSessionKey(selectedKey)
-  // 个人会话不保存聊天记录，默认打开「轨迹」；切换页签的选择只在同类会话之间沿用。
-  const [viewChoice, setViewChoice] = useState<{ personal: boolean; view: string } | null>(null)
-  const view = viewChoice?.personal === personal ? viewChoice.view : personal ? 'trace' : 'conversation'
-  const setView = (next: string) => setViewChoice({ personal, view: next })
+  // Hashed keys (个人会话、群聊 scene-task) and `schedule:<id>` carry no conversation address: their
+  // turns are read by key, their conversation is not shown here (隐私；Host 还没给出会话对应的聊天).
+  // They open on 「轨迹」; a tab choice only carries over between sessions of the same sort.
+  const keyOnly = isKeyOnlySessionKey(selectedKey)
+  const [viewChoice, setViewChoice] = useState<{ keyOnly: boolean; view: string } | null>(null)
+  const view = viewChoice?.keyOnly === keyOnly ? viewChoice.view : keyOnly ? 'trace' : 'conversation'
+  const setView = (next: string) => setViewChoice({ keyOnly, view: next })
   const traces = useConversationTraces(readOnly ? '' : selectedKey, scope, resolved?.conversation)
   const [traceSelection, setTraceSelection] = useState<{ identity: string; turnId: string } | null>(null)
   const selected = parseImSessionKey(selectedKey)
   const continueScope = personal ? null : sessionConversationScope(selectedKey)
   const [history, setHistory] = useState<string[]>(() => loadAgentSessionHistory())
   const [recentFailed, setRecentFailed] = useState(false)
+  // The recent list is the Agent's trace archive: without an Agent it is off (503), not unreadable (zhinjs/zhin#1250).
+  const [recentAgentOff, setRecentAgentOff] = useState(false)
   const [recentResult, setRecent] = useState<{ connectionScope?: string; rows: RecentSession[]; summary: RecentSessionSummary | null } | null>(null)
   const recentCurrent = recentResult && isInboxCacheScopeActive(scope) && recentResult.connectionScope === scope ? recentResult : null
-  const recent = recentCurrent ? (scopeFilter ? recentCurrent.rows.filter(row => sessionKeyInScope(row.sessionKey, scopeFilter)) : recentCurrent.rows).slice(0, 12) : null
+  const recentRows = recentCurrent ? (scopeFilter ? recentCurrent.rows.filter(row => sessionKeyInScope(row.sessionKey, scopeFilter)) : recentCurrent.rows).slice(0, 12) : null
+  const selectedRecentRow = recentCurrent?.rows.find(row => row.sessionKey === selectedKey)
+  // Groups whose record kept no name (#64 `session-group-name-missing`) take the name the adapter has
+  // now; the group lists are read only when one of the listed groups shows just its number.
+  const needGroupNames = sessionsNeedingGroupNames([...(recentRows ?? []), ...(selectedRecentRow ? [selectedRecentRow] : [])])
+  const groupCatalog = useAmbientGroupCatalog(needGroupNames)
+  const groupNames = needGroupNames && groupCatalog.catalog ? groupNamesFromCatalog(groupCatalog.catalog) : null
+  const recent = recentRows ? withGroupNames(recentRows, groupNames) : null
+  const selectedRecent = selectedRecentRow ? withGroupNames([selectedRecentRow], groupNames)[0] : undefined
   const sessionSummary = recentCurrent?.summary ?? null
   const [loadedTree, setTree] = useState<SessionTree | null>(null)
   const tree =
@@ -172,7 +179,7 @@ export default function AgentSessionsPage() {
 
   const handleSwitchLeaf = async (point: TreePoint & { sessionKey: string }) => {
     if (
-      readOnly ||
+      !canSwitchLeaf ||
       switchInFlight.current ||
       !isInboxCacheScopeActive(scope) ||
       identityRef.current !== JSON.stringify([scope, point.sessionKey])
@@ -252,37 +259,29 @@ export default function AgentSessionsPage() {
   // Recent sessions come from the Host's trace archive; without it the picker falls back to this browser's history.
   useEffect(() => {
     let active = true
-    if (!isInboxCacheScopeActive(scope)) { setRecent(null); setRecentFailed(false); return }
+    if (!isInboxCacheScopeActive(scope)) { setRecent(null); setRecentFailed(false); setRecentAgentOff(false); return }
     if (personal) return
     setRecent(null)
     setRecentFailed(false)
+    setRecentAgentOff(false)
     void apiFetch(RECENT_SESSIONS_PATH, { cache: 'no-store' })
       .then(async (res) => {
-        if (!res.ok) return { rows: [] as RecentSession[], summary: null, failed: true }
+        if (!res.ok) {
+          const body: unknown = await res.json().catch(() => null)
+          const off = featureUnavailableState({ status: res.status, body }) !== null
+          return { rows: [] as RecentSession[], summary: null, failed: !off, off }
+        }
         const body: unknown = await res.json()
-        return { rows: readRecentSessions(body, Number.POSITIVE_INFINITY), summary: summarizeRecentSessions(body), failed: false }
+        return { rows: readRecentSessions(body, Number.POSITIVE_INFINITY), summary: summarizeRecentSessions(body), failed: false, off: false }
       })
-      .catch(() => ({ rows: [] as RecentSession[], summary: null, failed: true }))
-      .then(({ rows, summary, failed }) => {
-        if (active && isInboxCacheScopeActive(scope)) { setRecent({ connectionScope: scope, rows, summary }); setRecentFailed(failed) }
+      .catch(() => ({ rows: [] as RecentSession[], summary: null, failed: true, off: false }))
+      .then(({ rows, summary, failed, off }) => {
+        if (active && isInboxCacheScopeActive(scope)) { setRecent({ connectionScope: scope, rows, summary }); setRecentFailed(failed); setRecentAgentOff(off) }
       })
     return () => {
       active = false
     }
   }, [scope, personal])
-
-  useEffect(() => {
-    if (sessionKeyFromUrl || switchInFlight.current) return
-    if (isInboxCacheScopeActive(scope) && recent === null) return
-    const candidate =
-      recent?.find((row) => isLikelySessionKey(row.sessionKey))?.sessionKey ??
-      history.find((key) => isLikelySessionKey(key))
-    if (!candidate) return
-    const next = new URLSearchParams(searchParams)
-    next.set('sessionKey', candidate)
-    setSearchParams(next, { replace: true })
-    setDirectoryOpen(false)
-  }, [sessionKeyFromUrl, scope, recent, history, searchParams, setSearchParams])
 
   useEffect(() => {
     if (!sessionKeyFromUrl) return
@@ -301,32 +300,52 @@ export default function AgentSessionsPage() {
   }, [sessionKeyFromUrl, fetchTree, view])
 
   return (
-    <div className="console-page console-conversations-page mx-auto w-full max-w-[1280px]">
+    <div className="console-page console-conversations-page">
       <PageHeader
         title={i18n.t('聊天记录')}
-        description={readOnly ? i18n.t('按聊天账号和会话查看机器人和大家聊过什么（只读）。') : i18n.t('按聊天账号和会话查看机器人和大家聊过什么，也可以接着聊。')}
-        actions={
-          !personal && sessionSummary && sessionSummary.sessions > 0 ? (
-            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-              <span className="inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-card px-2.5 py-1 tabular-nums">
-                <MessagesSquare className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                {i18n.t('{0} 会话 · {1} 轮', [sessionSummary.sessions, sessionSummary.turns])}
-              </span>
-              {sessionSummary.failed > 0 ? (
-                <span className="inline-flex items-center gap-1 rounded-lg border border-destructive/30 bg-destructive/5 px-2.5 py-1 font-medium text-destructive tabular-nums">
-                  <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-                  {i18n.t('{0} 出错', [sessionSummary.failed])}
-                </span>
-              ) : null}
-            </div>
-          ) : undefined
-        }
+        description={i18n.t(sessionsPageDescription({ canChat: !readOnly, canBranch: canSwitchLeaf }))}
       />
+
+      {!personal && recentResult ? (
+        <StatGrid label={i18n.t('会话概况')}>
+          <StatCard
+            icon={MessagesSquare}
+            label={i18n.t('Agent 会话')}
+            value={sessionSummary?.sessions ?? '—'}
+            sub={sessionSummary ? i18n.t('近 24 小时活跃 {0} 个', [sessionSummary.active]) : recentAgentOff ? i18n.t('AI 智能体未启用') : i18n.t('未启用或暂时无法读取')}
+          />
+          <StatCard
+            icon={Repeat2}
+            label={i18n.t('对话轮次')}
+            value={sessionSummary?.turns ?? '—'}
+            sub={sessionSummary && sessionSummary.sessions > 0
+              ? i18n.t('平均每个会话 {0} 轮', [Math.round((sessionSummary.turns / sessionSummary.sessions) * 10) / 10])
+              : i18n.t('Agent 处理过的消息轮次')}
+          />
+          <StatCard
+            icon={Users}
+            label={i18n.t('群聊与频道')}
+            value={sessionSummary?.groups ?? '—'}
+            sub={sessionSummary
+              ? sessionSummary.others > 0
+                ? `${i18n.t('私聊 {0} 个', [sessionSummary.privates])} · ${i18n.t('其他 {0} 个', [sessionSummary.others])}`
+                : i18n.t('私聊 {0} 个', [sessionSummary.privates])
+              : i18n.t('按会话类型统计')}
+          />
+          <StatCard
+            icon={AlertTriangle}
+            label={i18n.t('最后一轮出错')}
+            value={sessionSummary?.failed ?? '—'}
+            sub={sessionSummary ? sessionSummary.failed > 0 ? i18n.t('打开会话查看对话追踪') : i18n.t('没有出错的会话') : i18n.t('按会话最后一轮的结果统计')}
+            tone={sessionSummary && sessionSummary.failed > 0 ? 'danger' : undefined}
+          />
+        </StatGrid>
+      ) : null}
 
       <div className="console-session-workspace">
         <aside className={cn('console-session-directory', directoryOpen && 'is-open')}>
           <Button
-            variant="outline"
+            variant="secondary"
             className="console-session-directory-toggle"
             aria-expanded={directoryOpen}
             aria-controls="session-directory"
@@ -335,7 +354,10 @@ export default function AgentSessionsPage() {
             {i18n.t('切换对话')}
           </Button>
           <div id="session-directory">
-            {recentFailed ? <p role="status" className="mb-2 text-xs text-warning">{i18n.t('最近会话未能读取，仅显示本机历史。')}</p> : null}
+            {recentAgentOff ? <p role="status" className="mb-2 text-xs text-muted-foreground">
+              {i18n.t('最近会话需要 AI 智能体（@zhin.js/agent），当前实例没有安装或没有启用它；下面只显示本机历史。')}{' '}
+              <Link className="underline underline-offset-2" to={CONSOLE_PATHS.ai}>{i18n.t('打开 AI 与模型')}</Link>
+            </p> : recentFailed ? <p role="status" className="mb-2 text-xs text-warning">{i18n.t('最近会话未能读取，仅显示本机历史。')}</p> : null}
             {scopeFilter ? (
               <p role="status" className="console-session-scope-filter">
                 <span>{i18n.t('只显示 {0} 的会话', [scopeIdentity(scopeFilter)])}</span>
@@ -370,30 +392,24 @@ export default function AgentSessionsPage() {
             />
           </div>
         </aside>
-        <section
-          className={cn(
-            'console-session-reading',
-            !selectedKey && !sessionKeyFromUrl && 'flex min-h-[300px] items-center justify-center',
-          )}
-          aria-label={i18n.t('当前对话')}
-        >
+        <section className="console-session-reading" aria-label={i18n.t('当前对话')}>
           {selectedKey ? (
             <>
               <header className="console-session-heading">
                 <div className="min-w-0">
-                  <h2>{personal ? i18n.t('个人会话') : selected?.sceneId}</h2>
-                  {selected ? <p>{selected.platform} · {selected.endpointId}</p> : null}
+                  {/* The full key only in the tooltip: a hashed key names no conversation. */}
+                  <h2 title={selectedKey}>{selected ? selectedRecent?.sceneLabel || selected.sceneId : sessionLabel({ ...selectedRecent, sessionKey: selectedKey }, i18n.locale)}</h2>
+                  {selected ? <p>{selected.platform} · {selected.endpointId}</p> : personal ? <p>{i18n.t('个人会话')}</p> : null}
                 </div>
                 {/* A conversation session can be continued in its chat; anything else is history only. */}
                 {continueScope ? (
-                  <Button asChild variant="outline" size="sm">
+                  <Button asChild variant="secondary" size="sm">
                     <Link to={scopeHref(continueScope, 'chat')}><MessageSquare />{i18n.t('在会话中继续聊天')}</Link>
                   </Button>
                 ) : <span className="console-session-readonly">{i18n.t('仅可查看')}</span>}
               </header>
               {personal ? <PersonalSessionPanel key={`${scope}:${selectedKey}`} sessionKey={selectedKey} connectionScope={scope} preferredOwnerId={searchParams.get('personalOwner')} /> : null}
               <Tabs
-                className="console-session-tabs"
                 value={view}
                 onValueChange={(value) => {
                   if (!switchInFlight.current) {
@@ -408,17 +424,24 @@ export default function AgentSessionsPage() {
                   <TabsTrigger value="branches">{i18n.t('会话分支')}</TabsTrigger>
                 </TabsList>
                 <TabsContent value="conversation" forceMount className="data-[state=inactive]:hidden">
-                  {personal ? (
-                    <div className="flex flex-col items-center pb-6">
-                      <EmptyState
-                        compact
-                        icon={MessagesSquare}
-                        title={i18n.t('个人会话没有聊天记录')}
-                        description={i18n.t('个人会话不保存聊天记录，每一轮的处理过程请在「轨迹」页签查看。')}
-                        className="pb-3"
-                      />
-                      <Button variant="outline" size="sm" onClick={() => setView('trace')}>{i18n.t('查看轨迹')}</Button>
-                    </div>
+                  {keyOnly && !personal ? (
+                    <EmptyState
+                      compact
+                      illustration="messages"
+                      title={scheduleIdOfKey(selectedKey) ? i18n.t('这里不显示定时任务的对话') : i18n.t('这里还不显示这个会话的对话')}
+                      description={scheduleIdOfKey(selectedKey)
+                        ? i18n.t('定时任务按计划运行，Console 这里不显示它的对话内容；每一轮的处理过程可在「轨迹」页签查看，任务本身在「定时任务」页。')
+                        : i18n.t('Console 还不能把这个会话对应到原来的聊天，所以这里暂不显示对话内容。对话本身仍在原来的聊天里，请到它所在的平台查看；每一轮的处理过程可在「轨迹」页签查看。')}
+                      action={{ label: i18n.t('查看轨迹'), onSelect: () => setView('trace') }}
+                    />
+                  ) : personal ? (
+                    <EmptyState
+                      compact
+                      illustration="messages"
+                      title={i18n.t('这里不显示个人会话的对话')}
+                      description={i18n.t('为保护隐私，个人会话的对话内容不在这里显示，Console 也还不能把它对应到原来的聊天。对话本身仍在原来的聊天里：请到它所在的平台或沙盒查看；每一轮的处理过程可在「轨迹」页签查看。')}
+                      action={{ label: i18n.t('查看轨迹'), onSelect: () => setView('trace') }}
+                    />
                   ) : <ConversationHistory
                     key={`${scope}:${selectedKey}`}
                     sessionKey={selectedKey}
@@ -430,8 +453,8 @@ export default function AgentSessionsPage() {
                   />}
                 </TabsContent>
                 <TabsContent value="trace">
-                  <ConversationTrace turns={traces.turns} revision={traces.revision} loading={personal ? traces.loading : !resolved?.conversation && !resolved?.error || traces.loading} error={personal ? traces.error : resolved?.error ?? traces.error}
-                    refresh={() => { if (personal) void traces.refresh(); else if (resolved?.conversation) void traces.refresh(); else if (resolved?.retry) { setResolvedConversation({ identity }); resolved.retry() } }}
+                  <ConversationTrace turns={traces.turns} revision={traces.revision} loading={keyOnly ? traces.loading : !resolved?.conversation && !resolved?.error || traces.loading} error={keyOnly ? traces.error : resolved?.error ?? traces.error}
+                    refresh={() => { if (keyOnly) void traces.refresh(); else if (resolved?.conversation) void traces.refresh(); else if (resolved?.retry) { setResolvedConversation({ identity }); resolved.retry() } }}
                     selectedTurn={traceSelection?.identity === identity ? traceSelection.turnId : ''}
                     onSelectTurn={(turnId) => setTraceSelection({ identity, turnId })} connectionScope={scope} conversation={resolved?.conversation} />
                 </TabsContent>
@@ -477,8 +500,15 @@ export default function AgentSessionsPage() {
                           </div>
                         </details>
 
+                        {tree.points.length > 0 && !canSwitchLeaf ? (
+                          <p className="px-4 pt-3 text-xs text-muted-foreground" role="note">
+                            {leafAccess.missing
+                              ? i18n.t('需要「{0}」权限才能从其他消息继续。', [permissionLabel(leafAccess.missing, i18n.t)])
+                              : i18n.t('当前协议没有登记切换会话分支的权限，不能从其他消息继续。')}
+                          </p>
+                        ) : null}
                         {tree.points.length === 0 ? (
-                          <EmptyState compact title={i18n.t('暂无可继续的消息')} />
+                          <EmptyState compact illustration="messages" title={i18n.t('暂无可继续的消息')} />
                         ) : (
                           <div className="divide-y">
                             {tree.points.map((point) => {
@@ -500,7 +530,7 @@ export default function AgentSessionsPage() {
                                         msg {point.messageId}
                                       </span>
                                       {isActive && (
-                                        <Badge variant="success" className="ml-auto">
+                                        <Badge variant="default" className="ml-auto">
                                           {i18n.t('当前活跃')}
                                         </Badge>
                                       )}
@@ -515,9 +545,9 @@ export default function AgentSessionsPage() {
                                           ` · ${point.activePath ? i18n.t('当前路径') : i18n.t('其他分支')}`}
                                       </p>
                                     )}
-                                    {!readOnly && (
+                                    {canSwitchLeaf && (
                                       <Button
-                                        variant="outline"
+                                        variant="secondary"
                                         size="sm"
                                         disabled={isActive || switching}
                                         onClick={() =>
@@ -549,12 +579,12 @@ export default function AgentSessionsPage() {
           ) : sessionKeyFromUrl ? (
             <ErrorAlert error={i18n.t('会话标识不完整，请检查平台、账号、类型与会话。')} />
           ) : (
-            <EmptyState compact icon={MessagesSquare} title={i18n.t('选择一个对话')} />
+            <EmptyState compact illustration="messages" title={i18n.t('选择一个对话')} />
           )}
         </section>
       </div>
 
-      {!readOnly && (
+      {canSwitchLeaf && (
         <Dialog
           open={!!confirmPoint && tree?.sessionKey === confirmPoint.sessionKey}
           onOpenChange={(open) => !open && !switching && setConfirmPoint(null)}
@@ -571,7 +601,7 @@ export default function AgentSessionsPage() {
             )}
             <DialogFooter>
               <DialogClose asChild>
-                <Button variant="outline" disabled={switching}>
+                <Button variant="secondary" disabled={switching}>
                   {i18n.t('取消')}
                 </Button>
               </DialogClose>

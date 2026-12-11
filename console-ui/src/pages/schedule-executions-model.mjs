@@ -75,10 +75,10 @@ export function executionQuery(jobId, cursor) {
   const query = new URLSearchParams({ limit: '50' })
   if (jobId !== undefined) query.set('jobId', jobId)
   if (cursor) query.set('cursor', cursor)
-  return `/api/schedules/executions?${query}`
+  return `/api/assistant/executions?${query}`
 }
 export function executionDetailQuery(jobId, runId) {
-  return `/api/schedules/execution?${new URLSearchParams({ jobId, runId })}`
+  return `/api/assistant/execution?${new URLSearchParams({ jobId, runId })}`
 }
 export function executionFailure(status, locale = 'zh-CN') {
   return translate(locale, status === 403 ? '需要当前 Host 的 full 权限才能查看执行记录。'

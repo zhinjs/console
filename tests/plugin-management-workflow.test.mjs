@@ -23,7 +23,7 @@ test('apply uses exact package/config evidence across restart counter reset and 
  assert.equal(canApplyPlugin({...pending,status:'missing-config'}),false);
 });
 test('installation and publication states remain distinct labels',()=>{
- assert.equal(managementLabel({...state,status:'installed'}),'依赖已安装');assert.equal(managementLabel({...state,status:'missing-config'}),'未配置');assert.equal(managementLabel({...state,status:'pending-restart'}),'等待应用');assert.equal(managementLabel(null),'状态未确认');
+ assert.equal(managementLabel({...state,status:'installed'}),'依赖已安装');assert.equal(managementLabel({...state,status:'missing-config'}),'需要完善配置');assert.equal(managementLabel({...state,status:'pending-restart'}),'等待应用');assert.equal(managementLabel(null),'状态未确认');
 });
 
 test('previous verification pass becomes invalid after HMR, config change, disable or instance replacement', async () => {
