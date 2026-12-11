@@ -1,0 +1,14 @@
+console-ui/src/pages/schedules.tsx
+  h_b680f75345178a 706,715
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8ffa547874c6457c7702b062a20dcc65522c2382",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
