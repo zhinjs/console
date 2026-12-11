@@ -1,0 +1,21 @@
+tests/workspace-navigation.test.mjs
+  s_4a3da79bf26c58::t_a7fa4a5c0dded3 80
+  s_4a3da79bf26c58::t_3dce3e7d0a3bb5 77-79
+  s_4a3da79bf26c58::t_b7077b26bd544f 81-83
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2b75fe2f1e23a0407e5ca44db3d0580ab74c6dc7",
+  "prompts": {},
+  "sessions": {
+    "s_4a3da79bf26c58": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "66214013-1784-4c6a-9edd-9039237b51db",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
