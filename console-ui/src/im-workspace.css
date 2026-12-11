@@ -25,7 +25,7 @@
 .im-sidebar-count { min-width: 1.25rem; padding: 0 var(--console-space-2); border-radius: var(--console-radius-full); background: hsl(var(--muted)); color: hsl(var(--muted-foreground)); font-size: var(--console-text-label); font-weight: var(--console-weight-medium); line-height: 1.25rem; text-align: center; }
 .im-sidebar-notice { margin: 0 var(--console-space-3) var(--console-space-2); font-size: var(--console-text-label); line-height: 1.5; overflow-wrap: anywhere; }
 .im-attachment-menu .console-menu-item { min-height: 44px; }
-.im-sidebar-search { position: relative; flex-shrink: 0; margin: var(--console-space-3) var(--console-space-3); border: 0; border-radius: var(--console-radius-full); background: hsl(var(--console-sunken)); }
+.im-sidebar-search { position: relative; flex-shrink: 0; margin: var(--console-space-3) var(--console-space-3); border: var(--console-border-hairline) solid var(--console-border-default); border-radius: var(--console-radius-2); background: hsl(var(--console-sunken)); }
 .im-sidebar-search:focus-within { outline: 2px solid hsl(var(--ring)); outline-offset: 1px; }
 .im-sidebar-search-icon { position: absolute; left: 10px; top: 50%; color: hsl(var(--muted-foreground)); transform: translateY(-50%); pointer-events: none; }
 .im-sidebar-search-input, .im-sidebar-search input { padding-left: var(--console-space-6) !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }
@@ -65,7 +65,7 @@
 .im-new-messages:hover { background: hsl(var(--accent)); }
 .im-new-messages:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
 .im-message-stack { display: flex; flex-direction: column; gap: var(--console-space-3); padding-bottom: var(--console-space-2); }
-.im-date-pill { align-self: center; margin: var(--console-space-2) 0; padding: var(--console-space-1) var(--console-space-3); border-radius: var(--console-radius-full); background: hsl(var(--im-date-bg)); color: hsl(var(--im-date-fg)); font-size: var(--console-text-label); font-weight: var(--console-weight-regular); }
+.im-date-pill { align-self: center; margin: var(--console-space-2) 0; padding: var(--console-space-1) var(--console-space-3); border: var(--console-border-hairline) solid var(--console-border-subtle); border-radius: var(--console-radius-full); background: hsl(var(--im-date-bg)); color: hsl(var(--im-date-fg)); font-size: var(--console-text-label); font-weight: var(--console-weight-regular); }
 /* Consecutive messages of one sender sit close together under one name / time line. */
 .im-message-row--continued { margin-top: calc(var(--console-space-2) * -1); }
 .im-message-main { display: flex; min-width: 0; max-width: min(78%, 42rem); flex-direction: column; align-items: flex-start; gap: var(--console-space-1); }
@@ -74,8 +74,8 @@
 .im-meta-sender { color: hsl(var(--foreground) / 0.85); font-weight: var(--console-weight-strong); }
 /* CChat: received bubbles are white with shadow-sm, sent bubbles sunken; 18 radius with a 6 tail corner. */
 .im-bubble { position: relative; max-width: 100%; padding: var(--console-space-2) var(--console-space-3); border: 0; font-size: var(--console-text-body); }
-.im-bubble-in { border-radius: var(--console-radius-4) var(--console-radius-4) var(--console-radius-4) var(--console-radius-1); background: hsl(var(--im-bubble-in)); color: hsl(var(--foreground)); box-shadow: var(--console-elevation-1); }
-.im-bubble-out { border-radius: var(--console-radius-4) var(--console-radius-4) var(--console-radius-1) var(--console-radius-4); background: hsl(var(--im-bubble-out)); color: hsl(var(--im-bubble-out-fg)); }
+.im-bubble-in { border: var(--console-border-hairline) solid hsl(var(--im-line)); border-radius: var(--console-radius-4) var(--console-radius-4) var(--console-radius-4) var(--console-radius-1); background: hsl(var(--im-bubble-in)); color: hsl(var(--foreground)); box-shadow: var(--console-elevation-1); }
+.im-bubble-out { border: var(--console-border-hairline) solid hsl(var(--console-primary-line) / 0.55); border-radius: var(--console-radius-4) var(--console-radius-4) var(--console-radius-1) var(--console-radius-4); background: hsl(var(--im-bubble-out)); color: hsl(var(--im-bubble-out-fg)); }
 .im-message-row--continued .im-bubble-in { border-bottom-left-radius: var(--console-radius-4); }
 .im-message-row--continued .im-bubble-out { border-bottom-right-radius: var(--console-radius-4); }
 .im-bubble--pending { outline: var(--console-border-hairline) dashed hsl(var(--border)); outline-offset: calc(var(--console-border-hairline) * -1); }
@@ -187,7 +187,7 @@
 .im-tabs-list { border: var(--console-border-hairline) solid hsl(var(--border)); border-radius: var(--console-radius-2); background: hsl(var(--muted)); }
 .im-tabs-list [data-state="active"] { background: hsl(var(--card)); color: hsl(var(--foreground)); }
 .im-system-content { padding: var(--console-space-5); }
-.im-inbox-card { border: var(--console-border-hairline) solid transparent; border-radius: var(--console-radius-2); background: hsl(var(--card)); box-shadow: var(--console-card-elevation); }
+.im-inbox-card { border: var(--console-border-hairline) solid var(--console-border-default); border-radius: var(--console-radius-2); background: hsl(var(--card)); box-shadow: var(--console-card-elevation); }
 .im-empty-state { flex: 0 1 auto; align-self: center; width: min(100%,400px); min-height: 150px; padding: var(--console-space-5); border: var(--console-border-hairline) dashed hsl(var(--border)); border-radius: var(--console-radius-3); background: transparent; text-align: center; }
 .im-message-list > .im-empty-state, .im-center > .im-empty-state { margin: auto; }
 .im-empty-state--hero { min-height: 200px; }
@@ -203,7 +203,7 @@
 .im-member-role-tabs { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--console-space-2); }
 .im-member-role-tabs button { min-width: 0; min-height: 32px; border: var(--console-border-hairline) solid hsl(var(--border)); border-radius: var(--console-radius-1); background: hsl(var(--card)); color: hsl(var(--muted-foreground)); font-size: var(--console-text-label); cursor: pointer; }
 .im-member-role-tabs button.active { background: hsl(var(--accent)); color: hsl(var(--foreground)); }
-.im-member-card { border: var(--console-border-hairline) solid transparent; border-radius: var(--console-radius-2); background: hsl(var(--card)); box-shadow: var(--console-card-elevation); transition: border-color var(--console-motion-fast) var(--console-ease-out), box-shadow var(--console-motion-fast) var(--console-ease-out); }
+.im-member-card { border: var(--console-border-hairline) solid var(--console-border-default); border-radius: var(--console-radius-2); background: hsl(var(--card)); box-shadow: var(--console-card-elevation); transition: border-color var(--console-motion-fast) var(--console-ease-out), box-shadow var(--console-motion-fast) var(--console-ease-out); }
 .im-member-card:hover { border-color: hsl(var(--primary) / .3); box-shadow: var(--console-card-elevation); }
 .im-member-card--owner { border-color: hsl(var(--warning) / .3); }
 .im-member-card--admin { border-color: hsl(var(--info) / .3); }

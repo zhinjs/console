@@ -1,6 +1,6 @@
 @layer components {
   .console-onboarding-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--console-space-2); margin: 0; padding: 0; list-style: none; }
-  .console-onboarding-step { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: var(--console-space-1) var(--console-space-2); width: 100%; padding: var(--console-space-3) var(--console-space-3); border: var(--console-border-hairline) solid transparent; border-radius: var(--console-radius-2); background: hsl(var(--card)); text-align: left; font-size: var(--console-text-label);
+  .console-onboarding-step { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: var(--console-space-1) var(--console-space-2); width: 100%; padding: var(--console-space-3) var(--console-space-3); border: var(--console-border-hairline) solid var(--console-border-default); border-radius: var(--console-radius-3); background: hsl(var(--card)); text-align: left; font-size: var(--console-text-label);
     box-shadow: var(--console-card-elevation);
   }
   .console-onboarding-step svg { width: 16px; height: 16px; grid-row: span 2; }

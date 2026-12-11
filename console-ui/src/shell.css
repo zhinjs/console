@@ -11,7 +11,10 @@
     --zc-header-h: 0rem;
     position: relative;
     min-height: 100dvh;
-    background: hsl(var(--console-bg));
+    background-color: hsl(var(--console-bg));
+    background-image:
+      radial-gradient(circle at 18% 0%, hsl(var(--console-primary) / 0.065), transparent 44%),
+      radial-gradient(circle at 86% 8%, hsl(var(--console-ok) / 0.05), transparent 40%);
   }
 
   /* The Aurora (library) fills the top of a first-level page, behind the bar and the page header. */
@@ -84,7 +87,7 @@
     flex-shrink: 0;
     place-items: center;
     padding: 0;
-    border: 0;
+    border: var(--console-border-hairline) solid hsl(var(--console-line));
     border-radius: var(--console-radius-full);
     background: hsl(var(--console-surface));
     color: hsl(var(--console-ink));
@@ -97,7 +100,10 @@
   .console-topnav-actions .console-log-panel-trigger > svg { width: var(--console-size-icon); height: var(--console-size-icon); }
 
   .console-topnav-actions .console-command-trigger:hover,
-  .console-topnav-actions .console-log-panel-trigger:hover { background-image: linear-gradient(hsl(var(--console-ink) / 0.04), hsl(var(--console-ink) / 0.04)); }
+  .console-topnav-actions .console-log-panel-trigger:hover {
+    border-color: hsl(var(--console-primary-line));
+    background: hsl(var(--console-primary-soft) / 0.45);
+  }
 
   .console-connection-dot {
     width: 0.5rem;
@@ -215,7 +221,8 @@
     display: flex;
     width: min(20rem, calc(100vw - 1.5rem));
     flex-direction: column;
-    border-radius: var(--console-radius-7);
+    border: var(--console-border-hairline) solid var(--console-border-default);
+    border-radius: var(--console-radius-4);
     background: hsl(var(--console-raised));
     color: hsl(var(--console-ink));
     box-shadow: var(--console-elevation-3);
@@ -321,7 +328,7 @@
     height: 1.125rem;
   }
 
-  .console-nav-item.is-active .console-nav-icon { color: hsl(var(--console-ink)); }
+  .console-nav-item.is-active .console-nav-icon { color: hsl(var(--console-primary)); }
 
   .console-nav-drawer-footer {
     display: flex;
@@ -498,7 +505,7 @@
   }
 
   .console-choice-card:hover {
-    border-color: hsl(var(--foreground) / 0.2);
+    border-color: hsl(var(--console-primary-line));
   }
 
   .console-choice-card:has([role="radio"][data-state="checked"]) {
@@ -565,7 +572,7 @@
 
 @layer components {
   .console-disclosure-card {
-    border: var(--console-border-hairline) solid transparent;
+    border: var(--console-border-hairline) solid var(--console-border-default);
     border-radius: var(--console-radius-2);
     background: hsl(var(--card));
     padding: var(--console-space-3) var(--console-space-4);
@@ -574,7 +581,7 @@
   }
 
   .console-disclosure-card:hover {
-    border-color: hsl(var(--foreground) / 0.18);
+    border-color: hsl(var(--console-primary-line));
   }
 
   .console-disclosure-card > summary {
