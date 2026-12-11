@@ -174,8 +174,8 @@ test('the instance and terminal pages sit in 运维 with their own permissions',
   const nav = buildNavigation([terminal, instance], access(['status.view']))
   assert.deepEqual(nav.flatMap(tier => tier.sections.flatMap(section => section.routes.map(route => route.path))), ['/ops/instance'])
   const shell = read('registerBuiltinShell.tsx')
-  assert.match(shell, /path: P\.opsInstance, name: '实例'/u)
-  assert.match(shell, /path: P\.opsTerminal, name: '终端'/u)
+  assert.match(shell, /path: P\.opsInstance,\s*\n\s*name: '实例'/u)
+  assert.match(shell, /path: P\.opsTerminal,\s*\n\s*name: '终端'/u)
 })
 
 test('the instance page confirms lifecycle actions, plans before mutating and subscribes to progress first', () => {

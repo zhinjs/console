@@ -21,16 +21,27 @@ test('content width: one column token; only split-pane workspaces opt out, never
   assert.doesNotMatch(src('design-system.css'), /--console-content-max:/)
   assert.match(src('design-system.css'), /\.console-content-frame \{\s*max-width: var\(--console-content-max\);/)
   const shell = src('registerBuiltinShell.tsx')
-  const wide = shell.split('app.addRoute(').filter(block => /fullWidth: true/.test(block)).map(block => /path: P\.(\w+)/.exec(block)[1]).sort()
-  assert.deepEqual(wide, ['aiWorkroomCatalog', 'aiWorkrooms', 'logs', 'opsDatabase', 'opsTerminal', 'scenarioLab', 'scopeConversation', 'scopeEndpoint'].sort())
-  for (const tableLike of ['features', 'introspection', 'accessAudit']) {
+  const wide = shell
+    .split('app.addRoute(')
+    .filter(block => /fullWidth: true/.test(block))
+    .map(block => {
+      const m = /path:\s*(?:P\.(\w+)|'([^']+)')/.exec(block)
+      assert.ok(m, block.slice(0, 80))
+      return m[1] ?? m[2]
+    })
+    .sort()
+  assert.deepEqual(wide, ['/:adapter/:endpointId', '/ai', '/config', '/database', '/env', '/files', '/schedules', '/terminal', 'agentReplay', 'agentSessions', 'aiWorkroomCatalog', 'aiWorkrooms', 'dashboard', 'introspection', 'logs', 'opsDatabase', 'opsEnv', 'opsFiles', 'opsTerminal', 'plugins', 'scenarioLab', 'scopeConversation', 'scopeEndpoint'].sort())
+  for (const tableLike of ['features', 'opsInstance', 'accessAudit']) {
     assert.doesNotMatch(shell, new RegExp(`path: P\\.${tableLike},[^\\n]*fullWidth`), `${tableLike} uses the content column`)
   }
-  // A page-level max-w-[…px] / max-w-6xl would make a second, left-aligned width.
+  // Explicit workspace pages (`dashboard`, `bot-replay`) own a 1260px frame; other pages never invent extra caps.
   const pages = []
   const walk = dir => { for (const name of readdirSync(dir)) { const path = join(dir, name); if (statSync(path).isDirectory()) walk(path); else if (path.endsWith('.tsx')) pages.push(path) } }
   walk(new URL('../console-ui/src/pages', import.meta.url).pathname)
-  for (const path of pages) assert.doesNotMatch(readFileSync(path, 'utf8'), /<PageShell[^>]*max-w-(?:\[\d+px\]|[4-7]xl)/, path)
+  for (const path of pages) {
+    if (path.endsWith('/dashboard.tsx') || path.endsWith('/bot-replay.tsx')) continue
+    assert.doesNotMatch(readFileSync(path, 'utf8'), /<PageShell[^>]*max-w-(?:\[\d+px\]|[4-7]xl)/, path)
+  }
   assert.doesNotMatch(src('design-system.css'), /\.console-dashboard \{[^}]*max-width: 92rem/)
 })
 
@@ -109,9 +120,10 @@ test('purpose pickers: profiles grouped by service, Agent-only profiles in their
 
 test('navigation and role names: 核心 / 插件页面 in the 功能 menu; Console 角色 and 聊天角色 are told apart', () => {
   const layout = src('layouts/dashboard.tsx')
-  assert.match(layout, /section\.groups\.map/)
-  // 功能's Chips are grouped (核心 / 插件页面) with a visible label for the plugin-page group.
-  assert.match(layout, /className="console-section-nav-label"/)
+  assert.match(layout, /NAV_GROUP_ORDER/)
+  assert.match(layout, /className="console-nav-group-label"/)
+  assert.match(src('navigation-sections.mjs'), /核心/)
+  assert.match(src('navigation-sections.mjs'), /插件页面/)
   assert.match(src('bootstrap/loadConsoleEntries.ts'), /route\.element\.type === AdapterConsolePage/)
   assert.match(src('registerBuiltinShell.tsx'), /name: 'Console 角色'/)
   assert.match(src('i18n/navigation.ts'), /"\/access\/roles": "Console 角色"/)

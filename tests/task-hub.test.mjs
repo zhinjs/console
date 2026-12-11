@@ -29,11 +29,11 @@ test('tab id from the URL resolves to a visible tab, unknown ids fall back', () 
   for (const tab of TASK_HUB_TABS) assert.equal(resolveTaskTab(tab.id), tab.id)
 })
 
-test('the 运维 section has one schedule entry; /tasks, /cron and /assistant/jobs are hidden redirects', async () => {
+test('the shell registers TaskHubPage on P.opsSchedules and SchedulesPage on /schedules; legacy redirects map to /ops/schedules', async () => {
   const text = await src('registerBuiltinShell.tsx')
-  assert.match(text, /path: P\.opsSchedules, name: '定时任务'[^\n]*element: <TaskHubPage \/>[^\n]*group: NAV_GROUPS\.OPS/)
-  assert.doesNotMatch(text, /pages\/cron'|pages\/assistant-jobs'/, 'the shell registers the hub, not the old pages')
-  assert.match(text, /LEGACY_ROUTE_REDIRECTS\)\) \{\s*app\.addRoute\(\{ path, name: path, parent: rule\.to, element: <LegacyRedirect \/>, meta: \{ hideInMenu: true \} \}\)/)
+  assert.match(text, /path: P\.opsSchedules,\s*\n\s*name: '定时任务',\s*\n\s*parent: '\/schedules',[\s\S]*?element: <TaskHubPage \/>/)
+  assert.match(text, /path: '\/schedules',\s*\n\s*name: '定时任务',[\s\S]*?element: <SchedulesPage \/>/)
+  assert.match(text, /for \(const \[path, rule\] of Object\.entries\(LEGACY_ROUTE_REDIRECTS\)\) \{\s*(?:if \([^\n]+\) continue\s*)?app\.addRoute\(\{ path, name: path, parent: rule\.to, element: <LegacyRedirect \/>, meta: \{ hideInMenu: true \} \}\)/)
   for (const path of ['/tasks', '/cron', '/assistant/jobs']) assert.ok(resolveLegacyRedirect(path)?.startsWith('/ops/schedules'), path)
 })
 

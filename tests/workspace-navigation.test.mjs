@@ -32,9 +32,9 @@ const commandSource = await source('components/ConsoleCommandCenter.tsx')
 const nodes = node => node && typeof node === 'object' ? [node, ...[node.props?.children].flat(Infinity).flatMap(nodes)] : []
 const text = node => typeof node === 'string' ? node : node && typeof node === 'object' ? [node.props?.children].flat(Infinity).map(text).join('') : ''
 const ui = names => Object.fromEntries(names.map(name => [name, name]))
-function fixture({ routes, path = '/sandbox', mobile = false, locale = 'zh-CN', command = false, runEffects = false, access = UNRESTRICTED_ACCESS, logPanel = { visible: false, modal: false } }) {
+function fixture({ routes, path = '/chat', mobile = false, locale = 'zh-CN', command = false, runEffects = false, developerMode = false, access = UNRESTRICTED_ACCESS, logPanel = { visible: false, modal: false } }) {
   const slots = [], events = [], saved = new Map()
-  let cursor = 0, tree, pendingEffects = []
+  let cursor = 0, tree, pendingEffects = [], devMode = developerMode
   const listeners = new Map()
   const hooks = {
     useState(initial) { const index = cursor++; if (!(index in slots)) slots[index] = typeof initial === 'function' ? initial() : initial; return [slots[index], value => { slots[index] = typeof value === 'function' ? value(slots[index]) : value }] },
@@ -67,6 +67,9 @@ function fixture({ routes, path = '/sandbox', mobile = false, locale = 'zh-CN', 
     'lucide-react': new Proxy({}, { get: (_target, key) => key }),
     '@zhin.js/client': { cn: (...values) => values.filter(Boolean).join(' ') },
     '../hooks/use-console-connected': { useConsoleConnected: () => true },
+    '../hooks/useTheme': { useTheme: () => ({ theme: 'light', mode: 'system', toggleTheme() {} }) },
+    '../hooks/useDeveloperMode': { useDeveloperMode: () => [devMode, next => { devMode = next }] },
+    '../utils/plugin-pages': { getPluginOwnerForPath: () => null, usePinnedPluginPages: () => ({ configured: false, isPinned: () => false, togglePin() {} }) },
     '../utils/console-client': { app: { subscribe() {}, getRoutes: () => routes } },
     '../i18n': { useI18n: () => i18n }, '../i18n/locale.mjs': { translate }, '../i18n/navigation': navigation,
     '../navigation-taxonomy': taxonomy, '../navigation-location.mjs': { resolveNavigationLocation },
@@ -102,172 +105,114 @@ function fixture({ routes, path = '/sandbox', mobile = false, locale = 'zh-CN', 
   }
 }
 const routes = [
-  { path: '/sandbox', name: '会话', meta: { group: '会话', order: 0 } },
+  { path: '/chat', name: '会话', meta: { group: '会话', order: 0 } },
   { path: '/scope', name: '账号与会话', meta: { group: '会话', order: 1 } },
   { path: '/scope/:adapter/:endpoint', name: '聊天账号详情', parent: '/scope', meta: { hideInMenu: true, group: '会话' } },
-  { path: '/dashboard', name: '首页', meta: { group: '概览', order: 0 } },
-  { path: '/logs', name: '运行日志', meta: { group: '概览', order: 1 } },
-  { path: '/secret-diagnostic', name: 'Hidden diagnostic', meta: { group: '概览', hideInMenu: true } },
-  { path: '/features', name: '功能矩阵', meta: { group: '功能', order: 0 } },
-  { path: '/plugins', name: '插件', meta: { group: '插件', order: 0 } },
-  { path: '/ops/config', name: '配置文件', meta: { group: '运维', order: 1 } },
-  { path: '/ops/schedules', name: '定时任务', meta: { group: '运维', order: 3 } },
+  { path: '/dashboard', name: '总览', meta: { group: '总览', order: 0 } },
+  { path: '/logs', name: '运行日志', meta: { group: '开发者工具', order: 0, developerOnly: true } },
+  { path: '/secret-diagnostic', name: 'Hidden diagnostic', meta: { group: '总览', hideInMenu: true } },
+  { path: '/plugins', name: '插件中心', meta: { group: '插件', order: 0 } },
+  { path: '/config', name: '系统设置', meta: { group: '设置', order: 0 } },
+  { path: '/ops/config', name: '配置文件', parent: '/config', meta: { group: '设置', order: 1, hideInMenu: true } },
+  { path: '/schedules', name: '定时任务', meta: { group: '会话', order: 2 } },
   { path: '/calendar', name: 'Calendar', meta: { group: 'My tools' } },
   { path: '/unclassified', name: 'Another plugin' },
   { path: '/backup', name: 'Backup', meta: { group: 'My tools', section: 'ops', order: 9 } },
 ]
 const nav = (tree, label) => nodes(tree).find(node => node.type === 'nav' && node.props['aria-label'] === label)
 const navLinks = tree => nodes(nav(tree, '主导航')).filter(node => node.type === 'a').map(node => node.props.to)
-const sectionIds = tree => nodes(nav(tree, '主导航')).filter(node => node.props?.['data-section']).map(node => node.props['data-section'])
-// The drawer prints the tier labels (日常 / 管理); the top bar is one flat row of sections.
-const tierLabels = tree => nodes(nav(tree, '主导航')).filter(node => node.props?.className === 'console-nav-tier')
-  .map(node => text(nodes(node).find(child => child.props?.className === 'console-nav-tier-label')))
-/** The current section's pages: the Chips under the top bar (console-ui 1.3.0). */
-const subnav = tree => nodes(tree).find(node => node.type === 'nav' && node.props?.className === 'console-section-nav')
-const chipLinks = tree => nodes(subnav(tree)).filter(node => node.type === 'a').map(node => node.props.to)
-const tabBar = tree => nodes(tree).find(node => node.type === 'TabBar')
-const moreButton = tree => nodes(tabBar(tree)).find(node => node.type === 'button')
-const ALL_PAGES = ['/dashboard', '/logs', '/sandbox', '/scope', '/features', '/calendar', '/unclassified', '/plugins', '/ops/config', '/ops/schedules', '/backup']
+const mobileMenuButton = tree => nodes(tree).find(node => node.type === 'button' && node.props['aria-expanded'] !== undefined && (node.props['aria-label'] === '打开菜单' || node.props['aria-label'] === '关闭菜单'))
+const collapseSidebarButton = tree => nodes(tree).find(node => node.type === 'button' && node.props.className === 'console-sidebar-collapse')
+const sidebar = tree => nodes(tree).find(node => node.type === 'aside')
 
-test('six sections in two tiers (日常 / 管理); plugin pages without a section land in 功能 and a declared section is honoured', () => {
+test('collapsible sidebar groups follow restored order; developer tools stay hidden in standard mode', () => {
   const f = fixture({ routes })
   try {
+    let tree = f.render()
+    assert.ok(sidebar(tree).props.className.includes('console-sidebar'))
+    assert.ok(!sidebar(tree).props.className.includes('is-collapsed'))
+    assert.deepEqual(navLinks(tree), ['/dashboard', '/chat', '/scope', '/schedules', '/plugins', '/backup', '/calendar'])
+    assert.ok(nodes(nav(tree, '设置与开发者模式')).some(node => node.type === 'a' && node.props.to === '/config'))
+    assert.equal(nav(tree, '开发者工具'), undefined, 'developer tools stay hidden in standard mode')
+    assert.equal(nodes(tree).find(node => node.props?.className === 'console-sidebar-brand').props.to, '/')
+    collapseSidebarButton(tree).props.onClick()
+    tree = f.render()
+    assert.ok(sidebar(tree).props.className.includes('is-collapsed'))
+    // Collapsed sidebar items keep accessible aria-label while hiding inline labels.
+    for (const link of nodes(nav(tree, '主导航')).filter(node => node.type === 'a')) {
+      assert.ok(link.props['aria-label'], `${link.props.to} stays named when collapsed`)
+    }
+  } finally { f.close() }
+  const dev = fixture({ routes, developerMode: true })
+  try {
+    const devNav = nav(dev.render(), '开发者工具')
+    assert.ok(devNav, 'developer mode reveals developer tools nav')
+    assert.deepEqual(nodes(devNav).filter(node => node.type === 'a').map(node => node.props.to), ['/logs'])
+  } finally { dev.close() }
+})
+
+test('active nav link gets aria-current="page" and is-active class; nested hidden routes keep parent active', () => {
+  const f = fixture({ routes, path: '/scope/qq/bot' })
+  try {
     const tree = f.render()
-    // Top bar: one item per section, opening the section's first page.
-    assert.deepEqual(sectionIds(tree), ['overview', 'sessions', 'features', 'plugins', 'ops'])
-    assert.deepEqual(navLinks(tree), ['/dashboard', '/sandbox', '/features', '/plugins', '/ops/config'])
-    assert.equal(nav(tree, '设置菜单'), undefined, 'settings no longer live in a footer menu')
-    assert.equal(nodes(tree).find(node => node.props?.className === 'console-brand-link').props.to, '/')
+    const links = nodes(nav(tree, '主导航')).filter(node => node.type === 'a')
+    assert.equal(links.find(node => node.props.to === '/scope').props['aria-current'], 'page')
+    assert.ok(links.find(node => node.props.to === '/scope').props.className.includes('is-active'))
+    assert.equal(links.filter(node => node.props['aria-current'] === 'page').length, 1)
   } finally { f.close() }
-  for (const path of ['/features', '/ops/config']) {
-    const f = fixture({ routes, path })
-    try {
-      // The section's pages, including plugin pages that land in it, are the Chips under the bar.
-      assert.deepEqual(chipLinks(f.render()), path === '/features' ? ['/features', '/calendar', '/unclassified'] : ['/ops/config', '/ops/schedules', '/backup'])
-    } finally { f.close() }
-  }
-  const drawer = fixture({ routes, mobile: true })
-  try {
-    const tree = drawer.render()
-    assert.deepEqual(tierLabels(tree), ['日常', '管理'], 'the drawer keeps the two tiers')
-    assert.deepEqual(navLinks(tree), ALL_PAGES)
-  } finally { drawer.close() }
 })
 
-test('the current section is a NavPill with its name, the others round NavIcons with a label; its pages are Chips', () => {
-  const f = fixture({ routes, path: '/ops/config' })
-  try {
-    const tree = f.render(), bar = nav(tree, '主导航')
-    const items = nodes(bar).filter(node => node.props?.['data-section'])
-    assert.deepEqual(items.map(node => node.type), ['NavIcon', 'NavIcon', 'NavIcon', 'NavIcon', 'NavPill'])
-    const pill = items.find(node => node.type === 'NavPill')
-    assert.equal(pill.props['data-section'], 'ops'); assert.equal(text(pill), '运维')
-    for (const icon of items.filter(node => node.type === 'NavIcon')) assert.ok(icon.props.label, `${icon.props['data-section']} is named`)
-    assert.ok(!nodes(bar).some(node => node.type === 'DropdownMenu'), 'no section menus any more')
-    const chips = subnav(tree)
-    assert.equal(chips.props['aria-label'], '运维的页面')
-    assert.ok(nodes(chips).every(node => node.type !== 'a' || nodes(chips).some(chip => chip.type === 'Chip')))
-    assert.equal(nodes(chips).find(node => node.type === 'a' && node.props.to === '/ops/config').props['aria-current'], 'page')
-    assert.equal(nodes(chips).find(node => node.type === 'a' && node.props.to === '/backup').props['aria-current'], undefined)
-  } finally { f.close() }
-  // A section with one page has no sub-navigation.
-  const plugins = fixture({ routes, path: '/plugins' })
-  try { assert.equal(subnav(plugins.render()), undefined) } finally { plugins.close() }
-})
-
-test('a section with no visible page is hidden, and so is a tier left empty', () => {
-  // 访问控制 has no pages yet, so it never appears even for an unrestricted session.
-  const plain = fixture({ routes })
-  try { assert.ok(!sectionIds(plain.render()).includes('access')) } finally { plain.close() }
-  const viewer = fixture({ routes, access: createConsoleAccess({ permissions: ['status.view', 'endpoint.view', 'feature.view'] }) })
+test('a group with no visible page is hidden for restricted principals', () => {
+  const viewer = fixture({ routes, access: createConsoleAccess({ permissions: ['status.view', 'endpoint.view'] }) })
   try {
     const tree = viewer.render()
-    // feature.view reads 管理员任务 (GET /tasks/providers), so 定时任务 — and with it 运维 — is shown
-    // (#64 schedules-nav-task-center-permission); nothing else in 运维 is.
-    assert.deepEqual(sectionIds(tree), ['overview', 'sessions', 'features', 'ops'])
-    assert.ok(navLinks(tree).includes('/ops/schedules'))
-    assert.ok(!navLinks(tree).includes('/ops/config') && !navLinks(tree).includes('/plugins'))
+    assert.deepEqual(navLinks(tree), ['/dashboard', '/chat', '/scope'])
+    assert.equal(nav(tree, '设置与开发者模式').props.children.filter(Boolean).some(n => n?.type === 'a'), false)
   } finally { viewer.close() }
-  const viewerDrawer = fixture({ routes, mobile: true, access: createConsoleAccess({ permissions: ['status.view', 'endpoint.view', 'feature.view'] }) })
-  try { assert.deepEqual(tierLabels(viewerDrawer.render()), ['日常', '管理']) } finally { viewerDrawer.close() }
-  const scheduler = fixture({ routes, path: '/ops/schedules', access: createConsoleAccess({ permissions: ['ops.schedule.read'] }) })
-  try {
-    const tree = scheduler.render()
-    assert.deepEqual(sectionIds(tree), ['ops'])
-    assert.deepEqual(navLinks(tree), ['/ops/schedules'])
-    assert.deepEqual(chipLinks(tree), ['/ops/schedules', '/backup'], 'a plugin page in 运维 follows the section permission set')
-  } finally { scheduler.close() }
-})
-
-test('a nested channel URL selects the account page and an 运维 route is selected in primary navigation', () => {
-  const account = fixture({ routes, path: '/scope/qq/bot' })
-  try {
-    const tree = account.render()
-    assert.equal(nodes(nav(tree, '主导航')).find(node => node.type === 'NavPill').props['data-section'], 'sessions')
-    assert.equal(nodes(subnav(tree)).find(node => node.props?.['aria-current'] === 'page').props.to, '/scope')
-  } finally { account.close() }
-  for (const [path, section] of [['/logs', 'overview'], ['/ops/config', 'ops']]) {
-    const f = fixture({ routes, path })
-    try {
-      const tree = f.render()
-      assert.equal(nodes(nav(tree, '主导航')).find(node => node.type === 'NavPill').props['data-section'], section)
-      assert.equal(nodes(subnav(tree)).find(node => node.props?.['aria-current'] === 'page').props.to, path)
-    } finally { f.close() }
-  }
 })
 
 test('every navigation item is named, and the closed drawer on phones cannot receive focus', () => {
   const wide = fixture({ routes })
   try {
     const tree = wide.render()
-    assert.equal(nodes(tree).find(node => node.type === 'aside'), undefined, 'wide screens have no drawer')
-    assert.equal(tabBar(tree), undefined, 'nor a tab bar')
-    for (const item of nodes(nav(tree, '主导航')).filter(node => node.props?.['data-section'])) assert.ok(item.type === 'NavIcon' ? item.props.label : text(item).trim(), `${item.props['data-section']} has a name`)
+    assert.equal(mobileMenuButton(tree), undefined, 'wide screens have no mobile drawer trigger')
+    assert.equal(sidebar(tree).props.inert, false)
   } finally { wide.close() }
   const mobile = fixture({ routes, mobile: true })
   try {
     let tree = mobile.render()
-    assert.equal(nav(tree, '主导航').props.className, 'console-drawer-nav', 'phones keep the sections out of the top bar')
-    assert.deepEqual(nodes(tabBar(tree)).filter(node => node.type === 'TabBarItem' && node.props['data-section']).map(node => node.props['data-section']), ['overview', 'sessions', 'features', 'plugins'], 'the tab bar holds four sections')
-    assert.equal(text(moreButton(tree)).trim().endsWith('更多'), true)
-    assert.equal(nodes(tree).find(node => node.type === 'aside').props.inert, true)
-    moreButton(tree).props.onClick()
+    assert.ok(sidebar(tree).props.className.includes('is-mobile'))
+    assert.equal(sidebar(tree).props.inert, true)
+    assert.equal(sidebar(tree).props['aria-hidden'], true)
+    mobileMenuButton(tree).props.onClick()
     tree = mobile.render()
-    assert.equal(nodes(tree).find(node => node.type === 'aside').props.inert, false)
-    assert.equal(moreButton(tree).props['aria-expanded'], true)
-    assert.equal(nodes(tree).find(node => node.type === 'main').props.inert, true, 'the page behind the open drawer is inert')
-    assert.equal(nodes(tree).find(node => node.type === 'header').props.inert, true, 'so is the top bar')
-    nodes(nav(tree, '主导航')).find(node => node.type === 'a' && node.props.to === '/ops/config').props.onClick()
-    assert.equal(nodes(mobile.render()).find(node => node.type === 'aside').props.inert, true)
+    assert.equal(sidebar(tree).props.inert, false)
+    assert.equal(mobileMenuButton(tree).props['aria-expanded'], true)
+    assert.equal(nodes(tree).find(node => node.type === 'div' && node.props.inert !== undefined).props.inert, true, 'the page behind the open drawer is inert')
+    nodes(nav(tree, '主导航')).find(node => node.type === 'a' && node.props.to === '/scope').props.onClick()
+    assert.equal(sidebar(mobile.render()).props.inert, true)
   } finally { mobile.close() }
 })
 
-test('the tab bar marks 更多 as current when the page belongs to a section beyond the first four', () => {
-  const f = fixture({ routes, mobile: true, path: '/ops/config' })
-  try {
-    const tree = f.render()
-    assert.ok(!nodes(tabBar(tree)).some(node => node.type === 'TabBarItem' && node.props.current && node.props['data-section']))
-    assert.equal(moreButton(tree).props['data-active'], 'true')
-  } finally { f.close() }
-})
-
-test('legacy plugin groups that are not sections show under 功能', () => {
-  const f = fixture({ routes: [...routes, { path: '/legacy', name: 'Legacy tools', meta: { group: '高级' } }], path: '/features' })
-  try { assert.ok(chipLinks(f.render()).includes('/legacy')) } finally { f.close() }
-})
-
 test('breadcrumbs lead back to the menu page and explicit translated plugin titles are preserved', () => {
-  const extra = [{ path: '/translated', name: '日历', meta: { group: '插件', titleI18n: { en: 'Team calendar' } } }, { path: '/ops/config/detail', name: '配置详情', parent: '/ops/config', meta: { hideInMenu: true, group: '运维' } }]
+  const extra = [
+    { path: '/plugins/cal/index', name: '日历', meta: { group: '插件', hideInMenu: true, titleI18n: { en: 'Team calendar' }, pluginTab: { kind: 'tab', plugin: 'cal', page: 'index', href: '/plugins/cal/index' } } },
+    { path: '/ops/config/detail', name: '配置详情', parent: '/ops/config', meta: { hideInMenu: true, group: '设置' } },
+  ]
   const f = fixture({ routes: [...routes, ...extra], path: '/ops/config/detail', locale: 'en' })
   try {
     const tree = f.render(), breadcrumb = nav(tree, translate('en', '当前位置'))
-    // Below a menu page: its parent, then the page; the section is already named by the Chips.
-    assert.ok(text(breadcrumb).startsWith(translate('en', '配置文件')))
+    assert.ok(text(breadcrumb).includes(translate('en', '系统设置')))
   } finally { f.close() }
-  const menu = fixture({ routes: [...routes, ...extra], path: '/scope', locale: 'en' })
-  try { assert.equal(nav(menu.render(), translate('en', '当前位置')), undefined, 'a menu page needs no breadcrumb: its Chip is current') } finally { menu.close() }
-  const plugins = fixture({ routes: [...routes, ...extra], path: '/plugins', locale: 'en' })
-  try { assert.ok(nodes(subnav(plugins.render())).some(node => node.type === 'a' && text(node) === 'Team calendar'), 'the translated title names its Chip') } finally { plugins.close() }
+  const plugins = fixture({ routes: [...routes.filter(route => route.path !== '/unclassified'), ...extra], path: '/plugins', locale: 'en' })
+  try {
+    let tree = plugins.render()
+    const moreBtn = nodes(nav(tree, translate('en', '主导航'))).find(node => node.type === 'button' && text(node).includes('More (+1)'))
+    assert.ok(moreBtn, 'unpinned plugin tab sits under More (+1)')
+    moreBtn.props.onClick()
+    tree = plugins.render()
+    assert.ok(nodes(nav(tree, translate('en', '主导航'))).some(node => node.type === 'a' && text(node) === 'Team calendar'), 'the translated title names its sidebar link')
+  } finally { plugins.close() }
 })
 
 test('object pages below 全局 keep only their own scope breadcrumb; the top bar drops its one', () => {
@@ -287,9 +232,9 @@ test('command jumps follow currently registered routes and do not retain removed
     assert.equal(nodes(tree).filter(node => node.type === 'button' && text(node).includes('与 Agent 对话并处理工作')).length, 1, 'the registered workspace appears once in command results')
     assert.ok(!nodes(tree).some(node => node.type === 'button' && text(node).includes('配置 Workroom 关系')))
     const enter = nodes(tree).find(node => node.type === 'button' && text(node).includes('进入会话'))
-    enter.props.onClick(); assert.deepEqual(f.events, ['/sandbox'])
+    enter.props.onClick(); assert.deepEqual(f.events, ['/chat'])
   } finally { f.close() }
-  const missing = fixture({ routes: routes.filter(route => route.path !== '/sandbox'), command: true })
+  const missing = fixture({ routes: routes.filter(route => route.path !== '/chat'), command: true })
   try { assert.ok(!text(missing.render()).includes('进入会话')) } finally { missing.close() }
 })
 
@@ -305,7 +250,7 @@ const builtinRoutes = builtinShellSource.split('app.addRoute(').slice(1).filter(
     meta: { group: group ? taxonomy.NAV_GROUPS[group] : undefined, ...(/hideInMenu: true/.test(chunk) ? { hideInMenu: true } : {}) },
   }
 })
-const paletteRoutes = [{ path: '/sandbox', name: '会话', meta: { group: '会话', order: 0 } }, ...builtinRoutes]
+const paletteRoutes = [{ path: '/chat', name: '会话', meta: { group: '会话', order: 0 } }, ...builtinRoutes]
 const paletteItemPaths = tree => nodes(tree).filter(node => node.type === 'button' && node.props.role === 'option').map(node => node.key)
 function searchPalette(f, query) {
   f.render()
@@ -363,24 +308,27 @@ function pluginPageRoutes() {
   return out
 }
 
-test('plugin pages are not in the top bar: 功能 lists only Console pages, the Sandbox stays in 会话', () => {
+test('unpinned plugin pages collapse under 更多 (+N) in 插件, while Sandbox stays in 会话', () => {
   const plugins = pluginPageRoutes()
-  const f = fixture({ routes: [...routes.filter(route => !['/calendar', '/unclassified', '/backup', '/sandbox'].includes(route.path)), ...plugins], path: '/dashboard' })
+  const f = fixture({ routes: [...routes.filter(route => !['/calendar', '/unclassified', '/backup', '/chat'].includes(route.path)), ...plugins], path: '/dashboard' })
   try {
-    const links = navLinks(f.render())
-    for (const path of ['/lottery', '/plugins/lottery/index', '/rss', '/plugins/rss/index', '/icqq', '/scope/icqq']) assert.ok(!links.includes(path), `${path} is not a menu item`)
-    assert.ok(links.includes('/sandbox'), 'the Sandbox keeps its 会话 entry')
-    const tree = sections.buildNavigation([...routes.filter(route => route.path === '/features'), ...plugins])
-    const features = tree.flatMap(tier => tier.sections).find(section => section.id === 'features')
-    assert.deepEqual(features.routes.map(route => route.path), ['/features'], '功能 holds Console pages only, even for a page that declared a section')
-    assert.ok(!tree.flatMap(tier => tier.sections).some(section => section.id === 'ops'), 'a declared section no longer opens a section')
+    let tree = f.render()
+    const links = navLinks(tree)
+    for (const path of ['/lottery', '/plugins/lottery/index', '/rss', '/plugins/rss/index', '/icqq', '/scope/icqq']) assert.ok(!links.includes(path), `${path} starts collapsed`)
+    assert.ok(links.includes('/chat'), 'the Sandbox keeps its 会话 entry')
+    const moreBtn = nodes(nav(tree, '主导航')).find(node => node.type === 'button' && text(node).includes('更多 (+2)'))
+    assert.ok(moreBtn, 'two unpinned plugin tabs collapse behind 更多 (+2)')
+    moreBtn.props.onClick()
+    tree = f.render()
+    assert.ok(navLinks(tree).includes('/plugins/lottery/index'))
+    assert.ok(navLinks(tree).includes('/plugins/rss/index'))
   } finally { f.close(); clearPluginPageRedirects() }
 })
 
-test('the command palette finds plugin pages by alias, plugin, package and description, grouped under 插件, once each', () => {
+test('the command palette finds installed plugin pages and commands accurately', () => {
   const plugins = pluginPageRoutes()
   pluginPages.setPluginDirectory(pluginPages.readPluginDirectory({ data: [{ name: 'lottery', instanceKey: 'lottery', packageName: '@zhin.js/plugin-lottery', description: '按规则推荐号码' }] }))
-  const f = fixture({ routes: [...paletteRoutes.filter(route => route.path !== '/sandbox'), ...plugins], path: '/dashboard', command: true })
+  const f = fixture({ routes: [...paletteRoutes.filter(route => route.path !== '/chat'), ...plugins], path: '/dashboard', command: true })
   try {
     const paths = paletteItemPaths(f.render())
     assert.ok(paths.includes('/plugins/lottery/index') && paths.includes('/plugins/rss/index'), 'plugin pages open at their tab')
@@ -406,31 +354,31 @@ test('mobile Escape leaves a top-level Radix dismissal consumed before closing t
   const f = fixture({ routes, mobile: true, runEffects: true })
   try {
     let tree = f.render()
-    moreButton(tree).props.onClick()
-    assert.equal(nodes(f.render()).find(node => node.type === 'aside').props.inert, false)
+    mobileMenuButton(tree).props.onClick()
+    assert.equal(sidebar(f.render()).props.inert, false)
     // Radix's document-capture DismissableLayer consumes this same event before window bubbling.
     const menuEscape = new Event('keydown', { cancelable: true })
     Object.defineProperty(menuEscape, 'key', { value: 'Escape' })
     menuEscape.preventDefault()
     f.keyDown(menuEscape)
-    assert.equal(nodes(f.render()).find(node => node.type === 'aside').props.inert, false, 'dismissing the menu leaves its drawer and trigger available')
+    assert.equal(sidebar(f.render()).props.inert, false, 'dismissing the menu leaves its drawer and trigger available')
     const drawerEscape = new Event('keydown', { cancelable: true })
     Object.defineProperty(drawerEscape, 'key', { value: 'Escape' })
     f.keyDown(drawerEscape)
-    assert.equal(nodes(f.render()).find(node => node.type === 'aside').props.inert, true)
+    assert.equal(sidebar(f.render()).props.inert, true)
     assert.equal(globalThis.document.body.style.overflow, '', 'closing restores document scrolling')
   } finally { f.close() }
 })
 
 
-test('a section whose only page carries the section name omits its repeated heading', () => {
-  const f = fixture({ routes: routes.filter(route => route.path !== '/scope'), mobile: true })
+test('a group whose single page carries the group name omits its repeated heading', () => {
+  const f = fixture({ routes: routes.filter(route => route.path !== '/scope' && route.path !== '/schedules'), mobile: true })
   try {
     const primary = nav(f.render(), '主导航')
-    assert.ok(nodes(primary).some(node => node.type === 'a' && node.props.to === '/sandbox'))
+    assert.ok(nodes(primary).some(node => node.type === 'a' && node.props.to === '/chat'))
     const headings = nodes(primary).filter(node => node.props?.className === 'console-nav-group-label').map(text)
     assert.ok(!headings.includes('会话'))
-    assert.ok(headings.includes('概览'), 'a distinct section heading remains when no destination carries its name')
+    assert.ok(!headings.includes('总览'))
   } finally { f.close() }
 })
 
@@ -445,25 +393,25 @@ test('the command palette hides pages the principal cannot see and groups result
 
 test('the bottom log panel is non-modal on wide screens: the shell keeps the page interactive, only the phone sheet makes it inert', () => {
   const inertOf = tree => ({
-    main: nodes(tree).find(node => node.type === 'main').props.inert,
-    header: nodes(tree).find(node => node.type === 'header').props.inert,
+    shellContent: nodes(tree).find(node => node.type === 'div' && node.props.inert !== undefined).props.inert,
+    sidebar: sidebar(tree).props.inert,
   })
   const closed = fixture({ routes, path: '/dashboard' })
   try {
     const tree = closed.render()
     assert.equal(nodes(tree).filter(node => node.type === 'log-panel').length, 1, 'mounted once in the shell')
-    const actions = nodes(tree).find(node => node.props?.className === 'console-topnav-actions')
+    const actions = nodes(tree).find(node => node.props?.className === 'console-topbar-actions')
     assert.ok(nodes(actions).some(node => node.type === 'log-panel-button'), 'the toggle sits with the top-bar actions')
-    assert.deepEqual(inertOf(tree), { main: false, header: false })
+    assert.deepEqual(inertOf(tree), { shellContent: false, sidebar: false })
   } finally { closed.close() }
   const docked = fixture({ routes, path: '/dashboard', logPanel: { visible: true, modal: false } })
   try {
     const tree = docked.render()
-    assert.deepEqual(inertOf(tree), { main: false, header: false }, 'no inert while the docked panel is open')
+    assert.deepEqual(inertOf(tree), { shellContent: false, sidebar: false }, 'no inert while the docked panel is open')
     assert.ok(!nodes(tree).some(node => typeof node.props?.className === 'string' && /scrim/.test(node.props.className) && node.props.className.includes('is-open')), 'no backdrop')
   } finally { docked.close() }
   const sheet = fixture({ routes, path: '/dashboard', mobile: true, logPanel: { visible: true, modal: true } })
-  try { assert.deepEqual(inertOf(sheet.render()), { main: true, header: true }, 'the phone sheet is modal') } finally { sheet.close() }
+  try { assert.deepEqual(inertOf(sheet.render()), { shellContent: true, sidebar: true }, 'the phone sheet is modal') } finally { sheet.close() }
 })
 
 test('command center offers 打开日志面板 with its shortcut, runs it in place and hides it from principals who cannot see /logs', () => {
@@ -507,53 +455,27 @@ test('the command palette finds installed plugins without a page of their own, o
   } finally { f.close(); pluginPages.setPluginDirectory(null) }
 })
 
-test('a section link is aria-current="page" only on the page it opens, "true" on the section’s other pages', () => {
-  assert.equal(sections.sectionLinkCurrent('/ops/config', '/ops/config'), 'page')
-  assert.equal(sections.sectionLinkCurrent('/ops/config', '/ops/config/'), 'page', 'a trailing slash is the same page')
-  assert.equal(sections.sectionLinkCurrent('/ops/config', '/ops/schedules'), 'true')
-  assert.equal(sections.sectionLinkCurrent('/scope', '/scope/qq/bot'), 'true')
-  assert.equal(sections.sectionLinkCurrent(null, '/'), 'true')
-  // Top bar: the NavPill links to the section's first page (/ops/config).
-  for (const [path, current] of [['/ops/config', 'page'], ['/ops/schedules', 'true'], ['/backup', 'true']]) {
-    const f = fixture({ routes, path })
-    try {
-      const pill = nodes(nav(f.render(), '主导航')).find(node => node.type === 'NavPill')
-      assert.equal(pill.props['data-section'], 'ops')
-      assert.equal(pill.props['aria-current'], current, path)
-      assert.equal(nodes(pill).find(node => node.type === 'a').props['aria-current'], undefined, 'the Link does not override the NavPill prop')
-    } finally { f.close() }
-  }
-  // Phone TabBar: 会话 opens /sandbox; on /scope the item is the current one of the set, not the page.
-  for (const [path, current] of [['/sandbox', 'page'], ['/scope', 'true'], ['/scope/qq/bot', 'true']]) {
-    const f = fixture({ routes, path, mobile: true })
-    try {
-      const item = nodes(tabBar(f.render())).find(node => node.type === 'TabBarItem' && node.props['data-section'] === 'sessions')
-      assert.equal(item.props.current, true)
-      assert.equal(nodes(item).find(node => node.type === 'a').props['aria-current'], current, path)
-      const others = nodes(tabBar(f.tree)).filter(node => node.type === 'a' && node.props.to !== '/sandbox')
-      assert.ok(others.every(node => node.props['aria-current'] === undefined), 'other sections carry no aria-current')
-    } finally { f.close() }
-  }
-  // The library styles only aria-current="page"; the shell styles "true" the same way.
-  assert.match(readFileSync(new URL('../console-ui/src/shell.css', import.meta.url), 'utf8'), /\.console-shell-tabbar \.console-tabbar-item\[aria-current="true"\]\s*\{\s*background: hsl\(var\(--console-primary-soft\)\)/)
-})
-
-test('访问控制 switches its pages with Chip links, not a Segmented whose arrow keys would change the route', () => {
+test('访问控制 is collapsed by default and expands automatically when an access route is active', () => {
   const accessRoutes = [
     ...routes,
     { path: '/access/users', name: '用户', meta: { group: '访问控制', order: 0 } },
-    { path: '/access/roles', name: '角色', meta: { group: '访问控制', order: 1 } },
-    { path: '/access/tokens', name: '令牌', meta: { group: '访问控制', order: 2 } },
-    { path: '/access/audit', name: '审计', meta: { group: '访问控制', order: 3 } },
+    { path: '/access/roles', name: 'Console 角色', meta: { group: '访问控制', order: 1 } },
+    { path: '/access/tokens', name: 'API 令牌', meta: { group: '访问控制', order: 2 } },
+    { path: '/access/audit', name: '审计日志', meta: { group: '访问控制', order: 3 } },
   ]
-  const f = fixture({ routes: accessRoutes, path: '/access/roles' })
+  const idle = fixture({ routes: accessRoutes, path: '/dashboard' })
   try {
-    const tree = f.render()
-    assert.ok(!nodes(tree).some(node => node.type === 'Segmented'))
-    assert.deepEqual(chipLinks(tree), ['/access/users', '/access/roles', '/access/tokens', '/access/audit'])
-    assert.equal(nodes(subnav(tree)).find(node => node.props?.['aria-current'] === 'page').props.to, '/access/roles')
-    assert.ok(nodes(subnav(tree)).filter(node => node.type === 'a').every(node => nodes(subnav(tree)).some(chip => chip.type === 'Chip' && nodes(chip).includes(node))))
-    assert.equal(f.events.length, 0)
-  } finally { f.close() }
+    const tree = idle.render()
+    const toggle = nodes(nav(tree, '主导航')).find(node => node.type === 'button' && text(node).includes('访问控制'))
+    assert.equal(toggle.props['aria-expanded'], false)
+    assert.equal(nodes(nav(tree, '主导航')).some(node => node.type === 'a' && node.props.to === '/access/roles'), false)
+  } finally { idle.close() }
+  const active = fixture({ routes: accessRoutes, path: '/access/roles' })
+  try {
+    const tree = active.render()
+    const toggle = nodes(nav(tree, '主导航')).find(node => node.type === 'button' && text(node).includes('访问控制'))
+    assert.equal(toggle.props['aria-expanded'], true)
+    assert.equal(nodes(nav(tree, '主导航')).find(node => node.type === 'a' && node.props.to === '/access/roles').props['aria-current'], 'page')
+  } finally { active.close() }
   assert.doesNotMatch(layoutSource, /<Segmented|useNavigate/)
 })

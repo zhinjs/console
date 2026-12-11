@@ -7,6 +7,7 @@ const PINNED_EVENT = 'zhin:pinned-plugin-pages-changed'
 
 const BUILTIN_CONSOLE_PATHS = new Set([
   '/dashboard',
+  '/attention',
   '/plugins',
   '/marketplace',
   '/config',
@@ -23,7 +24,16 @@ const BUILTIN_CONSOLE_PATHS = new Set([
   '/scenario-lab',
   '/permissions',
   '/welcome',
+  '/use-cases/group-welcome',
   '/ai',
+  '/chat',
+  '/sandbox',
+  '/chat-members',
+  '/onboarding',
+  '/account',
+  '/features',
+  '/scope',
+  '/terminal',
   '/agent/workbench',
   '/agent/sessions',
   '/agent/models',
@@ -58,7 +68,21 @@ export function normalizePluginInstanceKey(ownerOrName: string): string {
 export function isBuiltinConsolePath(path: string): boolean {
   const clean = path.split('?')[0]?.split('#')[0] ?? path
   if (BUILTIN_CONSOLE_PATHS.has(clean)) return true
-  if (clean.startsWith('/plugins/') || clean.startsWith('/endpoints/')) return true
+  if (
+    clean.startsWith('/endpoints/')
+    || clean.startsWith('/scope/')
+    || clean.startsWith('/features/')
+    || clean.startsWith('/ops/')
+    || clean.startsWith('/access/')
+  ) {
+    return true
+  }
+  // `/plugins/:name` (2 segments) is the builtin PluginDetailPage overview;
+  // `/plugins/:name/:page` (3+ segments) is a plugin-contributed tab route (`planPluginRoute`).
+  if (clean.startsWith('/plugins/')) {
+    const segments = clean.split('/').filter(Boolean)
+    return segments.length <= 2
+  }
   return false
 }
 
@@ -77,7 +101,7 @@ function ownerMatchesPlugin(owner: string, pluginName: string, packageName?: str
 
 /**
  * Resolves all registered Console custom pages owned by a given plugin instance (or package).
- * Uses `globalThis.__ZHIN_PAGE_OWNERS__` populated by Zhin pagemanager plus `app._getRoutes()`.
+ * Bridges `planPluginRoute` (`meta.pluginTab`), `globalThis.__ZHIN_PAGE_OWNERS__`, and `app.getRoutes()`.
  */
 export function getPluginRoutesForOwner(
   pluginName: string,
@@ -96,6 +120,25 @@ export function getPluginRoutesForOwner(
     if (r?.path && !routeByPath.has(r.path)) routeByPath.set(r.path, r)
   }
 
+  // 0. Plugin tab routes planned by `planPluginRoute` (`/plugins/<plugin>/<page>`)
+  for (const r of routes) {
+    if (!r?.path || seen.has(r.path) || isBuiltinConsolePath(r.path)) continue
+    const meta = r.meta as {
+      pluginTab?: { kind?: string; plugin?: string; hidden?: boolean }
+      title?: unknown
+      icon?: unknown
+    } | undefined
+    if (meta?.pluginTab?.kind !== 'tab' || meta.pluginTab.hidden || !meta.pluginTab.plugin) continue
+    if (!ownerMatchesPlugin(meta.pluginTab.plugin, pluginName, options?.packageName)) continue
+    seen.add(r.path)
+    result.push({
+      path: r.path,
+      title: String(meta.title || r.name || r.path),
+      icon: meta.icon ?? r.icon,
+      owner: `root/${normalizePluginInstanceKey(meta.pluginTab.plugin)}`,
+    })
+  }
+
   // 1. Primary authoritative mapping from `__ZHIN_PAGE_OWNERS__`
   for (const [routePath, owner] of Object.entries(owners)) {
     if (!routePath || seen.has(routePath) || isBuiltinConsolePath(routePath)) continue
@@ -112,7 +155,7 @@ export function getPluginRoutesForOwner(
     })
   }
 
-  // 2. Fallback: direct route path convention (`/<instanceKey>`) if registered in `app._getRoutes()`
+  // 2. Fallback: direct route path convention (`/<instanceKey>`) if registered in `app.getRoutes()`
   const normKey = normalizePluginInstanceKey(pluginName)
   if (normKey) {
     const conventionPath = `/${normKey}`
@@ -138,9 +181,24 @@ export function getPluginRoutesForOwner(
  * Reverse lookup: given the current pathname, returns the owning plugin instance key
  * if the user is currently viewing a plugin-registered custom page.
  */
-export function getPluginOwnerForPath(pathname: string): { readonly owner: string; readonly instanceKey: string } | null {
+export function getPluginOwnerForPath(
+  pathname: string,
+  routes?: readonly ConsoleRouteRecord[],
+): { readonly owner: string; readonly instanceKey: string } | null {
   const clean = pathname.split('?')[0]?.split('#')[0] ?? pathname
   if (!clean || isBuiltinConsolePath(clean)) return null
+  const allRoutes = routes ?? (typeof app?.getRoutes === 'function' ? app.getRoutes() : [])
+  for (const r of allRoutes) {
+    if (r?.path !== clean) continue
+    const tab = (r.meta as { pluginTab?: { kind?: string; plugin?: string; hidden?: boolean } } | undefined)?.pluginTab
+    if (tab?.kind === 'tab' && typeof tab.plugin === 'string' && tab.plugin) {
+      const instanceKey = normalizePluginInstanceKey(tab.plugin)
+      return {
+        owner: `root/${instanceKey}`,
+        instanceKey,
+      }
+    }
+  }
   const owners = readPageOwnersMap()
   const direct = owners[clean]
   if (direct) {

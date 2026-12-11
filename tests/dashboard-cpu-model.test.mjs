@@ -40,10 +40,11 @@ test('clamps meter width to 0–100', () => {
   assert.equal(cpuMeterWidth(null), 0)
 })
 
-test('dashboard resource card shows CPU from sampled deltas with a dash when missing', () => {
+test('dashboard resource rings clamp CPU percentage to 0–100 with a dash when missing', () => {
   const dashboard = readFileSync(new URL('../console-ui/src/pages/dashboard.tsx', import.meta.url), 'utf8')
-  assert.match(dashboard, /from '\.\/dashboard-cpu-model\.mjs'/)
-  assert.match(dashboard, /i18n\.t\("CPU 占用"\)/)
-  assert.match(dashboard, /cpuRate !== null \? `\$\{cpuRate\}%` : '—'/)
-  assert.match(dashboard, /cpuRate >= 85 \? 'is-warning' : ''/)
+  assert.match(dashboard, /<SystemRingGauges\b/)
+  const gauges = readFileSync(new URL('../console-ui/src/components/SystemRingGauges.tsx', import.meta.url), 'utf8')
+  assert.match(gauges, /Math\.min\(100, Math\.max\(0, Math\.round\(\(status\.loadavg!\[\d+\] \/ status\.cpuCount!\) \* 100\)\)\)/)
+  assert.match(gauges, /isWindowsStubLoad/)
+  assert.match(gauges, /\{percent !== null \? `\$\{percent\}%` : '—'\}/)
 })

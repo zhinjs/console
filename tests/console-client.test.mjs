@@ -95,10 +95,11 @@ test('the shell hands the session client to the SDK hooks and shows live connect
   const hook = read('console-ui/src/hooks/use-console-connected.ts')
   assert.match(hook, /useSyncExternalStore\(/)
   assert.match(hook, /transport\.onConnectionChange\(notify\)/)
-  for (const path of ['console-ui/src/layouts/dashboard.tsx', 'console-ui/src/pages/dashboard.tsx', 'console-ui/src/pages/endpoint-detail/useEndpointConsole.tsx']) {
+  for (const path of ['console-ui/src/layouts/dashboard.tsx', 'console-ui/src/pages/endpoint-detail/useEndpointConsole.tsx']) {
     const source = read(path)
     assert.match(source, /const connected = useConsoleConnected\(\)/, path)
     assert.doesNotMatch(source, /useConsoleTransport/, path)
   }
+  assert.doesNotMatch(read('console-ui/src/pages/dashboard.tsx'), /useConsoleTransport/)
   assert.match(read('console-ui/src/utils/console-runtime.ts'), /resetConsoleClient\(\)/)
 })

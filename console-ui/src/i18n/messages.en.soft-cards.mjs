@@ -8,28 +8,13 @@ export const softCardMessages = Object.freeze({
   "减少": "Decrease",
   "增加": "Increase",
   "toast\u0004撤销": "Undo",
-  // Shell: top bar, section Chips, phone tab bar
-  "{0}的页面": "{0} pages",
-  "更多": "More",
   // Onboarding banners
   "还没有所有者": "No owner yet",
   "没有访问令牌也没有所有者，任何能访问的人都有全部权限": "no access token and no owner, so anyone who can reach it has full access",
-  // Overview (Main design)
+  // Overview
   "待登录": "Sign-in needed",
   "页面导航、配置入口和能力目录保持可用。重新连接后，聊天账号、Agent 与运行状态会在这里恢复。": "Navigation, configuration and the capability catalog stay available. Chat accounts, Agent and runtime status return here after reconnecting.",
-  "实例运行正常": "Instance is healthy",
-  "连接需要恢复": "Reconnect needed",
-  "需留意": "Needs a look",
-  "{0} 在线": "{0} online",
-  "个": "",
-  "已启用插件": "Plugins on",
-  "条": "",
-  "24 小时消息": "Messages, 24 h",
-  "看日志": "View logs",
-  "需处理": "To do",
-  "没有要处理的": "Nothing to do",
   "正在读取聊天账号": "Loading chat accounts",
-  "最近会话": "Recent chats",
   // 账号与会话 (Accounts design)
   "{0} 需要{1}": "{0} needs {1}",
   "还有 {0} 个": "{0} more",

@@ -16,22 +16,18 @@ test('one place writes ?sort=&dir= (name ascending is the default and leaves the
   assert.equal(applyInventorySort(new URLSearchParams(), 'name', 'desc').toString(), 'sort=name&dir=desc')
 })
 
-test('card mode shows a sort control (field and direction); the header buttons leave the tab order there', () => {
-  const control = page.slice(page.indexOf('data-card-sort'), page.indexOf('data-card-sort') + 1400)
-  assert.match(page, /className="hidden @max-\[40rem\]\/console:flex[^"]*" data-card-sort=""/u, 'only in card mode (the shared container query)')
+test('catalog toolbar provides a shared sort field select and direction toggle on ?sort=&dir=', () => {
+  const control = page.slice(page.indexOf('console-plugin-catalog-sort'), page.indexOf('console-plugin-catalog-sort') + 1200)
   assert.match(control, /<SelectField/u)
   assert.match(control, /aria-label=\{i18n\.t\("排序字段"\)\}/u)
   assert.match(control, /setSortTo\(sortKey, sortDirection === 'asc' \? 'desc' : 'asc'\)/u, 'the direction toggles on the same parameters')
   assert.match(control, /i18n\.t\("升序"\)/u)
-  assert.match(page, /'@max-\[40rem\]\/console:invisible'/u, 'header sort buttons are invisible (not focusable) in card mode')
   assert.doesNotMatch(control, /aria-pressed/u, 'the label already says the direction')
   assert.doesNotMatch(page, /next\.set\('sort'/u, 'the URL is written by applyInventorySort only')
 })
 
-test('the control and the table measure the same container, so they switch to cards at the same width', () => {
-  // The shared Table is its own `console-cq` box; a control outside it would measure the wider page frame.
-  const card = page.slice(page.indexOf('<Card className="overflow-hidden p-0">'), page.indexOf('</Card>', page.indexOf('<Card className="overflow-hidden p-0">')))
-  const wrapper = card.indexOf('<div className="console-cq">')
-  assert.ok(wrapper > 0, 'a console-cq box inside the card')
-  assert.ok(wrapper < card.indexOf('data-card-sort') && card.indexOf('data-card-sort') < card.indexOf('<Table'), 'the control and the table are both inside it')
+test('plugins catalog uses responsive card items and slide-over drawer instead of a hidden-header table', () => {
+  assert.match(page, /console-plugin-catalog-list/u)
+  assert.match(page, /<SlideOverDrawer/u)
+  assert.doesNotMatch(page, /<Table\b/u)
 })

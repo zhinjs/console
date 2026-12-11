@@ -92,7 +92,8 @@ test('the open-Host banner and the unreachable-Host hero keep their full explana
   assert.equal(translate('en', risk), 'no access token and no owner, so anyone who can reach it has full access')
   const page = readFileSync(new URL('../console-ui/src/pages/dashboard.tsx', import.meta.url), 'utf8')
   const note = '页面导航、配置入口和能力目录保持可用。重新连接后，聊天账号、Agent 与运行状态会在这里恢复。'
-  const hero = page.slice(page.indexOf('{!hostAvailable ? <div className="console-overview-hero-muted">'), page.indexOf('<dl className="console-overview-hero-stats">'))
-  assert.ok(hero.includes(`i18n.t("控制面仍可继续使用")`) && hero.includes(`i18n.t("${note}")`), 'the short state and the longer note, as secondary text')
+  const heroStart = page.indexOf('{!hostAvailable ? (')
+  const hero = page.slice(heroStart, page.indexOf('<FirstRunChecklist', heroStart))
+  assert.ok(hero.includes("i18n.t('控制面仍可继续使用')") && hero.includes(`i18n.t('${note}')`), 'the short state and the longer note, as secondary text')
   assert.notEqual(translate('en', note), note)
 })

@@ -25,66 +25,44 @@ const rule = (block, selector) => {
   return match?.[1] ?? ''
 }
 
-test('phone top bar: brand and round 44px actions in one row; the sections move to the TabBar', () => {
+test('phone top bar: hamburger, breadcrumb, compact search and actions fit in one row without overflow', () => {
   const phone = mediaBlock(shell, '(width < 48rem)')
-  // At 360/390px: the mark (40) and five round actions (44, the touch target) fit one unwrapped row.
-  assert.match(rule(phone, '.console-topnav-bar'), /flex-wrap:\s*nowrap/)
-  const actions = rule(phone, '.console-topnav-actions')
-  assert.match(actions, /min-width:\s*0/, 'the action row may not force the bar wider than the screen')
-  assert.match(actions, /gap:\s*var\(--console-space-1\)/)
-  assert.match(rule(shell, '.console-topnav-actions .console-command-trigger,\n  .console-topnav-actions .console-log-panel-trigger'), /width:\s*var\(--console-size-icon-button\);\s*height:\s*var\(--console-size-icon-button\)/)
-  assert.match(layout, /\{compact \? null : barNavigation\}/, 'no section icons in the phone top bar')
-  assert.match(layout, /<TabBar floating aria-label=\{i18n\.t\("主导航"\)\}/)
-  assert.match(phone, /--zc-tabbar-reserve:/, 'the page keeps its last rows above the floating tab bar')
+  assert.match(rule(phone, '.console-topbar'), /padding:\s*0 var\(--console-space-2\);\s*gap:\s*var\(--console-space-1\)/)
+  assert.match(rule(phone, '.console-topbar-location'), /flex:\s*1 1 auto;\s*min-width:\s*0/)
+  assert.match(rule(phone, '.console-topbar-search'), /flex:\s*0 0 2rem;\s*min-width:\s*0/)
+  assert.match(rule(phone, '.console-sidebar.is-mobile .console-nav-item'), /min-height:\s*var\(--console-touch-target\)/)
+  assert.match(layout, /mobileMenuButtonRef/)
   assert.match(commandCenter, /className="console-command-trigger max-md:min-h-0"/)
 })
 
-test('the language picker is not in the top bar; it stays reachable in the drawer and the account menu', () => {
+test('the language picker is not in the top bar directly; it stays reachable in the account menu and command center', () => {
   assert.doesNotMatch(layout.slice(layout.indexOf('<header'), layout.indexOf('</header>')), /LanguageSelect/)
   assert.doesNotMatch(shell, /@media \(max-width: 380px\)/, 'the old 380px breakpoint left 390px phones overflowing')
-  const footer = layout.slice(layout.indexOf('console-nav-drawer-footer'), layout.indexOf('</aside>'))
-  assert.match(footer, /<LanguageSelect \/>/)
   assert.match(read('console-ui/src/components/UserMenu.tsx'), /界面语言/)
+  assert.match(commandCenter, /切换界面语言/)
 })
 
-test('phones: --zc-tabbar-reserve is declared on <html> as the TabBar’s whole extent, and every fixed or scroll consumer reads it', () => {
+test('phones and desktop reserve --zc-log-panel-reserve on <html>, .console-main, and toast containers', () => {
   const sources = {
     shell: postcss.parse(shell),
     toast: postcss.parse(read('console-ui/src/components/toast.css')),
     library: postcss.parse(read('node_modules/@zhin.js/console-ui/dist/styles.css')),
   }
-  const declarations = []
-  for (const [file, root] of Object.entries(sources)) root.walkDecls('--zc-tabbar-reserve', decl => declarations.push({ file, decl }))
-  assert.equal(declarations.length, 1, 'one declaration, so nothing narrower shadows it')
-  const [{ file, decl }] = declarations
-  assert.equal(file, 'shell')
-  // On <html>: the notice stack and the Toaster are siblings of the shell, and html's own
-  // scroll-padding reads its own custom property — a declaration on .console-app-shell reaches neither.
-  assert.equal(decl.parent.selector, 'html:has(.console-app-shell)')
-  assert.equal(decl.parent.parent.type, 'atrule')
-  assert.equal(`${decl.parent.parent.name} ${decl.parent.parent.params}`, 'media (width < 48rem)', 'only while the TabBar is shown')
-
-  // The value is the library TabBar's height plus its floating offset from the bottom edge.
-  const libraryDecl = (selector, prop) => {
-    let value
-    sources.library.walkRules(rule => { if (rule.selector === selector) rule.walkDecls(prop, d => { value = d.value }) })
-    assert.ok(value, `library ${selector} { ${prop} }`)
-    return value
-  }
-  const height = libraryDecl('.console-tabbar', 'height')
-  const bottom = libraryDecl('.console-tabbar[data-floating]', 'inset').match(/^\S+\s+\S+\s+(max\([^)]*\)\)|\S+)/)[1]
-  assert.equal(decl.value, `calc(${height} + ${bottom})`)
-
   const reads = (root, selector, prop) => {
     let value
     root.walkRules(rule => { if (rule.selector === selector) rule.walkDecls(prop, d => { value = d.value }) })
     return value ?? ''
   }
-  assert.match(reads(sources.shell, 'html:has(.console-app-shell)', 'scroll-padding-bottom'), /var\(--zc-tabbar-reserve, 0px\)/, 'keyboard focus scrolls clear of the TabBar')
-  assert.match(reads(sources.shell, '.console-main-scroll', 'padding-bottom'), /var\(--zc-tabbar-reserve, 0px\)/)
-  assert.match(reads(sources.toast, '.console-notice-stack', 'bottom'), /var\(--zc-tabbar-reserve, 0px\)/, 'the Console notices stay above the TabBar')
-  // The library Toaster sits 1.5rem above the edge (inset: auto 0 1.5rem 0); ours adds the reserves.
-  assert.match(libraryDecl('.console-toaster', 'inset'), /^auto 0 1\.5rem 0$/)
-  // Ours outranks the library's `.console-toaster { inset }` (the two stylesheets load in either order).
+  assert.match(reads(sources.shell, 'html:has(.console-app-shell)', 'scroll-padding-bottom'), /var\(--zc-log-panel-reserve, 0px\)/)
+  assert.match(reads(sources.shell, '.console-main', 'padding-bottom'), /var\(--zc-log-panel-reserve, 0px\)/)
+  assert.match(reads(sources.toast, '.console-notice-stack', 'bottom'), /var\(--zc-log-panel-reserve, 0px\)/)
+  assert.match(libraryDecl(sources.library, '.console-toaster', 'inset'), /^auto 0 1\.5rem 0$/)
   assert.equal(reads(sources.toast, '.console-toaster[data-slot="toaster"]', 'bottom'), 'calc(1.5rem + var(--zc-log-panel-reserve, 0px) + var(--zc-tabbar-reserve, 0px))')
 })
+
+function libraryDecl(root, selector, prop) {
+  let value
+  root.walkRules(rule => { if (rule.selector === selector) rule.walkDecls(prop, d => { value = d.value }) })
+  assert.ok(value, `library ${selector} { ${prop} }`)
+  return value
+}

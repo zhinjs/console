@@ -124,13 +124,10 @@ test('a burst of replies under one message is capped; the rest are counted', () 
   assert.deepEqual(visibleReplies(undefined), { shown: [], hidden: 0 })
 })
 
-test('the home feed shows the capped replies and states the pairing guess once', async () => {
+test('the home page renders bounded recent run activity and links to /logs', async () => {
   const { readFile } = await import('node:fs/promises')
   const page = await readFile(new URL('../console-ui/src/pages/dashboard.tsx', import.meta.url), 'utf8')
-  const row = page.slice(page.indexOf('function MessageFeedRow'), page.indexOf('export default function HomePage'))
-  assert.match(row, /const replies = visibleReplies\(item\.replies\)/)
-  assert.match(row, /replies\.shown\.map\(/)
-  assert.doesNotMatch(row, /item\.replies\.map\(/, 'every reply used to be listed')
-  assert.match(row, /另有 \{0\} 条回复，打开会话记录查看/)
-  assert.equal((row.match(/title=\{pairing\}/g) ?? []).length, 1, 'the pairing explanation sits on the tag only, not on every reply')
+  assert.match(page, /const RECENT_LOGS_LIMIT\s*=\s*5/)
+  assert.match(page, /recentLogs\.map\(\(entry\)/)
+  assert.match(page, /to="\/logs"[\s\S]*?i18n\.t\('查看全部日志'\)/)
 })

@@ -6,6 +6,7 @@ import {
   Boxes,
   Link2,
   Network,
+  Package,
   RefreshCw,
   ScrollText,
   Search,
@@ -233,7 +234,7 @@ export default function IntrospectionPage() {
         <div className="min-w-0">
         {(Object.keys(TAB_CONFIG) as IntrospectionTab[]).map((key) => (
           <TabsContent key={key} value={key} className="mt-0 space-y-3">
-            <p className="text-sm text-muted-foreground">{copy[key].description}</p>
+            <p className="sr-only">{copy[key].description}</p>
             {key === tab && providers.length ? <ProviderSummary plugins={providers} matrix={matrix} /> : null}
             <section className="console-dashboard-panel overflow-hidden">
               <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -298,17 +299,19 @@ export default function IntrospectionPage() {
 function ProviderSummary({ plugins, matrix }: { plugins: readonly string[]; matrix: FeatureMatrix | null }) {
   const i18n = useI18n()
   return (
-    <section className="rounded-[var(--console-radius-lg)] border bg-card p-4" aria-label={i18n.t("能力由哪些插件提供")}>
-      <p className="console-section-title">{i18n.t("这些能力由 {0} 个插件提供", [plugins.length])}</p>
-      <p className="mt-1 text-sm text-muted-foreground">{i18n.t("开关不在这里改：点插件看详情，点「功能」去对象树设置范围。")}</p>
-      <ul className="mt-2 divide-y divide-border">
+    <section className="flex flex-wrap items-center gap-2 rounded-[14px] border border-border/80 bg-card px-3.5 py-2.5" aria-label={i18n.t("能力由哪些插件提供")}>
+      <span className="shrink-0 text-xs font-medium text-muted-foreground" title={i18n.t("开关不在这里改：点插件看详情，点「功能」去对象树设置范围。")}>
+        {i18n.t("这些能力由 {0} 个插件提供", [plugins.length])}
+      </span>
+      <ul className="flex min-w-0 flex-wrap items-center gap-1.5">
         {plugins.map(plugin => {
           const summary = matrix ? pluginScopeSummary(matrix, plugin) : null
           return (
-            <li key={plugin} className="console-provider-row">
-              <Link to={`/plugins/${encodeURIComponent(plugin)}`} className="console-code min-w-0 truncate underline-offset-2 hover:underline" title={plugin}>{plugin}</Link>
+            <li key={plugin} className="inline-flex max-w-full min-w-0 flex-wrap items-center gap-1.5 rounded-lg border border-border/80 bg-muted/40 px-2.5 py-1 text-xs">
+              <Package className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <Link to={`/plugins/${encodeURIComponent(plugin)}`} className="console-code min-w-0 truncate font-medium text-foreground underline-offset-2 hover:underline" title={plugin}>{plugin}</Link>
               {matrix ? <span className="console-provider-row-summary">{scopeSummaryLine(summary, i18n.t)}</span> : null}
-              <Link to={featureGlobalHref(plugin)} className="ml-auto shrink-0 text-xs underline">{i18n.t("功能")}</Link>
+              <Link to={featureGlobalHref(plugin)} className="shrink-0 text-primary underline-offset-2 hover:underline">{i18n.t("功能")}</Link>
             </li>
           )
         })}

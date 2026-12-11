@@ -224,7 +224,7 @@ test('chat history without an Agent says the recent list needs the AI agent, not
     assert.match(page, /下面只显示本机历史/)
     assert.doesNotMatch(page, /最近会话未能读取/, error)
     assert.ok(elements(f.tree).some(node => node.type === 'a' && node.props.to === '/features/ai'), 'links to AI setup')
-    assert.ok(elements(f.tree).some(node => node.type === 'stat-card' && node.props.sub === 'AI 智能体未启用'))
+    assert.ok(!elements(f.tree).some(node => node.type === 'stat-card'), 'compact header without stat-cards')
     f.close()
   }
 })
@@ -293,9 +293,7 @@ test('scene-task and schedule sessions are listed, selectable by URL, open on th
   ] }) })
   await settle(); f.render()
   assert.deepEqual(find(f, 'session-picker').props.recent.map(row => row.sessionKey), [scene, 'schedule:job-daily'])
-  const cards = elements(f.tree).filter(node => node.type === 'stat-card')
-  assert.equal(cards.find(card => card.props.label === '群聊与频道').props.value, 1)
-  assert.match(cards.find(card => card.props.label === '群聊与频道').props.sub, /其他 1 个/)
+  assert.match(text(find(f, 'page-header').props.actions), /2 会话 · 3 轮/)
   for (const [key, title, copy] of [
     [scene, '这里还不显示这个会话的对话', /还不能把这个会话对应到原来的聊天.*平台查看.*轨迹/],
     ['schedule:job-daily', '这里不显示定时任务的对话', /定时任务按计划运行.*轨迹/],

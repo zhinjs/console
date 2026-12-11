@@ -68,33 +68,42 @@ test('work-oriented navigation preserves ordinary-user names and legacy plugin g
   assert.match(taxonomy, /ADVANCED: '高级'/)
   assert.match(taxonomy, /'\/sandbox': \{ group: NAV_GROUPS\.WORK/)
   const routeGroup = (key) => {
-    const start = source.indexOf(`path: P.${key},`)
+    const token = key.startsWith("'") ? `path: ${key},` : `path: P.${key},`
+    const start = source.indexOf(token)
     assert.notEqual(start, -1, key)
     const block = source.slice(start, source.indexOf('})', start))
     return { name: /name: '([^']+)'/.exec(block)?.[1], group: /group: NAV_GROUPS\.(\w+)/.exec(block)?.[1], hidden: /hideInMenu: true/.test(block) }
   }
-  const primary = { dashboard: ['首页','OVERVIEW'], logs: ['运行日志','OVERVIEW'], scope: ['账号与会话','WORK'], agentSessions: ['聊天记录','WORK'], opsSchedules: ['定时任务','OPS'] }
-  for (const [key, [name,group]] of Object.entries(primary)) assert.deepEqual(routeGroup(key), { name, group, hidden: false })
-  assert.deepEqual(routeGroup('plugins'), { name: '插件', group: 'PLUGINS', hidden: false })
-  assert.deepEqual(routeGroup('marketplace'), { name: '插件市场', group: 'PLUGINS', hidden: false })
-  assert.deepEqual(routeGroup('aiAmbient'), { name: '群聊插话', group: 'FEATURES', hidden: false })
+  const primary = {
+    dashboard: ['总览', 'OVERVIEW'],
+    agentSessions: ['聊天记录', 'WORK'],
+    "'/schedules'": ['定时任务', 'WORK'],
+    "'/ai'": ['AI 中心', 'AI'],
+    plugins: ['插件中心', 'PLUGINS'],
+    "'/config'": ['系统设置', 'SETTINGS'],
+  }
+  for (const [key, [name, group]] of Object.entries(primary)) assert.deepEqual(routeGroup(key), { name, group, hidden: false })
+  assert.deepEqual(routeGroup('marketplace'), { name: '功能商店', group: 'PLUGINS', hidden: true })
+  assert.deepEqual(routeGroup('aiAmbient'), { name: '群聊插话', group: 'AI', hidden: true })
   assert.match(source, /path: P\.aiAmbient,[\s\S]*?requiredPermissions: \[AMBIENT_STATUS_PERMISSION\]/)
-  assert.deepEqual(routeGroup('aiSkills'), { name: '技能助手', group: 'FEATURES', hidden: false })
+  assert.deepEqual(routeGroup('aiSkills'), { name: '技能助手', group: 'AI', hidden: true })
   assert.match(source, /path: P\.aiSkills,[\s\S]*?requiredPermissions: \[SKILLS_STATUS_PERMISSION\]/)
-  assert.equal(routeGroup('agentWorkbench').group, 'OVERVIEW')
-  // 决策回放挂在「机器人状态」下（ADR 0036 切片 C），不进菜单，入口在机器人状态页
-  assert.deepEqual(routeGroup('agentReplay'), { name: '决策回放', group: 'OVERVIEW', hidden: true })
-  assert.match(source, /path: P\.agentReplay,[\s\S]*?parent: P\.agentWorkbench,[\s\S]*?requiredPermissions: \[REPLAY_PERMISSION\]/)
+  assert.equal(routeGroup('agentWorkbench').group, 'AI')
+  // 决策回放挂在「AI 中心」下（ADR 0036 切片 C），不进菜单，入口在机器人状态页
+  assert.deepEqual(routeGroup('agentReplay'), { name: '决策回放', group: 'AI', hidden: true })
+  assert.match(source, /path: P\.agentReplay,[\s\S]*?parent: '\/ai',[\s\S]*?requiredPermissions: \[REPLAY_PERMISSION\]/)
   assert.match(sourceText(join(SOURCE_ROOT, 'pages', 'agent-workbench.tsx')), /to="\/agent\/replay"/)
-  for (const key of ['opsConfig', 'opsEnv', 'opsFiles', 'opsDatabase', 'opsInstance', 'opsTerminal']) assert.equal(routeGroup(key).group, 'OPS', key)
-  for (const key of ['features', 'ai', 'introspection', 'aiWorkrooms']) assert.equal(routeGroup(key).group, 'FEATURES', key)
-  assert.deepEqual(routeGroup('scenarioLab'), { name: '消息场景试验台', group: 'OPS', hidden: false })
+  for (const key of ['opsConfig', 'opsEnv', 'opsSelfCheck']) assert.equal(routeGroup(key).group, 'SETTINGS', key)
+  for (const key of ['logs', 'introspection', 'permissions', 'opsFiles', 'opsDatabase', 'opsInstance', 'opsTerminal']) assert.equal(routeGroup(key).group, 'DEVELOPER', key)
+  for (const key of ['features', 'featureGlobal']) assert.equal(routeGroup(key).group, 'FEATURES', key)
+  assert.deepEqual(routeGroup('scenarioLab'), { name: '消息试验台', group: 'DEVELOPER', hidden: true })
   assert.doesNotMatch(source, /'对话分支'|'Agent 概览'|judge|decision|TypeSafe|shadow/)
   const entries = sourceText(join(SOURCE_ROOT, 'bootstrap', 'loadConsoleEntries.ts'))
   // Placement (ADR 0063 决策 3) reads what `/entries` declared for the page's path.
   assert.match(entries, /planPluginRoute\(route, pageDescriptors\.get\(route\.path\), \{ adapterKey \}\)/)
   const layout = sourceText(join(SOURCE_ROOT, 'layouts', 'dashboard.tsx'))
-  assert.match(layout, /buildNavigation\(routes, access\)/)
+  assert.match(layout, /canSeeRoute\(r, access\)/)
+  assert.match(layout, /resolveNavigationLocation\(/)
 })
 
 test('Command Center exposes task-oriented actions in addition to route navigation', () => {
@@ -218,9 +227,10 @@ test('the shared shell adapts across PC, Pad and Phone widths', () => {
   assert.doesNotMatch(design, /--console-content-max:/)
   assert.doesNotMatch(design, /90rem|120rem/)
   assert.match(design, /\.console-content-frame \{\s*max-width: var\(--console-content-max\)/)
-  assert.match(layout, /console-topnav-bar console-content-frame/)
+  assert.match(layout, /console-sidebar/)
+  assert.match(layout, /console-topbar/)
   const shell = sourceText(join(SOURCE_ROOT, 'shell.css'))
-  assert.match(shell, /padding-inline: var\(--console-page-padding-inline\)/)
+  assert.match(shell, /var\(--console-page-padding-inline\)/)
   assert.match(shell, /@media \(width < 64rem\)/)
   assert.match(shell, /@media \(width < 48rem\)/)
   assert.match(grids, /2xl:grid-cols-4/)

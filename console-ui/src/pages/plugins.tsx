@@ -1,22 +1,32 @@
 import { startVisiblePolling } from '../hooks/visible-polling.mjs'
 import { useI18n } from '../i18n'
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowDown, ArrowUp, ArrowUpDown, Blocks, Clock, Package, Plug, Puzzle, RefreshCw, Sparkles, Search, Store, ToggleLeft } from 'lucide-react'
+import {
+  AlertCircle, ArrowDown, ArrowRight, ArrowUp, ArrowUpRight, Blocks, ChevronDown, ChevronRight, Clock, Package, Plug, Puzzle, RefreshCw, Search, SlidersHorizontal, Sparkles, Store, ToggleLeft,
+} from 'lucide-react'
 import { apiFetch } from '../utils/auth'
+import { useConsoleAccess } from '../hooks/use-console-access'
 import { hasConsolePermission } from '../utils/console-access.mjs'
 import { CONSOLE_PATHS, featureGlobalHref } from '../console-routes.mjs'
-import { Badge, Banner, Button, Card, cn, Input, PageHeader, PageShell, Segmented, SelectField, Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@zhin.js/console-ui'
+import {
+  Alert, AlertDescription, Badge, Banner, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, InlineCode, Input, PageHeader, PageShell, Segmented, SelectField, Skeleton,
+} from '@zhin.js/console-ui'
+import { PluginConfigForm } from '../components/PluginConfigForm'
+import { SlideOverDrawer } from '../components/SlideOverDrawer'
 import { StatusState } from '../components/StatusState'
 import { UnderlineTabs } from '../components/UnderlineTabs'
+import { useConfigSource } from '../hooks/useConfigSource'
 import { useConsoleRead } from '../hooks/use-console-read'
 import {
-  applyInventorySort, INVENTORY_SORT_KEYS, groupInventory, inventoryCounts, matchesHealthFilter, needsStateLabel, pluginInventory, pluginsFirstReadPending, pluginIconType, pluginSource, pluginType, sortInventory, validatePluginList,
+  applyInventorySort, INVENTORY_SORT_KEYS, groupInventory, inventoryCounts, matchesHealthFilter, pluginInventory, pluginsFirstReadPending, pluginIconType, pluginSource, pluginType, sortInventory, validatePluginList,
   type HealthFilter, type InventoryGroupBy, type InventoryPlugin, type InventoryRow, type InventorySortKey, type PluginHealth, type PluginSource, type PluginType,
 } from './plugin-list-model.mjs'
 import { managementLabel } from './plugin-management-model.mjs'
 import { GATEWAY_RPC, readPackageList } from './ops/gateway-model.mjs'
 import { gatewayRequest } from './ops/use-gateway'
+import { app } from '../utils/console-client'
+import { getPluginRoutesForOwner, type PluginPageLink } from '../utils/plugin-pages'
 import { useInboxCacheScope } from '../utils/useInboxCacheScope'
 import { isInboxCacheScopeActive } from '../utils/inbox-cache'
 import './plugins.css'
@@ -54,6 +64,17 @@ const SORT_LABELS: Record<InventorySortKey, string> = { name: '名称', type: '�
 type PackagesState = { status: 'loading' | 'skipped' } | { status: 'ready'; value: ReturnType<typeof readPackageList> } | { status: 'failed'; error: unknown }
 
 const EmbeddedMarketplacePage = lazy(() => import('./marketplace'))
+const readRoutes = () => app.getRoutes()
+
+function rowIdentity(row: InventoryRow): string {
+  return row.kind === 'plugin' ? row.instanceKey : row.packageName
+}
+
+function isRowRunning(row: InventoryRow): boolean {
+  const management = row.plugin?.management
+  if (management) return management.status === 'enabled' && !management.disabled
+  return row.plugin?.status === 'active'
+}
 
 export default function PluginsPage() {
   const i18n = useI18n()
@@ -67,6 +88,11 @@ export default function PluginsPage() {
 
 function PluginsPageSession({ connectionScope }: { connectionScope: string }) {
   const i18n = useI18n()
+  const access = useConsoleAccess()
+  const canViewPackages = hasConsolePermission('feature.view', access)
+  const canReadConfig = hasConsolePermission('ops.config.read', access)
+  const routes = useSyncExternalStore(app.subscribe, readRoutes, readRoutes)
+
   const { data: plugins, loaded, loading, error, refresh } = useConsoleRead<InventoryPlugin[]>(async () => {
     const current = () => {
       if (!isInboxCacheScopeActive(connectionScope)) throw new Error(i18n.t("连接身份已变化，请重新读取。"))
@@ -83,27 +109,47 @@ function PluginsPageSession({ connectionScope }: { connectionScope: string }) {
     current()
     return validatePluginList(body, i18n.locale) as InventoryPlugin[]
   }, [])
+
   // The gateway knows installed packages even while the instance is down (ADR 0054).
-  const [packages, setPackages] = useState<PackagesState>(hasConsolePermission('feature.view') ? { status: 'loading' } : { status: 'skipped' })
+  const [packages, setPackages] = useState<PackagesState>(canViewPackages ? { status: 'loading' } : { status: 'skipped' })
   const loadPackages = useCallback(async () => {
-    if (!hasConsolePermission('feature.view')) return
+    if (!canViewPackages) {
+      if (isInboxCacheScopeActive(connectionScope)) setPackages({ status: 'skipped' })
+      return
+    }
     try {
       const value = readPackageList(await gatewayRequest(GATEWAY_RPC.PACKAGES_LIST, {}, i18n.t))
       if (isInboxCacheScopeActive(connectionScope)) setPackages({ status: 'ready', value })
     } catch (caught) {
       if (isInboxCacheScopeActive(connectionScope)) setPackages(previous => previous.status === 'ready' ? previous : { status: 'failed', error: caught })
     }
-  }, [connectionScope, i18n])
+  }, [canViewPackages, connectionScope, i18n])
+
+  const configSource = useConfigSource({ autoLoad: canReadConfig })
+
   const refreshCurrent = useCallback(async () => {
     if (!isInboxCacheScopeActive(connectionScope)) return
     await Promise.all([refresh().catch(() => {}), loadPackages()])
   }, [connectionScope, refresh, loadPackages])
+
   const [searchParams, setSearchParams] = useSearchParams()
+  const [selectedKey, setSelectedKey] = useState<string | null>(null)
+
+  const updateParams = (change: (next: URLSearchParams) => void) => {
+    const next = new URLSearchParams(searchParams)
+    change(next)
+    setSearchParams(next, { replace: true })
+  }
+
   const activeTab: 'installed' | 'marketplace' = searchParams.get('tab') === 'marketplace' ? 'marketplace' : 'installed'
-  const setActiveTab = (nextTab: 'installed' | 'marketplace') => updateParams(next => {
-    if (nextTab === 'marketplace') next.set('tab', 'marketplace')
-    else next.delete('tab')
-  })
+  const setActiveTab = (nextTab: 'installed' | 'marketplace') => {
+    setSelectedKey(null)
+    updateParams(next => {
+      if (nextTab === 'marketplace') next.set('tab', 'marketplace')
+      else next.delete('tab')
+    })
+  }
+
   const search = searchParams.get('q') ?? ''
   const rawStatus = searchParams.get('status')
   const statusFilter: HealthFilter = rawStatus === 'healthy' || rawStatus === 'pending' || rawStatus === 'inactive' ? rawStatus : 'all'
@@ -112,48 +158,71 @@ function PluginsPageSession({ connectionScope }: { connectionScope: string }) {
   const sortDirection = searchParams.get('dir') === 'desc' ? 'desc' : 'asc'
   const rawGroup = searchParams.get('group')
   const groupBy: InventoryGroupBy = rawGroup === 'type' || rawGroup === 'source' ? rawGroup : 'none'
-  const updateParams = (change: (next: URLSearchParams) => void) => {
-    const next = new URLSearchParams(searchParams)
-    change(next)
-    setSearchParams(next, { replace: true })
-  }
+
   const setSortTo = (key: InventorySortKey, direction: 'asc' | 'desc') => updateParams(next => { applyInventorySort(next, key, direction) })
-  // A header click sorts by that column, or flips the direction of the current one.
-  const setSort = (key: InventorySortKey) => setSortTo(key, key === sortKey && sortDirection === 'asc' ? 'desc' : 'asc')
   const setGroupBy = (value: InventoryGroupBy) => updateParams(next => { if (value === 'none') next.delete('group'); else next.set('group', value) })
-  const setSearch = (value: string) => {
-    const next = new URLSearchParams(searchParams)
+  const setSearch = (value: string) => updateParams(next => {
     if (value) next.set('q', value)
     else next.delete('q')
-    setSearchParams(next, { replace: true })
-  }
-  const setStatusFilter = (value: HealthFilter) => {
-    const next = new URLSearchParams(searchParams)
+  })
+  const setStatusFilter = (value: HealthFilter) => updateParams(next => {
     if (value && value !== 'all') next.set('status', value)
     else next.delete('status')
-    setSearchParams(next, { replace: true })
-  }
-  const clearFilters = () => {
-    const next = new URLSearchParams(searchParams)
+  })
+  const clearFilters = () => updateParams(next => {
     next.delete('q')
     next.delete('status')
-    setSearchParams(next, { replace: true })
-  }
+  })
   const detailUrl = (name: string) => `/plugins/${encodeURIComponent(name)}${search ? `?q=${encodeURIComponent(search)}` : ''}`
 
   useEffect(() => { void loadPackages() }, [loadPackages])
   useEffect(() => startVisiblePolling(() => void refreshCurrent(), 10000), [refreshCurrent])
 
-  if (!isInboxCacheScopeActive(connectionScope)) return null
-
   const instanceDown = Boolean(error) && !loaded
-  const rows = pluginInventory(loaded ? plugins : null, packages.status === 'ready' ? packages.value : null)
+  const rows = useMemo(
+    () => pluginInventory(loaded ? plugins : null, packages.status === 'ready' ? packages.value : null),
+    [loaded, plugins, packages],
+  )
   const term = search.trim().toLowerCase()
-  const filtered = sortInventory(rows.filter(row => (!term || row.name.toLowerCase().includes(term) || row.packageName.toLowerCase().includes(term)) && matchesHealthFilter(row, statusFilter)), sortKey, sortDirection)
-  const groups = groupInventory(filtered, groupBy)
-  const counts = inventoryCounts(rows)
+  const filtered = useMemo(
+    () => sortInventory(
+      rows.filter(row => (
+        (!term
+          || row.name.toLowerCase().includes(term)
+          || row.packageName.toLowerCase().includes(term)
+          || row.instanceKey.toLowerCase().includes(term)
+          || row.description.toLowerCase().includes(term))
+        && matchesHealthFilter(row, statusFilter)
+      )),
+      sortKey,
+      sortDirection,
+    ),
+    [rows, term, statusFilter, sortKey, sortDirection],
+  )
+  const groups = useMemo(() => groupInventory(filtered, groupBy), [filtered, groupBy])
+  const counts = useMemo(() => inventoryCounts(rows), [rows])
   // Not until the instance list is in: the gateway's packages alone read as 「none running」 (#64 plugins-loading-looks-final).
   const waiting = pluginsFirstReadPending({ loaded, error })
+
+  const activeConfigScope = canReadConfig && configSource.scope === connectionScope && isInboxCacheScopeActive(connectionScope)
+  const selectedRow = useMemo(
+    () => (selectedKey ? rows.find(row => row.key === selectedKey) ?? null : null),
+    [rows, selectedKey],
+  )
+  const matchedConfigKey = useMemo(() => {
+    if (!selectedRow || !activeConfigScope) return null
+    const candidates = [selectedRow.instanceKey, selectedRow.name].filter((value): value is string => Boolean(value))
+    return candidates.find(key => configSource.configKeys.includes(key)) ?? null
+  }, [selectedRow, activeConfigScope, configSource.configKeys])
+  const selectedPages = useMemo(() => {
+    if (!selectedRow || selectedRow.kind !== 'plugin') return []
+    return getPluginRoutesForOwner(rowIdentity(selectedRow), {
+      packageName: selectedRow.packageName || selectedRow.plugin?.management?.packageName,
+      routes,
+    })
+  }, [selectedRow, routes])
+
+  if (!isInboxCacheScopeActive(connectionScope)) return null
 
   return (
     <PageShell className="console-plugins-page">
@@ -179,163 +248,387 @@ function PluginsPageSession({ connectionScope }: { connectionScope: string }) {
         ]}
       />
       {activeTab === 'marketplace' ? (
-        <Suspense fallback={<Skeleton className="h-64 rounded-[var(--console-radius-md)]" />}>
+        <Suspense fallback={<Skeleton className="h-64 rounded-[var(--console-radius-3)]" />}>
           <EmbeddedMarketplacePage embedded />
         </Suspense>
       ) : (
         <>
-      {error && loaded ? <StatusState compact error={error} description={i18n.t("刷新失败，以下是上次读取的列表。")} onRetry={() => void refreshCurrent()} /> : null}
-      {instanceDown ? (
-        <StatusState compact error={error} description={rows.length
-          ? i18n.t("实例没有返回插件列表；下面是网关记录的已安装包，健康状态要等实例恢复后才能读取。")
-          : undefined} onRetry={() => void refreshCurrent()} />
-      ) : null}
+          {error && loaded ? <StatusState compact error={error} description={i18n.t("刷新失败，以下是上次读取的列表。")} onRetry={() => void refreshCurrent()} /> : null}
+          {instanceDown ? (
+            <StatusState compact error={error} description={rows.length
+              ? i18n.t("实例没有返回插件列表；下面是网关记录的已安装包，健康状态要等实例恢复后才能读取。")
+              : undefined} onRetry={() => void refreshCurrent()} />
+          ) : null}
 
-      {waiting ? (
-        <StatusState kind="loading" placeholder={<div className="space-y-3">
-          {[...Array(5)].map((_, i) => <Skeleton key={i} className="h-16 rounded-[var(--console-radius-md)]" />)}
-        </div>} />
-      ) : <>
-        {counts.pending > 0 && statusFilter !== 'pending' ? (
-          <Banner tone="warn" icon={<Clock aria-hidden="true" />}
-            action={<Button variant="white" size="sm" onClick={() => setStatusFilter('pending')}>{i18n.t("去处理")}</Button>}>
-            {i18n.t("{0} 个插件需处理", [counts.pending])}
-          </Banner>
-        ) : null}
+          {waiting ? (
+            <StatusState kind="loading" placeholder={<div className="console-plugin-catalog-list console-glass-card p-3 space-y-2.5">
+              {[...Array(5)].map((_, i) => <Skeleton key={i} className="h-16 rounded-[var(--console-radius-2)]" />)}
+            </div>} />
+          ) : <>
+            {counts.pending > 0 && statusFilter !== 'pending' ? (
+              <Banner tone="warn" icon={<Clock aria-hidden="true" />}
+                action={<Button variant="white" size="sm" onClick={() => setStatusFilter('pending')}>{i18n.t("去处理")}</Button>}>
+                {i18n.t("{0} 个插件需处理", [counts.pending])}
+              </Banner>
+            ) : null}
 
-        <div className="console-plugin-catalog-toolbar">
-          <div className="console-plugin-catalog-toolbar-meta">
-            <p className="sr-only">{i18n.t("共 {0} 个", [rows.length])}</p>
-            {/* The Plugins design's filter: one segmented control with the counts (formerly the four stat cards). */}
-            <Segmented role="radiogroup" aria-label={i18n.t("健康状态")} value={statusFilter} onValueChange={setStatusFilter} className="console-plugin-catalog-filters"
-              options={FILTERS.map(option => ({ value: option.key, label: <>{i18n.t(option.label)} <span className="console-plugin-filter-count">{counts[option.key]}</span></> }))} />
-            <Segmented role="radiogroup" aria-label={i18n.t("分组方式")} value={groupBy} onValueChange={setGroupBy} className="console-plugin-catalog-groups"
-              options={GROUPS.map(option => ({ value: option.key, label: i18n.t(option.label) }))} />
-          </div>
-          <div className="console-plugin-catalog-search">
-            <Search aria-hidden="true" />
-            <Input type="search" aria-label={i18n.t("搜索插件…")} placeholder={i18n.t("搜索插件…")} value={search}
-              onChange={e => setSearch(e.target.value)} className="pl-10" />
-          </div>
-        </div>
-
-        {filtered.length ? (
-          <Card className="overflow-hidden p-0">
-            {/* Card mode (< 40rem) hides the table header, and its sort buttons with it: the same sort,
-                on the same ?sort=&dir=, as a control above the cards (#64 plugins-sort-hidden-mobile). It
-                sits in the same `console-cq` box as the table, so both switch at the same width. */}
-            <div className="console-cq">
-            <div className="hidden @max-[40rem]/console:flex items-center gap-2 border-b px-4 py-3" data-card-sort="">
-              <span className="shrink-0 text-sm text-muted-foreground">{i18n.t("排序")}</span>
-              <div className="min-w-0 flex-1">
-                <SelectField aria-label={i18n.t("排序字段")} value={sortKey}
-                  onValueChange={value => { if (SORT_KEYS.includes(value as InventorySortKey)) setSortTo(value as InventorySortKey, sortDirection) }}
-                  options={SORT_KEYS.map(key => ({ value: key, label: i18n.t(SORT_LABELS[key]) }))} />
+            <div className="console-plugin-catalog-toolbar">
+              <div className="console-plugin-catalog-toolbar-meta">
+                <p className="sr-only">{i18n.t("共 {0} 个", [rows.length])}</p>
+                {/* The Plugins design's filter: one segmented control with the counts (formerly the four stat cards). */}
+                <Segmented role="radiogroup" aria-label={i18n.t("健康状态")} value={statusFilter} onValueChange={setStatusFilter} className="console-plugin-catalog-filters"
+                  options={FILTERS.map(option => ({ value: option.key, label: <>{i18n.t(option.label)} <span className="console-plugin-filter-count">{counts[option.key]}</span></> }))} />
+                <Segmented role="radiogroup" aria-label={i18n.t("分组方式")} value={groupBy} onValueChange={setGroupBy} className="console-plugin-catalog-groups"
+                  options={GROUPS.map(option => ({ value: option.key, label: i18n.t(option.label) }))} />
               </div>
-              <Button type="button" variant="secondary" className="shrink-0 min-h-11"
-                onClick={() => setSortTo(sortKey, sortDirection === 'asc' ? 'desc' : 'asc')}>
-                {sortDirection === 'asc' ? <ArrowUp aria-hidden="true" /> : <ArrowDown aria-hidden="true" />}
-                {sortDirection === 'asc' ? i18n.t("升序") : i18n.t("降序")}
-              </Button>
+              <div className="console-plugin-catalog-toolbar-controls">
+                <div className="console-plugin-catalog-sort">
+                  <SelectField
+                    aria-label={i18n.t("排序字段")}
+                    value={sortKey}
+                    onValueChange={value => { if (SORT_KEYS.includes(value as InventorySortKey)) setSortTo(value as InventorySortKey, sortDirection) }}
+                    options={SORT_KEYS.map(key => ({ value: key, label: i18n.t(SORT_LABELS[key]) }))}
+                    className="console-plugin-sort-select"
+                  />
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setSortTo(sortKey, sortDirection === 'asc' ? 'desc' : 'asc')}
+                  >
+                    {sortDirection === 'asc' ? <ArrowUp aria-hidden="true" /> : <ArrowDown aria-hidden="true" />}
+                    {sortDirection === 'asc' ? i18n.t("升序") : i18n.t("降序")}
+                  </Button>
+                </div>
+                <div className="console-plugin-catalog-search">
+                  <Search aria-hidden="true" />
+                  <Input type="search" aria-label={i18n.t("搜索插件…")} placeholder={i18n.t("搜索插件…")} value={search}
+                    onChange={e => setSearch(e.target.value)} className="pl-10" />
+                </div>
+              </div>
             </div>
-            <Table className="console-plugin-table" aria-label={i18n.t("已安装的插件")}>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <SortableHead label={i18n.t("名称")} column="name" sortKey={sortKey} direction={sortDirection} onSort={setSort} />
-                  <SortableHead label={i18n.t("类型")} column="type" sortKey={sortKey} direction={sortDirection} onSort={setSort} className="max-md:hidden" />
-                  <SortableHead label={i18n.t("来源")} column="source" sortKey={sortKey} direction={sortDirection} onSort={setSort} className="max-lg:hidden" />
-                  <SortableHead label={i18n.t("版本")} column="version" sortKey={sortKey} direction={sortDirection} onSort={setSort} className="max-md:hidden" />
-                  <SortableHead label={i18n.t("状态")} column="status" sortKey={sortKey} direction={sortDirection} onSort={setSort} />
-                  <TableHead className="text-right">{i18n.t("操作")}</TableHead>
-                </TableRow>
-              </TableHeader>
-              {groups.map(group => (
-                <TableBody key={group.key}>
-                  {groupBy !== 'none' ? (
-                    <TableRow className="console-plugin-group-row hover:bg-transparent">
-                      <TableHead scope="colgroup" colSpan={6}>
-                        {i18n.t(groupBy === 'type' ? TYPE_LABELS[group.key as PluginType] : SOURCE_LABELS[group.key as PluginSource])}
+
+            {filtered.length ? (
+              <div className="console-plugin-catalog-groups-stack">
+                {groups.map(group => (
+                  <section key={group.key} className="console-plugin-group">
+                    {groupBy !== 'none' ? (
+                      <div className="console-plugin-group-header">
+                        <h2 className="console-plugin-group-title">
+                          {i18n.t(groupBy === 'type' ? TYPE_LABELS[group.key as PluginType] : SOURCE_LABELS[group.key as PluginSource])}
+                        </h2>
                         <span className="console-plugin-group-count">{group.rows.length}</span>
-                      </TableHead>
-                    </TableRow>
-                  ) : null}
-                  {group.rows.map(row => <InventoryItem key={row.key} row={row} href={detailUrl(row.kind === 'plugin' ? row.instanceKey : row.packageName)} />)}
-                </TableBody>
-              ))}
-            </Table>
-            </div>
-          </Card>
-        ) : rows.length ? (
-          <StatusState kind="empty" title={i18n.t("没有匹配的插件")} description={i18n.t("试试其他名称，或清除筛选。")}
-            actions={<Button variant="secondary" size="sm" onClick={clearFilters}>{i18n.t("清除筛选")}</Button>} />
-        ) : !instanceDown ? (
-          <StatusState kind="empty" title={i18n.t("还没有安装插件")} description={i18n.t("从插件市场安装，网关会停止实例、安装、校验并重新启动。")}
-            actions={<Button size="sm" asChild><Link to={CONSOLE_PATHS.marketplace}><Store />{i18n.t("去插件市场")}</Link></Button>} />
-        ) : null}
-      </>}
+                      </div>
+                    ) : null}
+                    <ul
+                      className="console-plugin-catalog-list console-glass-card"
+                      aria-label={groupBy !== 'none'
+                        ? i18n.t(groupBy === 'type' ? TYPE_LABELS[group.key as PluginType] : SOURCE_LABELS[group.key as PluginSource])
+                        : i18n.t("已安装的插件")}
+                    >
+                      {group.rows.map(row => {
+                        const id = rowIdentity(row)
+                        const configurable = row.kind === 'plugin' && activeConfigScope && (
+                          configSource.configKeys.includes(row.instanceKey) || configSource.configKeys.includes(row.name)
+                        )
+                        const pluginPages = row.kind === 'plugin'
+                          ? getPluginRoutesForOwner(id, {
+                            packageName: row.packageName || row.plugin?.management?.packageName,
+                            routes,
+                          })
+                          : []
+                        return (
+                          <CatalogItem
+                            key={row.key}
+                            row={row}
+                            href={detailUrl(id)}
+                            configurable={configurable}
+                            pluginPages={pluginPages}
+                            onQuickConfig={() => setSelectedKey(row.key)}
+                          />
+                        )
+                      })}
+                    </ul>
+                  </section>
+                ))}
+              </div>
+            ) : rows.length ? (
+              <StatusState kind="empty" title={i18n.t("没有匹配的插件")} description={i18n.t("试试其他名称，或清除筛选。")}
+                actions={<Button variant="secondary" size="sm" onClick={clearFilters}>{i18n.t("清除筛选")}</Button>} />
+            ) : !instanceDown ? (
+              <StatusState kind="empty" title={i18n.t("还没有安装插件")} description={i18n.t("从插件市场安装，网关会停止实例、安装、校验并重新启动。")}
+                actions={<Button size="sm" asChild><Link to={CONSOLE_PATHS.marketplace}><Store />{i18n.t("去插件市场")}</Link></Button>} />
+            ) : null}
+          </>}
         </>
       )}
+
+      <SlideOverDrawer
+        open={selectedRow !== null}
+        onOpenChange={(open: boolean) => {
+          if (!open) setSelectedKey(null)
+        }}
+        title={selectedRow?.name ?? ''}
+        description={selectedRow?.description || i18n.t("暂无描述")}
+        widthClassName="max-w-xl"
+        footer={
+          selectedRow ? (
+            <div className="flex w-full flex-wrap items-center justify-between gap-2">
+              <Button variant="secondary" size="sm" onClick={() => setSelectedKey(null)}>
+                {i18n.t("关闭")}
+              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                {selectedRow.kind === 'plugin' ? (
+                  <Button variant="secondary" size="sm" asChild>
+                    <Link to={featureGlobalHref(selectedRow.instanceKey)}>
+                      <ToggleLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                      {i18n.t("功能配置")}
+                    </Link>
+                  </Button>
+                ) : null}
+                <Button variant="primary" size="sm" asChild>
+                  <Link to={detailUrl(rowIdentity(selectedRow))}>
+                    {i18n.t("打开完整详情页")}
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                </Button>
+              </div>
+            </div>
+          ) : undefined
+        }
+      >
+        {selectedRow ? (
+          <div className="space-y-5">
+            <section className="space-y-3 rounded-[var(--console-radius-3)] border border-[hsl(var(--console-line))] bg-[hsl(var(--console-sunken)/0.45)] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant={selectedRow.health === 'healthy' ? 'outline' : HEALTH_TONES[selectedRow.health] === 'warning' ? 'warning' : 'secondary'}>
+                    {selectedRow.plugin?.management
+                      ? managementLabel(selectedRow.plugin.management, i18n.locale)
+                      : i18n.t(HEALTH_LABELS[selectedRow.health])}
+                  </Badge>
+                  {selectedRow.kind === 'plugin' ? (
+                    <span className="text-xs text-muted-foreground">
+                      {isRowRunning(selectedRow) ? i18n.t("运行中") : i18n.t("已停用")}
+                    </span>
+                  ) : null}
+                  {selectedRow.version ? (
+                    <Badge variant="secondary">v{selectedRow.version}</Badge>
+                  ) : null}
+                </div>
+                {selectedRow.instanceKey ? (
+                  <InlineCode title={selectedRow.packageName || selectedRow.instanceKey}>
+                    {selectedRow.instanceKey}
+                  </InlineCode>
+                ) : null}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                <span>{i18n.t("类型")}：{i18n.t(TYPE_LABELS[pluginType(selectedRow)])}</span>
+                <span>{i18n.t("来源")}：{i18n.t(SOURCE_LABELS[pluginSource(selectedRow)])}</span>
+                {selectedRow.packageName && selectedRow.packageName !== selectedRow.instanceKey ? (
+                  <span className="font-mono">{selectedRow.packageName}</span>
+                ) : null}
+              </div>
+
+              {selectedPages.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  {selectedPages.map(page => (
+                    <Button key={page.path} variant="outline" size="sm" asChild className="console-plugin-open-page-btn">
+                      <Link to={page.path}>
+                        <span>{page.title}</span>
+                        <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Link>
+                    </Button>
+                  ))}
+                </div>
+              ) : null}
+
+              {selectedRow.plugin?.management && !selectedRow.plugin.management.published ? (
+                <p className="text-xs text-muted-foreground">
+                  {i18n.t("当前配置变更尚未应用到运行代，可在完整详情页核对并应用。")}
+                </p>
+              ) : null}
+
+              {selectedRow.plugin?.managementError ? (
+                <Alert variant="destructive">
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription>
+                    {i18n.t("状态读取失败：{0}", [selectedRow.plugin.managementError])}
+                  </AlertDescription>
+                </Alert>
+              ) : null}
+            </section>
+
+            <section className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  {i18n.t("插件配置")}
+                </h3>
+              </div>
+
+              {!canReadConfig ? (
+                <StatusState compact kind="forbidden" permissions={['ops.config.read']} />
+              ) : matchedConfigKey ? (
+                <PluginConfigForm
+                  key={`${connectionScope}:${matchedConfigKey}`}
+                  pluginName={matchedConfigKey}
+                  sourceRevision={activeConfigScope ? configSource.revision || undefined : undefined}
+                  onSuccess={() => {
+                    void refreshCurrent()
+                    void configSource.load().catch(() => {})
+                  }}
+                />
+              ) : configSource.loading && !configSource.loaded ? (
+                <div className="space-y-2 rounded-xl border border-border p-4">
+                  <Skeleton className="h-4 w-32" />
+                  <Skeleton className="h-9 w-full" />
+                  <Skeleton className="h-9 w-full" />
+                </div>
+              ) : selectedRow.kind === 'package' ? (
+                <div className="rounded-xl border border-dashed border-border bg-card/50 p-4 text-xs leading-5 text-muted-foreground">
+                  {i18n.t("这个包已经安装，但还没有声明为插件实例。填写配置后网关会写入声明并重启实例，失败会恢复原配置。")}
+                </div>
+              ) : (
+                <div className="rounded-xl border border-dashed border-border bg-card/50 p-4 text-xs leading-5 text-muted-foreground">
+                  {i18n.t("当前插件未在配置文件中声明独立配置块。如需启停、依赖检查或运行验证，请打开完整详情页。")}
+                </div>
+              )}
+            </section>
+          </div>
+        ) : null}
+      </SlideOverDrawer>
     </PageShell>
   )
 }
 
-function SortableHead({ label, column, sortKey, direction, onSort, className }: {
-  label: string; column: InventorySortKey; sortKey: InventorySortKey; direction: 'asc' | 'desc'; onSort: (key: InventorySortKey) => void; className?: string
+function CatalogItem({ row, href, configurable, pluginPages, onQuickConfig }: {
+  row: InventoryRow
+  href: string
+  configurable: boolean
+  pluginPages: PluginPageLink[]
+  onQuickConfig: () => void
 }) {
-  const active = sortKey === column
-  const Icon = !active ? ArrowUpDown : direction === 'asc' ? ArrowUp : ArrowDown
-  return (
-    <TableHead className={className} aria-sort={active ? (direction === 'asc' ? 'ascending' : 'descending') : 'none'}>
-      {/* In card mode the header is clipped to 1px: invisible there, so the button is not focusable either. */}
-      <button type="button" className={cn(active ? 'console-plugin-sort is-active' : 'console-plugin-sort', '@max-[40rem]/console:invisible')} onClick={() => onSort(column)}>
-        {label}<Icon aria-hidden="true" />
-      </button>
-    </TableHead>
-  )
-}
-
-function InventoryItem({ row, href }: { row: InventoryRow; href: string }) {
   const i18n = useI18n()
   const management = row.plugin?.management
   const tone = HEALTH_TONES[row.health]
   const type = i18n.t(TYPE_LABELS[pluginType(row)])
   const iconType = pluginIconType(row), TypeIcon = iconType ? TYPE_ICONS[iconType] : null
   const source = i18n.t(SOURCE_LABELS[pluginSource(row)])
+  const statusVariant = row.health === 'healthy' ? 'outline' : tone === 'warning' ? 'warning' : 'secondary'
+  const statusText = management
+    ? managementLabel(management, i18n.locale)
+    : row.health === 'healthy'
+      ? i18n.t("运行正常")
+      : i18n.t(HEALTH_LABELS[row.health])
+
   return (
-    <TableRow className="console-plugin-table-row">
-      <TableCell className="console-plugin-table-name">
-        <Link to={href} className="console-plugin-table-link">
-          <span className="console-plugin-catalog-icon" aria-hidden="true">
-            {TypeIcon ? <TypeIcon /> : null}
-            <span className={`console-plugin-status-dot is-${tone}`} />
-          </span>
-          <span className="min-w-0">
+    <li className="console-plugin-catalog-item">
+      <Link to={href} className="console-plugin-catalog-row">
+        <span className="console-plugin-catalog-icon" aria-hidden="true">
+          {TypeIcon ? <TypeIcon /> : null}
+          <span className={`console-plugin-status-dot is-${tone}`} />
+        </span>
+
+        <span className="console-plugin-catalog-identity">
+          <span className="console-plugin-catalog-title-row">
             <strong>{row.name}</strong>
-            {row.packageName && row.packageName !== row.name ? <code className="console-plugin-table-package">{row.packageName}</code> : null}
-            {row.description ? <span className="console-plugin-table-description" title={row.description}>{row.description}</span> : null}
-            {/* Narrow screens drop the 类型 / 版本 columns; the same facts move under the name. */}
-            <span className="console-plugin-table-compact md:hidden">{type}{row.version ? <> · <code>v{row.version}</code></> : null}</span>
+            {row.packageName && row.packageName !== row.name ? (
+              <code className="console-plugin-catalog-package">{row.packageName}</code>
+            ) : null}
+            {configurable ? (
+              <span className="console-plugin-config-hint">
+                <SlidersHorizontal className="h-3 w-3" aria-hidden="true" />
+                {i18n.t("可配置")}
+              </span>
+            ) : null}
           </span>
-        </Link>
-      </TableCell>
-      <TableCell className="max-md:hidden whitespace-nowrap">{type}</TableCell>
-      <TableCell className="max-lg:hidden whitespace-nowrap">{source}</TableCell>
-      <TableCell className="max-md:hidden whitespace-nowrap"><code className="console-plugin-table-version">{row.version ? `v${row.version}` : '—'}</code></TableCell>
-      <TableCell className="console-plugin-table-state">
-        {needsStateLabel(row) ? (
-          <Badge variant={tone === 'warning' ? 'warning' : 'secondary'}>
-            {management ? managementLabel(management, i18n.locale) : i18n.t(HEALTH_LABELS[row.health])}
-          </Badge>
-        ) : <span className="console-plugin-table-ok">{i18n.t("正常")}</span>}
-        {row.plugin?.managementError ? <small className="block text-destructive">{i18n.t("状态读取失败：{0}", [row.plugin.managementError])}</small> : null}
-      </TableCell>
-      <TableCell className="text-right">
-        {row.kind === 'plugin' ? (
-          <Button variant="ghost" size="sm" asChild>
-            <Link to={featureGlobalHref(row.instanceKey)} aria-label={i18n.t("{0} 的功能配置", [row.name])}><ToggleLeft />{i18n.t("功能")}</Link>
+          <span className="console-plugin-catalog-desc" title={row.description || undefined}>
+            {row.description || i18n.t("暂无描述")}
+          </span>
+          <span className="console-plugin-catalog-meta">
+            <span>{type}</span>
+            <span aria-hidden="true">·</span>
+            <span>{source}</span>
+            {row.version ? (
+              <>
+                <span aria-hidden="true">·</span>
+                <code>v{row.version}</code>
+              </>
+            ) : null}
+          </span>
+        </span>
+
+        <span className="console-plugin-catalog-state">
+          <Badge variant={statusVariant}>{statusText}</Badge>
+          {management && !management.published && management.status !== 'missing-config' ? (
+            <small>{i18n.t("尚未确认应用")}</small>
+          ) : null}
+          {row.plugin?.managementError ? (
+            <small className="text-destructive">{i18n.t("状态读取失败：{0}", [row.plugin.managementError])}</small>
+          ) : null}
+        </span>
+      </Link>
+
+      <div className="console-plugin-catalog-actions">
+        {pluginPages.length === 1 ? (
+          <Button
+            variant="outline"
+            size="sm"
+            asChild
+            className="console-plugin-open-page-btn"
+          >
+            <Link
+              to={pluginPages[0].path}
+              aria-label={i18n.t("打开 {0} 页面", [row.name])}
+            >
+              <span>{i18n.t("打开页面")}</span>
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
           </Button>
+        ) : pluginPages.length > 1 ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                className="console-plugin-open-page-btn"
+                aria-label={i18n.t("打开 {0} 页面", [row.name])}
+              >
+                <span>{i18n.t("打开页面")}</span>
+                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {pluginPages.map(page => (
+                <DropdownMenuItem key={page.path} asChild>
+                  <Link to={page.path} className="cursor-pointer">
+                    <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                    <span>{page.title}</span>
+                  </Link>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
         ) : null}
-      </TableCell>
-    </TableRow>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          aria-label={configurable ? i18n.t("快速配置 {0}", [row.name]) : i18n.t("预览 {0}", [row.name])}
+          onClick={onQuickConfig}
+        >
+          <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>{configurable ? i18n.t("快速配置") : i18n.t("预览")}</span>
+        </Button>
+        <Link
+          to={href}
+          aria-label={i18n.t("查看 {0} 详情", [row.name])}
+          className="console-plugin-catalog-chevron"
+        >
+          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
+      </div>
+    </li>
   )
 }

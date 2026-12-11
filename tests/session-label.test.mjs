@@ -88,7 +88,8 @@ test('pages use the shared label: no 「自定义会话」 fallback, full keys o
   assert.doesNotMatch(read('components/AgentSessionPicker.tsx'), /<code[^>]*>\{sessionKey\}<\/code>/)
   const page = read('pages/agent-sessions.tsx')
   assert.doesNotMatch(page, /个人会话没有聊天记录|个人会话不保存聊天记录/)
-  assert.match(page, /sessionSummary\.others/)
+  assert.match(page, /sessionSummary\.sessions/)
+  assert.match(page, /sessionSummary\.turns/)
 })
 
 test('key-only sessions: hashed keys of every kind and schedule:<id>; traces open by key', async () => {

@@ -472,7 +472,7 @@ export default function PluginDetailPage({ plugin: pluginName, tab }: PluginDeta
               onClick={() => void packageAction.prepare('uninstall', { name: packageName })}>
               <Trash2 />{i18n.t("卸载")}</Button>
           </> : undefined}>
-          <Card><CardContent className="space-y-3 p-4">
+          <Card className="console-glass-card"><CardContent className="space-y-3 p-4">
             <dl className="console-object-facts">
               <div><dt>{i18n.t("已安装版本")}</dt><dd className="font-mono">{installedVersion ?? i18n.t("未知")}</dd></div>
               <div><dt>{i18n.t("注册表 latest")}</dt><dd className="font-mono">{update?.latest ?? (updates.status === 'ready' ? installedVersion ?? '—' : updates.status === 'loading' ? '…' : i18n.t("未知"))}</dd></div>
@@ -493,7 +493,7 @@ export default function PluginDetailPage({ plugin: pluginName, tab }: PluginDeta
 
         <ObjectSection title={i18n.t("在哪开了")} description={i18n.t("开关与覆盖在对象树里设置；这里只汇总。")}
           actions={<Button size="sm" variant="secondary" asChild><Link to={scopeSummary?.matrixHref ?? '/scope?tab=features'}><ToggleLeft />{i18n.t("功能矩阵")}</Link></Button>}>
-          <Card><CardContent className="space-y-3 p-4">
+          <Card className="console-glass-card"><CardContent className="space-y-3 p-4">
             {matrix.status === 'loading' ? <Skeleton className="h-20" /> : matrix.status === 'skipped' ? (
               <StatusState compact kind="forbidden" permissions={['feature.view']} />
             ) : matrix.status === 'failed' ? (
@@ -511,7 +511,7 @@ export default function PluginDetailPage({ plugin: pluginName, tab }: PluginDeta
               ? <Button size="sm" variant="secondary" onClick={() => logPanel.open({ q: title })}><Activity />{i18n.t("相关日志")}</Button>
               : <Button size="sm" variant="secondary" asChild><Link to={`/logs?q=${encodeURIComponent(title)}`}><Activity />{i18n.t("相关日志")}</Link></Button> : null}
           </>}>
-          <Card><CardContent className="space-y-3 p-4">
+          <Card className="console-glass-card"><CardContent className="space-y-3 p-4">
             {plugin ? <PluginManagementSummary state={plugin.management} error={plugin.managementError} readOnly={!writable} showNavigation={false} />
               : undeclaredPackage ? <p className="text-sm text-muted-foreground">{i18n.t("还没有声明：根配置里没有使用这个包的插件实例。")}</p>
                 : <StatusState compact error={detailError ?? error} onRetry={name ? () => void fetchPluginDetail(name) : undefined} />}
@@ -538,9 +538,9 @@ export default function PluginDetailPage({ plugin: pluginName, tab }: PluginDeta
                 <AlertDescription>{actionError}{actionErrorDetail && <details className="mt-2 text-xs"><summary className="cursor-pointer">{i18n.t("错误详情")}</summary><p className="mt-2 break-all">{actionErrorDetail}</p></details>}{actionUnconfirmed && plugin && <Button variant="secondary" size="sm" disabled={loading} aria-busy={loading} onClick={() => void fetchPluginDetail(plugin.instanceKey)}><RefreshCw className={loading ? 'animate-spin' : ''} />{i18n.t("刷新核对状态")}</Button>}</AlertDescription>
               </Alert>
             )}
-            {verificationPlan && <section aria-label={i18n.t("业务验证计划")} className="space-y-3 rounded-md border p-3"><p className="font-medium">{i18n.t("第 ")}{verificationPlan.generation} {i18n.t(" 代业务检查 · 尚未执行")}</p>{verificationPlan.checks.length === 0 ? <p>{i18n.t("插件未提供可执行检查。")}</p> : verificationPlan.checks.map(check => { const display = verificationCheckDisplay(check, i18n.locale); return <div key={check.id} className="space-y-2"><p>{display.title} <Badge variant="secondary">{check.scope === 'local' ? i18n.t("本地") : i18n.t("平台")}</Badge></p><ul className="list-disc pl-5 text-xs text-muted-foreground">{display.effects.map((effect,index) => <li key={index}>{effect}</li>)}</ul><Button size="sm" disabled={actionLoading || actionUnconfirmed} onClick={() => void runVerification(check.id)}>{i18n.t("审阅并批准一次")}</Button></div> })}</section>}
+            {verificationPlan && <section aria-label={i18n.t("业务验证计划")} className="space-y-3 rounded-lg border border-border/80 bg-muted/30 p-3.5"><p className="font-medium">{i18n.t("第 ")}{verificationPlan.generation} {i18n.t(" 代业务检查 · 尚未执行")}</p>{verificationPlan.checks.length === 0 ? <p>{i18n.t("插件未提供可执行检查。")}</p> : verificationPlan.checks.map(check => { const display = verificationCheckDisplay(check, i18n.locale); return <div key={check.id} className="space-y-2"><p>{display.title} <Badge variant="secondary">{check.scope === 'local' ? i18n.t("本地") : i18n.t("平台")}</Badge></p><ul className="list-disc pl-5 text-xs text-muted-foreground">{display.effects.map((effect,index) => <li key={index}>{effect}</li>)}</ul><Button size="sm" disabled={actionLoading || actionUnconfirmed} onClick={() => void runVerification(check.id)}>{i18n.t("审阅并批准一次")}</Button></div> })}</section>}
             {verificationInvalidated && <p role="status" className="text-sm text-warning">{i18n.t("当前代、配置或连接证据已变化，旧检查结果已失效。请重新查看业务检查并验证。")}</p>}
-            {verificationResult && verificationIsCurrent(verificationResult.outcome, verificationResult.plan, plugin?.management, undefined, i18n.locale) && <section aria-label={i18n.t("业务验证结果")} className="space-y-2"><p className="font-medium">{verificationSummary(verificationResult.outcome, i18n.locale)}</p><p className="text-sm">{verificationDisplay?.summary}</p><ul className="list-disc pl-5 text-xs">{verificationDisplay?.evidence.map((evidence,index) => <li key={index}>{evidence}</li>)}</ul></section>}
+            {verificationResult && verificationIsCurrent(verificationResult.outcome, verificationResult.plan, plugin?.management, undefined, i18n.locale) && <section aria-label={i18n.t("业务验证结果")} className="space-y-2 rounded-lg border border-border/80 bg-muted/30 p-3.5"><p className="font-medium">{verificationSummary(verificationResult.outcome, i18n.locale)}</p><p className="text-sm">{verificationDisplay?.summary}</p><ul className="list-disc pl-5 text-xs">{verificationDisplay?.evidence.map((evidence,index) => <li key={index}>{evidence}</li>)}</ul></section>}
             {diagnostic != null && <PluginDiagnostic value={diagnostic} />}
           </CardContent></Card>
           {declaring ? (
@@ -551,7 +551,7 @@ export default function PluginDetailPage({ plugin: pluginName, tab }: PluginDeta
 
         <ObjectSection title={i18n.t("权限")} description={i18n.t("插件为自己的页面和 RPC 声明的权限。角色按级别授予：查看 / 操作 / 管理。")}
           actions={hasConsolePermission('iam.view') ? <Button size="sm" variant="secondary" asChild><Link to={CONSOLE_PATHS.accessRoles}><Shield />{i18n.t("角色")}</Link></Button> : undefined}>
-          <Card><CardContent className="space-y-3 p-4">
+          <Card className="console-glass-card"><CardContent className="space-y-3 p-4">
             {permissions.status === 'skipped' ? <StatusState compact kind="forbidden" permissions={['iam.view']} description={i18n.t("插件权限目录随角色列表一起提供，需要访问控制的查看权限。")} />
               : permissions.status === 'loading' ? <Skeleton className="h-16" />
                 : permissions.status === 'failed' ? <StatusState compact error={permissions.error} />
@@ -585,7 +585,7 @@ export default function PluginDetailPage({ plugin: pluginName, tab }: PluginDeta
                   const Icon = getIcon(feature.icon)
                   const tab = INTROSPECTION_TABS[feature.name]
                   return (
-                    <Card key={feature.name} className="min-w-0">
+                    <Card key={feature.name} className="console-glass-card min-w-0">
                       <CardContent className="space-y-2 p-4">
                         <div className="flex items-center gap-2">
                           <Icon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
@@ -673,7 +673,7 @@ function PluginDiagnostic({ value }: { value: unknown }) {
   const i18n = useI18n()
   const { status, errors, missingEnv, warnings } = pluginDiagnosticSummary(value)
   const title = status === 'valid' ? i18n.t("配置检查通过") : status === 'missing-env' ? i18n.t("需要补充环境变量") : status === 'invalid' ? i18n.t("配置检查未通过") : i18n.t("未提供配置检查结果")
-  return <section aria-label={i18n.t("插件诊断结果")} className="space-y-3 rounded-md bg-muted/40 p-3 text-sm">
+  return <section aria-label={i18n.t("插件诊断结果")} className="space-y-3 rounded-lg border border-border/80 bg-muted/30 p-3.5 text-sm">
     <Badge variant={status === 'valid' ? 'outline' : status === 'unknown' ? 'secondary' : 'warning'}>{title}</Badge>
     {errors.length > 0 && <div><p className="mb-1 font-medium">{i18n.t("配置错误")}</p><ul className="list-disc space-y-1 pl-5">{errors.map((error, index) => <li key={index} className="break-words">{error}</li>)}</ul></div>}
     {missingEnv.length > 0 && (

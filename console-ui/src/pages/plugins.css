@@ -1,4 +1,9 @@
 @layer components {
+  .console-plugins-page {
+    min-width: 0;
+    width: 100%;
+  }
+
   .console-plugin-catalog-toolbar {
     display: flex;
     flex-wrap: wrap;
@@ -14,35 +19,141 @@
     gap: var(--console-space-3);
   }
 
+  .console-plugin-catalog-toolbar-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--console-space-2);
+  }
+
   /* Health filter and grouping: library Segmented controls (soft cards). */
   .console-plugin-catalog-filters { width: min(30rem, 100%); }
   .console-plugin-catalog-groups { width: min(18rem, 100%); }
   .console-plugin-filter-count { color: inherit; opacity: 0.7; font-variant-numeric: tabular-nums; }
 
+  .console-plugin-catalog-sort {
+    display: flex;
+    align-items: center;
+    gap: var(--console-space-2);
+  }
+
+  .console-plugin-sort-select {
+    width: auto;
+    min-width: 7rem;
+  }
+
   .console-plugin-catalog-search {
     position: relative;
-    width: min(100%, 22rem);
+    width: min(100%, 20rem);
   }
 
   .console-plugin-catalog-search > svg {
     position: absolute;
     top: 50%;
-    left: 0.75rem;
+    left: var(--console-space-3);
     width: 1rem;
     height: 1rem;
     transform: translateY(-50%);
     color: hsl(var(--muted-foreground));
     pointer-events: none;
+    z-index: 1;
+  }
+
+  .console-plugin-catalog-groups-stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--console-space-5);
+    min-width: 0;
+  }
+
+  .console-plugin-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--console-space-2);
+    min-width: 0;
+  }
+
+  .console-plugin-group-header {
+    display: flex;
+    align-items: center;
+    gap: var(--console-space-2);
+    padding-inline: var(--console-space-1);
+  }
+
+  .console-plugin-group-title {
+    margin: 0;
+    color: hsl(var(--muted-foreground));
+    font-size: var(--console-text-label);
+    font-weight: var(--console-weight-strong);
+  }
+
+  .console-plugin-group-count {
+    border-radius: var(--console-radius-full);
+    background: hsl(var(--secondary));
+    padding: 0 var(--console-space-2);
+    color: hsl(var(--muted-foreground));
+    font-size: var(--console-text-label);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .console-plugin-catalog-list {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    overflow: hidden;
+  }
+
+  .console-plugin-catalog-list > li + li {
+    border-top: var(--console-border-hairline) solid hsl(var(--console-line));
+  }
+
+  .console-plugin-catalog-item {
+    display: flex;
+    min-width: 0;
+    align-items: stretch;
+    transition: background-color var(--console-motion-fast) var(--console-ease-out);
+  }
+
+  .console-plugin-catalog-item:hover {
+    background: hsl(var(--console-sunken) / 0.55);
+  }
+
+  .console-plugin-catalog-row {
+    display: grid;
+    flex: 1 1 auto;
+    min-width: 0;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--console-space-4);
+    padding: var(--console-space-4) var(--console-space-4) var(--console-space-4) var(--console-space-5);
+    color: hsl(var(--foreground));
+    text-align: left;
+    text-decoration: none;
+  }
+
+  .console-plugin-catalog-row:hover .console-plugin-catalog-title-row > strong {
+    color: hsl(var(--primary));
+  }
+
+  .console-plugin-catalog-row:focus-visible {
+    outline: var(--console-border-focus) solid hsl(var(--ring));
+    outline-offset: calc(var(--console-border-focus) * -1);
   }
 
   /* The row's type icon (adapter / AI / function plugin), bare: list rows carry no icon tiles (console#125). */
   .console-plugin-catalog-icon {
     position: relative;
     display: grid;
-    width: 1.25rem;
-    height: 1.25rem;
+    width: 1.5rem;
+    height: 1.5rem;
     place-items: center;
     color: hsl(var(--muted-foreground));
+  }
+
+  .console-plugin-catalog-icon > svg {
+    width: 1.125rem;
+    height: 1.125rem;
   }
 
   .console-plugin-status-dot {
@@ -69,14 +180,165 @@
     background: hsl(var(--muted-foreground) / 0.55);
   }
 
-  .console-plugin-catalog-icon > svg {
-    width: 1rem;
-    height: 1rem;
+  .console-plugin-catalog-identity,
+  .console-plugin-catalog-state {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: var(--console-space-1);
+    overflow-wrap: anywhere;
+  }
+
+  .console-plugin-catalog-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--console-space-2);
+  }
+
+  .console-plugin-catalog-title-row > strong {
+    font-size: var(--console-text-body);
+    font-weight: var(--console-weight-strong);
+    line-height: var(--console-leading-body);
+    transition: color var(--console-motion-fast) var(--console-ease-out);
+  }
+
+  .console-plugin-catalog-package {
+    color: hsl(var(--muted-foreground));
+    font-family: var(--console-font-mono);
+    font-size: var(--console-text-label);
+    line-height: var(--console-leading-label);
+    overflow-wrap: anywhere;
+  }
+
+  .console-plugin-config-hint {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--console-space-1);
+    border: var(--console-border-hairline) solid hsl(var(--console-line));
+    border-radius: var(--console-radius-1);
+    background: hsl(var(--console-sunken));
+    padding: 0 var(--console-space-2);
+    color: hsl(var(--muted-foreground));
+    font-size: var(--console-text-xs);
+    font-weight: var(--console-weight-medium);
+    line-height: var(--console-leading-xs);
+  }
+
+  .console-plugin-catalog-desc {
+    display: -webkit-box;
+    overflow: hidden;
+    color: hsl(var(--muted-foreground));
+    font-size: var(--console-text-label);
+    line-height: var(--console-leading-label);
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+  }
+
+  .console-plugin-catalog-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--console-space-1);
+    color: hsl(var(--muted-foreground));
+    font-size: var(--console-text-xs);
+    line-height: var(--console-leading-xs);
+  }
+
+  .console-plugin-catalog-meta > code {
+    font-family: var(--console-font-mono);
+  }
+
+  .console-plugin-catalog-state {
+    align-items: flex-end;
+    max-width: 16rem;
+    justify-self: end;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .console-plugin-catalog-state > small {
+    color: hsl(var(--muted-foreground));
+    font-size: var(--console-text-xs);
+    line-height: var(--console-leading-xs);
+    white-space: normal;
+  }
+
+  .console-plugin-catalog-actions {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: var(--console-space-2);
+    border-left: var(--console-border-hairline) solid hsl(var(--console-line));
+    padding: var(--console-space-3) var(--console-space-4);
+  }
+
+  .console-plugin-open-page-btn {
+    border-color: hsl(var(--console-primary-line));
+    background: hsl(var(--console-primary-soft) / 0.55);
+    color: hsl(var(--console-brand-text));
+  }
+
+  .console-plugin-open-page-btn:hover:not(:disabled, [aria-busy="true"]) {
+    border-color: hsl(var(--console-primary));
+    background: hsl(var(--console-primary-soft));
+  }
+
+  .console-plugin-catalog-chevron {
+    display: inline-flex;
+    width: var(--console-size-tile-sm);
+    height: var(--console-size-tile-sm);
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--console-radius-2);
+    color: hsl(var(--muted-foreground));
+    transition: background-color var(--console-motion-fast) var(--console-ease-out), color var(--console-motion-fast) var(--console-ease-out), transform var(--console-motion-fast) var(--console-ease-out);
+  }
+
+  .console-plugin-catalog-chevron:hover {
+    background: hsl(var(--console-sunken));
+    color: hsl(var(--foreground));
+    transform: translateX(2px);
+  }
+
+  .console-plugin-catalog-chevron:focus-visible {
+    outline: var(--console-border-focus) solid hsl(var(--ring));
+    outline-offset: 2px;
   }
 
   @media (width < 48rem) {
+    .console-plugin-catalog-toolbar-controls {
+      width: 100%;
+    }
+
     .console-plugin-catalog-search {
       width: 100%;
+    }
+
+    .console-plugin-catalog-item {
+      flex-direction: column;
+    }
+
+    .console-plugin-catalog-row {
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: var(--console-space-3);
+      padding: var(--console-space-3) var(--console-space-4);
+    }
+
+    .console-plugin-catalog-state {
+      grid-column: 2;
+      align-items: flex-start;
+      justify-self: start;
+      max-width: 100%;
+      text-align: left;
+    }
+
+    .console-plugin-catalog-actions {
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      border-left: 0;
+      border-top: var(--console-border-hairline) solid hsl(var(--console-line));
+      padding: var(--console-space-2) var(--console-space-4) var(--console-space-3);
     }
   }
 
@@ -129,7 +391,7 @@
     color: hsl(var(--foreground));
   }
   .console-plugin-scope-chip:hover { background: hsl(var(--muted)); }
-  .console-plugin-scope-chip:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+  .console-plugin-scope-chip:focus-visible { outline: var(--console-border-focus) solid hsl(var(--ring)); outline-offset: 2px; }
   /* 运行时能力 · provider summary: one divided row per plugin (name, where it is on, 功能). */
   .console-provider-row {
     display: flex;
@@ -146,71 +408,4 @@
   .console-marketplace-categories { max-width: 100%; overflow-x: auto; flex-wrap: nowrap; }
   /* 「共 N 个插件」 under the market filters: secondary text. */
   .console-plugin-catalog-count { margin: 0; color: hsl(var(--console-muted)); font-size: var(--console-text-sm); font-variant-numeric: tabular-nums; }
-}
-
-/* 插件表：一行一个插件；名称、类型、来源、版本（完整显示）、状态（只在异常时是标签）、操作。 */
-@layer components {
-  .console-plugin-table td { vertical-align: middle; }
-  .console-plugin-table-name { min-width: 14rem; }
-  .console-plugin-table-link {
-    display: flex;
-    min-width: 0;
-    align-items: flex-start;
-    gap: var(--console-space-3);
-    color: inherit;
-    text-decoration: none;
-  }
-  .console-plugin-table-link:hover strong { color: hsl(var(--primary)); text-decoration: underline; text-underline-offset: 3px; }
-  .console-plugin-table-link > .console-plugin-catalog-icon { width: 1.25rem; height: 1.25rem; margin-top: var(--console-space-1); }
-  .console-plugin-table-link strong { display: block; overflow-wrap: anywhere; font-size: var(--console-text-body); font-weight: var(--console-weight-strong); }
-  .console-plugin-table-package,
-  .console-plugin-table-version {
-    color: hsl(var(--muted-foreground));
-    font-family: var(--console-font-mono);
-    font-size: var(--console-text-label);
-    white-space: nowrap;
-  }
-  .console-plugin-table-package { display: block; overflow-wrap: anywhere; white-space: normal; }
-  .console-plugin-table-description {
-    display: -webkit-box;
-    max-width: 40rem;
-    overflow: hidden;
-    color: hsl(var(--muted-foreground));
-    font-size: var(--console-text-label);
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 1;
-  }
-  .console-plugin-table-compact { display: block; margin-top: var(--console-space-1); color: hsl(var(--muted-foreground)); font-size: var(--console-text-label); }
-  @media (width >= 48rem) { .console-plugin-table-compact { display: none; } }
-  .console-plugin-table-ok { color: hsl(var(--muted-foreground)); font-size: var(--console-text-label); }
-  .console-plugin-table-state { white-space: nowrap; }
-
-  .console-plugin-sort {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--console-space-1);
-    border: 0;
-    background: transparent;
-    padding: 0;
-    color: inherit;
-    font: inherit;
-    cursor: pointer;
-  }
-  .console-plugin-sort:hover, .console-plugin-sort.is-active { color: hsl(var(--foreground)); }
-  .console-plugin-sort > svg { width: 0.875rem; height: 0.875rem; opacity: 0.55; }
-  .console-plugin-sort.is-active > svg { opacity: 1; }
-
-  .console-plugin-group-row > th {
-    background: hsl(var(--secondary));
-    color: hsl(var(--foreground));
-    font-weight: var(--console-weight-strong);
-  }
-  .console-plugin-group-count {
-    margin-left: var(--console-space-2);
-    border-radius: var(--console-radius-full);
-    background: hsl(var(--card));
-    padding: 0 var(--console-space-2);
-    color: hsl(var(--muted-foreground));
-    font-size: var(--console-text-label);
-  }
 }

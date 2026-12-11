@@ -28,15 +28,13 @@ test('missing samples read as not recorded or insufficient, never as zero', () =
   assert.deepEqual(ratioReading(Number.NaN, 6), { kind: 'unrecorded' })
 })
 
-test('the dashboard labels its basis and marks time-paired replies as only possibly related', () => {
+test('the dashboard never fabricates log lines or false reply statuses and links to live accounts and logs', () => {
   const source = readFileSync(new URL('../console-ui/src/pages/dashboard.tsx', import.meta.url), 'utf8')
-  assert.match(source, /缓冲内观察/)
-  assert.match(source, /持久统计/)
-  assert.match(source, /可能相关/)
-  assert.match(source, /i18n\.t\("未记录"\)/)
   assert.doesNotMatch(source, /synth-1|synth-2/, 'no made-up log lines when the Host has none')
   assert.doesNotMatch(source, /i18n\.t\("已回复"\)/, 'a message sent after another is not proof of a reply')
-  assert.match(source, /conversationHref\(item\.adapter, item\.endpoint, item\.kind as ConversationKind, item\.channelId, 'records'\)/)
+  assert.match(source, /i18n\.t\('最近运行动态'\)/)
+  assert.match(source, /to="\/logs"/)
+  assert.match(source, /accountDetailHref/)
 })
 
 test('the bot status page leaves process state to the instance page and does not flag IM-only setups', () => {
