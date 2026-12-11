@@ -6,7 +6,7 @@ import { logPayloadAvailability } from './logs/read-state.mjs'
 import { summarizeOptional } from './dashboard-health'
 import { controlSwitchConfirm } from './dashboard-control-model.mjs'
 import { VersionHintRow } from './ops/version-panel'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import type { LucideIcon } from 'lucide-react'
 import {
@@ -41,6 +41,9 @@ import {
   Wrench,
 } from 'lucide-react'
 import { Alert, AlertDescription, Button, Card, cn, PageShell, Skeleton, useConfirm } from '@zhin.js/console-ui'
+import { adapterHref } from '../console-routes.mjs'
+import { getAdapterWorkbenchRevision, hasCustomAdapterWorkbench, subscribeAdapterWorkbenches } from '../plugin-pages.mjs'
+import { app } from '../utils/console-client'
 import { apiFetch } from '../utils/auth'
 import { CONSOLE_REST } from '../contracts/zhin-console'
 import { pluginRpc } from '../utils/plugin-rpc'
@@ -323,6 +326,14 @@ export default function HomePage() {
   const canRestart = hasConsolePermission('ops.restart', access)
   const canViewStatus = hasConsolePermission('status.view', access)
   const accountsAllowed = hasConsolePermission('endpoint.view', access)
+  const routes = useSyncExternalStore(app.subscribe, () => app.getRoutes(), () => app.getRoutes())
+  const workbenchRevision = useSyncExternalStore(subscribeAdapterWorkbenches, getAdapterWorkbenchRevision, getAdapterWorkbenchRevision)
+  const accountLoginHref = useCallback(
+    (adapter: string, name: string) => (
+      hasCustomAdapterWorkbench(routes, adapter) ? adapterHref(adapter) : accountDetailHref(adapter, name)
+    ),
+    [routes, workbenchRevision],
+  )
 
   const attention = useAttention()
   const accountState = useEndpointsAndLogin(accountsAllowed)
@@ -836,6 +847,7 @@ export default function HomePage() {
                       <BotAccountCard
                         key={`${endpoint.adapter}/${endpoint.name}`}
                         endpoint={cardEndpoint}
+                        href={tone === 'warn' && hasCustomAdapterWorkbench(routes, endpoint.adapter) ? adapterHref(endpoint.adapter) : undefined}
                         statusLabelOverride={label}
                       />
                     )
@@ -1238,7 +1250,7 @@ export default function HomePage() {
                 {waitingAccounts.map((endpoint) => (
                   <Link
                     key={`${endpoint.adapter}/${endpoint.name}`}
-                    to={accountDetailHref(endpoint.adapter, endpoint.name)}
+                    to={accountLoginHref(endpoint.adapter, endpoint.name)}
                     onClick={() => setAttentionDrawerOpen(false)}
                     className="flex items-center justify-between gap-3 rounded-2xl border border-amber-200/80 bg-[#FFFBEB]/70 px-4 py-3 text-foreground no-underline transition-colors hover:border-amber-300 dark:border-amber-400/20 dark:bg-amber-500/[0.07]"
                   >
@@ -1259,7 +1271,7 @@ export default function HomePage() {
                 {unmatchedLoginTasks.map((task) => (
                   <Link
                     key={task.id}
-                    to={accountDetailHref(task.adapter, task.endpointKey)}
+                    to={accountLoginHref(task.adapter, task.endpointKey)}
                     onClick={() => setAttentionDrawerOpen(false)}
                     className="flex items-center justify-between gap-3 rounded-2xl border border-amber-200/80 bg-[#FFFBEB]/70 px-4 py-3 text-foreground no-underline transition-colors hover:border-amber-300 dark:border-amber-400/20 dark:bg-amber-500/[0.07]"
                   >

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { ConsoleRouteRecord } from '@zhin.js/client'
+import { adapterHref } from '../console-routes.mjs'
+import { listAdapterWorkbenches } from '../plugin-pages.mjs'
 import { app } from './console-client'
 
 export const PINNED_PLUGIN_PAGES_KEY = 'zhin.console.pinned-plugin-pages'
@@ -120,22 +122,43 @@ export function getPluginRoutesForOwner(
     if (r?.path && !routeByPath.has(r.path)) routeByPath.set(r.path, r)
   }
 
-  // 0. Plugin tab routes planned by `planPluginRoute` (`/plugins/<plugin>/<page>`)
+  // 0. Plugin tab and adapter workbench routes planned by `planPluginRoute` (`/plugins/<plugin>/<page>` or `/scope/<adapter>`)
   for (const r of routes) {
-    if (!r?.path || seen.has(r.path) || isBuiltinConsolePath(r.path)) continue
+    if (!r?.path || isBuiltinConsolePath(r.path)) continue
     const meta = r.meta as {
-      pluginTab?: { kind?: string; plugin?: string; hidden?: boolean }
+      pluginTab?: { kind?: string; plugin?: string; adapterKey?: string; href?: string; hidden?: boolean }
       title?: unknown
       icon?: unknown
     } | undefined
-    if (meta?.pluginTab?.kind !== 'tab' || meta.pluginTab.hidden || !meta.pluginTab.plugin) continue
-    if (!ownerMatchesPlugin(meta.pluginTab.plugin, pluginName, options?.packageName)) continue
-    seen.add(r.path)
+    const tab = meta?.pluginTab
+    if (!tab || (tab.kind !== 'tab' && tab.kind !== 'adapter') || tab.hidden || !tab.plugin) continue
+    const targetPath = tab.kind === 'adapter' && tab.href ? tab.href : r.path
+    if (seen.has(targetPath)) continue
+    const matches = ownerMatchesPlugin(tab.plugin, pluginName, options?.packageName)
+      || (tab.kind === 'adapter' && Boolean(tab.adapterKey) && ownerMatchesPlugin(tab.adapterKey!, pluginName, options?.packageName))
+    if (!matches) continue
+    seen.add(targetPath)
     result.push({
-      path: r.path,
-      title: String(meta.title || r.name || r.path),
+      path: targetPath,
+      title: String(meta.title || r.name || targetPath),
       icon: meta.icon ?? r.icon,
-      owner: `root/${normalizePluginInstanceKey(meta.pluginTab.plugin)}`,
+      owner: `root/${normalizePluginInstanceKey(tab.plugin)}`,
+    })
+  }
+  for (const wb of listAdapterWorkbenches(routes)) {
+    const meta = wb.route.meta as { pluginTab?: { plugin?: string; href?: string; hidden?: boolean }; title?: unknown } | undefined
+    const targetPath = meta?.pluginTab?.href ?? adapterHref(wb.adapterKey)
+    if (meta?.pluginTab?.hidden || seen.has(targetPath)) continue
+    const ownerPlugin = meta?.pluginTab?.plugin ?? wb.adapterKey
+    const matches = ownerMatchesPlugin(ownerPlugin, pluginName, options?.packageName)
+      || ownerMatchesPlugin(wb.adapterKey, pluginName, options?.packageName)
+    if (!matches) continue
+    seen.add(targetPath)
+    result.push({
+      path: targetPath,
+      title: String(meta?.title || wb.title || wb.adapterKey),
+      icon: wb.icon,
+      owner: `root/${normalizePluginInstanceKey(ownerPlugin)}`,
     })
   }
 

@@ -16,7 +16,18 @@ import { apiFetch, getApiBase, getToken } from '../utils/auth'
 import { planPluginRoute } from '../navigation-taxonomy'
 import { withSandboxConversationDetails } from './sandbox-conversation-details'
 import { clearPluginPageRedirects, registerPluginPageRedirect } from '../console-routes.mjs'
-import { describePluginPage, readPluginDirectory, setPluginDirectory, warnIgnoredSection, type PluginPageDescriptor, type PluginTabMeta } from '../plugin-pages.mjs'
+import {
+  clearAdapterWorkbenches,
+  describePluginPage,
+  markDeclarativePageElement,
+  markGenericAdapterShellElement,
+  readPluginDirectory,
+  registerAdapterWorkbench,
+  setPluginDirectory,
+  warnIgnoredSection,
+  type PluginPageDescriptor,
+  type PluginTabMeta,
+} from '../plugin-pages.mjs'
 import { LegacyRedirect } from '../components/legacy-redirect'
 import type { PluginDetailPageProps } from '../pages/plugin-detail'
 import { lazyPage } from '../lazy-page'
@@ -104,8 +115,14 @@ async function doLoadConsoleEntries(options?: LoadConsoleEntriesOptions, locale:
       const route = input as Parameters<typeof app.addRoute>[0]
       // An adapter page from the SDK's convention loader is an AdapterConsolePage element; one built by
       // the Host's page manager says so in its entry's blueprint (`describePluginPage`).
-      const adapterKey = React.isValidElement<{ adapterKey?: unknown }>(route.element) && route.element.type === AdapterConsolePage
-        ? String(route.element.props.adapterKey ?? '') || undefined
+      const isGenericShell = React.isValidElement<{ adapterKey?: unknown }>(route.element) && route.element.type === AdapterConsolePage
+      if (isGenericShell) {
+        markGenericAdapterShellElement(route.element)
+      } else if (React.isValidElement(route.element) && route.element.type === DeclarativePageView) {
+        markDeclarativePageElement(route.element)
+      }
+      const adapterKey = isGenericShell
+        ? String((route.element as React.ReactElement<{ adapterKey?: unknown }>).props.adapterKey ?? '') || undefined
         : undefined
       const plan = planPluginRoute(route, pageDescriptors.get(route.path), { adapterKey })
       const add = (next: Parameters<typeof app.addRoute>[0]) => {
@@ -119,6 +136,10 @@ async function doLoadConsoleEntries(options?: LoadConsoleEntriesOptions, locale:
         add(withSandboxConversationDetails(tab
           ? { ...plan.page, element: React.createElement(PluginDetailPage, { plugin: tab.plugin, tab: { href: tab.href, content: route.element } }) }
           : plan.page))
+      }
+      if (plan.workbench) {
+        const workbenchKey = String((plan.workbench.meta as { adapterKey?: unknown } | undefined)?.adapterKey ?? '')
+        if (workbenchKey) registerAdapterWorkbench(workbenchKey, plan.workbench)
       }
       if (plan.redirect && plan.redirectTo) {
         registerPluginPageRedirect(plan.redirect.path, plan.redirectTo)
@@ -200,6 +221,7 @@ export function resetConsoleEntries(): void {
   entriesLoadPromise = null
   pageDescriptors.clear()
   clearPluginPageRedirects()
+  clearAdapterWorkbenches()
   setPluginDirectory(null)
   hostRegistrations.reset()
   // Published SDK has no removeTool. Preserve known IDs to avoid duplicate

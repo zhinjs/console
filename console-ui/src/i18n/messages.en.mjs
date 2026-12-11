@@ -3302,8 +3302,6 @@ export const englishMessages = Object.freeze({
   "仅在配置中": "Configured only",
   "当前未运行": "Not running",
   "点账号进入它的页面：会话、聊天、接入、功能与角色。添加、编辑与启停在列表下方的「管理连接」里。": "Open an account for its conversations, chat, access, features and roles. Add, edit, start and stop accounts under Manage connections below the list.",
-  "在下方的「管理连接」里添加账号。": "Add an account under Manage connections below.",
-  "管理连接": "Manage connections",
   "点账号进入它的页面：会话、聊天、接入、功能与角色。每行的开关启停账号；添加账号在列表下方的「管理连接」里。": "Open an account for its conversations, chat, access, features and roles. Each row's switch starts or stops the account; add accounts under Manage connections below the list.",
   "添加账号、编辑表单、登录与平台操作（由适配器插件提供）": "Add accounts, edit form, logins and platform actions (provided by the adapter plugin)",
   "删除账号「{0}」？账号将关闭，历史保留。": "Remove account \"{0}\"? The account is closed; its history is kept.",

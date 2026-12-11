@@ -198,4 +198,13 @@ export const scopeMessages = Object.freeze({
   "Console 新增": "Added in the Console",
   "Console 新增的账号还没写进配置文件": "Accounts added in the Console are not in the configuration file yet",
   "这些账号是在 Console 里新增的，按已保存的账号照常运行；需要让 zhin.config.yml 也记下它们时，写回配置文件。": "These accounts were added in the Console and run as saved; write them back to the configuration file when zhin.config.yml should list them too.",
+  "连接与平台管理": "Connection & platform management",
+  "当前身份没有访问该工作台的权限。": "Your current role cannot access this workbench.",
+  "正在加载工作台…": "Loading workbench…",
+  "工作台": "Workbench",
+  "在下方「连接与平台管理」里添加账号。": "Add an account in Connection & platform management below.",
+  "登录流程由该适配器的工作台统一处理，请前往适配器工作台完成验证与管理。": "Sign-in for this adapter is handled in its workbench. Open the adapter workbench to verify and manage accounts.",
+  "请在适配器工作台完成登录": "Complete sign-in in the adapter workbench",
+  "{0} 提供了专属工作台来处理扫码、短信、滑块和账号登录。": "{0} provides a dedicated workbench for QR code, SMS, slider verification, and account sign-in.",
+  "前往工作台登录": "Open workbench to sign in",
 })
