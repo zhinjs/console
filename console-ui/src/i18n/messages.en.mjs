@@ -552,6 +552,7 @@ export const englishMessages = Object.freeze({
   "选择对话": "Choose a conversation",
   "浏览账号与会话": "Browse accounts and conversations",
   "还没有最近对话": "No recent conversations",
+  "正在读取最近会话…": "Reading recent sessions…",
   "选择会话": "Select conversation",
   "会话标识": "Conversation identifier",
   "请输入完整标识：平台:账号:private|group|channel:会话。": "Enter the full identifier: platform:endpoint:private|group|channel:conversation.",

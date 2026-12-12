@@ -26,7 +26,7 @@ import { hasConsolePermission } from '../utils/console-access.mjs'
 import { httpRouteAccess } from '../utils/http-permission.mjs'
 import { sessionsPageDescription } from './agent-sessions-description.mjs'
 import { permissionLabel } from './access/access-model.mjs'
-import { readRecentSessions, sessionsNeedingGroupNames, summarizeRecentSessions, withGroupNames, type RecentSession, type RecentSessionSummary } from './agent-session-recent.mjs'
+import { readRecentSessions, recentSessionsPending, sessionsNeedingGroupNames, summarizeRecentSessions, withGroupNames, type RecentSession, type RecentSessionSummary } from './agent-session-recent.mjs'
 import { useAmbientGroupCatalog } from './AmbientGroupPicker'
 import { groupNamesFromCatalog } from './ambient-group-picker-model.mjs'
 import { sessionConversationScope, sessionKeyInScope } from './scope/records-model.mjs'
@@ -88,6 +88,14 @@ export default function AgentSessionsPage() {
   const [recentAgentOff, setRecentAgentOff] = useState(false)
   const [recentResult, setRecent] = useState<{ connectionScope?: string; rows: RecentSession[]; summary: RecentSessionSummary | null } | null>(null)
   const recentCurrent = recentResult && isInboxCacheScopeActive(scope) && recentResult.connectionScope === scope ? recentResult : null
+  // When the current 「最近会话」 read began: the picker reads 「正在读取…」, then 「仍在加载…」, until it answers.
+  // A read starts whenever the connection or the personal mode changes (the effect below); the time is
+  // taken in that very render, so a switch never shows the previous read's age.
+  const recentReadKey = `${scope}\u0000${personal}`
+  const [recentStart, setRecentStart] = useState(() => ({ key: recentReadKey, at: Date.now() }))
+  if (recentStart.key !== recentReadKey) setRecentStart({ key: recentReadKey, at: Date.now() })
+  const recentStartedAt = recentStart.key === recentReadKey ? recentStart.at : Date.now()
+  const recentPending = recentSessionsPending({ scopeActive: isInboxCacheScopeActive(scope), personal, settled: recentCurrent !== null })
   const recentRows = recentCurrent ? (scopeFilter ? recentCurrent.rows.filter(row => sessionKeyInScope(row.sessionKey, scopeFilter)) : recentCurrent.rows).slice(0, 12) : null
   const selectedRecentRow = recentCurrent?.rows.find(row => row.sessionKey === selectedKey)
   // Groups whose record kept no name (#64 `session-group-name-missing`) take the name the adapter has
@@ -368,6 +376,8 @@ export default function AgentSessionsPage() {
               value={sessionKey}
               history={scopeFilter ? history.filter(key => sessionKeyInScope(key, scopeFilter)) : history}
               recent={recent}
+              recentLoadingSince={recentPending ? recentStartedAt : null}
+              recentUnread={recentFailed || recentAgentOff}
               loading={loading}
               actionLabel={i18n.t('查看记录')}
               onChange={(key) => {
