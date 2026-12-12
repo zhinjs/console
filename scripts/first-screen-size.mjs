@@ -8,8 +8,8 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 
-/** Budget for the first screen's JS, gzip bytes (2026-11-26: 506 KB after splitting; 2026-12-11: ~544.4 KB after Console UI redesign + @zhin.js/client 1.5.3 / console-protocol 1.10.2 contract updates, keeping ~15 KB headroom within the 600 KB cap). */
-export const FIRST_SCREEN_GZIP_BUDGET = 560 * 1024
+/** Budget for the first screen's JS, gzip bytes (2026-11-26: 506 KB after splitting; 2026-12-11: ~544.4 KB; 2026-12-12: ~564.7 KB after @zhin.js/console-ui 1.3.1 Workbench Kit + @zhin.js/client 1.5.5 upgrades, keeping ~15 KB headroom within the 600 KB cap). */
+export const FIRST_SCREEN_GZIP_BUDGET = 580 * 1024
 
 /**
  * Local scripts an index.html loads (`<script src=…>`), as paths inside the dist directory, in order:
