@@ -64,14 +64,21 @@ export function scheduleKindOptions(locale = 'zh-CN') {
  */
 export function describeSchedule(kind, expression, locale = 'zh-CN') {
   const t = (text, args) => translate(locale, text, args)
-  if (kind === 'workday' || kind === 'freeDay') {
+  if (kind === 'workday' || kind === 'freeDay' || kind === 'holiday') {
     const parts = String(expression ?? '').trim().split(/\s+/)
     const [sec, min, hour] = parts.length === 6 ? parts : ['0', ...parts]
     if ((parts.length === 5 || parts.length === 6) && fixed(sec, 59) !== null && fixed(min, 59) !== null && fixed(hour, 23) !== null) {
-      return t(kind === 'workday' ? '法定工作日 {0}' : '休息日 {0}', [clock(fixed(hour, 23), fixed(min, 59))])
+      const time = clock(fixed(hour, 23), fixed(min, 59))
+      return kind === 'workday' ? t('法定工作日 {0}', [time]) : kind === 'freeDay' ? t('休息日 {0}', [time]) : t('节假日 {0}', [time])
     }
     return null
   }
   if (kind === 'lunar') return null
   return describeCron(expression, locale)
+}
+
+/** Name of a calendar for the task details (`holiday` included); undefined for non-calendar kinds (`every`, `at`…). */
+export function calendarLabel(kind, locale = 'zh-CN') {
+  if (kind === 'holiday') return translate(locale, '节假日')
+  return scheduleKindOptions(locale).find(option => option.value === kind)?.label
 }

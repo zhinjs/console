@@ -66,7 +66,7 @@ import { CONSOLE_REST, CONSOLE_RPC, ENDPOINT_RPC } from '../contracts/zhin-conso
 import { requestConsole } from '../utils/console-rpc'
 import { hasConsolePermission } from '../utils/console-access.mjs'
 import { useConsoleAccess } from '../hooks/use-console-access'
-import { describeCron, describeSchedule, FORM_SCHEDULE_KINDS, relativeUntil, scheduleKindOptions, type FormScheduleKind } from './cron-schedule.mjs'
+import { calendarLabel, describeCron, describeSchedule, FORM_SCHEDULE_KINDS, relativeUntil, scheduleKindOptions, type FormScheduleKind } from './cron-schedule.mjs'
 import { validateAssistantJobs, explainJobError, type AssistantJob } from './assistant-jobs-model.mjs'
 import { apiFetch } from '../utils/auth'
 import { useInboxCacheScope } from '../utils/useInboxCacheScope'
@@ -767,26 +767,31 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
         }
       }
 
+      const requestedKind = form.scheduleKind && (editingJob ? form.scheduleKind !== (editingJob.scheduleKind ?? 'solar') : form.scheduleKind !== 'solar')
+        ? form.scheduleKind : undefined
       const payload: { type: string } & Record<string, unknown> = {
         type: editingJob ? 'schedule:update' : 'schedule:add',
         ...(editingJob ? { id: editingJob.id } : {}),
         cronExpression: form.cronExpression.trim(),
         // console#64: the calendar; on edit only when it changed, so an older Host is not sent a field it ignores.
-        ...(form.scheduleKind && (editingJob ? form.scheduleKind !== (editingJob.scheduleKind ?? 'solar') : form.scheduleKind !== 'solar')
-          ? { scheduleKind: form.scheduleKind } : {}),
+        ...(requestedKind ? { scheduleKind: requestedKind } : {}),
         ...modePayload,
         label: form.label,
         ...deliveryPayload,
       }
-      await requestConsole(payload)
+      const saved = await requestConsole<{ job?: { schedule?: { kind?: unknown } } } | undefined>(payload)
       if (!isInboxCacheScopeActive(connectionScope)) return
+      // An older Host ignores scheduleKind and saves a Gregorian task: say so instead of a plain 已保存.
+      const savedKind = saved?.job?.schedule?.kind
+      const kindIgnored = requestedKind !== undefined && typeof savedKind === 'string' && savedKind !== requestedKind
       setEditorOpen(false)
       setEditingJob(null)
       setForm(EMPTY_FORM)
       setDeliveryOpen(false)
       setWebhookAdvancedOpen(false)
       closeModalDropdowns()
-      toastSuccess?.(editingJob ? i18n.t("定时任务已更新") : i18n.t("定时任务已创建"))
+      if (kindIgnored) toast.warning(i18n.t("当前 Host 不支持选择日历，任务按公历保存了。请升级 Host 后再改日历，或检查执行时间。"))
+      else toastSuccess?.(editingJob ? i18n.t("定时任务已更新") : i18n.t("定时任务已创建"))
       await fetchCrons()
     } catch (err) {
       if (isInboxCacheScopeActive(connectionScope)) {
@@ -873,6 +878,8 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
 
   const formPreview = previewCronExpression(form.cronExpression, i18n.locale, form.scheduleKind || editingJob?.scheduleKind)
   const kindOptions = scheduleKindOptions(i18n.locale)
+  // A Host that knows calendars sends scheduleKind on every row; with rows and none of them, it is older.
+  const calendarSupported = persistentCrons.length === 0 || persistentCrons.some(job => typeof job.scheduleKind === 'string')
   const kindHint = kindOptions.find(option => option.value === form.scheduleKind)?.hint
 
   // Group endpoints by adapter platform
@@ -1335,8 +1342,8 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                                   )}
                                   <dl className="console-cron-metadata">
                                     <div><dt>{i18n.t("Cron 表达式")}</dt><dd><code>{job.cronExpression}</code></dd></div>
-                                    {job.scheduleKind && job.scheduleKind !== 'solar' && (
-                                      <div><dt>{i18n.t("日历")}</dt><dd>{kindOptions.find(option => option.value === job.scheduleKind)?.label ?? job.scheduleKind}</dd></div>
+                                    {job.scheduleKind && job.scheduleKind !== 'solar' && calendarLabel(job.scheduleKind, i18n.locale) && (
+                                      <div><dt>{i18n.t("日历")}</dt><dd>{calendarLabel(job.scheduleKind, i18n.locale)}</dd></div>
                                     )}
                                     <div>
                                       <dt>{i18n.t("任务 ID")}</dt>
@@ -1507,7 +1514,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
               </div>
 
               <div className="space-y-2.5">
-                {form.scheduleKind !== '' && (
+                {form.scheduleKind !== '' && calendarSupported && (
                   <div className="space-y-1.5">
                     <label className="console-form-field-label block font-medium">{i18n.t("日历")}</label>
                     <SelectField
