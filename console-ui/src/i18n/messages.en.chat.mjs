@@ -81,6 +81,7 @@ export const chatMessages = Object.freeze({
   // 聊天：控件的可访问名称（#64 unlabeled-form-controls）
   "播放进度": "Playback position",
   "已播放 {0}，共 {1}": "{0} of {1}",
+  "已播放 {0}": "{0} played",
   "图片地址": "Image URL",
   "视频地址": "Video URL",
   "音频地址": "Audio URL",

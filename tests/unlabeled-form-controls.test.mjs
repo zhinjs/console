@@ -33,8 +33,11 @@ function assertEnglish(messages) {
 test('the voice-message progress slider has an accessible name and reads the current time', () => {
   const tag = openingTag(read('endpoint-detail/MessageBody.tsx'), 'input', 'className="im-audio-range"')
   assert.match(tag, /aria-label=\{i18n\.t\("播放进度"\)\}/)
-  assert.match(tag, /aria-valuetext=\{i18n\.t\("已播放 \{0\}，共 \{1\}", \[formatDuration\(current\), formatDuration\(duration\)\]\)\}/)
-  assertEnglish(['播放进度', '已播放 {0}，共 {1}'])
+  // The total is read only when the audio reports a real duration (streams without metadata say 0/NaN/Infinity).
+  const valueText = tag.slice(tag.indexOf('aria-valuetext='), tag.indexOf('onChange='))
+  assert.match(valueText, /Number\.isFinite\(duration\) && duration > 0/)
+  assert.deepEqual(labelsOf(valueText), ['已播放 {0}，共 {1}', '已播放 {0}'])
+  assertEnglish(['播放进度', '已播放 {0}，共 {1}', '已播放 {0}'])
   assert.equal(translate('en', '已播放 {0}，共 {1}', ['0:05', '1:00']), '0:05 of 1:00')
 })
 
