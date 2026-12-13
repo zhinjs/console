@@ -877,6 +877,13 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                     <Input
                       value={mediaUrl}
                       onChange={(e) => setMediaUrl(e.target.value)}
+                      aria-label={
+                        mediaPanel === 'image'
+                          ? i18n.t("图片地址")
+                          : mediaPanel === 'video'
+                            ? i18n.t("视频地址")
+                            : i18n.t("音频地址")
+                      }
                       placeholder={
                         mediaPanel === 'image'
                           ? i18n.t("图片 URL 或 base64://…")

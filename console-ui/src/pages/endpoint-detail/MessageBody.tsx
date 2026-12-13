@@ -205,6 +205,8 @@ function AudioSegment({ seg }: { seg: MessageSegment }) {
           step={0.1}
           value={Math.min(current, duration || current)}
           className="im-audio-range"
+          aria-label={i18n.t("播放进度")}
+          aria-valuetext={i18n.t("已播放 {0}，共 {1}", [formatDuration(current), formatDuration(duration)])}
           onChange={(e) => {
             const next = Number(e.target.value)
             setCurrent(next)
