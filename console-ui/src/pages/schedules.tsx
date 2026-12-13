@@ -1,6 +1,6 @@
 import { translate } from '../i18n/locale.mjs'
 import { useI18n } from '../i18n'
-import { useEffect, useState, useCallback, useRef } from 'react'
+import { useEffect, useState, useCallback, useRef, useId } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Activity,
@@ -443,6 +443,8 @@ export default function SchedulesPage() {
 
 function SchedulesPageSession({ connectionScope }: { connectionScope: string }) {
   const i18n = useI18n()
+  // The calendar field's label is tied to its control (form labels must be associated).
+  const calendarLabelId = `${useId()}-calendar`
   const readSequence = useRef(0)
   const jobRead = useRef<AbortController | null>(null)
   useEffect(() => () => { readSequence.current++; jobRead.current?.abort() }, [])
@@ -1516,9 +1518,9 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
               <div className="space-y-2.5">
                 {form.scheduleKind !== '' && calendarSupported && (
                   <div className="space-y-1.5">
-                    <label className="console-form-field-label block font-medium">{i18n.t("日历")}</label>
+                    <label id={calendarLabelId} className="console-form-field-label block font-medium">{i18n.t("日历")}</label>
                     <SelectField
-                      aria-label={i18n.t("日历")}
+                      aria-labelledby={calendarLabelId}
                       value={form.scheduleKind}
                       onValueChange={(value) => setForm((p) => ({ ...p, scheduleKind: value as FormScheduleKind }))}
                       options={kindOptions.map(option => ({ value: option.value, label: option.label }))}
