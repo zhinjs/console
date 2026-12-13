@@ -4,7 +4,7 @@ import { assertNewKey } from './mutation-model.mjs'
 import { useMutation } from './use-mutation'
 import { kvCheckResult, kvWriteFailure, type KvWritePlan } from './kv-write-model.mjs'
 import { DdlCheckNotice, useDdlCheck } from './ddl-outcome'
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useId } from 'react'
 import type { KvEntry } from '@zhin.js/client'
 import { Plus, Trash2, Pencil, RefreshCw, Loader2, AlertCircle, CheckCircle, Save, Key } from 'lucide-react'
 import { Alert, AlertDescription, Button, ConfirmDialog, Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@zhin.js/console-ui'
@@ -27,6 +27,7 @@ export function KvBucketView({
   readOnly: boolean
 }) {
   const i18n = useI18n()
+  const fieldId = useId()
   const { busy, gate, run } = useMutation()
   const [entries, setEntries] = useState<KvEntry[]>([])
   const [loading, setLoading] = useState(false)
@@ -204,12 +205,13 @@ export function KvBucketView({
           <DialogHeader><DialogTitle>{addEntry ? i18n.t("添加键值") : i18n.t("编辑键值")}</DialogTitle></DialogHeader>
           <div className="space-y-3 py-2">
             <div className="space-y-1">
-              <label className="text-xs font-medium text-muted-foreground">Key</label>
-              <Input value={keyInput} onChange={(e: ChangeEvent<HTMLInputElement>) => setKeyInput(e.target.value)} className="font-mono text-xs" disabled={!addEntry || busy} />
+              <label htmlFor={`${fieldId}-key`} className="text-xs font-medium text-muted-foreground">Key</label>
+              <Input id={`${fieldId}-key`} value={keyInput} onChange={(e: ChangeEvent<HTMLInputElement>) => setKeyInput(e.target.value)} className="font-mono text-xs" disabled={!addEntry || busy} />
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-medium text-muted-foreground">{i18n.t("Value (JSON 或纯文本)")}</label>
+              <label htmlFor={`${fieldId}-value`} className="text-xs font-medium text-muted-foreground">{i18n.t("Value (JSON 或纯文本)")}</label>
               <textarea
+                id={`${fieldId}-value`}
                 disabled={busy}
                 value={valueInput}
                 onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setValueInput(e.target.value)}

@@ -41,6 +41,7 @@ function fixture({ readOnly = false, available = true, jobs = [], deferJobs = fa
   const hooks = {
     useState(initial) { const index = cursor++, owned = slots; if (!(index in owned)) owned[index] = typeof initial === 'function' ? initial() : initial; return [owned[index], value => { owned[index] = typeof value === 'function' ? value(owned[index]) : value; if (slots === owned) dirty = true }] },
     useRef(initial) { const index = cursor++; return slots[index] ?? (slots[index] = { current: initial }) },
+    useId() { cursor++; return ':r0:' },
     useCallback(fn, deps) { const index = cursor++; if (!equal(slots[index]?.deps, deps)) slots[index] = { deps, fn }; return slots[index].fn },
     useEffect(effect, deps) { const index = cursor++; if (!equal(slots[index]?.deps, deps)) { const old = slots[index]; slots[index] = { deps, cleanup: old?.cleanup }; effects.push(() => { old?.cleanup?.(); slots[index].cleanup = effect() }) } },
   }

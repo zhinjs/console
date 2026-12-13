@@ -1,6 +1,6 @@
 import { translate } from '../i18n/locale.mjs'
 import { useI18n } from '../i18n'
-import { useEffect, useState, useCallback, useRef } from 'react'
+import { useEffect, useState, useCallback, useRef, useId } from 'react'
 import { Link } from 'react-router-dom'
 import { Activity, Clock, Plus, Trash2, AlertCircle, Pause, Play, RefreshCw, Timer, Cpu, ChevronDown, ChevronUp, Copy, Check, Search, Bot } from 'lucide-react'
 import { Alert, AlertDescription, Badge, Button, Card, CardContent, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, SelectField, Separator, Skeleton, Textarea } from '@zhin.js/console-ui'
@@ -113,6 +113,7 @@ export default function CronPage() {
 
 function CronPageSession({ connectionScope }: { connectionScope: string }) {
   const i18n = useI18n()
+  const fieldId = useId()
   const logPanel = useLogPanel()
   const readSequence = useRef(0)
   const jobRead = useRef<AbortController | null>(null)
@@ -517,16 +518,18 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div>
-              <label className="text-sm font-medium mb-2 block">{i18n.t("标签（可选）")}</label>
+              <label htmlFor={`${fieldId}-label`} className="text-sm font-medium mb-2 block">{i18n.t("标签（可选）")}</label>
               <Input
+                id={`${fieldId}-label`}
                 placeholder={i18n.t("例如：每日摘要")}
                 value={newCron.label}
                 onChange={(e) => setNewCron((p) => ({ ...p, label: e.target.value }))}
               />
             </div>
             <div>
-              <label className="text-sm font-medium mb-2 block">{i18n.t("Cron 表达式")}</label>
+              <label htmlFor={`${fieldId}-cron`} className="text-sm font-medium mb-2 block">{i18n.t("Cron 表达式")}</label>
               <Input
+                id={`${fieldId}-cron`}
                 placeholder={i18n.t("秒 分 时 日 月 周，例如：0 0 9 * * *")}
                 value={newCron.cronExpression}
                 onChange={(e) => setNewCron((p) => ({ ...p, cronExpression: e.target.value }))}
@@ -546,8 +549,9 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
               {newAgentMissing ? <p id="cron-new-agent-missing" className="text-xs text-destructive mt-1">{i18n.t("所选 Agent「{0}」不存在，请改选可用的 Agent 或默认 Agent。", [newCron.agent])}</p> : null}
             </div>}
             <div>
-              <label className="text-sm font-medium mb-2 block">Prompt</label>
+              <label htmlFor={`${fieldId}-prompt`} className="text-sm font-medium mb-2 block">Prompt</label>
               <Textarea
+                id={`${fieldId}-prompt`}
                 placeholder={i18n.t("触发时发送给 AI 的指令...")}
                 rows={4}
                 value={newCron.prompt}
