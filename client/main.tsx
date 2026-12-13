@@ -20,11 +20,9 @@ import { getConsoleClient } from "@console/utils/console-client";
 import { resetConsoleRuntime } from "@console/utils/console-runtime";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import { getRouterBasename } from "./pagesBase";
-import { ConsoleWebHost } from "./host/ConsoleWebHost";
 import { registerBuiltinConsolePages } from "@console/registerBuiltinShell";
 import { initializeTheme } from "@console/theme";
 import LoginPage from "@console/pages/login";
-import * as ConsoleUi from "@zhin.js/console-ui";
 import { Toaster, TooltipProvider } from "@zhin.js/console-ui";
 import { ConsoleSessionGate } from "@console/components/console-session-gate";
 import { ToastProvider, useToast } from "@console/components/toast";
@@ -50,8 +48,8 @@ sharedModules.set("react-dom/client", ReactDOMClient);
 sharedModules.set("react-router", ReactRouterDOM);
 sharedModules.set("react-router-dom", ReactRouterDOM);
 // Plugin pages import @zhin.js/console-ui through the host proxy and get this very instance (ADR 0063 D3);
-// the registered version lets the proxy check the plugin's peer range.
-ConsoleUi.registerConsoleUiSharedModule(ConsoleUi, sharedModules);
+// loadConsoleEntries registers it (and its version, for the proxy's peer-range check) right before the
+// first plugin entry loads, so the whole library stays off the sign-in page (ensureConsoleUiShared).
 (globalThis as Record<string, unknown>)[CONSOLE_SHARED_MODULES_KEY] = sharedModules;
 
 registerBuiltinConsolePages();
@@ -60,9 +58,25 @@ registerBuiltinConsolePages();
 const loginLink = takeLoginLink();
 const initialSession: InitialSession = runQueryPrefillMiddleware(loginLink);
 
+// The signed-in shell (layout, routes, plugin-entry loading) loads after sign-in, off the first screen
+// (#64 `first-screen-console-ui-namespace`).
+const ConsoleWebHost = React.lazy(() => import("./host/ConsoleWebHost").then((m) => ({ default: m.ConsoleWebHost })));
+
+function ShellFallback() {
+  return (
+    <div className="flex items-center justify-center h-screen bg-background">
+      <div className="inline-block animate-spin rounded-full h-8 w-8 border-2 border-muted-foreground border-t-foreground" />
+    </div>
+  );
+}
+
 function ConsoleConnection() {
   useConsoleTransport();
-  return <ConsoleWebHost />;
+  return (
+    <React.Suspense fallback={<ShellFallback />}>
+      <ConsoleWebHost />
+    </React.Suspense>
+  );
 }
 
 function ConsoleShell() {
