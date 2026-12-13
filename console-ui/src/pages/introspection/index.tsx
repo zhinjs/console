@@ -66,6 +66,9 @@ interface IntrospectionEnvelope {
   total: number
   totalPages: number
   filter?: string
+  /** Rows per owning plugin over every matching row (newer Hosts, console#64). */
+  owners?: Array<{ owner: string; count: number }>
+  plugin?: string
   note?: string
 }
 
@@ -83,6 +86,8 @@ export default function IntrospectionPage() {
   const [tab, setTab] = useState<IntrospectionTab>(tabFromUrl)
   const [query, setQuery] = useState(filterFromUrl)
   const [appliedFilter, setAppliedFilter] = useState(filterFromUrl)
+  // Owning plugin filtered on the Host (only when it sends `owners`).
+  const [plugin, setPlugin] = useState('')
   const [page, setPage] = useState(1)
   const [data, setData] = useState<IntrospectionEnvelope | null>(null)
   const [loading, setLoading] = useState(true)
@@ -95,6 +100,7 @@ export default function IntrospectionPage() {
     targetTab: IntrospectionTab,
     targetPage: number,
     targetFilter: string,
+    targetPlugin = '',
   ) => {
     abortRef.current?.abort()
     const controller = new AbortController()
@@ -109,6 +115,7 @@ export default function IntrospectionPage() {
         pageSize: String(config.pageSize),
       })
       if (targetFilter.trim()) params.set('filter', targetFilter.trim())
+      if (targetPlugin) params.set('plugin', targetPlugin)
       const response = await apiFetch(
         `${CONSOLE_REST.INTROSPECTION}/${targetTab}?${params}`,
         { signal: controller.signal },
@@ -136,9 +143,17 @@ export default function IntrospectionPage() {
   }, [])
 
   useEffect(() => {
-    void load(tab, page, appliedFilter)
+    void load(tab, page, appliedFilter, plugin)
     return () => abortRef.current?.abort()
-  }, [appliedFilter, load, page, tab])
+  }, [appliedFilter, load, page, plugin, tab])
+
+  // A new tab or search starts without a plugin filter.
+  useEffect(() => { setPlugin('') }, [tab, appliedFilter])
+
+  const selectPlugin = useCallback((next: string) => {
+    setPlugin(next)
+    setPage(1)
+  }, [])
 
   useEffect(() => {
     setTab(tabFromUrl)
@@ -274,6 +289,9 @@ export default function IntrospectionPage() {
                   readOnly={readOnly}
                   filter={appliedFilter}
                   total={data?.total ?? 0}
+                  owners={data?.owners}
+                  plugin={plugin}
+                  onPluginChange={selectPlugin}
                   onClearFilter={clearFilter}
                 />
               )}

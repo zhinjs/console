@@ -53,6 +53,10 @@ interface CapabilityExplorerProps<K extends IntrospectionTab> {
   readOnly: boolean
   filter?: string
   total?: number
+  /** Host counts per owning plugin (console#64); with them the plugin pills filter on the Host. */
+  owners?: ReadonlyArray<{ owner: string; count: number }>
+  plugin?: string
+  onPluginChange?(plugin: string): void
   onClearFilter?(): void
 }
 
@@ -115,7 +119,7 @@ function itemTitle(kind: IntrospectionTab, item: CapabilityItem, locale: 'zh-CN'
   return text(item.name, translate(locale, "未命名能力"))
 }
 
-export function CapabilityExplorer<K extends IntrospectionTab>({ kind, items, readOnly, filter, total, onClearFilter }: CapabilityExplorerProps<K>) {
+export function CapabilityExplorer<K extends IntrospectionTab>({ kind, items, readOnly, filter, total, owners, plugin = '', onPluginChange, onClearFilter }: CapabilityExplorerProps<K>) {
   const i18n = useI18n()
   const [detailsOpen, setDetailsOpen] = useState(false)
   // Narrow workspaces stack the inspector under the whole list; there the detail opens as a sheet.
@@ -125,7 +129,11 @@ export function CapabilityExplorer<K extends IntrospectionTab>({ kind, items, re
   const [ownerFilter, setOwnerFilter] = useState<string>('')
   const indexedItems = useMemo(() => items.map((item, index) => ({ kind, item, id: identity(item, index) })), [items, kind])
 
-  const ownerGroups = useMemo(() => {
+  // Host-backed pills: whole-list counts and a Host-side filter; otherwise counted on this page.
+  const serverOwners = owners && owners.length > 0 && onPluginChange ? owners : null
+  const [allTotal, setAllTotal] = useState<number | undefined>(undefined)
+  useEffect(() => { if (!plugin) setAllTotal(total) }, [plugin, total])
+  const localOwnerGroups = useMemo(() => {
     const counts = new Map<string, { count: number; path?: string }>()
     for (const { item } of indexedItems) {
       const { name: owner, path } = capabilityOwner(item as Record<string, unknown>)
@@ -135,13 +143,20 @@ export function CapabilityExplorer<K extends IntrospectionTab>({ kind, items, re
     }
     return [...counts.entries()].map(([owner, { count, path }]) => ({ owner, count, path }))
   }, [indexedItems])
+  const ownerGroups: Array<{ owner: string; count: number; path?: string }> = serverOwners
+    ? serverOwners.map(({ owner, count }) => ({ owner, count }))
+    : localOwnerGroups
+  const activeOwner = serverOwners ? plugin : ownerFilter
+  const chooseOwner = (owner: string) => { if (serverOwners) onPluginChange!(owner); else setOwnerFilter(owner) }
 
   const visibleItems = useMemo(() => {
-    if (!ownerFilter) return indexedItems
+    if (!ownerFilter || serverOwners) return indexedItems
     return indexedItems.filter(({ item }) => itemOwner(item) === ownerFilter)
-  }, [indexedItems, ownerFilter])
+  }, [indexedItems, ownerFilter, serverOwners])
 
-  const counts = capabilityCountSummary({ pageCount: indexedItems.length, visibleCount: visibleItems.length, total, ownerFilter })
+  const counts = serverOwners
+    ? { count: typeof total === 'number' ? total : indexedItems.length, pageOnly: false, ownerCountsPageOnly: false }
+    : capabilityCountSummary({ pageCount: indexedItems.length, visibleCount: visibleItems.length, total, ownerFilter })
   const selected = visibleItems.find(({ id }) => id === selectedId)?.item ?? visibleItems[0]?.item ?? null
   const meta = kindCopy((message) => i18n.t(message))[kind]
   const Icon: typeof Terminal = KIND_ICONS[kind]
@@ -151,10 +166,10 @@ export function CapabilityExplorer<K extends IntrospectionTab>({ kind, items, re
   }, [kind])
 
   useEffect(() => {
-    if (ownerFilter && !ownerGroups.some((group) => group.owner === ownerFilter)) {
+    if (!serverOwners && ownerFilter && !ownerGroups.some((group) => group.owner === ownerFilter)) {
       setOwnerFilter('')
     }
-  }, [ownerFilter, ownerGroups])
+  }, [ownerFilter, ownerGroups, serverOwners])
 
   useEffect(() => {
     setSelectedId(visibleItems[0]?.id ?? null)
@@ -207,15 +222,15 @@ export function CapabilityExplorer<K extends IntrospectionTab>({ kind, items, re
           ) : null}
           <button
             type="button"
-            className={cn('console-capability-owner-pill', !ownerFilter && 'is-active')}
-            aria-pressed={!ownerFilter}
-            onClick={() => setOwnerFilter('')}
+            className={cn('console-capability-owner-pill', !activeOwner && 'is-active')}
+            aria-pressed={!activeOwner}
+            onClick={() => chooseOwner('')}
           >
             <span>{i18n.t("全部")}</span>
-            <span className="console-capability-owner-count">{indexedItems.length}</span>
+            <span className="console-capability-owner-count">{serverOwners ? allTotal ?? total ?? indexedItems.length : indexedItems.length}</span>
           </button>
           {ownerGroups.map(({ owner, count, path }) => {
-            const active = ownerFilter === owner
+            const active = activeOwner === owner
             return (
               <button
                 key={owner}
@@ -223,7 +238,7 @@ export function CapabilityExplorer<K extends IntrospectionTab>({ kind, items, re
                 className={cn('console-capability-owner-pill', active && 'is-active')}
                 aria-pressed={active}
                 title={path ? i18n.t("由源文件路径推断：{0}", [path]) : undefined}
-                onClick={() => setOwnerFilter(active ? '' : owner)}
+                onClick={() => chooseOwner(active ? '' : owner)}
               >
                 <span>{owner}</span>
                 <span className="console-capability-owner-count">{count}</span>
