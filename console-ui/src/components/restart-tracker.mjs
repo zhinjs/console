@@ -4,7 +4,8 @@
  * progress and a second restart cannot start while one is running.
  *
  * `deps` (injected so tests drive it without a Host):
- * - `request()`        sends the restart (`system:restart`)
+ * - `request()`        sends the restart (`system:restart`); `start(request)` may send another
+ *                      (重载依赖: `gateway.packages.reinstall`, which resolves once the instance started)
  * - `readStatus()`     the gateway's `instance.status` (run facts), or rejects / resolves null without one
  * - `probe()`          whether the instance answers (`probeInstance`)
  * - `isConnected()`    whether the Console event stream is connected
@@ -64,14 +65,14 @@ export function createRestartTracker(deps) {
       listeners.add(listener)
       return () => { listeners.delete(listener) }
     },
-    /** Sends the restart once; resolves when it was sent (or refused). */
-    async start() {
+    /** Sends the restart once (or `request` in its place); resolves when it was sent (or refused). */
+    async start(request = deps.request) {
       if (restartInProgress(state)) return state
       dispatch({ type: 'start', now: deps.now() })
       // The run facts before the restart: a changed generation / pid / start time proves it happened.
       const before = await readStatus()
       try {
-        await deps.request()
+        await request()
       } catch (error) {
         if (!deps.mayHaveRun(error)) return dispatch({ type: 'refused', error })
       }

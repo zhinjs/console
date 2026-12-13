@@ -33,6 +33,7 @@ import {
   Radio,
   RefreshCw,
   RotateCw,
+  PackageOpen,
   Server,
   ServerOff,
   ShieldAlert,
@@ -327,6 +328,8 @@ export default function HomePage() {
   const access = useConsoleAccess()
   const readOnly = !hasConsolePermission('agent.configure', access)
   const canRestart = hasConsolePermission('ops.restart', access)
+  // 重载依赖 is a gateway dependency transaction: plugin.manage (the gateway also requires an owner).
+  const canReinstall = canRestart && hasConsolePermission('plugin.manage', access)
   const canViewStatus = hasConsolePermission('status.view', access)
   const accountsAllowed = hasConsolePermission('endpoint.view', access)
   const routes = useSyncExternalStore(app.subscribe, () => app.getRoutes(), () => app.getRoutes())
@@ -347,7 +350,7 @@ export default function HomePage() {
   const loginTaskTypeLabel = useLoginTaskTypeLabel()
 
   const { confirm, ConfirmDialog: ConfirmDialogHost } = useConfirm()
-  const { restarting, confirmRestart } = useHostRestart(confirm)
+  const { restarting, confirmRestart, confirmReinstall } = useHostRestart(confirm)
   const { success, error: toastError } = useToast()
 
   const [stats, setStats] = useState<Stats | null>(null)
@@ -722,6 +725,13 @@ export default function HomePage() {
             <Button variant="white" size="sm" disabled={restarting} onClick={() => { void confirmRestart() }}>
               <RotateCw className={restarting ? 'animate-spin' : undefined} aria-hidden="true" />
               {i18n.t('重启')}
+            </Button>
+          ) : null}
+          {canReinstall ? (
+            <Button variant="white" size="sm" disabled={restarting} onClick={() => { void confirmReinstall() }}
+              title={i18n.t('按当前 package.json 重新安装依赖，然后重启')}>
+              <PackageOpen aria-hidden="true" />
+              {i18n.t('重载依赖')}
             </Button>
           ) : null}
         </div>

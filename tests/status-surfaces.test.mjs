@@ -241,6 +241,16 @@ test('the restart tracker reads the run facts, sends once, polls and settles; a 
   await refused.start()
   assert.deepEqual([refused.get().phase, refused.get().reason], ['failed', 'forbidden'])
   probe = false
+
+  // 重载依赖 (console#64) sends its own request through the same progress.
+  const reinstall = createRestartTracker(deps)
+  const other = []
+  await reinstall.start(async () => { other.push('gateway.packages.reinstall') })
+  assert.deepEqual(other, ['gateway.packages.reinstall'])
+  assert.equal(reinstall.get().phase, 'waiting')
+  const rolledBack = createRestartTracker({ ...deps, mayHaveRun: error => !error.reinstallFailed })
+  await rolledBack.start(async () => { throw Object.assign(new Error('pnpm failed'), { reinstallFailed: true }) })
+  assert.equal(rolledBack.get().phase, 'failed', 'a rolled back reinstall did not run')
 })
 
 // ---------------------------------------------------------------- slow loading
