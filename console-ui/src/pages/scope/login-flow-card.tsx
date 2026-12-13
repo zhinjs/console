@@ -299,7 +299,7 @@ export function LoginFlowCard({ flow, endpoint, declaration, canOperate, readErr
       <Card className="console-login-flow">
         {header}
         <ActionReceipt controller={control} className="console-login-receipt" />
-        <StatusState kind="empty" compact {...idleLoginCopy(declaration, Boolean(endpoint.connected), message => i18n.t(message))} />
+        <StatusState kind="empty" compact {...idleLoginCopy(declaration, Boolean(endpoint.connected), message => i18n.t(message), endpoint)} />
       </Card>
     )
   }

@@ -29,6 +29,10 @@ export interface ScopeEndpoint {
   loginStep?: { index: number; total: number; title: string }
   /** ADR 0058: the Adapter's login declaration (absent = no Console login actions). */
   login?: { mode: 'interactive' | 'credential' | 'external'; challenges?: string[]; relogin?: boolean; refreshQr?: boolean }
+  /** ADR 0058 P5: the platform refused the configured token (newer Hosts). */
+  loginFailure?: { code: 'credential_invalid'; next: 'relogin' }
+  /** Classified reason of the last failed start (#1250). */
+  lastError?: { category: string; message: string; at: number }
 }
 
 export interface LoginTask {

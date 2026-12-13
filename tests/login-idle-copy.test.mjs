@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { idleLoginCopy, readLoginDeclaration } from '../console-ui/src/pages/scope/login-flow-model.mjs'
+import { credentialInvalid, idleLoginCopy, readLoginDeclaration } from '../console-ui/src/pages/scope/login-flow-model.mjs'
 import { englishMessages } from '../console-ui/src/i18n/messages.en.mjs'
 
 const zh = message => message
@@ -28,4 +28,17 @@ test('every idle text has an English translation and the card uses it', () => {
   }
   const card = readFileSync(new URL('../console-ui/src/pages/scope/login-flow-card.tsx', import.meta.url), 'utf8')
   assert.match(card, /idleLoginCopy\(declaration, Boolean\(endpoint\.connected\)/)
+})
+
+test('a credential account whose token the platform refused says credential_invalid (ADR 0058 P5)', () => {
+  const credential = readLoginDeclaration({ login: { mode: 'credential' } })
+  const t = message => message
+  const refused = idleLoginCopy(credential, false, t, { loginFailure: { code: 'credential_invalid', next: 'relogin' } })
+  assert.deepEqual([refused.kind, refused.title], ['error', '凭据无效'])
+  // An older Host only classifies the start failure.
+  assert.equal(idleLoginCopy(credential, false, t, { lastError: { category: 'auth' } }).title, '凭据无效')
+  assert.equal(credentialInvalid(credential, true, { lastError: { category: 'auth' } }), false, 'connected again: nothing to fix')
+  assert.equal(credentialInvalid(credential, false, { lastError: { category: 'network' } }), false)
+  assert.equal(credentialInvalid(readLoginDeclaration({ login: { mode: 'external' } }), false, { lastError: { category: 'auth' } }), false)
+  assert.equal(idleLoginCopy(credential, false, t).title, '请检查账号凭据')
 })

@@ -220,4 +220,10 @@ export function idleLoginCopy(
   declaration: ReturnType<typeof readLoginDeclaration>,
   connected: boolean,
   t: (message: string) => string,
-): { readonly title: string; readonly description: string }
+  endpoint?: { readonly loginFailure?: { readonly code?: string }; readonly lastError?: { readonly category?: string } },
+): { readonly title: string; readonly description: string; readonly kind?: 'error' }
+export function credentialInvalid(
+  declaration: ReturnType<typeof readLoginDeclaration>,
+  connected: boolean,
+  endpoint?: { readonly loginFailure?: { readonly code?: string }; readonly lastError?: { readonly category?: string } },
+): boolean

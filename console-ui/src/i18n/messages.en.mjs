@@ -3081,6 +3081,8 @@ export const englishMessages = Object.freeze({
   "网关会按当前 package.json 重新执行一次依赖安装（可能需要几分钟），然后在新进程里启动 Zhin；失败会恢复原来的文件和依赖并启动原来的实例。仅所有者可用。": "The gateway runs the dependency install again from the current package.json (this can take a few minutes), then starts Zhin in a new process. If it fails, the previous files and dependencies are restored and the previous instance starts again. Owners only.",
   "重载依赖": "Reinstall dependencies",
   "按当前 package.json 重新安装依赖，然后重启": "Reinstall dependencies from the current package.json, then restart",
+  "凭据无效": "Invalid credentials",
+  "平台拒绝了账号配置里的令牌或密钥。请到账号配置里更新凭据，保存后重新启动账号。": "The platform rejected the token or key in this account's configuration. Update the credentials in the account configuration, save, then restart the account.",
   "仅搜索已加载的目录：Host 文件树只返回有限层级，更深的文件不会出现在结果中。": "Only loaded folders are searched: the Host file tree returns a limited number of levels, so deeper files will not appear in the results.",
   "已加载的目录中没有名称包含「{0}」的文件。": "No file in the loaded folders has a name containing \"{0}\".",
   "{0} 超出 Host 文件树返回的目录深度，无法在文件树中定位，已直接打开。": "{0} is deeper than the Host file tree goes, so it cannot be shown in the tree. It was opened directly.",
