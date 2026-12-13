@@ -14,7 +14,9 @@ const FILES = [
 const CONTROL = /<(input|Input|textarea|Textarea|select|SelectField|Switch|Checkbox)\b/
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
-const attr = (tag, name) => tag.match(new RegExp(`\\s${name}=(\\{[^}]*\\}|"[^"]*")`))?.[1]
+// A value is a template literal in braces ({`${fieldId}-x`}), another braced expression, or a quoted string.
+const attr = (tag, name) => tag.match(new RegExp(`\\s${name}=(\\{\`[^\`]*\`\\}|\\{[^}]*\\}|"[^"]*")`))?.[1]
+const count = (source, text) => source.split(text).length - 1
 
 function labels(source) {
   const out = []
@@ -37,8 +39,9 @@ for (const path of FILES) {
       const htmlFor = attr(tag, 'htmlFor')
       const id = attr(tag, 'id')
       if (htmlFor) {
-        assert.ok(source.includes(`id=${htmlFor}`), `${path}:${line} htmlFor=${htmlFor} points at no control id`)
+        assert.equal(count(source, ` id=${htmlFor}`), 1, `${path}:${line} htmlFor=${htmlFor} must point at exactly one control id`)
       } else if (id) {
+        assert.equal(count(source, ` id=${id}`), 1, `${path}:${line} label id=${id} is not unique`)
         assert.ok(source.includes(`aria-labelledby=${id}`), `${path}:${line} label id=${id} is referenced by no aria-labelledby`)
       } else {
         assert.match(body, CONTROL, `${path}:${line} <label> has no htmlFor, no referenced id and wraps no control`)
