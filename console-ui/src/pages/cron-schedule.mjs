@@ -43,3 +43,35 @@ export function relativeUntil(timestamp, now = Date.now(), locale = 'zh-CN') {
   if (seconds < 86400) return t('{0} 小时后', [Math.round(seconds / 3600)])
   return t('{0} 天后', [Math.round(seconds / 86400)])
 }
+
+/** Calendars the Console form offers (zhin `schedule:add` `scheduleKind`; console#64 `schedule-create-form-incomplete`). */
+export const FORM_SCHEDULE_KINDS = Object.freeze(['solar', 'lunar', 'workday', 'freeDay'])
+
+/** Options for the calendar field: label and the hint shown under it. */
+export function scheduleKindOptions(locale = 'zh-CN') {
+  const t = text => translate(locale, text)
+  return [
+    { value: 'solar', label: t('公历'), hint: t('按表达式里的日、月、周运行。') },
+    { value: 'workday', label: t('法定工作日'), hint: t('只用表达式里的时刻；在中国大陆法定工作日（含调休上班日）运行。') },
+    { value: 'freeDay', label: t('休息日'), hint: t('只用表达式里的时刻；在周末和法定节假日（不含调休上班日）运行。') },
+    { value: 'lunar', label: t('农历'), hint: t('表达式里的日、月按农历计算，例如 0 0 8 15 8 * 是农历八月十五 08:00。') },
+  ]
+}
+
+/**
+ * A task's timing in plain language with its calendar: a workday task's cron is `s m h * * *`, which
+ * {@link describeCron} alone would call 每天. Unknown shapes return null.
+ */
+export function describeSchedule(kind, expression, locale = 'zh-CN') {
+  const t = (text, args) => translate(locale, text, args)
+  if (kind === 'workday' || kind === 'freeDay') {
+    const parts = String(expression ?? '').trim().split(/\s+/)
+    const [sec, min, hour] = parts.length === 6 ? parts : ['0', ...parts]
+    if ((parts.length === 5 || parts.length === 6) && fixed(sec, 59) !== null && fixed(min, 59) !== null && fixed(hour, 23) !== null) {
+      return t(kind === 'workday' ? '法定工作日 {0}' : '休息日 {0}', [clock(fixed(hour, 23), fixed(min, 59))])
+    }
+    return null
+  }
+  if (kind === 'lunar') return null
+  return describeCron(expression, locale)
+}

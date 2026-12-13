@@ -66,7 +66,7 @@ import { CONSOLE_REST, CONSOLE_RPC, ENDPOINT_RPC } from '../contracts/zhin-conso
 import { requestConsole } from '../utils/console-rpc'
 import { hasConsolePermission } from '../utils/console-access.mjs'
 import { useConsoleAccess } from '../hooks/use-console-access'
-import { describeCron, relativeUntil } from './cron-schedule.mjs'
+import { describeCron, describeSchedule, FORM_SCHEDULE_KINDS, relativeUntil, scheduleKindOptions, type FormScheduleKind } from './cron-schedule.mjs'
 import { validateAssistantJobs, explainJobError, type AssistantJob } from './assistant-jobs-model.mjs'
 import { apiFetch } from '../utils/auth'
 import { useInboxCacheScope } from '../utils/useInboxCacheScope'
@@ -143,9 +143,10 @@ function cronValidationMessage(error?: string, locale: 'zh-CN' | 'en' = 'zh-CN')
   return error
 }
 
-function previewCronExpression(expression: string, locale: 'zh-CN' | 'en'): string | null {
+function previewCronExpression(expression: string, locale: 'zh-CN' | 'en', kind?: string): string | null {
   const trimmed = expression.trim()
   if (!trimmed) return null
+  if (kind && kind !== 'solar') return describeSchedule(kind, trimmed, locale)
   const described = describeCron(trimmed, locale)
   if (described) return described
   if (trimmed === '0 0 9 * * 1-5') return translate(locale, "工作日 09:00")
@@ -197,6 +198,8 @@ interface PersistentCron {
   type: 'persistent'
   id: string
   cronExpression: string
+  /** Calendar of the task (`solar`, `lunar`, `workday`, `freeDay`, `holiday`); absent from older Hosts. */
+  scheduleKind?: string
   prompt: string
   label?: string
   enabled: boolean
@@ -238,6 +241,8 @@ interface CronFormState {
   actionKind: CronActionKind
   label: string
   cronExpression: string
+  /** '' keeps a calendar the form does not offer (holiday) when editing. */
+  scheduleKind: FormScheduleKind | ''
   prompt: string
   template: string
   tool: string
@@ -258,6 +263,7 @@ const EMPTY_FORM: CronFormState = {
   actionKind: 'agent',
   label: '',
   cronExpression: '',
+  scheduleKind: 'solar',
   prompt: '',
   template: '',
   tool: '',
@@ -619,6 +625,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
       actionKind: kind,
       label: job.label && job.label !== job.id ? job.label : '',
       cronExpression: job.cronExpression,
+      scheduleKind: !job.scheduleKind ? 'solar' : (FORM_SCHEDULE_KINDS as readonly string[]).includes(job.scheduleKind) ? job.scheduleKind as FormScheduleKind : '',
       prompt: job.prompt ?? '',
       template: job.template ?? '',
       tool: job.tool ?? '',
@@ -764,6 +771,9 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
         type: editingJob ? 'schedule:update' : 'schedule:add',
         ...(editingJob ? { id: editingJob.id } : {}),
         cronExpression: form.cronExpression.trim(),
+        // console#64: the calendar; on edit only when it changed, so an older Host is not sent a field it ignores.
+        ...(form.scheduleKind && (editingJob ? form.scheduleKind !== (editingJob.scheduleKind ?? 'solar') : form.scheduleKind !== 'solar')
+          ? { scheduleKind: form.scheduleKind } : {}),
         ...modePayload,
         label: form.label,
         ...deliveryPayload,
@@ -861,7 +871,9 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
     && (statusFilter === 'all' || statusFilter === 'enabled' && cron.running || statusFilter === 'paused' && !cron.running
       || statusFilter === 'error' && (cron.lastStatus === 'failed' || cron.lastStatus === 'error')))
 
-  const formPreview = previewCronExpression(form.cronExpression, i18n.locale)
+  const formPreview = previewCronExpression(form.cronExpression, i18n.locale, form.scheduleKind || editingJob?.scheduleKind)
+  const kindOptions = scheduleKindOptions(i18n.locale)
+  const kindHint = kindOptions.find(option => option.value === form.scheduleKind)?.hint
 
   // Group endpoints by adapter platform
   const groupedEndpoints = (() => {
@@ -1168,7 +1180,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                                 {label && previewText && <span className="console-cron-prompt">{previewText}</span>}
                                 <span className="console-cron-meta-row">
                                   <span className="console-cron-schedule tabular-nums">
-                                    {previewCronExpression(job.cronExpression, i18n.locale) ?? i18n.t("自定义执行时间")}
+                                    {previewCronExpression(job.cronExpression, i18n.locale, job.scheduleKind) ?? i18n.t("自定义执行时间")}
                                   </span>
                                   {job.agent && (
                                     <Badge variant={job.agentMissing ? 'destructive' : 'outline'} className="console-cron-meta-badge">
@@ -1323,6 +1335,9 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                                   )}
                                   <dl className="console-cron-metadata">
                                     <div><dt>{i18n.t("Cron 表达式")}</dt><dd><code>{job.cronExpression}</code></dd></div>
+                                    {job.scheduleKind && job.scheduleKind !== 'solar' && (
+                                      <div><dt>{i18n.t("日历")}</dt><dd>{kindOptions.find(option => option.value === job.scheduleKind)?.label ?? job.scheduleKind}</dd></div>
+                                    )}
                                     <div>
                                       <dt>{i18n.t("任务 ID")}</dt>
                                       <dd className="flex items-start gap-2">
@@ -1492,6 +1507,18 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
               </div>
 
               <div className="space-y-2.5">
+                {form.scheduleKind !== '' && (
+                  <div className="space-y-1.5">
+                    <label className="console-form-field-label block font-medium">{i18n.t("日历")}</label>
+                    <SelectField
+                      aria-label={i18n.t("日历")}
+                      value={form.scheduleKind}
+                      onValueChange={(value) => setForm((p) => ({ ...p, scheduleKind: value as FormScheduleKind }))}
+                      options={kindOptions.map(option => ({ value: option.value, label: option.label }))}
+                    />
+                    {kindHint && <p className="text-xs text-muted-foreground">{kindHint}</p>}
+                  </div>
+                )}
                 <div className="flex items-center justify-between gap-2">
                   <label className="console-form-field-label font-medium">{i18n.t("Cron 表达式")}</label>
                   {formPreview && (
