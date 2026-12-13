@@ -3608,7 +3608,6 @@ export const englishMessages = Object.freeze({
   "执行模式": "Execution mode",
   "常用定时预设": "Common schedule presets",
   "执行 Agent（可选）": "Agent (optional)",
-  "执行 Agent": "Agent",
   "默认 Agent": "Default Agent",
   "可用工具（可选）": "Tools (optional)",
   "选择可用工具": "Select available tools",
