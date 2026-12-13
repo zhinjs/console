@@ -11,8 +11,8 @@ const entries = read('console-ui/src/bootstrap/loadConsoleEntries.ts')
 test('the entry neither imports the console-ui namespace nor the signed-in shell statically', () => {
   assert.doesNotMatch(main, /import \* as \w+ from ["']@zhin\.js\/console-ui["']/u)
   assert.doesNotMatch(main, /^import \{[^}]*ConsoleWebHost[^}]*\} from/mu)
-  assert.match(main, /React\.lazy\(\(\) => import\(["']\.\/host\/ConsoleWebHost["']\)/u)
-  assert.match(main, /<React\.Suspense fallback=\{<ShellFallback \/>\}>/u)
+  assert.match(main, /lazyPage\(async \(\) => \{\s*const \{ ConsoleWebHost: Shell \} = await import\(["']\.\/host\/ConsoleWebHost["']\)/u)
+  assert.match(main, /<PageErrorBoundary>\s*<ConsoleWebHost \/>\s*<\/PageErrorBoundary>/u, 'a failed shell chunk shows a retry, not a blank page')
 })
 
 test('console-ui is shared before the first plugin entry loads', () => {

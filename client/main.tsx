@@ -23,6 +23,8 @@ import { getRouterBasename } from "./pagesBase";
 import { registerBuiltinConsolePages } from "@console/registerBuiltinShell";
 import { initializeTheme } from "@console/theme";
 import LoginPage from "@console/pages/login";
+import { lazyPage } from "@console/lazy-page";
+import { PageErrorBoundary } from "@console/components/page-error-boundary";
 import { Toaster, TooltipProvider } from "@zhin.js/console-ui";
 import { ConsoleSessionGate } from "@console/components/console-session-gate";
 import { ToastProvider, useToast } from "@console/components/toast";
@@ -59,23 +61,19 @@ const loginLink = takeLoginLink();
 const initialSession: InitialSession = runQueryPrefillMiddleware(loginLink);
 
 // The signed-in shell (layout, routes, plugin-entry loading) loads after sign-in, off the first screen
-// (#64 `first-screen-console-ui-namespace`).
-const ConsoleWebHost = React.lazy(() => import("./host/ConsoleWebHost").then((m) => ({ default: m.ConsoleWebHost })));
-
-function ShellFallback() {
-  return (
-    <div className="flex items-center justify-center h-screen bg-background">
-      <div className="inline-block animate-spin rounded-full h-8 w-8 border-2 border-muted-foreground border-t-foreground" />
-    </div>
-  );
-}
+// (#64 `first-screen-console-ui-namespace`). lazyPage retries a chunk that failed to load (e.g. replaced
+// by a deploy while the sign-in page was open) when the error boundary's 「重试当前页面」 is pressed.
+const ConsoleWebHost = lazyPage(async () => {
+  const { ConsoleWebHost: Shell } = await import("./host/ConsoleWebHost");
+  return { default: Shell };
+});
 
 function ConsoleConnection() {
   useConsoleTransport();
   return (
-    <React.Suspense fallback={<ShellFallback />}>
+    <PageErrorBoundary>
       <ConsoleWebHost />
-    </React.Suspense>
+    </PageErrorBoundary>
   );
 }
 
