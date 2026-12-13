@@ -21,6 +21,12 @@ import { hasConsolePermission } from '../../utils/console-access.mjs'
 import { useToast } from '../../components/toast'
 import { withoutDroppedTables, type DroppedTables } from './drop-table-model.mjs'
 
+/** `db:info` `name` from a newer Host (older `@zhin.js/client` types do not list it yet). */
+function databaseNameOf(info: unknown): string | undefined {
+  const name = info && typeof info === 'object' ? (info as { name?: unknown }).name : undefined
+  return typeof name === 'string' ? name : undefined
+}
+
 /** What the detail pane shows: a table (data or structure), the SQL editor, or the new-table form. */
 type DetailMode = 'data' | 'structure'
 
@@ -78,7 +84,7 @@ export default function DatabasePage() {
     <div className="space-y-4 sm:space-y-6">
       <PageHeader
         title={i18n.t("数据库")}
-        description={databaseDescription({ dialectLabel: info ? DIALECT_LABELS[info.dialect] || info.dialect : '', readOnly }, i18n.locale)}
+        description={databaseDescription({ dialectLabel: info ? DIALECT_LABELS[info.dialect] || info.dialect : '', databaseName: databaseNameOf(info), readOnly }, i18n.locale)}
         actions={
           <div className="flex items-center gap-2">
             {info && (

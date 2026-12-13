@@ -1374,6 +1374,8 @@ export const englishMessages = Object.freeze({
   "节假日": "Public holidays",
   "节假日 {0}": "Public holidays {0}",
   "当前 Host 不支持选择日历，任务按公历保存了。请升级 Host 后再改日历，或检查执行时间。": "This Host cannot choose a calendar, so the task was saved on the Gregorian calendar. Upgrade the Host before changing the calendar, or check the run time.",
+  "浏览 {0}（{1}）中的数据（只读）。": "Browse the data in {0} ({1}), read-only.",
+  "浏览和管理 {0}（{1}）中的数据；左栏选择对象，右侧查看与编辑。": "Browse and manage the data in {0} ({1}); pick an object on the left to view and edit it on the right.",
   "每天 {0}": "Daily at {0}",
   "每{0} {1}": "Every {0} at {1}",
   "周日": "Sunday",
