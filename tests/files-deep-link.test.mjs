@@ -22,6 +22,7 @@ function runtime() {
       return [slots[i], next => { const result = typeof next === 'function' ? next(slots[i]) : next; if (!Object.is(result, slots[i])) { slots[i] = result; dirty = true } }]
     },
     useRef(initial) { const i = cursor++; return slots[i] ?? (slots[i] = { current: initial }) },
+    useMemo(fn, deps) { const i = cursor++; if (!same(slots[i]?.deps, deps)) slots[i] = { deps, value: fn() }; return slots[i].value },
     useCallback(fn, deps) { const i = cursor++; if (!same(slots[i]?.deps, deps)) slots[i] = { deps, fn }; return slots[i].fn },
     useEffect(fn, deps) {
       const i = cursor++
@@ -49,8 +50,11 @@ const elements = value => value && typeof value === 'object' ? [value, ...[value
 const find = (r, type) => elements(r.value).find(item => item.type === type)
 const text = value => typeof value === 'string' || typeof value === 'number' ? String(value) : value && typeof value === 'object' ? [value.props?.children].flat(Infinity).map(text).join('') : ''
 
-function fixture(initialQuery = '', treeRead = { data: [], loaded: true, error: null }) {
-  const r = runtime(), sessions = createFileDraftSessions(), updates = [], calls = []
+// An older Host ignores `path` / `query` and answers the snapshot again.
+const oldHostRpc = async () => ({ tree: [] })
+
+function fixture(initialQuery = '', treeRead = { data: [], loaded: true, error: null }, rpc = oldHostRpc) {
+  const r = runtime(), sessions = createFileDraftSessions(), updates = [], calls = [], rpcCalls = []
   let manager = { name: 'host-A' }, scope = 'scope-A', active = true, params = new URLSearchParams(initialQuery), demo = false
   // A stable read object, like React state between renders; retry counts Host tree reads.
   const read = { loading: false, ...treeRead, refreshes: 0 }
@@ -66,6 +70,7 @@ function fixture(initialQuery = '', treeRead = { data: [], loaded: true, error: 
     '../../utils/inbox-cache': { isInboxCacheScopeActive: () => active },
     '../../utils/console-access.mjs': { hasConsolePermission: () => !demo },
     '../../hooks/use-console-read': { useConsoleRead: () => read },
+    '../../utils/console-rpc': { requestConsole: async request => { rpcCalls.push(request); return rpc(request) } },
     './file-tree-model.mjs': fileTreeModel,
     '@zhin.js/console-ui': { Input: 'input', ConfirmDialog: 'confirm-dialog', PageHeader: 'page-header', EmptyState: 'empty', Card: 'article', CardContent: 'section', Button: 'button', Badge: 'span', Alert: 'aside', AlertDescription: 'p', ErrorAlert: 'aside', ScrollArea: 'div' },
     '../../utils/read-error.mjs': { readErrorSummary: value => String(value) },
@@ -89,7 +94,7 @@ function fixture(initialQuery = '', treeRead = { data: [], loaded: true, error: 
   }
   installManager(manager)
   return {
-    r, page, editor, sessions, calls, updates, read,
+    r, page, editor, sessions, calls, updates, read, rpcCalls,
     get manager() { return manager }, get query() { return params },
     mount() {
       // Render the keyed production session just as React does under the scope boundary.
@@ -204,13 +209,15 @@ test('a deep link expands every ancestor directory of the linked file in the tre
   assert.doesNotMatch(text(f.r.value), /文件树中没有/)
 })
 
-test('a deep link to a path the loaded tree does not contain explains it instead of silently showing nothing', () => {
+test('a deep link to a path the loaded tree does not contain explains it instead of silently showing nothing', async () => {
   const missing = fixture('path=src%2Fa%2Fgone.ts', { data: nestedTree, loaded: true, error: null })
   missing.mount()
   assert.match(text(missing.r.value), /文件树中没有 src\/a\/gone\.ts/)
   assert.equal(find(missing.r, 'file-editor').props.filePath, 'src/a/gone.ts', 'the Host read still decides and reports the final error')
   const deep = fixture('path=src%2Fa%2Fb%2Fdeep%2Fx.ts', { data: nestedTree, loaded: true, error: null })
   deep.mount()
+  // An older Host answers the directory read with the snapshot, so the depth notice stays.
+  await deep.r.settle()
   assert.match(text(deep.r.value), /超出 Host 文件树返回的目录深度/)
   for (const ancestor of ['src', 'src/a', 'src/a/b', 'src/a/b/deep']) assert.equal(find(deep.r, 'tree-node').props.expansion.get(ancestor), true)
 })
@@ -263,4 +270,69 @@ test('a failed file read shows the error with retry instead of an empty editor, 
   await retry.props.onClick(); await f.r.settle()
   assert.equal(attempts, 2)
   assert.equal(find(f.r, 'code-editor').props.value, 'loaded text')
+})
+
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+
+test('a deep link past the snapshot depth is located by reading each cut-off directory on a newer Host', async () => {
+  const listings = {
+    'src/a/b/deep': [{ type: 'directory', name: 'more', path: 'src/a/b/deep/more', children: [] }],
+    'src/a/b/deep/more': [{ type: 'file', name: 'x.ts', path: 'src/a/b/deep/more/x.ts' }],
+  }
+  const f = fixture('path=src%2Fa%2Fb%2Fdeep%2Fmore%2Fx.ts', { data: nestedTree, loaded: true, error: null },
+    async request => request.path ? { path: request.path, tree: listings[request.path] ?? [] } : { tree: [] })
+  f.mount()
+  assert.match(text(f.r.value), /正在文件树中定位/)
+  await f.r.settle(); await f.r.settle()
+  assert.deepEqual(f.rpcCalls.map(call => call.path), ['src/a/b/deep', 'src/a/b/deep/more'])
+  assert.doesNotMatch(text(f.r.value), /定位|超出/)
+  const root = find(f.r, 'tree-node')
+  for (const ancestor of ['src', 'src/a', 'src/a/b', 'src/a/b/deep', 'src/a/b/deep/more']) assert.equal(root.props.expansion.get(ancestor), true)
+  assert.match(JSON.stringify(root.props.node), /src\/a\/b\/deep\/more\/x\.ts/)
+})
+
+test('a listed empty directory makes a deep link missing, and an older Host keeps the depth notice', async () => {
+  const empty = fixture('path=src%2Fa%2Fb%2Fdeep%2Fx.ts', { data: nestedTree, loaded: true, error: null },
+    async request => ({ path: request.path, tree: [] }))
+  empty.mount(); await empty.r.settle()
+  assert.match(text(empty.r.value), /文件树中没有 src\/a\/b\/deep\/x\.ts/)
+  const old = fixture('path=src%2Fa%2Fb%2Fdeep%2Fx.ts', { data: nestedTree, loaded: true, error: null })
+  old.mount(); await old.r.settle()
+  assert.equal(old.rpcCalls.length, 1)
+  assert.match(text(old.r.value), /超出 Host 文件树返回的目录深度/)
+})
+
+test('expanding a cut-off directory reads it; a failed read falls back to the depth notice', async () => {
+  const f = fixture('', { data: nestedTree, loaded: true, error: null },
+    async request => ({ path: request.path, tree: [{ type: 'file', name: 'y.ts', path: `${request.path}/y.ts` }] }))
+  f.mount()
+  find(f.r, 'tree-node').props.onToggle('src/a/b/deep', true)
+  await f.r.settle()
+  assert.deepEqual(f.rpcCalls, [{ type: 'files:tree', path: 'src/a/b/deep' }])
+  assert.match(JSON.stringify(find(f.r, 'tree-node').props.node), /src\/a\/b\/deep\/y\.ts/)
+  // A directory the snapshot already lists is not read again.
+  find(f.r, 'tree-node').props.onToggle('src/a', true); await f.r.settle()
+  assert.equal(f.rpcCalls.length, 1)
+  const failing = fixture('path=src%2Fa%2Fb%2Fdeep%2Fx.ts', { data: nestedTree, loaded: true, error: null }, async () => { throw new Error('denied') })
+  failing.mount(); await failing.r.settle()
+  assert.match(text(failing.r.value), /超出 Host 文件树返回的目录深度/)
+})
+
+test('file-name search asks a newer Host for project-wide matches and says when results were cut', async () => {
+  const f = fixture('', { data: nestedTree, loaded: true, error: null }, async request => request.query === 'deep'
+    ? { matches: [{ type: 'directory', name: 'deep', path: 'src/a/b/deep' }, { type: 'file', name: 'deep.ts', path: 'src/a/b/deep/more/deep.ts' }], truncated: true }
+    : { matches: [], truncated: false })
+  f.mount()
+  find(f.r, 'input').props.onChange({ target: { value: 'deep' } }); f.r.render()
+  assert.match(text(f.r.value), /仅搜索已加载的目录/, 'the loaded tree answers until the Host replies')
+  await wait(300); await f.r.settle()
+  assert.deepEqual(f.rpcCalls, [{ type: 'files:tree', query: 'deep' }])
+  const results = elements(f.r.value).filter(item => item.type === 'button' && item.props['data-search-result'])
+  assert.deepEqual(results.map(item => item.props.title), ['src/a/b/deep/more/deep.ts'])
+  assert.match(text(f.r.value), /已搜索整个项目，结果较多，只显示前 1 个/)
+  find(f.r, 'input').props.onChange({ target: { value: 'zzz' } }); f.r.render()
+  assert.match(text(f.r.value), /正在搜索整个项目/)
+  await wait(300); await f.r.settle()
+  assert.match(text(f.r.value), /项目中没有名称包含「zzz」的文件/)
+  f.r.unmount()
 })

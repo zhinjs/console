@@ -1,6 +1,6 @@
 import { StatusState } from '../../components/StatusState'
 import { useI18n } from '../../i18n'
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import './file-tree.css'
 import { type FileTreeNode } from '@zhin.js/client'
@@ -12,7 +12,8 @@ import { TreeNode } from './tree-node'
 import { getFileIcon } from './file-icons'
 import { FileEditor } from './file-editor'
 import { createFileDraftSessions, type FileDraft } from './draft-session.mjs'
-import { locateTreePath, searchTreeFiles } from './file-tree-model.mjs'
+import { applyDirectoryListings, directoryListingFromReply, findTreeNode, locateTreePath, searchResultFromReply, searchTreeFiles } from './file-tree-model.mjs'
+import { requestConsole } from '../../utils/console-rpc'
 import { hasConsolePermission } from '../../utils/console-access.mjs'
 import { useConsoleRead } from '../../hooks/use-console-read'
 import { readErrorSummary } from '../../utils/read-error.mjs'
@@ -47,7 +48,32 @@ function FileManageSession() {
   const [searchParams, setSearchParams] = useSearchParams()
   const requestedPath = searchParams.get('path') || null
   const fileManager = getConsoleTransport()
-  const { data: tree, loaded, loading, error, refresh: loadTree } = useConsoleRead<FileTreeNode[]>(async () => (await fileManager.getFileTree()).tree, [])
+  const { data: snapshot, loaded, loading, error, refresh: loadSnapshot } = useConsoleRead<FileTreeNode[]>(async () => (await fileManager.getFileTree()).tree, [])
+  // Directories read on their own (`files:tree { path }`) replace the snapshot's cut-off children.
+  // An older Host answers the snapshot again instead; then listing stays off for this session.
+  const [listings, setListings] = useState<ReadonlyMap<string, FileTreeNode[]>>(() => new Map())
+  const [listingFailed, setListingFailed] = useState<ReadonlySet<string>>(() => new Set())
+  const [listingSupport, setListingSupport] = useState<'unknown' | 'yes' | 'no'>('unknown')
+  const pendingListings = useRef(new Set<string>())
+  const tree = useMemo(() => applyDirectoryListings(snapshot, listings), [snapshot, listings])
+  const listed = useMemo(() => new Set(listings.keys()), [listings])
+  const loadTree = useCallback(() => {
+    setListings(new Map())
+    setListingFailed(new Set())
+    return loadSnapshot()
+  }, [loadSnapshot])
+  const loadDirectory = useCallback((path: string) => {
+    if (listingSupport === 'no' || listings.has(path) || pendingListings.current.has(path)) return
+    pendingListings.current.add(path)
+    void requestConsole<unknown>({ type: 'files:tree', path }).then(reply => {
+      const children = directoryListingFromReply(reply, path)
+      if (!children) { setListingSupport('no'); return }
+      setListingSupport('yes')
+      setListings(previous => new Map(previous).set(path, children))
+    }, () => {
+      setListingFailed(previous => new Set(previous).add(path))
+    }).finally(() => { pendingListings.current.delete(path) })
+  }, [listingSupport, listings])
   const readFile = async (path: string) => (await fileManager.readFile(path)).content
   const saveFile = (path: string, content: string) => fileManager.saveFile(path, content)
   ensureUnloadGuard()
@@ -82,26 +108,60 @@ function FileManageSession() {
   useEffect(() => {
     if (requestedPath) selectFile(requestedPath)
   }, [requestedPath, selectFile])
-  // Expanded directories by path. The Host returns the whole (depth-limited) tree in
-  // one read, so revealing a linked file only has to open each loaded ancestor.
+  // Expanded directories by path. Revealing a linked file opens each loaded ancestor; one past the
+  // snapshot's depth is first read level by level (newer Hosts, see `loadDirectory`).
   const [expansion, setExpansion] = useState<ReadonlyMap<string, boolean>>(() => new Map())
   const toggleDirectory = useCallback((path: string, next: boolean) => {
     setExpansion(previous => new Map(previous).set(path, next))
-  }, [])
-  const location = selectedFile && loaded ? locateTreePath(tree, selectedFile) : null
+    if (!next) return
+    // An empty directory in the snapshot may be the Host's depth cut-off: read it on its own.
+    const node = findTreeNode(tree, path)
+    if (node?.type === 'directory' && !node.children?.length && !listed.has(path)) {
+      setListingFailed(previous => { if (!previous.has(path)) return previous; const copy = new Set(previous); copy.delete(path); return copy })
+      loadDirectory(path)
+    }
+  }, [tree, listed, loadDirectory])
+  const location = selectedFile && loaded ? locateTreePath(tree, selectedFile, listed) : null
+  // A link past the snapshot's depth reads the deepest known ancestor, one level at a time.
+  const beyondParent = location?.status === 'beyond-tree' ? location.ancestors[location.ancestors.length - 1] : undefined
+  const locating = Boolean(beyondParent) && listingSupport !== 'no' && !listingFailed.has(beyondParent ?? '')
+  useEffect(() => {
+    if (beyondParent && locating) loadDirectory(beyondParent)
+  }, [beyondParent, locating, loadDirectory])
   useEffect(() => {
     if (!selectedFile || !loaded) return
-    const { ancestors } = locateTreePath(tree, selectedFile)
+    const { ancestors } = locateTreePath(tree, selectedFile, listed)
     setExpansion(previous => {
       if (ancestors.every(path => previous.get(path) === true)) return previous
       const next = new Map(previous)
       for (const path of ancestors) next.set(path, true)
       return next
     })
-  }, [selectedFile, tree, loaded])
+  }, [selectedFile, tree, listed, loaded])
   const [searchQuery, setSearchQuery] = useState('')
   const searching = searchQuery.trim().length > 0
-  const search = searching ? searchTreeFiles(tree, searchQuery) : null
+  // Newer Hosts search the whole project (`files:tree { query }`); until the answer comes, and on
+  // older Hosts, the loaded snapshot is searched and the page says so.
+  const [searchSupport, setSearchSupport] = useState<'unknown' | 'yes' | 'no'>('unknown')
+  const [remoteSearch, setRemoteSearch] = useState<{ query: string; matches: FileTreeNode[]; truncated: boolean } | null>(null)
+  useEffect(() => {
+    const query = searchQuery.trim()
+    if (!query || searchSupport === 'no') return
+    let cancelled = false
+    const timer = setTimeout(() => {
+      requestConsole<unknown>({ type: 'files:tree', query }).then(reply => {
+        if (cancelled) return
+        const result = searchResultFromReply(reply)
+        if (!result) { setSearchSupport('no'); return }
+        setSearchSupport('yes')
+        setRemoteSearch({ query, ...result })
+      }, () => {})
+    }, 250)
+    return () => { cancelled = true; clearTimeout(timer) }
+  }, [searchQuery, searchSupport])
+  const remote = remoteSearch && remoteSearch.query === searchQuery.trim() ? remoteSearch : null
+  const localSearch = searching && !remote ? searchTreeFiles(tree, searchQuery) : null
+  const search = remote ? { matches: remote.matches, total: remote.matches.length } : localSearch
   const chooseSearchResult = useCallback((path: string) => {
     setSearchQuery('')
     selectFile(path)
@@ -150,14 +210,22 @@ function FileManageSession() {
                     <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                     <Input type="search" aria-label={i18n.t("搜索文件名")} placeholder={i18n.t("搜索文件名…")} value={searchQuery} onChange={event => setSearchQuery(event.target.value)} className="pl-10" />
                   </div>
-                  {searching ? <p className="text-xs text-muted-foreground">{i18n.t("仅搜索已加载的目录：Host 文件树只返回有限层级，更深的文件不会出现在结果中。")}</p> : null}
+                  {searching ? <p className="text-xs text-muted-foreground">{remote
+                    ? remote.truncated
+                      ? i18n.t("已搜索整个项目，结果较多，只显示前 {0} 个，请输入更具体的名称。", [remote.matches.length])
+                      : i18n.t("已搜索整个项目。")
+                    : searchSupport === 'yes'
+                      ? i18n.t("正在搜索整个项目…")
+                      : i18n.t("仅搜索已加载的目录：Host 文件树只返回有限层级，更深的文件不会出现在结果中。")}</p> : null}
                 </div>
               ) : null}
               {location && location.status !== 'found' && !searching ? (
                 <p className="flex items-start gap-2 px-3 py-2 border-b text-xs text-muted-foreground" role="status">
                   <Info className="w-3.5 h-3.5 mt-1 shrink-0" aria-hidden="true" />
                   <span className="min-w-0 break-all">{location.status === 'beyond-tree'
-                    ? i18n.t("{0} 超出 Host 文件树返回的目录深度，无法在文件树中定位，已直接打开。", [selectedFile ?? ''])
+                    ? locating
+                      ? i18n.t("正在文件树中定位 {0}…", [selectedFile ?? ''])
+                      : i18n.t("{0} 超出 Host 文件树返回的目录深度，无法在文件树中定位，已直接打开。", [selectedFile ?? ''])
                     : location.status === 'directory'
                       ? i18n.t("{0} 是目录，请在文件树中选择其中的文件。", [selectedFile ?? ''])
                       : i18n.t("文件树中没有 {0}：该路径可能不存在、被隐藏或不在可管理范围内。", [selectedFile ?? ''])}</span>
@@ -178,7 +246,9 @@ function FileManageSession() {
                       actions={retryTree ? <Button className="file-control" size="sm" variant="secondary" onClick={retryTree}>{i18n.t("重新读取")}</Button> : undefined} />
                   ) : search ? (
                     search.matches.length === 0 ? (
-                      <p className="px-3 py-4 text-sm text-muted-foreground break-all">{i18n.t("已加载的目录中没有名称包含「{0}」的文件。", [searchQuery.trim()])}</p>
+                      <p className="px-3 py-4 text-sm text-muted-foreground break-all">{remote
+                        ? i18n.t("项目中没有名称包含「{0}」的文件。", [searchQuery.trim()])
+                        : i18n.t("已加载的目录中没有名称包含「{0}」的文件。", [searchQuery.trim()])}</p>
                     ) : (
                       <>
                         {search.matches.map(node => (

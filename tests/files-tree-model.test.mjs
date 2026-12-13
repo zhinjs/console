@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { locateTreePath, normalizeTreePath, searchTreeFiles } from '../console-ui/src/pages/files/file-tree-model.mjs'
+import { applyDirectoryListings, directoryListingFromReply, findTreeNode, locateTreePath, normalizeTreePath, searchResultFromReply, searchTreeFiles } from '../console-ui/src/pages/files/file-tree-model.mjs'
 
 const tree = [
   { type: 'directory', name: 'src', path: 'src', children: [
@@ -36,4 +36,22 @@ test('file-name search is case-insensitive, file-only, ordered and bounded witho
   const limited = searchTreeFiles(tree, 't', 1)
   assert.equal(limited.matches.length, 1)
   assert.equal(limited.total, 2)
+})
+
+test('directory listings replace cut-off children and an empty listing is a real empty directory', () => {
+  const merged = applyDirectoryListings(tree, new Map([['src/a/limit', [{ type: 'file', name: 'x.ts', path: 'src/a/limit/x.ts' }]]]))
+  assert.deepEqual(locateTreePath(merged, 'src/a/limit/x.ts'), { status: 'found', ancestors: ['src', 'src/a', 'src/a/limit'] })
+  assert.equal(applyDirectoryListings(tree, new Map()), tree)
+  assert.equal(locateTreePath(tree, 'src/a/limit/x.ts', new Set(['src/a/limit'])).status, 'missing')
+  assert.equal(findTreeNode(tree, 'src/a/limit')?.type, 'directory')
+  assert.equal(findTreeNode(tree, 'src/nope'), null)
+})
+
+test('reply parsers tell a newer Host from an older one that answers the snapshot', () => {
+  assert.deepEqual(directoryListingFromReply({ path: 'src', tree: [] }, 'src'), [])
+  assert.equal(directoryListingFromReply({ tree: [] }, 'src'), null)
+  assert.equal(directoryListingFromReply({ path: 'other', tree: [] }, 'src'), null)
+  assert.deepEqual(searchResultFromReply({ matches: [{ type: 'directory', name: 'a', path: 'a' }, { type: 'file', name: 'b', path: 'a/b' }], truncated: true }),
+    { matches: [{ type: 'file', name: 'b', path: 'a/b' }], truncated: true })
+  assert.equal(searchResultFromReply({ tree: [] }), null)
 })
