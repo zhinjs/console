@@ -16,7 +16,7 @@ import { SchemaEditor, CreateTableEditor } from './schema-editor'
 import { ddlFailure, dropCheckResult } from './ddl-outcome-model.mjs'
 import { DdlCheckNotice, DdlErrorDetails, useDdlCheck } from './ddl-outcome'
 import { SplitHandle, useSplitWidth } from './resizable-split'
-import { databaseCapabilities, databaseDescription, needsConsoleRole, sqlUnavailableReason } from './database-console-model.mjs'
+import { databaseCapabilities, databaseDescription, isSystemTable, needsConsoleRole, sqlUnavailableReason } from './database-console-model.mjs'
 import { hasConsolePermission } from '../../utils/console-access.mjs'
 import { useToast } from '../../components/toast'
 import { withoutDroppedTables, type DroppedTables } from './drop-table-model.mjs'
@@ -58,6 +58,9 @@ export default function DatabasePage() {
   const visibleTables = useMemo(() => withoutDroppedTables(tables, dropped), [tables, dropped])
   const selectedTableInfo = useMemo(() => visibleTables.find((t: TableInfo) => t.name === selectedTable), [visibleTables, selectedTable])
   const dbType: DatabaseType = info?.type ?? 'related'
+  // zhin's own tables (the Host marks them `system`): read-only whatever the permissions say.
+  const systemTable = isSystemTable(selectedTableInfo as { system?: unknown } | undefined)
+  const tableReadOnly = readOnly || systemTable
   const capabilities = useMemo(() => databaseCapabilities(info), [info])
   const objectLabel = dbType === 'related' ? i18n.t("表") : dbType === 'document' ? i18n.t("集合") : i18n.t("桶")
   // The SQL editor and the schema editor appear only on Hosts that report the capability block.
@@ -224,7 +227,7 @@ export default function DatabasePage() {
                         )}
                       </div>
                     )}
-                    {!readOnly && (
+                    {!tableReadOnly && (
                       <Button
                         type="button"
                         variant="destructive-outline"
@@ -241,10 +244,15 @@ export default function DatabasePage() {
                     )}
                   </div>
 
+                  {systemTable ? (
+                    <p className="px-3 sm:px-4 pt-3 text-sm text-muted-foreground" data-notice="system-table">
+                      {i18n.t('这是 zhin 自己的系统表，在这里只能查看。要修改，请用对应的命令或页面（例如「AI 与模型」「聊天角色」「定时任务」）。')}
+                    </p>
+                  ) : null}
                   <div className="flex-1 min-h-0 min-w-0 p-3 sm:p-4 overflow-hidden" {...(showTools ? tabPanelProps(modeTabsId, mode) : {})}>
                     {showTools && mode === 'structure' ? (
                       dbType === 'related' ? (
-                        <SchemaEditor key={selectedTable} tableName={selectedTable} admin={databaseAdmin} canEdit={canSchema}
+                        <SchemaEditor key={selectedTable} tableName={selectedTable} admin={databaseAdmin} canEdit={canSchema && !systemTable}
                           supported={capabilities.schema} reason={capabilities.schema ? undefined : unsupportedReason}
                           onChanged={() => { void loadTables().catch(() => {}); setDataVersion(version => version + 1) }} />
                       ) : (
@@ -258,7 +266,7 @@ export default function DatabasePage() {
                         kvSet={kvSet}
                         kvDelete={kvDelete}
                         kvEntries={kvEntries}
-                        readOnly={readOnly}
+                        readOnly={tableReadOnly}
                       />
                     ) : dbType === 'document' ? (
                       <DocumentCollectionView
@@ -268,7 +276,7 @@ export default function DatabasePage() {
                         insert={insert}
                         update={update}
                         remove={remove}
-                        readOnly={readOnly}
+                        readOnly={tableReadOnly}
                       />
                     ) : (
                       <RelatedTableView
@@ -279,7 +287,7 @@ export default function DatabasePage() {
                         insert={insert}
                         update={update}
                         remove={remove}
-                        readOnly={readOnly}
+                        readOnly={tableReadOnly}
                         serverSort={capabilities.sort}
                       />
                     )}

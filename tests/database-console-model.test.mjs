@@ -145,3 +145,11 @@ test('the SQL console gets the dialect id (not the display label) for its Postgr
   assert.match(console_, /privilege \? \(dialect === 'pg'/)
   assert.match(console_, /\{dialectLabel \|\| dialect\}/)
 })
+
+test('a table the Host marks system is read-only; older Hosts send no mark (zhin#1250)', async () => {
+  const { isSystemTable } = await import('../console-ui/src/pages/database/database-console-model.mjs')
+  assert.equal(isSystemTable({ name: 'chat_roles', system: true }), true)
+  assert.equal(isSystemTable({ name: 'notes' }), false)
+  assert.equal(isSystemTable({ name: 'x', system: 'true' }), false)
+  assert.equal(isSystemTable(undefined), false)
+})

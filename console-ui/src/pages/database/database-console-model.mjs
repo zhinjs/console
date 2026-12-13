@@ -348,3 +348,14 @@ export function databaseDescription({ dialectLabel, readOnly = false } = {}, loc
     ? translate(locale, '浏览 {0} 数据库中的数据（只读）。', [name])
     : translate(locale, '浏览和管理 {0} 数据库中的数据；左栏选择对象，右侧查看与编辑。', [name])
 }
+
+// ---- zhin system tables (read-only in the Console, zhinjs/zhin#1250) ----
+
+/**
+ * Whether the Host marks a table as one of zhin's own (`db:tables` row `system: true`: AI accounts,
+ * schedules, chat roles …). The Host refuses every write to it; the page only reads it. Older Hosts
+ * never send the field, and their tables stay editable as before.
+ */
+export function isSystemTable(table) {
+  return table?.system === true
+}

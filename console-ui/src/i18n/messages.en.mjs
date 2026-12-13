@@ -1407,6 +1407,7 @@ export const englishMessages = Object.freeze({
   "返回{0}列表": "Back to {0} list",
   "返回": "Back",
   "数据库对象尚未读取成功，请先重试或使用有权限的身份连接。": "Database objects have not been read successfully. Retry or connect with an authorized identity.",
+  "这是 zhin 自己的系统表，在这里只能查看。要修改，请用对应的命令或页面（例如「AI 与模型」「聊天角色」「定时任务」）。": "This is one of zhin's own system tables and is read-only here. To change it, use its own command or page (for example AI & Models, Chat roles or Schedules).",
   "在左侧选择一个{0}{1}": "Select a {0}{1} on the left",
   "删除{0}": "Delete {0}",
   "确定要删除{0} \"{1}\" 吗？此操作不可撤销！": "Delete {0} “{1}”? This cannot be undone.",
