@@ -12,6 +12,8 @@ import {
 import type { PluginRegisterHostApi } from '@zhin.js/contract'
 import { app } from '../utils/console-client'
 import { createHostRegistration } from './host-registration.mjs'
+import { ensureConsoleUiShared } from './console-ui-shared-module'
+import { setConsoleEntriesReset } from './entries-reset'
 import { apiFetch, getApiBase, getToken } from '../utils/auth'
 import { planPluginRoute } from '../navigation-taxonomy'
 import { withSandboxConversationDetails } from './sandbox-conversation-details'
@@ -185,6 +187,7 @@ async function doLoadConsoleEntries(options?: LoadConsoleEntriesOptions, locale:
     const page = describePluginPage(entry)
     if (page) pageDescriptors.set(page.legacyPath, page)
   }
+  await ensureConsoleUiShared()
   await registerConsolePluginsFromEntries(entries, hostApi, (entry, error) => {
     console.error(`[zhin-console] Failed to load plugin "${entry.id}":`, error)
     options?.onEntryError?.(entry, error)
@@ -227,3 +230,4 @@ export function resetConsoleEntries(): void {
   // Published SDK has no removeTool. Preserve known IDs to avoid duplicate
   // registrations; stale asynchronous calls are rejected by the epoch guard.
 }
+setConsoleEntriesReset(resetConsoleEntries)
