@@ -182,7 +182,9 @@ function RestartProgressBody({ state, refreshing }: { state: RestartState; refre
   if (state.phase === 'requesting' || state.phase === 'waiting') {
     return <div className="console-apply-progress" role="status" aria-live="polite" data-restart-phase={state.phase}>
       <Loader2 className="animate-spin" aria-hidden="true" />
-      <span>{state.phase === 'requesting' ? i18n.t('正在发送重启请求…') : i18n.t('正在重启，等待实例恢复…')}</span>
+      <span>{state.phase === 'requesting'
+        ? state.kind === 'reinstall' ? i18n.t('正在重新安装依赖，完成后会启动实例…') : i18n.t('正在发送重启请求…')
+        : i18n.t('正在重启，等待实例恢复…')}</span>
       <span className="console-apply-elapsed"><Clock aria-hidden="true" />{i18n.t('已等待 {0} 秒', [elapsed])}</span>
     </div>
   }

@@ -66,9 +66,9 @@ export function createRestartTracker(deps) {
       return () => { listeners.delete(listener) }
     },
     /** Sends the restart once (or `request` in its place); resolves when it was sent (or refused). */
-    async start(request = deps.request) {
+    async start(request = deps.request, kind) {
       if (restartInProgress(state)) return state
-      dispatch({ type: 'start', now: deps.now() })
+      dispatch({ type: 'start', now: deps.now(), ...(kind ? { kind } : {}) })
       // The run facts before the restart: a changed generation / pid / start time proves it happened.
       const before = await readStatus()
       try {
@@ -76,7 +76,7 @@ export function createRestartTracker(deps) {
       } catch (error) {
         if (!deps.mayHaveRun(error)) return dispatch({ type: 'refused', error })
       }
-      dispatch({ type: 'sent', before })
+      dispatch({ type: 'sent', before, now: deps.now() })
       schedule()
       return state
     },

@@ -55,9 +55,13 @@ function FileManageSession() {
   const [listingFailed, setListingFailed] = useState<ReadonlySet<string>>(() => new Set())
   const [listingSupport, setListingSupport] = useState<'unknown' | 'yes' | 'no'>('unknown')
   const pendingListings = useRef(new Set<string>())
+  // Bumped by a refresh: a directory read sent before it must not write into the new snapshot.
+  const listingGeneration = useRef(0)
   const tree = useMemo(() => applyDirectoryListings(snapshot, listings), [snapshot, listings])
   const listed = useMemo(() => new Set(listings.keys()), [listings])
   const loadTree = useCallback(() => {
+    listingGeneration.current += 1
+    pendingListings.current.clear()
     setListings(new Map())
     setListingFailed(new Set())
     return loadSnapshot()
@@ -65,14 +69,20 @@ function FileManageSession() {
   const loadDirectory = useCallback((path: string) => {
     if (listingSupport === 'no' || listings.has(path) || pendingListings.current.has(path)) return
     pendingListings.current.add(path)
+    const generation = listingGeneration.current
+    const current = () => generation === listingGeneration.current
     void requestConsole<unknown>({ type: 'files:tree', path }).then(reply => {
+      if (!current()) return
       const children = directoryListingFromReply(reply, path)
       if (!children) { setListingSupport('no'); return }
       setListingSupport('yes')
       setListings(previous => new Map(previous).set(path, children))
-    }, () => {
+    }, (error: unknown) => {
+      if (!current()) return
+      // A Host that has no directory listing configured says so once; stop asking.
+      if ((error as { code?: unknown } | null)?.code === 'files_directory_unavailable') { setListingSupport('no'); return }
       setListingFailed(previous => new Set(previous).add(path))
-    }).finally(() => { pendingListings.current.delete(path) })
+    }).finally(() => { if (current()) pendingListings.current.delete(path) })
   }, [listingSupport, listings])
   const readFile = async (path: string) => (await fileManager.readFile(path)).content
   const saveFile = (path: string, content: string) => fileManager.saveFile(path, content)
@@ -144,9 +154,12 @@ function FileManageSession() {
   // older Hosts, the loaded snapshot is searched and the page says so.
   const [searchSupport, setSearchSupport] = useState<'unknown' | 'yes' | 'no'>('unknown')
   const [remoteSearch, setRemoteSearch] = useState<{ query: string; matches: FileTreeNode[]; truncated: boolean } | null>(null)
+  // A query the Host could not search (network, too long…): the loaded snapshot answers it instead.
+  const [failedQuery, setFailedQuery] = useState<string | null>(null)
+  const searchUnsupported = searchSupport === 'no'
   useEffect(() => {
     const query = searchQuery.trim()
-    if (!query || searchSupport === 'no') return
+    if (!query || searchUnsupported) return
     let cancelled = false
     const timer = setTimeout(() => {
       requestConsole<unknown>({ type: 'files:tree', query }).then(reply => {
@@ -155,11 +168,13 @@ function FileManageSession() {
         if (!result) { setSearchSupport('no'); return }
         setSearchSupport('yes')
         setRemoteSearch({ query, ...result })
-      }, () => {})
+      }, () => { if (!cancelled) setFailedQuery(query) })
     }, 250)
     return () => { cancelled = true; clearTimeout(timer) }
-  }, [searchQuery, searchSupport])
+    // Only a change to "unsupported" matters: learning the Host searches must not resend the query.
+  }, [searchQuery, searchUnsupported])
   const remote = remoteSearch && remoteSearch.query === searchQuery.trim() ? remoteSearch : null
+  const remoteFailed = failedQuery !== null && failedQuery === searchQuery.trim()
   const localSearch = searching && !remote ? searchTreeFiles(tree, searchQuery) : null
   const search = remote ? { matches: remote.matches, total: remote.matches.length } : localSearch
   const chooseSearchResult = useCallback((path: string) => {
@@ -214,7 +229,7 @@ function FileManageSession() {
                     ? remote.truncated
                       ? i18n.t("已搜索整个项目，结果较多，只显示前 {0} 个，请输入更具体的名称。", [remote.matches.length])
                       : i18n.t("已搜索整个项目。")
-                    : searchSupport === 'yes'
+                    : searchSupport === 'yes' && !remoteFailed
                       ? i18n.t("正在搜索整个项目…")
                       : i18n.t("仅搜索已加载的目录：Host 文件树只返回有限层级，更深的文件不会出现在结果中。")}</p> : null}
                 </div>

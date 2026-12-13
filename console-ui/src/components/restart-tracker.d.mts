@@ -14,7 +14,7 @@ export interface RestartTracker {
   get(): RestartState
   subscribe(listener: () => void): () => void
   /** Sends `request` (default `deps.request`) and waits for the instance to answer again. */
-  start(request?: () => Promise<unknown>): Promise<RestartState>
+  start(request?: () => Promise<unknown>, kind?: 'reinstall'): Promise<RestartState>
   nudge(connected: boolean): void
   keepWaiting(): void
   dismiss(): void

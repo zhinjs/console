@@ -36,11 +36,15 @@ const REINSTALL_TIMEOUT_MS = 15 * 60_000
  * A rolled back transaction resolves with `ok: false`, reported as refused (the old instance is back).
  */
 export async function requestReinstall(): Promise<void> {
-  const result = await requestConsole<{ ok?: boolean; error?: string; status?: string } | null>(
+  const result = await requestConsole<{ ok?: boolean; error?: string; status?: string; rollbackError?: string; restartError?: string } | null>(
     { type: 'gateway.packages.reinstall', data: { startInstance: true } },
     { timeoutMs: REINSTALL_TIMEOUT_MS },
   )
-  if (result && result.ok === false) throw new ReinstallFailed(result.error || result.status || 'reinstall failed')
+  if (result && result.ok === false) {
+    // rollbackFailed: say why restoring or restarting failed too.
+    const reasons = [result.error, result.rollbackError, result.restartError].filter((reason): reason is string => typeof reason === 'string' && reason.length > 0)
+    throw new ReinstallFailed(reasons.join('；') || result.status || 'reinstall failed')
+  }
 }
 
 export const hostRestart = createRestartTracker({
@@ -95,7 +99,7 @@ export function useHostRestart(confirm: Confirm) {
       confirmLabel: i18n.t("重载依赖"),
       variant: 'destructive',
     })
-    if (ok) await hostRestart.start(requestReinstall)
+    if (ok) await hostRestart.start(requestReinstall, 'reinstall')
   }
 
   return { restarting: restartInProgress(state), confirmRestart, confirmReinstall }

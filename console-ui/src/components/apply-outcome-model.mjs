@@ -333,10 +333,12 @@ export function restartReducer(state, event) {
   switch (event?.type) {
     case 'start':
       if (current.phase === 'requesting' || current.phase === 'waiting') return current
-      return Object.freeze({ phase: 'requesting', startedAt: event.now ?? Date.now() })
+      return Object.freeze({ phase: 'requesting', startedAt: event.now ?? Date.now(), ...(event.kind === 'reinstall' ? { kind: 'reinstall' } : {}) })
     case 'sent':
       if (current.phase !== 'requesting') return current
-      return Object.freeze({ phase: 'waiting', startedAt: current.startedAt, sawDown: false, ...(event.before ? { before: event.before } : {}) })
+      // The timeout window starts once the request answered: a reinstall's request runs for minutes.
+      return Object.freeze({ phase: 'waiting', startedAt: current.startedAt, waitingSince: event.now ?? current.startedAt, sawDown: false,
+        ...(current.kind ? { kind: current.kind } : {}), ...(event.before ? { before: event.before } : {}) })
     case 'refused':
       if (current.phase !== 'requesting') return current
       return Object.freeze({ phase: 'failed', startedAt: current.startedAt, reason: typeof event.error === 'string' ? event.error : event.error instanceof Error ? event.error.message : String(event.error ?? '') })
@@ -345,12 +347,12 @@ export function restartReducer(state, event) {
       const now = event.now ?? Date.now()
       const next = observedDown(event) && !current.sawDown ? { ...current, sawDown: true } : current
       if (restartObservedBack(next, event)) return Object.freeze({ phase: 'back', startedAt: current.startedAt, finishedAt: now })
-      if (now - current.startedAt >= RESTART_TIMEOUT_MS) return Object.freeze({ phase: 'timeout', startedAt: current.startedAt, finishedAt: now, sawDown: next.sawDown, ...(current.before ? { before: current.before } : {}) })
+      if (now - (current.waitingSince ?? current.startedAt) >= RESTART_TIMEOUT_MS) return Object.freeze({ phase: 'timeout', startedAt: current.startedAt, finishedAt: now, sawDown: next.sawDown, ...(current.before ? { before: current.before } : {}) })
       return next === current ? current : Object.freeze(next)
     }
     case 'tick': {
       const now = event.now ?? Date.now()
-      if (current.phase === 'waiting' && now - current.startedAt >= RESTART_TIMEOUT_MS) {
+      if (current.phase === 'waiting' && now - (current.waitingSince ?? current.startedAt) >= RESTART_TIMEOUT_MS) {
         return Object.freeze({ phase: 'timeout', startedAt: current.startedAt, finishedAt: now, sawDown: current.sawDown, ...(current.before ? { before: current.before } : {}) })
       }
       return current

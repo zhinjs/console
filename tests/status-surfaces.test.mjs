@@ -253,6 +253,17 @@ test('the restart tracker reads the run facts, sends once, polls and settles; a 
   assert.equal(rolledBack.get().phase, 'failed', 'a rolled back reinstall did not run')
 })
 
+test('a long reinstall request does not use up the restart wait window (console#64)', () => {
+  let state = restartReducer(undefined, { type: 'start', now: 0, kind: 'reinstall' })
+  assert.equal(state.kind, 'reinstall')
+  // pnpm install ran for 5 minutes before the gateway answered.
+  state = restartReducer(state, { type: 'sent', now: 300_000 })
+  assert.equal(state.waitingSince, 300_000)
+  state = restartReducer(state, { type: 'observe', status: null, probeOk: false, connected: false, now: 310_000 })
+  assert.equal(state.phase, 'waiting', 'the window counts from when the request answered')
+  assert.equal(restartReducer(state, { type: 'tick', now: 300_000 + RESTART_TIMEOUT_MS }).phase, 'timeout')
+})
+
 // ---------------------------------------------------------------- slow loading
 
 test('a load is slow after 8 seconds and says why it may be stuck', () => {

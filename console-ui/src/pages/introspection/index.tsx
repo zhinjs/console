@@ -221,7 +221,7 @@ export default function IntrospectionPage() {
         description={i18n.t("高级原始视图：当前运行代注册的命令、中间件、组件、工具、提示词与 MCP。哪个插件提供、对哪些范围开放，看下方摘要并链到插件和对象树。")}
         actions={<>
           <Button variant="secondary" size="sm" asChild><Link to={CONSOLE_PATHS.permissions}><ShieldCheck />{i18n.t("命令权限说明")}</Link></Button>
-          <Button variant="secondary" size="sm" disabled={loading} aria-busy={loading || undefined} onClick={() => { setPage(1); void load(tab, 1, appliedFilter) }}>
+          <Button variant="secondary" size="sm" disabled={loading} aria-busy={loading || undefined} onClick={() => { setPage(1); void load(tab, 1, appliedFilter, plugin) }}>
             <RefreshCw className={loading ? 'animate-spin' : ''} />{i18n.t("刷新")}</Button>
         </>}
       />
@@ -271,7 +271,7 @@ export default function IntrospectionPage() {
               </div>
 
               {error && key === tab ? (
-                <div className="p-4"><StatusState compact error={error} onRetry={() => void load(tab, page, appliedFilter)} /></div>
+                <div className="p-4"><StatusState compact error={error} onRetry={() => void load(tab, page, appliedFilter, plugin)} /></div>
               ) : null}
 
               {data?.note ? (

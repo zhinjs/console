@@ -336,3 +336,34 @@ test('file-name search asks a newer Host for project-wide matches and says when 
   assert.match(text(f.r.value), /项目中没有名称包含「zzz」的文件/)
   f.r.unmount()
 })
+
+test('a failed project search falls back to the loaded tree note and is not sent twice', async () => {
+  let fail = false
+  const f = fixture('', { data: nestedTree, loaded: true, error: null }, async request => {
+    if (fail) throw new Error('network')
+    return { matches: [], truncated: false, query: request.query }
+  })
+  f.mount()
+  find(f.r, 'input').props.onChange({ target: { value: 'target' } }); f.r.render()
+  await wait(300); await f.r.settle(); await wait(300); await f.r.settle()
+  assert.equal(f.rpcCalls.length, 1, 'learning that the Host searches does not resend the same query')
+  fail = true
+  find(f.r, 'input').props.onChange({ target: { value: 'targ' } }); f.r.render()
+  await wait(300); await f.r.settle()
+  assert.doesNotMatch(text(f.r.value), /正在搜索整个项目/)
+  assert.match(text(f.r.value), /仅搜索已加载的目录/)
+  const results = elements(f.r.value).filter(item => item.type === 'button' && item.props['data-search-result'])
+  assert.deepEqual(results.map(item => item.props.title), ['src/a/b/target.ts'])
+  f.r.unmount()
+})
+
+test('a directory read sent before a refresh does not write into the refreshed tree', async () => {
+  let release
+  const f = fixture('', { data: nestedTree, loaded: true, error: null },
+    request => new Promise(resolve => { release = () => resolve({ path: request.path, tree: [{ type: 'file', name: 'old.ts', path: `${request.path}/old.ts` }] }) }))
+  f.mount()
+  find(f.r, 'tree-node').props.onToggle('src/a/b/deep', true); f.r.render()
+  find(f.r, 'page-header').props.actions.props.onClick(); f.r.render()
+  release(); await f.r.settle()
+  assert.doesNotMatch(JSON.stringify(find(f.r, 'tree-node').props.node), /old\.ts/)
+})
