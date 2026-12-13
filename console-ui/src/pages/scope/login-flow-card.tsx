@@ -16,7 +16,7 @@ import { useLoginFlow } from './use-login-flow'
 import {
   CHALLENGE_KIND_COPY, LOGIN_RPC, LOGIN_SUBMIT_TIMEOUT_MS, NEXT_ACTION_COPY, PENDING_RESULT_COPY, SUBMIT_ERROR_COPY,
   activeChallengeStep, activeInfoSteps, activeVerifyingStep, flowControls, flowStateBadge, flowTimeline, formatCountdown, outcomeView,
-  readLoginDeclaration, readLoginFlowGet, readSubmitReply, recordProgress, submitReceiptResult, verifySubmission,
+  idleLoginCopy, readLoginDeclaration, readLoginFlowGet, readSubmitReply, recordProgress, submitReceiptResult, verifySubmission,
   type LoginChallengeKind, type LoginFlow, type LoginProgress, type LoginSubmitValue, type OutcomeView, type TimelineStep, type Tone,
 } from './login-flow-model.mjs'
 import './login-flow.css'
@@ -299,10 +299,7 @@ export function LoginFlowCard({ flow, endpoint, declaration, canOperate, readErr
       <Card className="console-login-flow">
         {header}
         <ActionReceipt controller={control} className="console-login-receipt" />
-        <StatusState kind="empty" compact title={endpoint.connected ? i18n.t('不需要登录') : i18n.t('没有进行中的登录')}
-          description={endpoint.connected
-            ? i18n.t('账号已连接。需要扫码、短信或其它验证时，步骤会实时出现在这里。')
-            : i18n.t('账号未连接，平台也没有发来登录验证。可以先测试连接，或重新登录。')} />
+        <StatusState kind="empty" compact {...idleLoginCopy(declaration, Boolean(endpoint.connected), message => i18n.t(message))} />
       </Card>
     )
   }
