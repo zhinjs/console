@@ -45,19 +45,21 @@ export function packageFromSource(source) {
 const ownerText = value => (typeof value === 'string' && value.trim() ? value.trim() : '')
 
 /**
- * Who provides an item, for the plugin pills and the inspector: `owner`, then `plugin`, then the
- * package named by `source` (with the path kept for a tooltip), then the raw `source`, `adapter` or
- * `provider`. `{ name: '' }` when nothing names it.
+ * Who provides an item, for the plugin pills and the inspector: the owning plugin the Host names
+ * (`pluginPackage`, then `pluginInstance`, `ConsoleIntrospectionOwner`, zhin#1250), then `plugin`,
+ * then the package named by `source` (with the path kept for a tooltip), then the raw `source`,
+ * `owner`, `adapter` or `provider`. `owner` comes late because the Host documents it as an opaque id
+ * that is only stable inside one generation. `{ name: '' }` when nothing names it.
  *
  * @returns {{ name: string, path?: string }}
  */
 export function capabilityOwner(item) {
-  const direct = ownerText(item?.owner) || ownerText(item?.plugin)
+  const direct = ownerText(item?.pluginPackage) || ownerText(item?.pluginInstance) || ownerText(item?.plugin)
   if (direct) return { name: direct }
   const source = ownerText(item?.source)
   if (source) {
     const name = packageFromSource(source)
     return name && name !== source ? { name, path: source } : { name: source }
   }
-  return { name: ownerText(item?.adapter) || ownerText(item?.provider) }
+  return { name: ownerText(item?.owner) || ownerText(item?.adapter) || ownerText(item?.provider) }
 }
