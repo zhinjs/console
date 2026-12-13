@@ -443,8 +443,7 @@ export default function SchedulesPage() {
 
 function SchedulesPageSession({ connectionScope }: { connectionScope: string }) {
   const i18n = useI18n()
-  // The calendar field's label is tied to its control (form labels must be associated).
-  const calendarLabelId = `${useId()}-calendar`
+  const fieldId = useId()
   const readSequence = useRef(0)
   const jobRead = useRef<AbortController | null>(null)
   useEffect(() => () => { readSequence.current++; jobRead.current?.abort() }, [])
@@ -1480,8 +1479,8 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
             <div className="adapter-account-dialog-body space-y-5">
               {/* Execution Mode Segmented Picker */}
               <div className="space-y-1.5">
-                <label className="console-form-field-label block font-medium">{i18n.t("执行模式")}</label>
-                <div className="console-cron-mode-picker" role="radiogroup" aria-label={i18n.t("执行模式")}>
+                <span id={`${fieldId}-mode`} className="console-form-field-label block font-medium">{i18n.t("执行模式")}</span>
+                <div className="console-cron-mode-picker" role="radiogroup" aria-labelledby={`${fieldId}-mode`}>
                   {ACTION_MODES.map((mode) => {
                     const ModeIcon = mode.icon
                     const active = form.actionKind === mode.kind
@@ -1507,8 +1506,9 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
               </div>
 
               <div>
-                <label className="console-form-field-label mb-1.5 block font-medium">{i18n.t("标签（可选）")}</label>
+                <label htmlFor={`${fieldId}-label`} className="console-form-field-label mb-1.5 block font-medium">{i18n.t("标签（可选）")}</label>
                 <Input
+                  id={`${fieldId}-label`}
                   placeholder={i18n.t("例如：每日摘要")}
                   value={form.label}
                   onChange={(e) => setForm((p) => ({ ...p, label: e.target.value }))}
@@ -1518,9 +1518,9 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
               <div className="space-y-2.5">
                 {form.scheduleKind !== '' && calendarSupported && (
                   <div className="space-y-1.5">
-                    <label id={calendarLabelId} className="console-form-field-label block font-medium">{i18n.t("日历")}</label>
+                    <label id={`${fieldId}-calendar`} className="console-form-field-label block font-medium">{i18n.t("日历")}</label>
                     <SelectField
-                      aria-labelledby={calendarLabelId}
+                      aria-labelledby={`${fieldId}-calendar`}
                       value={form.scheduleKind}
                       onValueChange={(value) => setForm((p) => ({ ...p, scheduleKind: value as FormScheduleKind }))}
                       options={kindOptions.map(option => ({ value: option.value, label: option.label }))}
@@ -1529,7 +1529,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                   </div>
                 )}
                 <div className="flex items-center justify-between gap-2">
-                  <label className="console-form-field-label font-medium">{i18n.t("Cron 表达式")}</label>
+                  <label htmlFor={`${fieldId}-cron`} className="console-form-field-label font-medium">{i18n.t("Cron 表达式")}</label>
                   {formPreview && (
                     <span className="console-glass-pill px-2.5 py-0.5 text-xs font-medium text-primary tabular-nums">
                       {formPreview}
@@ -1555,6 +1555,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                 </div>
 
                 <Input
+                  id={`${fieldId}-cron`}
                   placeholder={i18n.t("秒 分 时 日 月 周，例如：0 0 9 * * *")}
                   value={form.cronExpression}
                   onChange={(e) => setForm((p) => ({ ...p, cronExpression: e.target.value }))}
@@ -1578,8 +1579,9 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
               {form.actionKind === 'agent' && (
                 <>
                   <div>
-                    <label className="console-form-field-label mb-1.5 block font-medium">Prompt</label>
+                    <label htmlFor={`${fieldId}-prompt`} className="console-form-field-label mb-1.5 block font-medium">Prompt</label>
                     <Textarea
+                      id={`${fieldId}-prompt`}
                       placeholder={i18n.t("触发时发送给 AI 的指令...")}
                       rows={4}
                       value={form.prompt}
@@ -1589,9 +1591,9 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
 
                   {availableAgents.length > 0 && (
                     <div>
-                      <label className="console-form-field-label mb-1.5 block font-medium">{i18n.t("执行 Agent（可选）")}</label>
+                      <label id={`${fieldId}-agent`} className="console-form-field-label mb-1.5 block font-medium">{i18n.t("执行 Agent（可选）")}</label>
                       <SelectField
-                        aria-label={i18n.t("执行 Agent")}
+                        aria-labelledby={`${fieldId}-agent`}
                         value={form.agent}
                         onValueChange={(value) => setForm((p) => ({ ...p, agent: value }))}
                         options={[
@@ -1603,8 +1605,8 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                   )}
 
                   {/* Multi-Select Dropdown: Available Tools */}
-                  <div className="space-y-1.5">
-                    <label className="console-form-field-label block font-medium">{i18n.t("可用工具（可选）")}</label>
+                  <div className="space-y-1.5" role="group" aria-labelledby={`${fieldId}-tools`}>
+                    <span id={`${fieldId}-tools`} className="console-form-field-label block font-medium">{i18n.t("可用工具（可选）")}</span>
                     <div className="console-cron-dropdown-wrap">
                       <button
                         type="button"
@@ -1758,9 +1760,9 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
               {/* Mode 2: Template Reply */}
               {form.actionKind === 'template' && (
                 <div className="space-y-2.5">
-                  <label className="console-form-field-label block font-medium">{i18n.t("模板内容")}</label>
+                  <label htmlFor={`${fieldId}-template`} className="console-form-field-label block font-medium">{i18n.t("模板内容")}</label>
                   <Textarea
-                    aria-label={i18n.t("模板内容")}
+                    id={`${fieldId}-template`}
                     placeholder={i18n.t('支持 Zhin 原生模板变量（如 ${bot.prefix}、${bot.menu}）与组件语法（如 <image url="..." />、<mention user="..." />）…')}
                     rows={4}
                     value={form.template}
@@ -1776,11 +1778,11 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
               {form.actionKind === 'tool' && (
                 <div className="space-y-4">
                   <div className="space-y-1.5">
-                    <label className="console-form-field-label block font-medium">{i18n.t("目标工具")}</label>
+                    <label htmlFor={`${fieldId}-tool`} className="console-form-field-label block font-medium">{i18n.t("目标工具")}</label>
                     <div className="console-cron-dropdown-wrap">
                       <div className="console-cron-combobox">
                         <Input
-                          aria-label={i18n.t("目标工具")}
+                          id={`${fieldId}-tool`}
                           placeholder={i18n.t("选择或输入工具名称，例如：weather")}
                           value={form.tool}
                           onFocus={() => {
@@ -1864,9 +1866,9 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="console-form-field-label block font-medium">{i18n.t("工具参数 (JSON)")}</label>
+                    <label htmlFor={`${fieldId}-tool-args`} className="console-form-field-label block font-medium">{i18n.t("工具参数 (JSON)")}</label>
                     <Textarea
-                      aria-label={i18n.t("工具参数 (JSON)")}
+                      id={`${fieldId}-tool-args`}
                       placeholder='{"city": "Shanghai"}'
                       rows={3}
                       value={form.toolArgsText}
@@ -1890,9 +1892,9 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                 <div className="space-y-3">
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
                     <div>
-                      <label className="console-form-field-label mb-1 block font-medium">{i18n.t("请求方法")}</label>
+                      <label id={`${fieldId}-webhook-method`} className="console-form-field-label mb-1 block font-medium">{i18n.t("请求方法")}</label>
                       <SelectField
-                        aria-label={i18n.t("请求方法")}
+                        aria-labelledby={`${fieldId}-webhook-method`}
                         value={form.webhookMethod}
                         onValueChange={(value) => setForm((p) => ({ ...p, webhookMethod: value as 'GET' | 'POST' | 'PUT' }))}
                         options={[
@@ -1903,9 +1905,9 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                       />
                     </div>
                     <div className="sm:col-span-3">
-                      <label className="console-form-field-label mb-1 block font-medium">{i18n.t("请求 URL")}</label>
+                      <label htmlFor={`${fieldId}-webhook-url`} className="console-form-field-label mb-1 block font-medium">{i18n.t("请求 URL")}</label>
                       <Input
-                        aria-label={i18n.t("请求 URL")}
+                        id={`${fieldId}-webhook-url`}
                         placeholder="https://example.com/webhook"
                         value={form.webhookUrl}
                         onChange={(e) => setForm((p) => ({ ...p, webhookUrl: e.target.value }))}
@@ -1932,9 +1934,9 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                     {webhookAdvancedOpen && (
                       <div className="mt-3 space-y-3">
                         <div>
-                          <label className="console-form-field-label mb-1 block text-xs">{i18n.t("请求头 (JSON)")}</label>
+                          <label htmlFor={`${fieldId}-webhook-headers`} className="console-form-field-label mb-1 block text-xs">{i18n.t("请求头 (JSON)")}</label>
                           <Textarea
-                            aria-label={i18n.t("请求头 (JSON)")}
+                            id={`${fieldId}-webhook-headers`}
                             placeholder='{"Authorization": "Bearer ..."}'
                             rows={2}
                             value={form.webhookHeadersText}
@@ -1949,9 +1951,9 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                         </div>
                         {form.webhookMethod !== 'GET' && (
                           <div>
-                            <label className="console-form-field-label mb-1 block text-xs">{i18n.t("请求体 (Body)")}</label>
+                            <label htmlFor={`${fieldId}-webhook-body`} className="console-form-field-label mb-1 block text-xs">{i18n.t("请求体 (Body)")}</label>
                             <Textarea
-                              aria-label={i18n.t("请求体 (Body)")}
+                              id={`${fieldId}-webhook-body`}
                               placeholder='{"event": "daily_ping"}'
                               rows={3}
                               value={form.webhookBody}
@@ -1993,8 +1995,8 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                 {deliveryOpen && (
                   <div className="mt-3 space-y-3">
                     {/* Level 1: Grouped Account Select */}
-                    <div>
-                      <label className="console-form-field-label mb-1 block text-xs">{i18n.t("投递账号")}</label>
+                    <div role="group" aria-labelledby={`${fieldId}-account`}>
+                      <span id={`${fieldId}-account`} className="console-form-field-label mb-1 block text-xs">{i18n.t("投递账号")}</span>
                       <div className="console-cron-dropdown-wrap">
                         <button
                           type="button"
@@ -2089,9 +2091,9 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                     {/* Level 2 & Level 3: Scene Type + Cascade ComboBox Scene ID */}
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                       <div>
-                        <label className="console-form-field-label mb-1 block text-xs">{i18n.t("场景类型")}</label>
+                        <label id={`${fieldId}-scene-type`} className="console-form-field-label mb-1 block text-xs">{i18n.t("场景类型")}</label>
                         <SelectField
-                          aria-label={i18n.t("场景类型")}
+                          aria-labelledby={`${fieldId}-scene-type`}
                           value={form.sceneType}
                           onValueChange={(value) => {
                             setForm((p) => ({ ...p, sceneType: value }))
@@ -2106,11 +2108,11 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                       </div>
 
                       <div className="sm:col-span-2">
-                        <label className="console-form-field-label mb-1 block text-xs">{i18n.t("会话 ID")}</label>
+                        <label htmlFor={`${fieldId}-scene-id`} className="console-form-field-label mb-1 block text-xs">{i18n.t("会话 ID")}</label>
                         <div className="console-cron-dropdown-wrap">
                           <div className="console-cron-combobox">
                             <Input
-                              aria-label={i18n.t("会话 ID")}
+                              id={`${fieldId}-scene-id`}
                               placeholder={form.platform && form.accountId ? i18n.t("选择候选会话或直接输入 ID") : i18n.t("群号或用户 ID")}
                               value={form.sceneId}
                               onFocus={() => {

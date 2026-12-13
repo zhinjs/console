@@ -67,6 +67,7 @@ function fixture({ kvSet, kvDelete, entries = [{ key: 'greeting', value: 'hi' }]
     // Each effect runs once, after the render that first saw it (the initial load).
     useEffect(fn) { const i = cursor++; if (!(i in slots)) { slots[i] = true; queueMicrotask(fn) } },
     useRef(initial) { const i = cursor++; return slots[i] ?? (slots[i] = { current: initial }) },
+    useId() { cursor++; return ':r0:' },
   }
   const ui = new Proxy({ Alert: 'alert', AlertTitle: 'alert-title', AlertDescription: 'alert-description', Button: 'button', ConfirmDialog: 'confirm-dialog', Dialog: 'dialog', DialogContent: 'dialog-content', DialogFooter: 'dialog-footer', DialogHeader: 'dialog-header', DialogTitle: 'dialog-title', DialogClose: 'dialog-close', Input: 'input' }, { get: (target, name) => target[name] ?? String(name) })
   const icons = new Proxy({}, { get: () => 'i' })

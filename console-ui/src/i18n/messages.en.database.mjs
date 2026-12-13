@@ -124,4 +124,5 @@ export const databaseMessages = Object.freeze({
   // Masking
   "显示 {0} 的值": "Show the value of {0}",
   "隐藏 {0} 的值": "Hide the value of {0}",
+  "文档 JSON": "Document JSON",
 })
