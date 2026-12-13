@@ -185,6 +185,65 @@ test('cards show installed and update status from the Host plugin list and the u
   assert.deepEqual(badges(cardFor(tree, 'beta')).filter(text => text === '已安装' || text === '有更新'), [])
 })
 
+test('an update whose latest is still in the release cooldown is marked 冷却中 on its card, in the banner and in the toast (zhinjs/zhin#1250)', async () => {
+  const releaseCooldown = { publishedAt: '2999-01-01T00:00:00.000Z', availableAt: '2999-01-02T00:00:00.000Z', minimumReleaseAge: 1440 }
+  const { f, tree } = await checkWithFixture({
+    search: async () => json({ success: true, data: [plugin('alpha'), plugin('gamma')], total: 2 }),
+    plugins: installedList(['alpha', 'alpha-main', '1.0.0'], ['gamma', 'gamma-main', '2.0.0']),
+    updates: async () => json({ success: true, data: [{ name: 'gamma', current: '2.0.0', latest: '2.1.0', releaseCooldown }, { name: 'alpha', current: '1.0.0', latest: '1.1.0' }] }),
+  })
+  assert.deepEqual(f.toasts, [{ variant: 'info', title: undefined, description: '发现 2 个可更新插件，其中 1 个仍在发布冷却期、暂时装不上' }])
+  const badges = node => elements(node).filter(item => item.type === 'badge')
+  const cooling = badges(cardFor(tree, 'gamma')).find(item => label(item) === '冷却中')
+  assert.ok(cooling)
+  assert.equal(cooling.props.variant, 'warning')
+  assert.match(cooling.props.title, /^2\.1\.0 仍在发布冷却期（pnpm minimumReleaseAge 1 天），预计 .+ 之后才能安装/)
+  assert.ok(badges(cardFor(tree, 'gamma')).some(item => label(item) === '有更新'))
+  assert.equal(badges(cardFor(tree, 'alpha')).some(item => label(item) === '冷却中'), false)
+  const banner = elements(tree).find(item => item.type === 'alert' && label(item).includes('个插件的本地版本与注册表 latest 不同'))
+  assert.deepEqual(badges(banner).map(label), ['冷却中'])
+})
+
+test('details of an installed package whose latest is in the release cooldown cannot be installed from the marketplace', async () => {
+  const releaseCooldown = { publishedAt: '2999-01-01T00:00:00.000Z', availableAt: '2999-01-02T00:00:00.000Z', minimumReleaseAge: 1440 }
+  const f = fixture({
+    search: async () => json({ success: true, data: [plugin('alpha')], total: 1 }),
+    plugins: installedList(['alpha', 'alpha-main', '1.0.0']),
+    updates: async () => json({ success: true, data: [{ name: 'alpha', current: '1.0.0', latest: '1.1.0', releaseCooldown }] }),
+    detail: registryDetail('alpha', '1.1.0'),
+  })
+  let tree = await f.load()
+  await buttonLabelled(tree, '检查更新').props.onClick(); await settle()
+  tree = f.render()
+  cardFor(tree, 'alpha').props.onClick(); await settle()
+  tree = f.render()
+  const install = elements(tree).find(item => item.type === 'button' && label(item) === '安装')
+  assert.ok(install)
+  assert.equal(install.props.disabled, true)
+  assert.ok(label(tree).includes('1.1.0 仍在发布冷却期（pnpm minimumReleaseAge 1 天）'))
+  // prepareInstall refuses as well, even when the click gets through.
+  await install.props.onClick(); await settle()
+  assert.deepEqual(f.prepared, [])
+})
+
+test('without a cooldown the same installed package can still be installed from the marketplace details', async () => {
+  const f = fixture({
+    search: async () => json({ success: true, data: [plugin('alpha')], total: 1 }),
+    plugins: installedList(['alpha', 'alpha-main', '1.0.0']),
+    updates: async () => json({ success: true, data: [{ name: 'alpha', current: '1.0.0', latest: '1.1.0' }] }),
+    detail: registryDetail('alpha', '1.1.0'),
+  })
+  let tree = await f.load()
+  await buttonLabelled(tree, '检查更新').props.onClick(); await settle()
+  tree = f.render()
+  cardFor(tree, 'alpha').props.onClick(); await settle()
+  tree = f.render()
+  const install = elements(tree).find(item => item.type === 'button' && label(item) === '安装')
+  assert.equal(install.props.disabled, false)
+  await install.props.onClick(); await settle()
+  assert.deepEqual(f.prepared, [{ operation: 'install', subject: { name: 'alpha', version: '1.1.0' } }])
+})
+
 test('an unreadable installed list shows no install status instead of guessing', async () => {
   const f = fixture({
     search: async () => json({ success: true, data: [plugin('alpha')], total: 1 }),

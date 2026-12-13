@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {
   marketplaceListView, isCardActivationKey, classifyUpdateCheck, updateCheckFeedback,
   readInstalledPackages, marketplacePluginStatus, pluginManageUrl, pluginConfigUrl,
+  activeReleaseCooldown, releaseCooldownDuration, releaseCooldownNotice, releaseCooldownTime,
+  nextReleaseCooldownExpiry, releaseCooldownTimerDelay, MAX_TIMER_DELAY_MS,
 } from '../console-ui/src/pages/marketplace-view-model.mjs'
 
 test('the list shows loading first, then an error instead of the empty state, then empty or results', () => {
@@ -72,7 +74,7 @@ test('plugin status prefers a real update, then installed, and separates unknown
   const installed = new Map([['@x/a', { instanceKeys: ['a-main', 'a-2'], version: '1.0.0' }]])
   const updates = [{ name: '@x/a', current: '1.0.0', latest: '1.2.0' }, { name: '@x/same', current: '1.0.0', latest: '1.0.0' }]
   assert.deepEqual(marketplacePluginStatus('@x/a', installed, updates),
-    { kind: 'update', current: '1.0.0', latest: '1.2.0', version: '1.0.0', instanceKey: 'a-main', instanceCount: 2 })
+    { kind: 'update', current: '1.0.0', latest: '1.2.0', version: '1.0.0', instanceKey: 'a-main', instanceCount: 2, releaseCooldown: null })
   assert.deepEqual(marketplacePluginStatus('@x/a', installed, []), { kind: 'installed', version: '1.0.0', instanceKey: 'a-main', instanceCount: 2 })
   // An update entry implies the package is declared even before the installed list arrives.
   assert.equal(marketplacePluginStatus('@x/a', null, updates).kind, 'update')
@@ -85,4 +87,63 @@ test('navigation targets use the routes that handle updates and settings', () =>
   assert.equal(pluginManageUrl('@x/a', 'a-main'), '/plugins/a-main')
   assert.equal(pluginManageUrl('@x/a', null), '/plugins/%40x%2Fa')
   assert.equal(pluginConfigUrl('a main/1'), '/features/global/a%20main%2F1')
+})
+
+test('releaseCooldown (zhinjs/zhin#1250) is read only while it still applies, and malformed markers are ignored', () => {
+  const now = Date.parse('2026-12-05T00:00:00.000Z')
+  const releaseCooldown = { publishedAt: '2026-12-04T12:00:00.000Z', availableAt: '2026-12-05T12:00:00.000Z', minimumReleaseAge: 1440 }
+  const item = { name: '@x/a', current: '1.0.0', latest: '1.2.0', releaseCooldown }
+  assert.deepEqual(activeReleaseCooldown(item, now), releaseCooldown)
+  // availableAt has passed since the check: the update can be installed now.
+  assert.equal(activeReleaseCooldown(item, Date.parse('2026-12-05T12:00:00.000Z')), null)
+  for (const marker of [undefined, null, 'soon', {}, { ...releaseCooldown, availableAt: 'later' }, { ...releaseCooldown, minimumReleaseAge: 0 }, { ...releaseCooldown, minimumReleaseAge: '1440' }]) {
+    assert.equal(activeReleaseCooldown({ ...item, releaseCooldown: marker }, now), null, JSON.stringify(marker))
+  }
+  assert.deepEqual(activeReleaseCooldown({ ...item, releaseCooldown: { ...releaseCooldown, publishedAt: undefined } }, now), { ...releaseCooldown, publishedAt: null })
+
+  const installed = new Map([['@x/a', { instanceKeys: ['a-main'], version: '1.0.0' }]])
+  assert.deepEqual(marketplacePluginStatus('@x/a', installed, [item], now).releaseCooldown, releaseCooldown)
+  assert.equal(marketplacePluginStatus('@x/a', installed, [item], Date.parse('2027-01-01T00:00:00.000Z')).releaseCooldown, null)
+  // classifyUpdateCheck keeps the marker on the update it belongs to.
+  const available = classifyUpdateCheck({ ok: true, status: 200, body: { success: true, data: [item, { name: '@x/b', current: '1.0.0', latest: '2.0.0' }] } })
+  assert.deepEqual(available.updates[0].releaseCooldown, releaseCooldown)
+  assert.deepEqual(updateCheckFeedback(available, 'zh-CN', now), { variant: 'info', description: '发现 2 个可更新插件，其中 1 个仍在发布冷却期、暂时装不上' })
+  assert.equal(updateCheckFeedback(available, 'en', now).description, 'Found 2 plugin updates; 1 still in the release cooldown and cannot be installed yet')
+  assert.deepEqual(updateCheckFeedback(available, 'zh-CN', Date.parse('2027-01-01T00:00:00.000Z')), { variant: 'info', description: '发现 2 个可更新插件' })
+})
+
+test('the cooldown notice names the version, the project minimumReleaseAge and when it can be installed, in both languages', () => {
+  assert.equal(releaseCooldownDuration(1440), '1 天')
+  assert.equal(releaseCooldownDuration(2880, 'en'), '2 days')
+  assert.equal(releaseCooldownDuration(60, 'en'), '1 hour')
+  assert.equal(releaseCooldownDuration(180), '3 小时')
+  assert.equal(releaseCooldownDuration(90, 'en'), '90 min')
+  const cooldown = { publishedAt: null, availableAt: '2026-12-05T12:00:00.000Z', minimumReleaseAge: 1440 }
+  const at = (iso, locale) => `${locale}@${iso}`
+  assert.equal(releaseCooldownNotice('1.2.0', cooldown, 'zh-CN', at),
+    '1.2.0 仍在发布冷却期（pnpm minimumReleaseAge 1 天），预计 zh-CN@2026-12-05T12:00:00.000Z 之后才能安装；在此之前更新装不上这个版本。')
+  assert.equal(releaseCooldownNotice('1.2.0', cooldown, 'en', at),
+    '1.2.0 is still in the release cooldown (pnpm minimumReleaseAge 1 day) and can be installed from about en@2026-12-05T12:00:00.000Z; until then an update cannot install this version.')
+  // The default formatter renders a real date, not the raw ISO string.
+  assert.doesNotMatch(releaseCooldownNotice('1.2.0', cooldown), /2026-12-05T12/)
+})
+
+test('the cooldown timer targets the earliest active availableAt and never exceeds the setTimeout limit', () => {
+  const now = Date.parse('2026-12-05T00:00:00.000Z')
+  const cooling = availableAt => ({ name: availableAt, current: '1.0.0', latest: '2.0.0', releaseCooldown: { publishedAt: '2026-12-04T00:00:00.000Z', availableAt, minimumReleaseAge: 60 } })
+  const items = [cooling('2026-12-06T00:00:00.000Z'), cooling('2026-12-05T01:00:00.000Z'), cooling('2026-12-04T23:00:00.000Z'), { name: 'plain', current: '1.0.0', latest: '2.0.0' }]
+  assert.equal(nextReleaseCooldownExpiry(items, now), '2026-12-05T01:00:00.000Z')
+  assert.equal(nextReleaseCooldownExpiry([], now), null)
+  assert.equal(nextReleaseCooldownExpiry(null, now), null)
+  assert.equal(releaseCooldownTimerDelay('2026-12-05T01:00:00.000Z', now), 3_600_000)
+  assert.equal(releaseCooldownTimerDelay('2026-12-04T00:00:00.000Z', now), 0)
+  assert.equal(MAX_TIMER_DELAY_MS, 2 ** 31 - 1)
+  assert.equal(releaseCooldownTimerDelay('2027-12-05T00:00:00.000Z', now), MAX_TIMER_DELAY_MS)
+})
+
+test('the installable time names its time zone', () => {
+  const text = releaseCooldownTime('2026-12-05T12:00:00.000Z', 'en')
+  const zone = new Intl.DateTimeFormat('en', { timeZoneName: 'short' }).formatToParts(new Date('2026-12-05T12:00:00.000Z')).find(part => part.type === 'timeZoneName').value
+  assert.ok(text.includes(zone), text)
+  assert.ok(text.includes('2026'), text)
 })
