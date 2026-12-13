@@ -53,6 +53,38 @@ const ENGAGEMENT_STATUS = { running: 'running', open: 'running', completed: 'com
 const counter = value => typeof value === 'number' && Number.isFinite(value) ? value : undefined
 
 /**
+ * Text for the Host's stable stop codes (zhin#1250 `workrooms-failure-reason-hidden`): the summary's
+ * `reasonCode`, so the reason is not shown as the harness's English developer text. Undefined for a
+ * code this Console does not know; the page shows the raw reason then.
+ */
+export function engagementStopReasonText(code, t) {
+  const texts = {
+    missing_causation: () => t('回复对应的消息不存在'),
+    unknown_engagement: () => t('协作记录不存在'),
+    authority_not_attenuated: () => t('委派时扩大了权限'),
+    contact_not_allowed: () => t('对方不在允许联系的范围内'),
+    not_accepted_by_target: () => t('对方不接收这类消息'),
+    depth_exceeded: () => t('转交层数超过上限'),
+    fanout_exceeded: () => t('同时联系的参与者超过上限'),
+    pair_round_trips_exceeded: () => t('两个参与者之间来回次数超过上限'),
+    duplicate_mail: () => t('重复发送了相同内容'),
+    unknown_agent: () => t('要联系的 Agent 不存在'),
+    wait_cycle: () => t('参与者互相等待，可能卡死'),
+    budget_exceeded: () => t('预算用完'),
+    queue_full: () => t('对方的待处理消息已满'),
+    forbidden: () => t('对方拒绝了这条消息'),
+    not_running: () => t('对方没有在运行'),
+    not_addressed: () => t('消息没有送达对象'),
+    closed: () => t('协作服务已关闭'),
+    frozen: () => t('协作已被冻结'),
+  }
+  return typeof code === 'string' && Object.hasOwn(texts, code) ? texts[code]() : undefined
+}
+
+/** The stop codes {@link engagementStopReasonText} explains. */
+export const ENGAGEMENT_STOP_CODES = Object.freeze(['missing_causation', 'unknown_engagement', 'authority_not_attenuated', 'contact_not_allowed', 'not_accepted_by_target', 'depth_exceeded', 'fanout_exceeded', 'pair_round_trips_exceeded', 'duplicate_mail', 'unknown_agent', 'wait_cycle', 'budget_exceeded', 'queue_full', 'forbidden', 'not_running', 'not_addressed', 'closed', 'frozen'])
+
+/**
  * Reads an engagement summary in either shape the Host has sent: the protocol's
  * (`venue: string`, `participants`, `hops` / `turns` / `tokensUsed`) or the journal's
  * (`venue: { kind, id }`, `actors`, `status: open | blocked | escalated | …`, `reason`, `hops` as the
@@ -79,6 +111,7 @@ export function normalizeEngagementSummary(raw) {
     tokensUsed: counter(summary.tokensUsed) ?? counter(consumed.tokens),
     wallClockMs: counter(summary.wallClockMs) ?? (counter(summary.endedAt) !== undefined && counter(summary.startedAt) !== undefined ? summary.endedAt - summary.startedAt : undefined),
     stopReason: reason,
+    stopReasonCode: typeof summary.reasonCode === 'string' && summary.reasonCode ? summary.reasonCode : undefined,
   }
 }
 

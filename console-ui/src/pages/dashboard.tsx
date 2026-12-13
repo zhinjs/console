@@ -95,6 +95,8 @@ interface SystemStatus {
 interface OptionalOverview {
   logReadError: string | null
   errorLogs: number | null
+  /** Errors in the attention item's window (24 hours); null from a Host that only counts all of them. */
+  recentErrorLogs: number | null
   warningLogs: number | null
   agentStatus: 'unknown' | 'unavailable' | 'available'
   tools: number | null
@@ -134,6 +136,7 @@ interface ControlState {
 const EMPTY_OPTIONAL: OptionalOverview = {
   logReadError: null,
   errorLogs: null,
+  recentErrorLogs: null,
   warningLogs: null,
   agentStatus: 'unknown',
   tools: null,
@@ -575,7 +578,7 @@ export default function HomePage() {
     hostAvailable &&
     offlineEndpoints === 0 &&
     mcpProblems === 0 &&
-    optional.errorLogs === 0
+    (optional.recentErrorLogs ?? optional.errorLogs) === 0
 
   const fallbackWaitingCount =
     attention.allowed &&

@@ -28,6 +28,11 @@ export interface NormalizedEngagementSummary {
   readonly tokensUsed?: number
   readonly wallClockMs?: number
   readonly stopReason?: string
+  /** The Host's stable stop code (`reasonCode`), e.g. `pair_round_trips_exceeded`. */
+  readonly stopReasonCode?: string
 }
 /** Reads the protocol summary or the Host journal's summary into one display shape. */
 export function normalizeEngagementSummary(raw: unknown): NormalizedEngagementSummary
+
+export const ENGAGEMENT_STOP_CODES: readonly string[]
+export function engagementStopReasonText(code: unknown, t: (message: string) => string): string | undefined

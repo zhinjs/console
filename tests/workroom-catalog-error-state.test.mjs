@@ -11,6 +11,8 @@ test('only a Host without the catalog is told to install it', () => {
   assert.deepEqual(catalogReadFailure(Object.assign(new Error('not installed'), { details: { serverCode: 'not_installed' } })), { kind: 'not-installed', notReady: true })
   assert.deepEqual(catalogReadFailure(Object.assign(new Error('Forbidden'), { details: { httpStatus: 403, serverCode: 'forbidden' } })), { kind: 'forbidden', notReady: false })
   assert.deepEqual(catalogReadFailure(new TypeError("Cannot read properties of undefined (reading 'map')")), { kind: 'error', notReady: false })
+  // zhin#1250: the Host's stable code for a runtime without the catalog, instead of its English text.
+  assert.deepEqual(catalogReadFailure(Object.assign(new Error('Workroom Catalog read is not configured'), { details: { serverCode: 'workroom_catalog_unavailable' } })), { kind: 'not-installed', notReady: true })
   assert.equal(catalogReadFailure(null), null)
 })
 
