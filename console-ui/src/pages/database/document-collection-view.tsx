@@ -228,6 +228,7 @@ export function DocumentCollectionView({
             disabled={busy || write.held}
             value={jsonText}
             onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setJsonText(e.target.value)}
+            aria-label={i18n.t("文档 JSON")}
             className="w-full h-60 font-mono text-xs p-3 border rounded-md resize-none bg-background"
             spellCheck={false}
           />
