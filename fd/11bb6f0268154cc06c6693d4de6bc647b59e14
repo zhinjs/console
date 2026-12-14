@@ -1,0 +1,26 @@
+client/style.css
+  h_b680f75345178a 134-139,747,809-814,816-817,832,837-847,850,855,966-967,992-993,1032-1033,1049-1050
+console-ui/src/components/ConsoleCommandCenter.tsx
+  h_b680f75345178a 6,532,547,586-589
+console-ui/src/design-system.css
+  h_b680f75345178a 190-191,288-289,292,295-296,300-307
+console-ui/src/pages/AmbientGroupPicker.tsx
+  h_b680f75345178a 355-356
+console-ui/src/pages/plugins.css
+  h_b680f75345178a 30-40,61-62
+console-ui/src/pages/plugins.tsx
+  h_b680f75345178a 292
+console-ui/src/scope/object-page.css
+  h_b680f75345178a 37,42-43,75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fd11bb6f0268154cc06c6693d4de6bc647b59e14",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
