@@ -88,7 +88,7 @@ export default function SelfCheckPage() {
     <PageShell>
       <PageHeader
         title={i18n.t('连接自检')}
-        description={i18n.t('在这个浏览器里检查 Console 到 Host 的每一段连接，找出一直「正在连接」的原因。')}
+        description={i18n.t('逐段检测 Console 到 Host 的连接状态')}
         actions={<Button variant="secondary" onClick={start} disabled={running}>
           {running ? <Loader2 className="animate-spin" /> : <RefreshCw />}{running ? i18n.t('检查中…') : i18n.t('重新检查')}
         </Button>}

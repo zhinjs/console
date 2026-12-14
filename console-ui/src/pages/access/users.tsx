@@ -87,7 +87,7 @@ export default function AccessUsersPage() {
     <PageShell>
       <PageHeader
         title={i18n.t("用户")}
-        description={i18n.t("能登录 Console 的账号与它们的角色绑定。禁用、删除或改密码会让该用户的会话立即失效。")}
+        description={i18n.t("管理 Console 登录账号与角色，禁用或改密立即失效。")}
         actions={<>
           <Button variant="secondary" size="sm" onClick={users.refresh} disabled={users.loading}><RefreshCw className={users.loading ? 'animate-spin' : ''} />{i18n.t("刷新")}</Button>
           {canManage ? <Button size="sm" variant="primary" onClick={() => setPending({ kind: 'create' })} disabled={!roles.loaded}><Plus />{i18n.t("新建用户")}</Button> : null}

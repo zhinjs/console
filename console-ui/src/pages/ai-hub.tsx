@@ -192,7 +192,7 @@ export default function AiHubPage(): ReactElement {
       <PageShell className="min-w-0 w-full overflow-x-clip">
         <PageHeader
           title={i18n.t('AI 中心')}
-          description={i18n.t('统一管理模型池、用途分配、群聊插话、技能与运行观测。')}
+          description={i18n.t('模型池、用途分配与运行观测')}
         />
         <StatusState kind="loading" compact title={i18n.t('正在检查 AI 智能体状态…')} />
       </PageShell>
@@ -204,7 +204,7 @@ export default function AiHubPage(): ReactElement {
       <PageShell className="min-w-0 w-full overflow-x-clip">
         <PageHeader
           title={i18n.t('AI 中心')}
-          description={i18n.t('按需启用大模型对话、智能体技能与群聊插话。')}
+          description={i18n.t('按需启用大模型对话与技能')}
         />
         <Card className="console-aihub-activation" data-ai-hub-activation="agent-not-installed">
           <div className="console-aihub-activation-head">
@@ -216,7 +216,7 @@ export default function AiHubPage(): ReactElement {
               {i18n.t('按需开启 AI 智能体')}
             </h2>
             <p className="text-sm text-muted-foreground">
-              {i18n.t('当前仅运行轻量 IM 核心，命令、插件与多平台消息均可独立使用。需要大模型对话、技能或群聊插话时，安装 @zhin.js/agent 即可启用。')}
+              {i18n.t('当前为轻量 IM 模式，命令与插件照常运行。安装 @zhin.js/agent 即可开启 AI 能力。')}
             </p>
           </div>
 
@@ -267,7 +267,7 @@ export default function AiHubPage(): ReactElement {
     <PageShell className="min-w-0 w-full overflow-x-clip">
       <PageHeader
         title={i18n.t('AI 中心')}
-        description={i18n.t('统一管理模型池、用途分配、群聊插话、技能与运行观测。')}
+        description={i18n.t('模型池、用途分配与运行观测')}
       />
 
       {/* Mobile compact horizontal pills (< 1024px) */}

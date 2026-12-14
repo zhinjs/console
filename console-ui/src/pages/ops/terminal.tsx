@@ -103,7 +103,7 @@ export default function OpsTerminalPage() {
     <PageShell>
       <PageHeader
         title={i18n.t("终端")}
-        description={i18n.t("宿主机 Shell 与白名单里的 SSH 目标。终端等同宿主机的完整 Shell 权限；断开连接即结束会话，不做后台保活。")}
+        description={i18n.t("宿主机 Shell 与白名单 SSH，断开即结束会话。")}
         actions={<Button variant="secondary" size="sm" onClick={load} disabled={loading}><RefreshCw className={loading ? 'animate-spin' : ''} />{i18n.t("刷新目标")}</Button>}
       />
       {error ? (

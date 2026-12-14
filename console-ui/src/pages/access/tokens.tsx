@@ -82,7 +82,7 @@ export default function AccessTokensPage() {
     <PageShell>
       <PageHeader
         title={i18n.t("API 令牌")}
-        description={i18n.t("所有用户的 API 令牌。令牌的权限不会超过所属用户；吊销立即生效。用户也可以在个人设置里签发自己的令牌。")}
+        description={i18n.t("管理全站 API 令牌，权限继承所属用户，吊销立即生效。")}
         actions={<>
           <SelectField className="h-8 w-full sm:w-48" aria-label={i18n.t("按用户筛选")} value={userFilter} onValueChange={setUserFilter}
             options={[{ value: ALL, label: i18n.t("全部用户") }, ...users.data.map(user => ({ value: user.id, label: user.username }))]} />
@@ -100,7 +100,7 @@ export default function AccessTokensPage() {
             <StatusState kind="loading" className="m-4" onRetry={tokens.refresh} placeholder={<div className="space-y-2 p-4">{[0, 1, 2].map(index => <Skeleton key={index} className="h-9" />)}</div>} />
           ) : !tokens.data.length ? (
             <StatusState kind="empty" title={i18n.t("没有 API 令牌")}
-              description={i18n.t("自动化脚本用 API 令牌访问 Console（环境变量 ZHIN_CONSOLE_TOKEN）。在个人设置里签发自己的令牌，或用「为用户签发」。")}
+              description={i18n.t("用于脚本访问 Console（ZHIN_CONSOLE_TOKEN），可在个人设置签发。")}
               actions={<>
                 <Button asChild size="sm" variant="secondary"><Link to={CONSOLE_PATHS.account}>{i18n.t("去个人设置签发")}</Link></Button>
                 {canManage ? <Button size="sm" onClick={() => setIssuing(true)} disabled={!users.loaded}><Plus />{i18n.t("为用户签发")}</Button> : null}

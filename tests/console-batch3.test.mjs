@@ -121,7 +121,7 @@ async function purposesPage(v) {
 test('the purposes page edits chat, summary, ambient and Agent fallbacks and writes them back', async () => {
   const page = await purposesPage(view({ purposes: { defaults: { chat: 'pa', chatFallbacks: ['pb'] }, decisions: {}, agents: { planner: 'pb' } } }))
   try {
-    assert.match(page.text(), /子 Agent 的绑定高于适配器、账号和会话场景的聊天覆盖，这些覆盖又高于默认聊天模型/u)
+    assert.match(page.text(), /优先级：子 Agent 绑定 > 适配器\/账号\/会话覆盖 > 默认聊天模型/u)
     assert.match(page.text(), /暂时跳过：额度用完/u, 'the skipped primary shows its cooldown')
     assert.match(page.text(), /最近的备用模型切换/u)
     assert.equal(page.select('添加摘要备用模型'), undefined, 'no chain editor while summary follows chat')
@@ -168,7 +168,7 @@ test('an older Host (no modelAvailability) shows no chain editor besides vision 
 
 test('batch 3 copy has English for every new string', () => {
   for (const key of ['{0}备用模型 {1}', '添加{0}备用模型', '调整{0}备用模型 {1}', '上移', '下移', '暂时跳过：{0}，{1} 恢复', '最近的备用模型切换',
-    '聊天模型的优先级：子 Agent 的绑定高于适配器、账号和会话场景的聊天覆盖，这些覆盖又高于默认聊天模型。',
+    '优先级：子 Agent 绑定 > 适配器/账号/会话覆盖 > 默认聊天模型。',
     '始终启用，在所有适配器上生效，不能在这里关闭。', '链接指向的账号不在这里：它可能已被删除，或属于另一个模型管理身份。']) {
     assert.ok(Object.hasOwn(englishMessages, key), key)
   }

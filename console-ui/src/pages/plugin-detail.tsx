@@ -436,7 +436,7 @@ export default function PluginDetailPage({ plugin: pluginName, tab }: PluginDeta
     <PageShell className="console-plugin-detail-page">
       <PageHeader
         title={title}
-        description={plugin?.description || i18n.t("插件本身的信息：版本与依赖、声明与配置、权限和能力。在哪些范围开启，请到对象树的「功能」页签。")}
+        description={plugin?.description || i18n.t("版本依赖、配置与能力详情，范围开关请前往对象树。")}
         actions={<>
           {tab ? <PageChromeActions store={chromeStore} /> : null}
           <Button variant="secondary" size="sm" asChild><Link to={listUrl}><ArrowLeft />{i18n.t("返回插件")}</Link></Button>
@@ -466,7 +466,7 @@ export default function PluginDetailPage({ plugin: pluginName, tab }: PluginDeta
       <PluginPageTabs plugin={name ?? ''} names={[name, plugin?.instanceKey, plugin?.packageName]} active={tab?.href ?? PLUGIN_OVERVIEW_TAB} page={tab ? <PageChromeProvider store={chromeStore}>{tab.content}</PageChromeProvider> : undefined} overview={<>
       {undeclaredPackage ? (
         <StatusState kind="needs-configuration" title={i18n.t("已安装，待配置")}
-          description={i18n.t("这个包已经安装，但还没有声明为插件实例。填写配置后网关会写入声明并重启实例，失败会恢复原配置。")}
+          description={i18n.t("已安装但未启用，填写配置后自动重启生效（失败自动回滚）。")}
           actions={canDeclare ? <Button size="sm" disabled={actionBusy} onClick={() => setDeclaring(true)}><Settings />{i18n.t("填写配置并启用")}</Button> : undefined} />
       ) : !plugin && detailView.view === 'error' ? (
         <StatusState compact error={detailError ?? error} description={i18n.t("实例没有报告这个插件，下面只显示网关知道的依赖信息。")} onRetry={name ? () => void fetchPluginDetail(name) : undefined} />
@@ -474,7 +474,7 @@ export default function PluginDetailPage({ plugin: pluginName, tab }: PluginDeta
       {welcome && plugin ? <WelcomeFlowContext instanceKey={plugin.instanceKey} kind="detail" /> : null}
 
       <div className="console-plugin-detail-grid">
-        <ObjectSection title={i18n.t("版本与依赖")} description={i18n.t("依赖写在项目 package.json；安装、更新与卸载由管理网关作为事务执行，失败自动回滚。")}
+        <ObjectSection title={i18n.t("版本与依赖")} description={i18n.t("管理 package.json 依赖，变更由网关事务执行并自动回滚。")}
           actions={canManagePackages ? <>
             <Button size="sm" variant="secondary" disabled={actionBusy || !update || !entry || Boolean(cooldown)}
               onClick={() => update && void packageAction.prepare('update', { name: packageName, version: update.latest, from: installedVersion })}>
@@ -517,12 +517,12 @@ export default function PluginDetailPage({ plugin: pluginName, tab }: PluginDeta
             ) : matrix.status === 'failed' ? (
               <StatusState compact error={matrix.error} onRetry={refreshMatrix} />
             ) : scopeSummary ? <ScopeSummary summary={scopeSummary} levels={settableLevels} /> : (
-              <StatusState compact kind="empty" title={i18n.t("没有开关记录")} description={i18n.t("功能矩阵里没有这个插件实例：它可能还没有声明，或不参与分层开关。")} />
+              <StatusState compact kind="empty" title={i18n.t("没有开关记录")} description={i18n.t("未声明或不支持分层开关。")} />
             )}
           </CardContent></Card>
         </ObjectSection>
 
-        <ObjectSection title={i18n.t("声明与配置")} description={i18n.t("插件在根配置中的声明、配置是否完整，以及当前运行代是否已应用。")}
+        <ObjectSection title={i18n.t("声明与配置")} description={i18n.t("查看配置声明与当前运行代应用状态。")}
           actions={<>
             {canDeclare ? <Button size="sm" disabled={actionBusy} onClick={() => setDeclaring(true)}><Settings />{i18n.t("填写配置并启用")}</Button> : null}
             {!plugin?.readOnly ? logPanel.available
@@ -567,7 +567,7 @@ export default function PluginDetailPage({ plugin: pluginName, tab }: PluginDeta
           ) : null}
         </ObjectSection>
 
-        <ObjectSection title={i18n.t("权限")} description={i18n.t("插件为自己的页面和 RPC 声明的权限。角色按级别授予：查看 / 操作 / 管理。")}
+        <ObjectSection title={i18n.t("权限")} description={i18n.t("插件声明的页面与 RPC 权限（查看 / 操作 / 管理）。")}
           actions={hasConsolePermission('iam.view') ? <Button size="sm" variant="secondary" asChild><Link to={CONSOLE_PATHS.accessRoles}><Shield />{i18n.t("角色")}</Link></Button> : undefined}>
           <Card className="console-glass-card"><CardContent className="space-y-3 p-4">
             {permissions.status === 'skipped' ? <StatusState compact kind="forbidden" permissions={['iam.view']} description={i18n.t("插件权限目录随角色列表一起提供，需要访问控制的查看权限。")} />
@@ -593,10 +593,10 @@ export default function PluginDetailPage({ plugin: pluginName, tab }: PluginDeta
         </ObjectSection>
       </div>
 
-      <ObjectSection title={i18n.t("能力清单")} description={i18n.t("这个插件在当前运行代注册的命令、中间件、组件与工具。原始视图在「运行时能力」。")}
+      <ObjectSection title={i18n.t("能力清单")} description={i18n.t("当前注册的命令、中间件、组件与工具。")}
         actions={<Button size="sm" variant="secondary" asChild><Link to={`${CONSOLE_PATHS.introspection}?filter=${encodeURIComponent(instanceKey)}`}><Blocks />{i18n.t("运行时能力")}</Link></Button>}>
         {!plugin ? <StatusState compact error={detailError ?? error} description={i18n.t("能力清单由实例报告；实例恢复后再查看。")} />
-          : plugin.features.length === 0 ? <StatusState compact kind="empty" title={i18n.t("暂无已加载能力")} description={i18n.t("插件在当前运行代没有注册命令、中间件或工具；它可能只提供配置或后台任务。")} />
+          : plugin.features.length === 0 ? <StatusState compact kind="empty" title={i18n.t("暂无已加载能力")} description={i18n.t("未注册命令、中间件或工具，可能仅提供配置或后台任务。")} />
             : (
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
                 {plugin.features.map(feature => {

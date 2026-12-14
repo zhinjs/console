@@ -65,7 +65,7 @@ export default function AccessAuditPage() {
     <PageShell>
       <PageHeader
         title={i18n.t("审计日志")}
-        description={i18n.t("登录、访问控制变更、被拒绝的请求和所有写操作。只记录参数名，不记录参数值；保留 180 天。")}
+        description={i18n.t("记录登录、权限变更与写操作（不记参数值，保留 180 天）。")}
         actions={<Button variant="secondary" size="sm" onClick={() => load()} disabled={loading}><RefreshCw className={loading ? 'animate-spin' : ''} />{i18n.t("刷新")}</Button>}
       />
       <Card className="console-sticky-filterbar p-4">

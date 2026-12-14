@@ -26,7 +26,7 @@ export function IamLoadError({ error, kind, failure, onRetry, permissions = ['ia
 }) {
   const i18n = useI18n()
   if (kind === 'unsupported') {
-    return <StatusState kind="unsupported" description={i18n.t('当前 Host 不支持访问控制。升级到支持账号与角色（ADR 0049）的 Zhin 版本后，这里会列出用户、角色、令牌和审计。')} />
+    return <StatusState kind="unsupported" description={i18n.t('当前 Host 不支持访问控制，升级 Zhin 后可用。')} />
   }
   if (kind === 'unavailable') {
     return <StatusState kind="error" error={failure ?? error} onRetry={onRetry} title={i18n.t('账号数据库未就绪')}

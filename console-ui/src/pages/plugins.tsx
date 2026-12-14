@@ -240,7 +240,7 @@ function PluginsPageSession({ connectionScope }: { connectionScope: string }) {
     <PageShell className="console-plugins-page">
       <PageHeader
         title={i18n.t("插件")}
-        description={i18n.t("已安装的插件：来源、版本与健康状态。插件在哪些范围开启，在功能矩阵和对象树里设置。")}
+        description={i18n.t("已安装插件与状态，范围开关在功能矩阵设置。")}
         actions={<>
           <Button variant="text" size="sm" asChild><Link to={CONSOLE_PATHS.introspection}><Blocks />{i18n.t("运行时能力")}</Link></Button>
           <Button variant="secondary" size="sm" disabled={loading} aria-busy={loading || undefined} onClick={() => void refreshCurrent()}>
@@ -269,7 +269,7 @@ function PluginsPageSession({ connectionScope }: { connectionScope: string }) {
           {error && loaded ? <StatusState compact error={error} description={i18n.t("刷新失败，以下是上次读取的列表。")} onRetry={() => void refreshCurrent()} /> : null}
           {instanceDown ? (
             <StatusState compact error={error} description={rows.length
-              ? i18n.t("实例没有返回插件列表；下面是网关记录的已安装包，健康状态要等实例恢复后才能读取。")
+              ? i18n.t("实例暂未响应，以下为网关记录的已安装包。")
               : undefined} onRetry={() => void refreshCurrent()} />
           ) : null}
 
@@ -365,7 +365,7 @@ function PluginsPageSession({ connectionScope }: { connectionScope: string }) {
               <StatusState kind="empty" title={i18n.t("没有匹配的插件")} description={i18n.t("试试其他名称，或清除筛选。")}
                 actions={<Button variant="secondary" size="sm" onClick={clearFilters}>{i18n.t("清除筛选")}</Button>} />
             ) : !instanceDown ? (
-              <StatusState kind="empty" title={i18n.t("还没有安装插件")} description={i18n.t("从插件市场安装，网关会停止实例、安装、校验并重新启动。")}
+              <StatusState kind="empty" title={i18n.t("还没有安装插件")} description={i18n.t("前往插件市场安装，由网关自动停启实例完成变更。")}
                 actions={<Button size="sm" asChild><Link to={CONSOLE_PATHS.marketplace}><Store />{i18n.t("去插件市场")}</Link></Button>} />
             ) : null}
           </>}
@@ -455,7 +455,7 @@ function PluginsPageSession({ connectionScope }: { connectionScope: string }) {
 
               {selectedRow.plugin?.management && !selectedRow.plugin.management.published ? (
                 <p className="text-xs text-muted-foreground">
-                  {i18n.t("当前配置变更尚未应用到运行代，可在完整详情页核对并应用。")}
+                  {i18n.t("配置尚未应用，请到详情页核对生效。")}
                 </p>
               ) : null}
 
@@ -500,11 +500,11 @@ function PluginsPageSession({ connectionScope }: { connectionScope: string }) {
                 </div>
               ) : selectedRow.kind === 'package' ? (
                 <div className="rounded-xl border border-dashed border-border bg-card/50 p-4 text-xs leading-5 text-muted-foreground">
-                  {i18n.t("这个包已经安装，但还没有声明为插件实例。填写配置后网关会写入声明并重启实例，失败会恢复原配置。")}
+                  {i18n.t("已安装但未启用，填写配置后自动重启生效（失败自动回滚）。")}
                 </div>
               ) : (
                 <div className="rounded-xl border border-dashed border-border bg-card/50 p-4 text-xs leading-5 text-muted-foreground">
-                  {i18n.t("当前插件未在配置文件中声明独立配置块。如需启停、依赖检查或运行验证，请打开完整详情页。")}
+                  {i18n.t("暂无独立配置项，启停与依赖管理请打开详情页。")}
                 </div>
               )}
             </section>

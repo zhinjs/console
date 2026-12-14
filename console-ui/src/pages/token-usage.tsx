@@ -170,7 +170,7 @@ export default function TokenUsagePage() {
   return <PageShell>
     <PageHeader
       title={i18n.t("Token 用量")}
-      description={i18n.t("机器人调用模型花了多少 token、花在谁身上，和上一周期相比是多是少。")}
+      description={i18n.t("模型 Token 消耗、分布与周期对比")}
       actions={<Button variant="secondary" size="sm" onClick={retry} disabled={loading}><RefreshCw className={loading ? 'animate-spin' : ''} />{i18n.t("刷新")}</Button>}
       moreActions={[{ key: 'session-key', label: i18n.t("按会话键筛选…"), onSelect: () => { setKeyDraft(session); setKeyDialog(true) } }]}
     />

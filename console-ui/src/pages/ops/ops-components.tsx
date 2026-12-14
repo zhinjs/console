@@ -20,7 +20,7 @@ export function GatewayLoadError({ error, kind, failure, onRetry, permissions }:
   const i18n = useI18n()
   if (kind === 'unsupported') {
     return <StatusState kind="unsupported" title={i18n.t("需要新版网关")}
-      description={i18n.t("当前 Host 不支持实例与依赖管理（ADR 0054）。用 zhin start 运行网关后，这里会显示实例状态、日志和依赖。")} />
+      description={i18n.t("当前 Host 不支持实例管理，请升级 Zhin 并使用 zhin start 启动。")} />
   }
   return <StatusState error={failure ?? error} permissions={permissions} onRetry={onRetry} />
 }

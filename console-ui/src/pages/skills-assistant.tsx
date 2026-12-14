@@ -43,7 +43,7 @@ function SkillsAssistantSession() {
   return <PageShell>
     <PageHeader
       title={i18n.t("技能助手")}
-      description={i18n.t("让一个专门的小助手帮机器人挑技能、挑工具、判断要不要接话。")}
+      description={i18n.t("辅助挑选技能、工具与插话决策")}
       actions={<Button variant="secondary" size="sm" onClick={() => void statusRead.refresh().catch(() => {})} disabled={statusRead.loading}><RefreshCw className={statusRead.loading ? 'animate-spin' : ''} />{i18n.t("刷新")}</Button>}
     />
     <div><Button asChild variant="secondary" size="sm"><Link to="/features/ai?tab=purposes">{i18n.t("管理模型用途")}</Link></Button></div>
@@ -67,7 +67,7 @@ function SkillsStatusSection({ read, onRetry }: { read: StatusReadState; onRetry
   return <Card>
     <CardHeader>
       <CardTitle className="text-base">{i18n.t("最近 24 小时帮了 {0} 次", [view.totalCalls])}{view.failedCalls > 0 ? i18n.t("，其中 {0} 次没成功", [view.failedCalls]) : ''}</CardTitle>
-      <CardDescription>{i18n.t("缓冲内观察：只统计实例这次启动以来、最近 24 小时的调用，重启后重新计数。")}</CardDescription>
+      <CardDescription>{i18n.t("仅统计本次启动后最近 24 小时，重启后清零。")}</CardDescription>
     </CardHeader>
     <CardContent className="space-y-4">
       {read.error && <p className="text-xs text-destructive">{i18n.t("刷新失败，下面是上次读到的数据。")}</p>}
@@ -82,7 +82,7 @@ function SkillsStatusSection({ read, onRetry }: { read: StatusReadState; onRetry
             <p className="text-xs text-muted-foreground">{i18n.t("平均每次 ")}{row.averageTime}</p>
           </div>)}
         </div>
-        : <StatusState kind="empty" compact title={i18n.t("最近 24 小时还没有用到技能助手。")} description={i18n.t("在「AI 与模型 → 用途」给技能助手指定模型后，机器人挑技能或工具时会调用它。")}
+        : <StatusState kind="empty" compact title={i18n.t("最近 24 小时还没有用到技能助手。")} description={i18n.t("在「AI 与模型 → 用途」指定模型后生效。")}
           actions={<Button asChild variant="secondary" size="sm"><Link to="/features/ai?tab=purposes">{i18n.t("管理模型用途")}</Link></Button>} />}
       {view.hasActivity && <div className="space-y-1">
         <h3 className="text-sm font-medium">{i18n.t("最近的记录")}</h3>

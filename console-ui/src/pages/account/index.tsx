@@ -35,7 +35,7 @@ export default function AccountPage() {
   const signedInUser = me?.kind === 'user' || me?.kind === 'api-token'
 
   return <PageShell>
-    <PageHeader title={i18n.t('个人设置')} description={i18n.t('你的身份、密码与 API 令牌。这些都由管理网关保存，实例离线时也能修改。')} />
+    <PageHeader title={i18n.t('个人设置')} description={i18n.t('身份、密码与 API 令牌（由网关保存，实例离线可改）。')} />
     {!signedInUser ? (
       legacy ? <StatusState kind="unsupported" description={i18n.t('此 Host 版本较旧，不支持账号：升级 Host 后用账号登录，这里会出现个人设置。')} />
         : me?.kind === 'bootstrap' ? (

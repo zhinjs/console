@@ -31,7 +31,7 @@ export const opsMessages = Object.freeze({
   "重启过于频繁": "Too many restarts",
   "未托管": "Not managed",
   "需要新版网关": "Newer gateway required",
-  "需要新版网关：当前 Host 不支持实例与依赖管理（ADR 0054）。": "Newer gateway required: this Host does not support instance and dependency management (ADR 0054).",
+  "需要新版网关：当前 Host 不支持实例与依赖管理。": "Newer gateway required: this Host does not support instance and dependency management.",
   // Dependencies
   "项目依赖": "Project dependencies",
   "包管理器：{0}。": "Package manager: {0}.",
@@ -75,7 +75,7 @@ export const opsMessages = Object.freeze({
   // Terminal
   "终端": "Terminal",
   "打开宿主机 Shell 或白名单 SSH 终端": "Open a host shell or an allowlisted SSH terminal",
-  "宿主机 Shell 与白名单里的 SSH 目标。终端等同宿主机的完整 Shell 权限；断开连接即结束会话，不做后台保活。": "The host shell and allowlisted SSH targets. The terminal grants full shell access to the host; disconnecting ends the session, nothing keeps running in the background.",
+  "宿主机 Shell 与白名单 SSH，断开即结束会话。": "Host shell and allowlisted SSH targets. Sessions end on disconnect.",
   "刷新目标": "Refresh targets",
   "本机": "Host",
   "打开终端": "Open terminal",
@@ -176,8 +176,8 @@ export const opsMessages = Object.freeze({
   "已修改，未保存": "Changed, not saved",
   "只读 · 值始终打码": "Read-only · values always masked",
   "当前 Host 版本会显示原文：页面拿到的是 .env 的全部内容（敏感值只在本页遮罩）。升级 Host 后默认只返回打码值。": "This Host version shows values in plain text: the page receives the whole .env file (sensitive values are only masked on this page). After upgrading the Host, only masked values are returned by default.",
-  "查看 .env / .env.* 中的变量；只读，值始终打码。": "View the variables in .env / .env.*; read-only, values always masked.",
-  "值默认打码，可逐个显示（记入审计）或编辑；保存只写入改动的变量，需重启 Host 后生效。": "Values are masked by default; show (audited) or edit them one at a time. Saving writes only the changed variables and takes effect after the Host restarts.",
+  "查看 .env 变量（只读，默认打码）。": "View .env variables (read-only, masked).",
+  "值默认打码，显示记入审计；保存后需重启生效。": "Values are masked by default; reveal is audited. Restart Host to apply changes.",
   "一次最多选择 {0} 个包，请减少选择。": "Select at most {0} packages at a time; deselect some.",
   "{0} {1} 个包": "{0} {1} packages",
   "将从配置与依赖中移除所选包。": "The selected packages are removed from the configuration and dependencies.",

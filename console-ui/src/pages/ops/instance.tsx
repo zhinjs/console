@@ -56,7 +56,7 @@ export default function OpsInstancePage() {
     <PageShell>
       <PageHeader
         title={i18n.t("实例")}
-        description={i18n.t("运行状态的唯一详情页：网关托管的 Zhin 实例的状态、启停、实时日志与项目依赖。实例离线时本页仍由网关提供。")}
+        description={i18n.t("网关托管实例状态、启停、日志与依赖（离线可用）。")}
         actions={canRead ? (
           <Button variant="secondary" size="sm" onClick={status.refresh} disabled={status.loading}>
             <RefreshCw className={status.loading ? 'animate-spin' : ''} />{i18n.t("刷新")}

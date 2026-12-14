@@ -709,7 +709,7 @@ export default function EnvManagePage() {
       {leaveGuard}
       <PageHeader
         title={i18n.t("环境变量")}
-        description={readOnly ? i18n.t("查看 .env / .env.* 中的变量；只读，值始终打码。") : i18n.t("值默认打码，可逐个显示（记入审计）或编辑；保存只写入改动的变量，需重启 Host 后生效。")}
+        description={readOnly ? i18n.t("查看 .env 变量（只读，默认打码）。") : i18n.t("值默认打码，显示记入审计；保存后需重启生效。")}
         actions={
           <Button variant="secondary" size="sm" onClick={handleRefresh} disabled={loading}>
             <RefreshCw className={`w-4 h-4 mr-1 ${loading ? 'animate-spin' : ''}`} />

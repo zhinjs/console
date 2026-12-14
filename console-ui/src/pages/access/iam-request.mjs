@@ -42,7 +42,7 @@ export function readIamReply(status, json, t, retryAfterHeader) {
   const hostMessage = typeof body.error === 'string' ? body.error : ''
   const code = typeof body.code === 'string' ? body.code : ''
   if (UNKNOWN_RPC.test(hostMessage)) {
-    throw new IamRequestError(t('当前 Host 不支持访问控制（需要支持 ADR 0049 的 Zhin 版本）。'), { status, code: 'unsupported', hostMessage })
+    throw new IamRequestError(t('当前 Host 不支持访问控制，请升级 Zhin。'), { status, code: 'unsupported', hostMessage })
   }
   if (code === 'last_owner') {
     throw new IamRequestError(t('不能移除最后一个所有者：系统里必须至少保留一个启用的全局所有者。'), { status, code, hostMessage })

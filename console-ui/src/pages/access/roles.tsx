@@ -96,7 +96,7 @@ export default function AccessRolesPage() {
     <PageShell>
       <PageHeader
         title={i18n.t("Console 角色")}
-        description={i18n.t("Console 角色是一组 Console 权限，决定谁能在 Console 里看和改什么。内置角色只读，可以复制后修改；自定义角色删除时，绑定到它的用户会失去这些权限。机器人在聊天里的权限是「聊天角色」，在账号与会话里设置。")}
+        description={i18n.t("管理 Console 权限角色，内置角色只读；聊天权限请在「账号与会话」设置。")}
         actions={<>
           <Button variant="secondary" size="sm" onClick={state.refresh} disabled={state.loading}><RefreshCw className={state.loading ? 'animate-spin' : ''} />{i18n.t("刷新")}</Button>
           {canManage ? <Button size="sm" disabled={locked} onClick={() => setPending({ kind: 'edit', role: null, draft: { name: '', description: '', permissions: [] } })}><Plus />{i18n.t("新建角色")}</Button> : null}

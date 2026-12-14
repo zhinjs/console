@@ -88,7 +88,7 @@ export function readGatewayReply(status, json, t, retryAfterHeader) {
   const effective = nested && typeof nested.status === 'number' && status < 400 ? nested.status : status
   const details = readErrorDetails(nested ?? body)
   if (code === 'unmapped' || UNKNOWN_RPC.test(hostMessage)) {
-    throw new GatewayRequestError(t('需要新版网关：当前 Host 不支持实例与依赖管理（ADR 0054）。'), { status: effective, code: 'unsupported', hostMessage })
+    throw new GatewayRequestError(t('需要新版网关：当前 Host 不支持实例与依赖管理。'), { status: effective, code: 'unsupported', hostMessage })
   }
   if (effective === 401) throw new GatewayRequestError(t('登录已失效，请重新登录。'), { status: effective, code: code || 'unauthorized', hostMessage })
   if (effective === 403 && !hostMessage) throw new GatewayRequestError(t('当前身份没有执行此操作的权限。'), { status: effective, code: 'forbidden', hostMessage })

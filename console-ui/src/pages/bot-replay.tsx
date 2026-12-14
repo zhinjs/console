@@ -212,14 +212,14 @@ export default function BotReplayPage({ embedded = false }: { embedded?: boolean
       {embedded ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-xs text-muted-foreground">
-            {i18n.t("机器人每一次回或不回、调没调模型、发没发消息，都记在这里。新的在前，点回合可以看完整过程。")}
+            {i18n.t("按时间倒序记录每轮回复与模型决策，点击查看详情。")}
           </p>
           {refreshButton}
         </div>
       ) : (
         <PageHeader
           title={i18n.t("决策回放")}
-          description={i18n.t("机器人每一次回或不回、调没调模型、发没发消息，都记在这里。新的在前，点回合可以看完整过程。")}
+          description={i18n.t("按时间倒序记录每轮回复与模型决策，点击查看详情。")}
           actions={<div className="flex items-center gap-2">
             <Button variant="ghost" size="sm" className="rounded-full" asChild><Link to="/agent/workbench"><ArrowLeft />{i18n.t("机器人状态")}</Link></Button>
             {refreshButton}

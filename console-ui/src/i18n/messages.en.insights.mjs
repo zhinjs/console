@@ -21,13 +21,13 @@ export const insightsMessages = Object.freeze({
   "可对话的聊天账号": "Chat accounts ready to talk",
   "{0} / {1} 个聊天账号在线": "{0} / {1} chat accounts online",
   "正在读取机器人状态": "Reading bot status",
-  "AI 是否就绪、Agent 绑定了哪些模型与服务、下一步做什么。进程与实例的运行状态在「实例」页。": "Whether AI is ready, which models and services the Agent is bound to, and what to do next. Process and instance status live on the Instance page.",
+  "AI 就绪状态与模型绑定，进程状态见「实例」页。": "AI readiness and model bindings; see Instance for process status.",
   "实例运行状态": "Instance status",
   "只用 IM：没有安装 Agent": "IM only: no Agent installed",
   "AI 配置与聊天账号已齐备": "AI configuration and chat accounts are ready",
   "命令、插件和聊天账号照常工作；需要 AI 回复时再安装 Agent。": "Commands, plugins and chat accounts work as usual; install the Agent when you want AI replies.",
   "让一个聊天账号上线 →": "Bring a chat account online →",
-  "此处展示已发现的 Agent 配置与聊天账号在线情况；模型连接及实际对话结果需在对应会话中验证。进程、内存与重启记录看「实例」页。": "This shows the discovered Agent configuration and which chat accounts are online; verify the model connection and real conversations in the conversation itself. Process, memory and restart history are on the Instance page.",
+  "展示已发现的 Agent 与账号在线状态，实际对话请在会话中验证；进程信息见「实例」页。": "Discovered Agents and online accounts; verify replies in chat. See Instance for process details.",
   "未安装 Agent": "Agent not installed",
   "未安装 Agent，不适用": "Agent not installed; not applicable",
   "全部会话": "All conversations",
@@ -48,10 +48,9 @@ export const insightsMessages = Object.freeze({
   "模型账号、服务与用途；每个模型下写明哪些用途在用它。": "Model accounts, services and purposes; each model lists the purposes that use it.",
 
   // 技能助手 / 群聊插话 / 决策回放 / 用量
-  "缓冲内观察：只统计实例这次启动以来、最近 24 小时的调用，重启后重新计数。": "Observed in buffer: only calls in the last 24 hours since this instance started; counting restarts after a restart.",
-  "在「AI 与模型 → 用途」给技能助手指定模型后，机器人挑技能或工具时会调用它。": "Assign a model to the skills assistant under AI and models → Purposes; the bot then calls it when picking skills or tools.",
-  "缓冲内观察：最近 24 小时、实例这次启动以来的记录，重启后重新计数。": "Observed in buffer: records from the last 24 hours since this instance started; counting restarts after a restart.",
-  "打开插话并有群消息进来后，这里会记录机器人每次接话或不接话。": "Once ambient replies are on and group messages arrive, every reply or skip is recorded here.",
+  "仅统计本次启动后最近 24 小时，重启后清零。": "Counts calls from the last 24 hours since startup; resets on restart.",
+  "在「AI 与模型 → 用途」指定模型后生效。": "Assign a model under AI & Models → Purposes to enable.",
+  "开启插话后，群内触发判断的记录会显示在这里。": "Group interjection decisions will appear here once enabled.",
   "群 {0} 已包含在「所有群」里。": "Group {0} is included in “All groups”.",
   "群 {0} 已在下面的群列表里。": "Group {0} is already in the list below.",
   "插话目前关闭，群 {0} 不会被接话。": "Ambient replies are off; group {0} gets no ambient replies.",
@@ -64,7 +63,7 @@ export const insightsMessages = Object.freeze({
   "来自回合追踪文件，覆盖 {0} 至 {1}": "From turn trace files, covering {0} to {1}",
 
   // 任务
-  "「全部任务」汇总每个任务的状态、下次运行、最近结果、目标与审批；创建、暂停和查看记录在各自页签。": "All tasks summarizes each task's status, next run, last result, target and approval; create, pause and review runs in each task's own tab.",
+  "统一查看任务状态、下次运行与审批，管理操作在各页签。": "Overview of task status, next runs, and approvals; manage tasks in each tab.",
   "正在读取任务": "Reading tasks",
   "按状态筛选": "Filter by status",
   "未能读取：{0}。这些来源的任务没有列出，不代表没有任务。": "Could not read: {0}. Tasks from these sources are not listed, which does not mean there are none.",

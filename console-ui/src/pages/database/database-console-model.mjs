@@ -343,17 +343,17 @@ export function parseDefaultInput(text, type) {
  */
 export function databaseDescription({ dialectLabel, databaseName, readOnly = false } = {}, locale = 'zh-CN') {
   const name = typeof dialectLabel === 'string' ? dialectLabel.trim() : ''
-  if (!name) return translate(locale, '浏览和管理项目数据库中的数据；数据库由 Zhin 实例提供。')
+  if (!name) return translate(locale, '浏览与管理项目数据库')
   // A newer Host names the database (`db:info` `name`: the SQLite file or database name, zhinjs/zhin console#64).
   const named = typeof databaseName === 'string' ? databaseName.trim() : ''
   if (named) {
     return readOnly
-      ? translate(locale, '浏览 {0}（{1}）中的数据（只读）。', [named, name])
-      : translate(locale, '浏览和管理 {0}（{1}）中的数据；左栏选择对象，右侧查看与编辑。', [named, name])
+      ? translate(locale, '浏览 {0}（{1}）数据（只读）', [named, name])
+      : translate(locale, '浏览与管理 {0}（{1}）', [named, name])
   }
   return readOnly
-    ? translate(locale, '浏览 {0} 数据库中的数据（只读）。', [name])
-    : translate(locale, '浏览和管理 {0} 数据库中的数据；左栏选择对象，右侧查看与编辑。', [name])
+    ? translate(locale, '浏览 {0} 数据库（只读）', [name])
+    : translate(locale, '浏览与管理 {0} 数据库', [name])
 }
 
 // ---- zhin system tables (read-only in the Console, zhinjs/zhin#1250) ----

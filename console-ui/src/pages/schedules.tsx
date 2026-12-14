@@ -452,7 +452,7 @@ export default function SchedulesPage() {
   if (!scope || !isInboxCacheScopeActive(scope)) return <PageShell className="console-resource-page console-schedule-page">
     <PageHeader
       title={i18n.t("定时任务")}
-      description={i18n.t("管理 AI 定时任务与插件周期调度，查看下次触发时间与执行记录。")}
+      description={i18n.t("AI 定时任务与周期调度")}
     />
     <Alert><AlertDescription>{i18n.t("请连接 Host 后读取任务。")}</AlertDescription></Alert>
   </PageShell>
@@ -939,7 +939,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
       {/* Header */}
       <PageHeader
         title={i18n.t("定时任务")}
-        description={i18n.t("管理 AI 定时任务与插件周期调度，查看下次触发时间与执行记录。")}
+        description={i18n.t("AI 定时任务与周期调度")}
         actions={
           <div className="flex items-center gap-2">
             <Tooltip>
@@ -1104,7 +1104,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
               {!readOnly && !persistentAvailable && (
                 <Alert>
                   <AlertDescription>
-                    {i18n.t("当前实例尚未启用持久化 AI 调度，暂不能创建、暂停或删除任务。已有插件注册的任务仍可在下方查看。 如需定时 AI 任务，请在运行实例中安装并配置 Agent 及持久化调度引擎，再刷新本页。")}
+                    {i18n.t("未启用持久化 AI 调度，暂不可增改任务；插件任务仍可查看。")}
                   </AlertDescription>
                 </Alert>
               )}
@@ -1117,7 +1117,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                     readOnly
                       ? i18n.t("当前身份只能查看实例中已存在的任务")
                       : persistentAvailable
-                        ? i18n.t("用 Cron 或自然周期创建 AI 定时任务、模板消息推送或工具调用，到点自动执行。")
+                        ? i18n.t("用 Cron 或周期创建定时任务，到点自动执行。")
                         : i18n.t("启用持久化 AI 调度后可在这里创建并管理定时任务。")
                   }
                   action={

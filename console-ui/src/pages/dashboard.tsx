@@ -769,7 +769,7 @@ export default function HomePage() {
               <p className="text-sm font-semibold text-foreground">{i18n.t('Host 暂时不可达')}</p>
               <p className="text-xs text-muted-foreground">{i18n.t('控制面仍可继续使用')}</p>
               <p className="text-xs leading-relaxed text-muted-foreground">
-                {i18n.t('页面导航、配置入口和能力目录保持可用。重新连接后，聊天账号、Agent 与运行状态会在这里恢复。')}
+                {i18n.t('导航与配置仍可用，重连后自动恢复运行状态。')}
               </p>
             </div>
           </div>
@@ -884,7 +884,7 @@ export default function HomePage() {
                         {i18n.t('还没有连接渠道')}
                       </div>
                       <p className="mt-0.5 text-xs text-muted-foreground">
-                        {i18n.t('前往插件中心安装适配器，接入 QQ、Telegram、Discord 等聊天平台。')}
+                        {i18n.t('去插件中心安装适配器，接入 QQ、Telegram 等平台。')}
                       </p>
                     </div>
                   </div>

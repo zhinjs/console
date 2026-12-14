@@ -19,7 +19,7 @@ export function GlobalObjectPage() {
     <ObjectPageLayout
       scope={GLOBAL}
       title={i18n.t('全局')}
-      description={i18n.t('所有适配器、账号与会话。在这里设置的功能与角色对下级全部生效，除非下级另有覆盖。')}
+      description={i18n.t('全局默认功能与角色，下级可单独覆盖。')}
       icon={Globe2}
       panels={{
         overview: <GlobalOverview />,

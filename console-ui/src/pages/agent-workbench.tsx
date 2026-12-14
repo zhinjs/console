@@ -228,13 +228,13 @@ export default function AgentWorkbenchPage({ embedded = false }: { embedded?: bo
     <>
       {embedded ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-muted-foreground">{i18n.t("AI 是否就绪、Agent 绑定了哪些模型与服务、下一步做什么。进程与实例的运行状态在「实例」页。")}</p>
+          <p className="text-xs text-muted-foreground">{i18n.t("AI 就绪状态与模型绑定，进程状态见「实例」页。")}</p>
           <div className="flex items-center gap-2">{headerActions}</div>
         </div>
       ) : (
         <PageHeader
           title={i18n.t("机器人状态")}
-          description={i18n.t("AI 是否就绪、Agent 绑定了哪些模型与服务、下一步做什么。进程与实例的运行状态在「实例」页。")}
+          description={i18n.t("AI 就绪状态与模型绑定，进程状态见「实例」页。")}
           actions={headerActions}
         />
       )}
@@ -271,7 +271,7 @@ export default function AgentWorkbenchPage({ embedded = false }: { embedded?: bo
         </div>
         <details className="console-agent-state-explanation">
           <summary>{i18n.t("状态说明")}</summary>
-          <p>{i18n.t("此处展示已发现的 Agent 配置与聊天账号在线情况；模型连接及实际对话结果需在对应会话中验证。进程、内存与重启记录看「实例」页。")}</p>
+          <p>{i18n.t("展示已发现的 Agent 与账号在线状态，实际对话请在会话中验证；进程信息见「实例」页。")}</p>
         </details>
 
         <div className="console-agent-metrics">
@@ -288,7 +288,7 @@ export default function AgentWorkbenchPage({ embedded = false }: { embedded?: bo
           <div className="console-panel-heading">
             <div>
               <h2 id="agents-title">{i18n.t("Agent 配置绑定")}</h2>
-              <p>{i18n.t("每个绑定展示已配置的 Provider、模型和已声明的 MCP 服务；声明不代表 Agent 已启用或 MCP 已连接。")}</p>
+              <p>{i18n.t("展示已配置的模型与 MCP 声明，不代表已启用或已连接。")}</p>
             </div>
             <Link
               to="/introspection?tab=bindings"

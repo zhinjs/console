@@ -46,7 +46,7 @@ export const usageNameMessages = Object.freeze({
   "Agent 键": "Agent key",
   "用途键": "Purpose key",
   "会话键 {0}": "Session key {0}",
-  "机器人调用模型花了多少 token、花在谁身上，和上一周期相比是多是少。": "How many tokens the bot's model calls used, on whom, and how that compares with the previous period.",
+  "模型 Token 消耗、分布与周期对比": "Model token consumption, breakdown, and period comparison",
   "按会话键筛选…": "Filter by session key…",
   "会话 / 群": "Session / group",
   "搜索会话或群": "Search sessions or groups",

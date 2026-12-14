@@ -130,7 +130,7 @@ export function TaskOverview({ connectionScope, onSources, readable }: {
         <details className="console-task-overview-internal">
           <summary>
             {i18n.t("插件内部任务")} <span className="text-muted-foreground">{shownInternal.length}</span>
-            <span className="console-task-overview-sub">{i18n.t("插件自己的轮询、清理与刷盘，通常每隔几秒到几分钟运行一次；不需要你处理，出错时会列在上面。")}</span>
+            <span className="console-task-overview-sub">{i18n.t("插件后台轮询与清理，出错时会上报。")}</span>
           </summary>
           <OverviewTable rows={shownInternal} time={time} canRead={canRead} />
         </details>
