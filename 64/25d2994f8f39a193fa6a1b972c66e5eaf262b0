@@ -1,0 +1,24 @@
+console-ui/src/pages/inference/Accounts.tsx
+  h_b680f75345178a 91-99,106-108,111,118-121,127-129,132-137,145,283-291,358
+console-ui/src/pages/inference/Profiles.tsx
+  h_b680f75345178a 47,54-57
+console-ui/src/pages/inference/Services.tsx
+  h_b680f75345178a 23,30-33
+console-ui/src/pages/inference/useInferenceManagement.ts
+  h_b680f75345178a 45-46,212-214,253-257,300-301,314-318
+tests/inference-account-env.test.mjs
+  h_b680f75345178a 96
+tests/inference-delete-visible-feedback.test.mjs
+  h_b680f75345178a 1-409
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6425d2994f8f39a193fa6a1b972c66e5eaf262b0",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
