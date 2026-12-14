@@ -226,7 +226,7 @@ test('the shared shell adapts across PC, Pad and Phone widths', () => {
   // with the library's page padding (16 / 24 / 32). The Console no longer pins 90rem.
   assert.doesNotMatch(design, /--console-content-max:/)
   assert.doesNotMatch(design, /90rem|120rem/)
-  assert.match(design, /\.console-content-frame \{\s*max-width: var\(--console-content-max\)/)
+  assert.match(design, /\.console-content-frame \{\s*max-width: none;/)
   assert.match(layout, /console-sidebar/)
   assert.match(layout, /console-topbar/)
   const shell = sourceText(join(SOURCE_ROOT, 'shell.css'))

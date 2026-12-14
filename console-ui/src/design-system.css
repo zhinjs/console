@@ -464,7 +464,7 @@
   }
 
   .console-content-frame {
-    max-width: var(--console-content-max);
+    max-width: none;
   }
 
   @media (width < 48rem) {
