@@ -908,6 +908,156 @@ export function profileCapabilities(view, profile, locale = 'zh-CN') {
   return tags
 }
 
+export const HARNESS_PROFILE_TIERS = Object.freeze(['minimal', 'standard', 'guided'])
+
+const BENCHMARK_SOURCE_LABELS = Object.freeze({
+  'artificial-analysis': 'Artificial Analysis',
+  bfcl: 'BFCL',
+  'tau-bench': 'τ-bench',
+  livebench: 'LiveBench',
+})
+
+function formatBenchmarkSources(sources) {
+  if (!Array.isArray(sources)) return ''
+  return sources
+    .filter(item => typeof item === 'string' && item.trim())
+    .map(item => {
+      const trimmed = item.trim()
+      return Object.hasOwn(BENCHMARK_SOURCE_LABELS, trimmed) ? BENCHMARK_SOURCE_LABELS[trimmed] : trimmed
+    })
+    .join(' / ')
+}
+
+/** Resolves a profile's benchmark entry from `view.profileBenchmarks` (zhin#1511), falling back to `profile.benchmark`. */
+export function profileBenchmark(view, profile) {
+  if (!profile) return undefined
+  const fromView = isRecord(view?.profileBenchmarks) ? view.profileBenchmarks[profile.id] : undefined
+  if (isRecord(fromView)) return fromView
+  return isRecord(profile.benchmark) ? profile.benchmark : undefined
+}
+
+function normalizeHarnessTier(value) {
+  return typeof value === 'string' && HARNESS_PROFILE_TIERS.includes(value) ? value : undefined
+}
+
+function harnessTierLabel(tier, locale) {
+  const t = message => translate(locale, message)
+  if (tier === 'minimal') return t('极简')
+  if (tier === 'guided') return t('护航')
+  return t('均衡')
+}
+
+/** Reads `parameters.harnessProfile` as `'auto' | 'minimal' | 'standard' | 'guided'`. */
+export function readHarnessProfile(parameters) {
+  return normalizeHarnessTier(parameters?.harnessProfile) ?? 'auto'
+}
+
+/** Returns a shallow copy of `parameters` without `harnessProfile` (for SchemaFields editing). */
+export function omitHarnessProfile(parameters) {
+  if (!isRecord(parameters)) return {}
+  if (!Object.hasOwn(parameters, 'harnessProfile')) return { ...parameters }
+  const { harnessProfile: _omitted, ...rest } = parameters
+  return rest
+}
+
+/** Merges the chosen harness profile into `parameters`, omitting the key when `'auto'`. */
+export function withHarnessProfile(parameters, selection) {
+  const base = omitHarnessProfile(parameters)
+  const tier = normalizeHarnessTier(selection)
+  return tier ? { ...base, harnessProfile: tier } : base
+}
+
+/** Removes `harnessProfile` from a Driver parameter JSON Schema if present so the form renders one control. */
+export function stripHarnessProfileFromSchema(schema) {
+  if (!isRecord(schema) || !isRecord(schema.properties) || !Object.hasOwn(schema.properties, 'harnessProfile')) {
+    return schema
+  }
+  const { harnessProfile: _omitted, ...properties } = schema.properties
+  const required = Array.isArray(schema.required)
+    ? schema.required.filter(key => key !== 'harnessProfile')
+    : undefined
+  return {
+    ...schema,
+    properties,
+    ...(required ? { required } : {}),
+  }
+}
+
+/** Options for the 「推理策略档位」 select in the model profile create/edit form. */
+export function harnessProfileOptions(locale = 'zh-CN') {
+  const t = message => translate(locale, message)
+  return [
+    { value: 'auto', label: t('自动（按权威榜单推荐）') },
+    { value: 'minimal', label: t('极简（强模型 · 精简提示词）') },
+    { value: 'standard', label: t('均衡（标准默认）') },
+    { value: 'guided', label: t('护航（弱模型 · 强约束与纠偏）') },
+  ]
+}
+
+/** Compact helper note under 「推理策略档位」; degrades cleanly when the Host omits `benchmark`. */
+export function harnessProfileHelperText(benchmark, locale = 'zh-CN') {
+  const t = (message, values) => translate(locale, message, values)
+  if (!isRecord(benchmark)) {
+    return t('默认按权威榜单自动分档；安全护栏（权限、审批、脱敏、预算）三档保持一致。')
+  }
+  const recommended = harnessTierLabel(normalizeHarnessTier(benchmark.recommendedProfile) ?? 'standard', locale)
+  if (benchmark.matched === false) {
+    return t('未匹配到权威榜单，默认{0} · 安全护栏三档一致', [recommended])
+  }
+  const sources = formatBenchmarkSources(benchmark.sources)
+  const updatedAt = typeof benchmark.updatedAt === 'string' ? benchmark.updatedAt.trim() : ''
+  if (sources && updatedAt) {
+    return t('榜单推荐：{0}（依据 {1}，更新于 {2}）· 安全护栏三档一致', [recommended, sources, updatedAt])
+  }
+  if (sources) {
+    return t('榜单推荐：{0}（依据 {1}）· 安全护栏三档一致', [recommended, sources])
+  }
+  return t('榜单推荐：{0} · 安全护栏三档一致', [recommended])
+}
+
+/**
+ * Compact harness profile badge for a model list row:
+ * - Always shown for `minimal` / `guided` (auto or manual), and for `standard` only when manually overridden.
+ * - Returns `null` on older Hosts that send neither `parameters.harnessProfile` nor `benchmark`.
+ */
+export function profileHarnessTag(profile, locale = 'zh-CN', resolvedBenchmark) {
+  if (!isRecord(profile)) return null
+  const t = (message, values) => translate(locale, message, values)
+  const benchmark = isRecord(resolvedBenchmark)
+    ? resolvedBenchmark
+    : isRecord(profile.benchmark) ? profile.benchmark : null
+  const override = normalizeHarnessTier(profile.parameters?.harnessProfile) ?? normalizeHarnessTier(benchmark?.override)
+  const effective = override ?? normalizeHarnessTier(benchmark?.effectiveProfile)
+  if (!effective) return null
+  if (effective === 'standard' && !override) return null
+
+  const label = harnessTierLabel(effective, locale)
+  const sources = formatBenchmarkSources(benchmark?.sources)
+  const updatedAt = typeof benchmark?.updatedAt === 'string' ? benchmark.updatedAt.trim() : ''
+  const manual = Boolean(override)
+
+  let title
+  if (manual) {
+    const recommendedTier = benchmark?.matched !== false ? normalizeHarnessTier(benchmark?.recommendedProfile) : undefined
+    if (recommendedTier) {
+      const recommendedLabel = harnessTierLabel(recommendedTier, locale)
+      title = sources
+        ? t('推理策略：{0}（手动指定；榜单推荐：{1}，依据 {2}）', [label, recommendedLabel, sources])
+        : t('推理策略：{0}（手动指定；榜单推荐：{1}）', [label, recommendedLabel])
+    } else {
+      title = t('推理策略：{0}（手动指定）', [label])
+    }
+  } else if (sources && updatedAt) {
+    title = t('推理策略：{0}（按榜单自动分档：{1}，更新于 {2}）', [label, sources, updatedAt])
+  } else if (sources) {
+    title = t('推理策略：{0}（按榜单自动分档：{1}）', [label, sources])
+  } else {
+    title = t('推理策略：{0}（按榜单自动分档）', [label])
+  }
+
+  return { tier: effective, label, manual, title }
+}
+
 /**
  * Group models by Service for the 「模型」 tab: services with in-use models come first (descending by
  * in-use count, then total count, then name; unresolved/orphaned profiles last). Inside each group,
@@ -954,6 +1104,7 @@ export function profileServiceGroups(view, locale = 'zh-CN') {
       usages,
       inUse,
       capabilities: profileCapabilities(view, profile, locale),
+      harnessProfile: profileHarnessTag(profile, locale, profileBenchmark(view, profile)),
       _rank: usageRank(usages),
       _index: index,
     })

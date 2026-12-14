@@ -5,7 +5,7 @@ import { Plus, Pencil, Trash2, RefreshCw } from 'lucide-react'
 import { Button, Card, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, ErrorAlert, Input, SelectField, useConfirm } from '@zhin.js/console-ui'
 import { ModelCapabilities } from './ModelCapabilities'
 import { SupportLabel, SupportNotice, supportLabel } from './SupportInfo'
-import { chatModelBadge, draftForModelId, usagePurposeFocus, ignoredReasonText, inferenceError, languageInputMissing, modelEntryView, withModelProtocol, profileServiceGroups, profileSupport, serviceDriver, type ProfileServiceGroup, type ProfileUsage } from './model.mjs'
+import { chatModelBadge, draftForModelId, harnessProfileHelperText, harnessProfileOptions, usagePurposeFocus, ignoredReasonText, inferenceError, languageInputMissing, modelEntryView, omitHarnessProfile, profileBenchmark, withHarnessProfile, withModelProtocol, profileServiceGroups, profileSupport, readHarnessProfile, serviceDriver, stripHarnessProfileFromSchema, type HarnessProfileSelection, type HarnessProfileTier, type ProfileServiceGroup, type ProfileUsage } from './model.mjs'
 import {
   driverKey,
   type Profile,
@@ -15,6 +15,12 @@ import {
 import { SchemaFields } from './SchemaFields'
 import { useToast } from '../../components/toast'
 import type { InferenceManagement, InferenceSource } from './useInferenceManagement'
+
+const HARNESS_TAG_CLASSES: Record<HarnessProfileTier, string> = {
+  minimal: 'inline-flex items-center rounded-md border border-teal-500/25 bg-teal-500/10 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-teal-700 dark:text-teal-300',
+  standard: 'inline-flex items-center rounded-md border border-border bg-muted/60 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-muted-foreground',
+  guided: 'inline-flex items-center rounded-md border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-amber-700 dark:text-amber-300',
+}
 
 export function Profiles({ management: m, onCreateAccount, addModelFor, onAddModelOpened, onOpenPurpose }: {
   management: InferenceManagement
@@ -69,7 +75,7 @@ export function Profiles({ management: m, onCreateAccount, addModelFor, onAddMod
         <ProfileServiceList
           groups={profileServiceGroups(view, i18n.locale)}
           renderRow={(entry) => {
-            const { profile, account, usages, inUse, capabilities } = entry
+            const { profile, account, usages, inUse, capabilities, harnessProfile } = entry
             // 「当前聊天模型」 only when no adapter, account or conversation chats through another model.
             const chat = chatModelBadge(view.purposes, profile.id, i18n.locale)
             return (
@@ -124,6 +130,17 @@ export function Profiles({ management: m, onCreateAccount, addModelFor, onAddMod
                         {cap.label}
                       </span>
                     ))}
+                    {harnessProfile ? (
+                      <span
+                        data-profile-tag="harness"
+                        data-harness-profile={harnessProfile.tier}
+                        data-harness-source={harnessProfile.manual ? 'manual' : 'auto'}
+                        title={harnessProfile.title}
+                        className={HARNESS_TAG_CLASSES[harnessProfile.tier]}
+                      >
+                        {harnessProfile.label}
+                      </span>
+                    ) : null}
                   </div>
                   {usages?.length ? <ProfileUsageTags usages={usages} onOpen={onOpenPurpose} /> : null}
                 </div>
@@ -208,7 +225,8 @@ function ProfileForm({
   const [modelId, setModelId] = useState(profile?.model ?? '')
   const [committedModelId, setCommittedModelId] = useState(profile?.model ?? '')
   const [validating, setValidating] = useState(false)
-  const [parameters, setParameters] = useState<ObjectValue>(profile?.parameters ?? {})
+  const [parameters, setParameters] = useState<ObjectValue>(() => omitHarnessProfile(profile?.parameters))
+  const [harnessProfile, setHarnessProfile] = useState<HarnessProfileSelection>(() => readHarnessProfile(profile?.parameters))
   const [modelDraft, setModelDraft] = useState<ModelDefinition | null>(null)
   // The catalog model whose declaration a new model ID started from (asked to confirm next to the form).
   const [inheritedFrom, setInheritedFrom] = useState<string | null>(null)
@@ -273,8 +291,9 @@ function ProfileForm({
   useEffect(() => () => { currentSchemaKey.current = '' }, [])
 
   const currentSchema = modelId === committedModelId && schemaResult?.key === schemaKey ? schemaResult : null
-  const schema = currentSchema?.status === 'ready' ? currentSchema.schema : null
+  const schema = currentSchema?.status === 'ready' ? stripHarnessProfileFromSchema(currentSchema.schema) : null
   const schemaError = currentSchema?.status === 'failed' ? currentSchema.error : ''
+  const activeBenchmark = profile && modelId === profile.model ? profileBenchmark(view, profile) : undefined
 
   function chooseModel(id: string, commit = true) {
     if (commit) setCommittedModelId(id)
@@ -347,7 +366,12 @@ function ProfileForm({
           }
         : {}),
       profiles: {
-        [id]: { account: account.id, model: modelId, parameters, label: label || modelId },
+        [id]: {
+          account: account.id,
+          model: modelId,
+          parameters: withHarnessProfile(parameters, harnessProfile),
+          label: label || modelId,
+        },
       },
     }, { source })
     setValidating(false)
@@ -452,6 +476,17 @@ function ProfileForm({
             {i18n.t("此服务的模型目录由部署管理员维护；可新增自己的服务声明模型。")}
           </p>
         ) : null}
+        <label className="block space-y-2 text-sm">
+          <span>{i18n.t("推理策略档位")}</span>
+          <SelectField
+            value={harnessProfile}
+            onValueChange={(value) => setHarnessProfile(value as HarnessProfileSelection)}
+            options={harnessProfileOptions(i18n.locale)}
+          />
+          <span className="block text-xs text-muted-foreground" data-harness-profile-hint="">
+            {harnessProfileHelperText(activeBenchmark, i18n.locale)}
+          </span>
+        </label>
         {currentSchema?.status === 'loading' ? (
           <StatusState kind="loading" compact title={i18n.t("正在读取生成参数…")} />
         ) : null}

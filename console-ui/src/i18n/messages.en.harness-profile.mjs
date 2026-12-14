@@ -1,0 +1,22 @@
+/** English copy for benchmark-driven harness profile selection in Model Profiles. */
+export const harnessProfileMessages = Object.freeze({
+  "推理策略档位": "Harness profile",
+  "自动（按权威榜单推荐）": "Auto (recommended by benchmarks)",
+  "极简（强模型 · 精简提示词）": "Minimal (strong models · lean prompt)",
+  "均衡（标准默认）": "Standard (balanced default)",
+  "护航（弱模型 · 强约束与纠偏）": "Guided (smaller models · stronger guardrails)",
+  "极简": "Minimal",
+  "均衡": "Standard",
+  "护航": "Guided",
+  "默认按权威榜单自动分档；安全护栏（权限、审批、脱敏、预算）三档保持一致。": "Selected automatically from public benchmarks by default; safety guardrails (permissions, approvals, redaction, budgets) stay identical across all tiers.",
+  "榜单推荐：{0}（依据 {1}，更新于 {2}）· 安全护栏三档一致": "Benchmark recommendation: {0} (based on {1}, updated {2}) · safety guardrails identical across tiers",
+  "榜单推荐：{0}（依据 {1}）· 安全护栏三档一致": "Benchmark recommendation: {0} (based on {1}) · safety guardrails identical across tiers",
+  "榜单推荐：{0} · 安全护栏三档一致": "Benchmark recommendation: {0} · safety guardrails identical across tiers",
+  "未匹配到权威榜单，默认{0} · 安全护栏三档一致": "Not matched in public benchmarks; defaults to {0} · safety guardrails identical across tiers",
+  "推理策略：{0}（手动指定；榜单推荐：{1}，依据 {2}）": "Harness profile: {0} (manual override; benchmark recommends {1} based on {2})",
+  "推理策略：{0}（手动指定；榜单推荐：{1}）": "Harness profile: {0} (manual override; benchmark recommends {1})",
+  "推理策略：{0}（手动指定）": "Harness profile: {0} (manual override)",
+  "推理策略：{0}（按榜单自动分档：{1}，更新于 {2}）": "Harness profile: {0} (auto from benchmarks: {1}, updated {2})",
+  "推理策略：{0}（按榜单自动分档：{1}）": "Harness profile: {0} (auto from benchmarks: {1})",
+  "推理策略：{0}（按榜单自动分档）": "Harness profile: {0} (auto from benchmarks)",
+})

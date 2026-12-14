@@ -17,9 +17,11 @@ import { scheduleAgentMessages } from './messages.en.schedule-agent.mjs'
 import { usageNameMessages } from './messages.en.usage-names.mjs'
 import { sessionLabelMessages } from './messages.en.session-labels.mjs'
 import { softCardMessages } from './messages.en.soft-cards.mjs'
+import { harnessProfileMessages } from './messages.en.harness-profile.mjs'
 
 /** Authored Console UI copy. Interpolated content is never translated. */
 export const englishMessages = Object.freeze({
+  ...harnessProfileMessages,
   ...softCardMessages,
   ...authMessages,
   ...opsMessages,
