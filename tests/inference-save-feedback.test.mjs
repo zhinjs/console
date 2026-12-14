@@ -20,7 +20,7 @@ const baseView = {
   drivers: [{ id: 'driver', owner: 'root', contractVersion: '1', label: 'Driver', authentication: ['api-key'], modelContracts: [{ protocol: 'chat', kinds: ['language'] }] }],
 }
 
-async function fixture(page, committed, view = baseView) {
+async function fixture(page, committed, view = baseView, confirmed = true) {
   const runtime = pageRuntime(), plans = [], notices = []
   const source = { connectionScope: 'c', base: 'https://host.test', view }
   const management = { source, view, owners: [], ownerId: 'host', busy: false, pending: null, canConfigure: true, error: '', revisionEpoch: 1,
@@ -31,7 +31,7 @@ async function fixture(page, committed, view = baseView) {
     'react/jsx-runtime': { jsx: (type, p, key) => ({ type, props: p, key }), jsxs: (type, p, key) => ({ type, props: p, key }) },
     'lucide-react': new Proxy({}, { get: () => 'icon' }),
     '../../i18n': localeModule,
-    '@zhin.js/console-ui': { Button: 'button', Input: 'input', SelectField: 'select', Card: 'card', Dialog: p => p.open ? { type: 'dialog', props: p } : null, DialogContent: 'content', DialogHeader: 'header', DialogTitle: 'title', DialogDescription: 'description', ErrorAlert: 'error', useConfirm: () => ({ ConfirmDialog: null, confirm: async () => true }) },
+    '@zhin.js/console-ui': { Button: 'button', Input: 'input', SelectField: 'select', Card: 'card', Dialog: p => p.open ? { type: 'dialog', props: p } : null, DialogContent: 'content', DialogHeader: 'header', DialogTitle: 'title', DialogDescription: 'description', ErrorAlert: 'error', useConfirm: () => ({ ConfirmDialog: null, confirm: async () => confirmed }) },
     '../../components/StatusState': { StatusState: 'status-state' },
     '../../components/toast': { useToast: () => ({ success: (description) => notices.push(description) }) },
     './SupportInfo': { SupportLabel: 'support-label', SupportNotice: 'support-notice', supportLabel: label => label },
@@ -91,6 +91,12 @@ for (const { page, name, remove, del, view } of cases) {
     const f = await fixture(page, false, view)
     await f.button(del).props.onClick(); await f.runtime.settle()
     assert.equal(f.plans.length, 1)
+    assert.deepEqual(f.notices, [])
+  })
+  test(`${page}: cancelling the delete confirmation writes nothing and shows no notice`, async () => {
+    const f = await fixture(page, true, view, false)
+    await f.button(del).props.onClick(); await f.runtime.settle()
+    assert.deepEqual(f.plans, [])
     assert.deepEqual(f.notices, [])
   })
 }
