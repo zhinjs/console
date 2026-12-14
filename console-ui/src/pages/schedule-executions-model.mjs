@@ -81,7 +81,7 @@ export function executionDetailQuery(jobId, runId) {
   return `/api/assistant/execution?${new URLSearchParams({ jobId, runId })}`
 }
 export function executionFailure(status, locale = 'zh-CN') {
-  return translate(locale, status === 403 ? '需要当前 Host 的 full 权限才能查看执行记录。'
+  return translate(locale, status === 403 ? '当前身份无权查看执行记录，需要 ops.schedule.read 权限。'
     : status === 404 ? '执行记录不存在、已过期，或当前 Host 尚不支持执行记录。'
       : status === 503 ? '执行记录存储暂不可用，请稍后重新读取。' : '执行记录读取失败，请检查连接后重试。')
 }

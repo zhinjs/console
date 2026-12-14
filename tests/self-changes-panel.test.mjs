@@ -214,10 +214,12 @@ test('an unknown decision outcome is not retried and locks decisions until a fre
   f.runtime.unmount()
 })
 
-test('an identity without agent.configure mounts read-only without reads or actions', async () => {
+test('an identity without agent.configure mounts forbidden state without reads or actions', async () => {
   const f = fixture({ readOnly: true }); await f.runtime.settle()
   assert.equal(f.calls.length, 0)
-  assert.match(text(f.runtime.value), /只读/)
+  const forbidden = elements(f.runtime.value).find(node => node.type === 'status-state' && node.props?.kind === 'forbidden')
+  assert.ok(forbidden, 'renders StatusState kind="forbidden"')
+  assert.deepEqual(forbidden.props.permissions, ['agent.configure'])
   f.runtime.unmount()
 })
 

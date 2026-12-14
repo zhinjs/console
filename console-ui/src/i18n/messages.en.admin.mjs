@@ -18,7 +18,7 @@ export const adminMessages = Object.freeze({
   "插件权限：管理级": "Plugin permissions: manage level",
   "当前 Host 不支持访问控制。升级到支持账号与角色（ADR 0049）的 Zhin 版本后，这里会列出用户、角色、令牌和审计。": "This Host does not support access control. After upgrading to a Zhin version with accounts and roles (ADR 0049), users, roles, tokens and the audit log appear here.",
   "账号数据库未就绪": "Account database not ready",
-  "用户、角色和审计存放在项目数据库里，当前数据库不能存储账号或尚未就绪。到「运维 → 数据库」检查连接，或在服务器上运行 zhin console init --status 查看。": "Users, roles and the audit log live in the project database, which cannot store accounts or is not ready. Check the connection under Operations → Database, or run zhin console init --status on the server.",
+  "用户、角色和审计存放在网关账号数据库（.zhin/gateway.db）中，当前数据库不可用或尚未就绪。请检查网关状态，或在服务器上运行 zhin console init --status 查看。": "Users, roles and the audit log live in the gateway account database (.zhin/gateway.db), which is unavailable or not ready. Check the gateway status, or run zhin console init --status on the server.",
   "请填写显示名": "Enter a display name",
   "显示名最多 128 个字符": "A display name has at most 128 characters",
   "显示名不能包含控制字符": "A display name cannot contain control characters",

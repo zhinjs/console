@@ -25,7 +25,7 @@ interface HistoryState {
 
 export function ConversationHistory({ sessionKey, connectionScope, connectionId, turns = [], onOpenTrace, onRefresh, onConversation }: {
   sessionKey: string; connectionScope?: string; connectionId?: string; turns?: TraceTurn[]; onOpenTrace?: (turnId: string) => void; onRefresh?: () => void
-  onConversation?: (conversation: DiagnosticConversation | undefined, error?: string, retry?: () => void) => void
+  onConversation?: (conversation: DiagnosticConversation | undefined, error?: string, retry?: () => void, errorKind?: ConversationHistoryFailure['kind']) => void
 }) {
   const i18n = useI18n()
   const [state, setState] = useState<HistoryState>({ sessionKey, connectionScope, connectionId, page: null, loading: false, error: null })
@@ -58,7 +58,7 @@ export function ConversationHistory({ sessionKey, connectionScope, connectionId,
       if (!active()) return
       if (!response.ok) {
         const failure = conversationHistoryFailure(response.status, body)
-        reportConversation.current?.(undefined, failure.message, () => void load('latest'))
+        reportConversation.current?.(undefined, failure.message, () => void load('latest'), failure.kind)
         setState({ ...previous, loading: false, error: { ...failure, mode } })
         return
       }
@@ -68,7 +68,7 @@ export function ConversationHistory({ sessionKey, connectionScope, connectionId,
     } catch (cause) {
       if (active()) {
         const message = cause instanceof Error ? cause.message : i18n.t("聊天记录读取失败。")
-        reportConversation.current?.(undefined, message, () => void load('latest'))
+        reportConversation.current?.(undefined, message, () => void load('latest'), 'other')
         setState({ ...previous, loading: false, error: { kind: 'other', message, mode } })
       }
     } finally { if (active()) inFlight.current = false }

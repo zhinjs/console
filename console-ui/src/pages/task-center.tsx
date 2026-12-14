@@ -94,7 +94,7 @@ export default function TaskCenterPage() {
     try {
       const response = await apiFetch(`${CONSOLE_REST.TASK_PROVIDERS}?locale=${i18n.locale}`, { signal: request.signal, cache: 'no-store' })
       if (!request.current() || !isInboxCacheScopeActive(scope)) return
-      if (!response.ok) throw new Error(response.status === 404 ? i18n.t("当前 Host 尚不支持管理员任务中心，请更新 Host。") : response.status === 403 ? i18n.t("需要 full scope 才能查看和管理管理员任务。") : i18n.t("任务读取失败（HTTP {0}），请检查 Host 后刷新。", [response.status]))
+      if (!response.ok) throw new Error(response.status === 404 ? i18n.t("当前 Host 尚不支持管理员任务中心，请更新 Host。") : response.status === 403 ? i18n.t("当前身份无权查看管理员任务，需要 feature.view 权限。") : i18n.t("任务读取失败（HTTP {0}），请检查 Host 后刷新。", [response.status]))
       const next = readTaskProviders(await response.json(), i18n.locale)
       if (request.current() && isInboxCacheScopeActive(scope)) {
         setCatalog(next); setCatalogReadable(true)

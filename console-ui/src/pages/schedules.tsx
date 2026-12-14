@@ -467,7 +467,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [activeTab, setActiveTab] = useState('tasks')
-  const [historyFilter, setHistoryFilter] = useState<{ jobId: string; label?: string } | null>(null)
+  const [historyFilter, setHistoryFilter] = useState<{ jobId: string; label?: string; actionKind?: string } | null>(null)
 
   // Modal async options: endpoints (Level 1), scene candidates (Level 3), tools (multi-select)
   const [endpoints, setEndpoints] = useState<DeliveryEndpointOption[]>([])
@@ -1052,6 +1052,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
             key={`${connectionScope}:${historyFilter?.jobId ?? 'all'}`}
             jobId={historyFilter?.jobId}
             label={historyFilter?.label}
+            actionKind={historyFilter?.actionKind}
             connectionScope={connectionScope}
           />
         </TabsContent>
@@ -1277,6 +1278,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                                 setHistoryFilter({
                                   jobId: targetJob.id,
                                   label: targetJob.label && targetJob.label !== targetJob.id ? targetJob.label : undefined,
+                                  actionKind: targetJob.actionKind,
                                 })
                                 setActiveTab('history')
                               }}
