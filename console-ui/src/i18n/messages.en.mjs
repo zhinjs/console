@@ -2541,6 +2541,8 @@ export const englishMessages = Object.freeze({
 "清除会话": "Clear conversation",
 "自定义范围的开始时间必须早于结束时间。": "The start time must be earlier than the end time.",
 "缓存命中率": "Cache hit rate",
+"峰值 {0}": "Peak {0}",
+"峰值缓存命中率": "Peak cache hit rate",
 "这段时间没有模型调用记录。": "No model calls in this period.",
 "换一个时间范围或清除会话筛选试试。": "Try another time range or clear the conversation filter.",
 "输入 tokens 随时间变化": "Input tokens over time",

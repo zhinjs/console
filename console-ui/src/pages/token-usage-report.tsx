@@ -15,6 +15,7 @@ import {
   buildColorMap,
   cacheQuantiles,
   cacheRatio,
+  peakCacheRatio,
   formatDelta,
   formatPercent,
   formatTokens,
@@ -184,6 +185,7 @@ function UsageSummary({ stats, previous }: { stats: UsageStats; previous: UsageT
   const i18n = useI18n()
   const totals = stats.totals
   const quantiles = cacheQuantiles(totals)
+  const peak = peakCacheRatio(totals)
   const prev = previous ?? undefined
   return (
     <StatGrid label={i18n.t("用量汇总")}>
@@ -192,9 +194,22 @@ function UsageSummary({ stats, previous }: { stats: UsageStats; previous: UsageT
       <StatCard icon={Cpu} label={i18n.t("模型调用")} value={formatTokens(totals.calls, i18n.locale)} sub={<DeltaText current={totals.calls} previous={prev?.calls} />} />
       <StatCard icon={Zap} label={i18n.t("缓存命中率")} value={formatPercent(cacheRatio(totals), i18n.locale)}
         footer={<ProgressMeter value={Math.round(cacheRatio(totals) * 100)} label={i18n.t("缓存命中率")} />}
-        sub={<>{quantiles ? <span className="block">{`P50 ${formatPercent(quantiles.p50, i18n.locale)} · P90 ${formatPercent(quantiles.p90, i18n.locale)}`}</span> : null}<DeltaText current={cacheRatio(totals)} previous={prev && cacheRatio(prev)} points /></>} />
+        sub={<>{quantiles || peak !== null ? <span className="block">{[peak !== null && peak > 0 ? i18n.t("峰值 {0}", [formatPercent(peak, i18n.locale)]) : null, quantiles ? `P50 ${formatPercent(quantiles.p50, i18n.locale)} · P90 ${formatPercent(quantiles.p90, i18n.locale)}` : null].filter(Boolean).join(' · ')}</span> : null}<DeltaText current={cacheRatio(totals)} previous={prev && cacheRatio(prev)} points /></>} />
       <StatCard icon={Layers} label={i18n.t("回合")} value={formatTokens(totals.turns, i18n.locale)} sub={<DeltaText current={totals.turns} previous={prev?.turns} />} />
     </StatGrid>
+  )
+}
+
+function CacheRateCell({ row }: { row: { inputTokens: number; cacheReadTokens: number; cacheShare?: number; peakCacheShare?: number } }) {
+  const i18n = useI18n()
+  const peak = peakCacheRatio(row)
+  return (
+    <TableCell numeric>
+      <span className="block">{formatPercent(cacheRatio(row), i18n.locale)}</span>
+      {peak !== null && peak > 0 ? (
+        <span className="block text-xs font-normal text-muted-foreground">{i18n.t("峰值 {0}", [formatPercent(peak, i18n.locale)])}</span>
+      ) : null}
+    </TableCell>
   )
 }
 
@@ -316,7 +331,7 @@ function ModelTable({ groups, total, narrow, open }: { groups: UsageServiceGroup
               <TableCell numeric>{formatTokens(group.calls, i18n.locale)}</TableCell>
               <TableCell numeric>{formatTokens(group.inputTokens, i18n.locale)}</TableCell>
               <TableCell numeric>{formatTokens(group.outputTokens, i18n.locale)}</TableCell>
-              <TableCell numeric>{formatPercent(cacheRatio(group), i18n.locale)}</TableCell>
+              <CacheRateCell row={group} />
               <ShareCell share={group.share} name={group.name} />
             </TableRow>,
             ...(isOpen ? group.models.map(row => (
@@ -330,7 +345,7 @@ function ModelTable({ groups, total, narrow, open }: { groups: UsageServiceGroup
                 <TableCell numeric>{formatTokens(row.calls, i18n.locale)}</TableCell>
                 <TableCell numeric>{formatTokens(row.inputTokens, i18n.locale)}</TableCell>
                 <TableCell numeric>{formatTokens(row.outputTokens, i18n.locale)}</TableCell>
-                <TableCell numeric>{formatPercent(cacheRatio(row), i18n.locale)}</TableCell>
+                <CacheRateCell row={row} />
                 <ShareCell share={share(row)} name={row.model} />
               </TableRow>
             )) : []),
@@ -403,7 +418,7 @@ function SessionTable({ stats, narrow, open }: { stats: UsageStats; narrow: bool
               <TableCell numeric priority="secondary">{formatTokens(row.calls, i18n.locale)}</TableCell>
               <TableCell numeric>{formatTokens(row.inputTokens, i18n.locale)}</TableCell>
               <TableCell numeric priority="secondary">{formatTokens(row.outputTokens, i18n.locale)}</TableCell>
-              <TableCell numeric>{formatPercent(cacheRatio(row), i18n.locale)}</TableCell>
+              <CacheRateCell row={row} />
             </TableRow>
           })}
         </TableBody>
@@ -447,7 +462,7 @@ function DimensionTable({ rows, total, narrow, nameOf, open }: { rows: Array<Cou
             <TableCell numeric>{formatTokens(row.calls, i18n.locale)}</TableCell>
             <TableCell numeric>{formatTokens(row.inputTokens, i18n.locale)}</TableCell>
             <TableCell numeric priority="secondary">{formatTokens(row.outputTokens, i18n.locale)}</TableCell>
-            <TableCell numeric>{formatPercent(cacheRatio(row), i18n.locale)}</TableCell>
+            <CacheRateCell row={row} />
             <ShareCell share={share(row)} name={nameOf(row.key)} />
           </TableRow>
         ))}
@@ -524,6 +539,7 @@ function UsageDetailSheet({ stats, groups, selection, narrow, onClose, onPickSes
     { key: 'read', label: t("缓存读取"), value: formatTokens(row.cacheReadTokens, locale) },
     ...(row.cacheWriteTokens ? [{ key: 'write', label: t("缓存写入"), value: formatTokens(row.cacheWriteTokens, locale) }] : []),
     { key: 'cache', label: t("缓存命中率"), value: formatPercent(cacheRatio(row), locale) },
+    ...(peakCacheRatio(row) !== null ? [{ key: 'peakCache', label: t("峰值缓存命中率"), value: formatPercent(peakCacheRatio(row)!, locale) }] : []),
     { key: 'share', label: t("占总输入"), value: formatPercent(total > 0 ? row.inputTokens / total : 0, locale) },
   ] : []
   return (
