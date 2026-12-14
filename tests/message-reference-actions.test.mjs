@@ -23,6 +23,33 @@ test('quote and forward drafts are sent as an honest plain-text prefix', () => {
   assert.equal(textReferenceSendOptions({ quote: null, forward: reference }, t).textPrefix, '转发 甲: 原消息摘要')
 })
 
+test('native quote-replies are offered only where the Host says the kind has them', () => {
+  const { nativeQuoteAvailable } = referenceModel
+  assert.equal(typeof nativeQuoteAvailable, 'function')
+  const kinds = { private: { quote: true }, group: { quote: false } }
+  assert.equal(nativeQuoteAvailable(kinds, 'private'), true)
+  assert.equal(nativeQuoteAvailable(kinds, 'group'), false)
+  assert.equal(nativeQuoteAvailable(kinds, 'channel'), false)
+  assert.equal(nativeQuoteAvailable(undefined, 'private'), false, 'an older Host without kinds keeps the text quote')
+  assert.equal(nativeQuoteAvailable({ private: { quote: 'yes' } }, 'private'), false)
+  assert.equal(nativeQuoteAvailable(kinds, 'thread'), false)
+})
+
+test('a native quote draft is sent as replyTo and echoed as a quote card; anything else stays text', () => {
+  const { referenceSendOptions } = referenceModel
+  assert.equal(typeof referenceSendOptions, 'function')
+  const native = { id: 'platform-1', platformId: 'platform-1', senderName: '甲', summary: '原消息摘要', native: true }
+  assert.deepEqual(referenceSendOptions({ quote: native, forward: null }, true, t), {
+    replyTo: { messageId: 'platform-1' },
+    displayPrefixSegments: [{ type: 'reply', data: { message_id: 'platform-1', senderName: '甲', summary: '原消息摘要' } }],
+  })
+  // The kind stopped supporting it, or the draft was taken as text: the honest text prefix.
+  assert.equal(referenceSendOptions({ quote: native, forward: null }, false, t).textPrefix, '引用 甲: 原消息摘要')
+  assert.equal(referenceSendOptions({ quote: { ...native, native: undefined }, forward: null }, true, t).replyTo, undefined)
+  assert.equal(referenceSendOptions({ quote: { ...native, platformId: undefined }, forward: null }, true, t).replyTo, undefined)
+  assert.deepEqual(referenceSendOptions({ quote: null, forward: null }, true, t), {})
+})
+
 test('copying a summary reports copied, failed and unavailable clipboards', async () => {
   const { copyMessageSummary } = referenceModel
   assert.equal(typeof copyMessageSummary, 'function')
@@ -76,7 +103,7 @@ test('message actions are named after what they really send', () => {
   assert.match(actions[0].title, /纯文本/)
   assert.match(actions[1].title, /不是原样转发/)
   actions[0].onClick(); actions[1].onClick()
-  assert.deepEqual(quoted, [{ id: 'platform-1', senderName: '甲', summary: '你好' }])
+  assert.deepEqual(quoted, [{ id: 'platform-1', platformId: 'platform-1', senderName: '甲', summary: '你好' }])
   assert.deepEqual(forwarded, quoted)
 })
 
@@ -129,4 +156,16 @@ test('a Console-sent message shows its receipt state, and only problems offer di
   assert.match(text(failed), /未发送/); assert.match(text(failed), /没有权限/)
   assert.equal(buttons(failed).length, 1, 'a refused send is not offered back: its text never left the box')
   assert.equal(render(renderRow({ toasts: [] })), null, 'received messages carry no receipt')
+})
+
+test('the quote action becomes a native quote-reply where the kind supports it and the row has a platform id', () => {
+  const quoted = []
+  const actions = buttons(renderRow({ toasts: [], nativeQuote: true, onQuote: ref => quoted.push(ref) }))
+  assert.equal(actions[0]['aria-label'], '引用回复')
+  actions[0].onClick()
+  assert.deepEqual(quoted, [{ id: 'platform-1', platformId: 'platform-1', senderName: '甲', summary: '你好', native: true }])
+  const withoutId = buttons(renderRow({ toasts: [], nativeQuote: true, message: { messageId: undefined } }))
+  assert.equal(withoutId[0]['aria-label'], '引用文本', 'a row without a platform id cannot be quoted natively')
+  const failed = buttons(renderRow({ toasts: [], nativeQuote: true, message: { delivery: 'failed', local: true } }))
+  assert.equal(failed[0]['aria-label'], '引用文本')
 })

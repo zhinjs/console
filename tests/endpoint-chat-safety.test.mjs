@@ -286,3 +286,37 @@ test('URL requests, panes and the composer follow the chat rules', () => {
   assert.equal(deliveryAfterError(new Error('Failed to fetch')), 'unknown')
   assert.equal(deliveryAfterError(new Error('参数无效')), 'failed')
 })
+
+test('a native quote draft is sent as replyTo where the Host says the kind quotes natively', async () => {
+  const runtime = hooks(); const sent = []
+  let ctx
+  const EndpointWorkspace = await lifecycle('pages/endpoint-detail/index.tsx', 'EndpointWorkspace', '  let lastDay', 'quoteDraft, setQuoteDraft, handleSendWithDrafts, canSend, nativeQuote', {
+    ...runtime.api, ...draftModel, ...groupPanelModel, ...referenceModel, useMediaQuery: () => false, useI18n: () => i18n, useEndpointConsole: () => ctx, hasConsolePermission: () => true, useConfirm: () => ({ confirm: async () => true, ConfirmDialog: null }),
+    translate, DEFAULT_MUTE_MINUTES: 10, MAX_MUTE_MINUTES: 43200, ENDPOINT_RPC: {}, memberRoleOf: () => 'member', createAttachmentId: type => `${type}-fixture`,
+    parseComposerToSegments: text => text ? [{ type: 'text', data: { text } }] : [], hasRenderableComposerSegments: segments => segments.length > 0,
+    Alert: 'alert', AlertDescription: 'alert-description', ...chatModel, ...draftStore, useIsMobile: () => false,
+    window: { addEventListener() {}, removeEventListener() {} },
+  })
+  const contextFor = (selection, kinds, msgContent = '') => ({ valid: true, adapter: 'icqq', endpointId: 'bot', selection, msgContent, setMsgContent() {}, sending: false, members: [], membersLoading: false,
+    info: { endpoint: { id: 'bot', adapter: 'icqq' }, name: 'bot', adapter: 'icqq', connected: true, status: 'online', ...(kinds ? { kinds } : {}) },
+    handleSend: options => { sent.push(options) } })
+  ctx = contextFor(group('A'), { group: { quote: true } })
+  runtime.mount(() => EndpointWorkspace()); await runtime.settle()
+  assert.equal(runtime.value.nativeQuote, true)
+  const quote = { id: 'p1', platformId: 'p1', senderName: '甲', summary: '群 A 的消息', native: true }
+  runtime.value.setQuoteDraft(quote); runtime.render()
+  assert.equal(runtime.value.canSend, false, 'a native quote alone has nothing to send')
+  ctx = contextFor(group('A'), { group: { quote: true } }, '收到'); runtime.render(); await runtime.settle()
+  assert.equal(runtime.value.canSend, true)
+  runtime.value.handleSendWithDrafts()
+  assert.deepEqual(sent[0].replyTo, { messageId: 'p1' })
+  assert.equal(sent[0].textPrefix, undefined, 'no text prefix is added to a native quote-reply')
+  assert.deepEqual(sent[0].displayPrefixSegments, [{ type: 'reply', data: { message_id: 'p1', senderName: '甲', summary: '群 A 的消息' } }])
+
+  // An older Host (no kinds): the same draft falls back to the honest text quote.
+  ctx = contextFor(group('A'), undefined, '收到'); runtime.render(); await runtime.settle()
+  assert.equal(runtime.value.nativeQuote, false)
+  runtime.value.handleSendWithDrafts()
+  assert.equal(sent[1].replyTo, undefined)
+  assert.equal(sent[1].textPrefix, '引用 甲: 群 A 的消息')
+})
