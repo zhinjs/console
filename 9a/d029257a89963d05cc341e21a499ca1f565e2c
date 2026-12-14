@@ -1,0 +1,20 @@
+console-ui/src/i18n/messages.en.mjs
+  h_b680f75345178a 324-325
+console-ui/src/pages/ScheduleExecutions.tsx
+  h_b680f75345178a 26,32,35-38,40-41,46,67-70,76-78,90,93,120-125,134,137,140,201
+console-ui/src/pages/schedules.tsx
+  h_b680f75345178a 1366
+tests/schedule-executions.test.mjs
+  h_b680f75345178a 198-202
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9ad029257a89963d05cc341e21a499ca1f565e2c",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
