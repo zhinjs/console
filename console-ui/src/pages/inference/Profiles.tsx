@@ -176,7 +176,7 @@ export function Profiles({ management: m, onCreateAccount, addModelFor, onAddMod
         }}
       >
         <DialogContent className="flex max-h-[85vh] max-w-2xl flex-col overflow-hidden">
-          <DialogHeader>
+          <DialogHeader className="shrink-0">
             <DialogTitle>{editing?.profile ? i18n.t("编辑模型") : i18n.t("添加模型")}</DialogTitle>
             <DialogDescription>{i18n.t("同一账号可添加多个模型，无需重复认证。")}</DialogDescription>
           </DialogHeader>
@@ -378,9 +378,9 @@ function ProfileForm({
     if (saved) onSaved(label || modelId)
   }
   return (
-    <form onSubmit={(event) => void submit(event)} className="flex min-h-0 flex-1 flex-col">
-      <fieldset disabled={disabled || validating} className="flex min-h-0 flex-1 flex-col">
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pb-4 pr-1">
+    <form onSubmit={(event) => void submit(event)} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="min-h-0 flex-1 overflow-y-auto pb-4 pr-1">
+        <fieldset disabled={disabled || validating} className="space-y-4">
         {formError ? <ErrorAlert error={formError} /> : null}
         {management.error ? <ErrorAlert error={management.error} /> : null}
         {driver ? <SupportNotice support={driver.support} /> : null}
@@ -505,25 +505,27 @@ function ProfileForm({
             />
           </fieldset>
         ) : null}
-        </div>
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border bg-background pt-3">
-          {schemaError ? (
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => void readSchema()}
-            >
-              {i18n.t("重新读取参数")}
-            </Button>
-          ) : null}
+        </fieldset>
+      </div>
+      <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border pt-3">
+        {schemaError ? (
           <Button
-            type="submit"
-            variant="primary"
+            type="button"
+            variant="secondary"
+            disabled={disabled || validating}
+            onClick={() => void readSchema()}
           >
-            {i18n.t("保存")}
+            {i18n.t("重新读取参数")}
           </Button>
-        </div>
-      </fieldset>
+        ) : null}
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={disabled || validating}
+        >
+          {i18n.t("保存")}
+        </Button>
+      </div>
     </form>
   )
 }
