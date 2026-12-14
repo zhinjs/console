@@ -341,3 +341,26 @@ export function purposeElementId(focus: PurposeFocus | undefined): string
 export function purposesDirty(draft: Purposes, original: Purposes, options?: { fallbacks?: boolean }): boolean
 /** zhin.js.org: when a purpose switches to its fallback models, in the interface language. */
 export function fallbackDocUrl(locale?: 'zh-CN' | 'en'): string
+export interface ProfileCapabilityTag {
+  key: 'image-gen' | 'decision' | 'vision' | 'audio' | 'video' | 'tools' | 'thinking'
+  label: string
+}
+export function profileCapabilities(view: View, profile: Profile, locale?: 'zh-CN' | 'en'): ProfileCapabilityTag[]
+export interface ProfileServiceGroupEntry {
+  profile: Profile
+  account: Account | undefined
+  usages: ProfileUsage[] | null
+  inUse: boolean
+  capabilities: ProfileCapabilityTag[]
+}
+export interface ProfileServiceGroup {
+  key: string
+  serviceId: string | null
+  label: string
+  driverLabel?: string
+  orphaned: boolean
+  inUseCount: number
+  defaultExpanded: boolean
+  entries: ProfileServiceGroupEntry[]
+}
+export function profileServiceGroups(view: View, locale?: 'zh-CN' | 'en'): ProfileServiceGroup[]

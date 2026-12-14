@@ -67,7 +67,7 @@ test('short identifiers use the library InlineCode (console-ui 1.1): one .consol
 
 test('two surface levels: the model list sits in one panel, and panels hold hairlines instead of grey blocks', () => {
   const profiles = read('console-ui/src/pages/inference/Profiles.tsx')
-  assert.match(profiles, /<Card className="console-profile-list overflow-hidden">/)
+  assert.match(profiles, /<Card\b[^>]*className="console-profile-list overflow-hidden"/)
   assert.doesNotMatch(profiles, /divide-y rounded-lg border/)
   for (const file of ['Accounts', 'Services', 'PersonalSessions']) assert.doesNotMatch(read(`console-ui/src/pages/inference/${file}.tsx`), /divide-y rounded-lg border/, file)
   const detail = read('console-ui/src/pages/plugin-detail.tsx')

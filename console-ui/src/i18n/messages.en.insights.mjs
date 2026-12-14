@@ -34,9 +34,6 @@ export const insightsMessages = Object.freeze({
   "在账号与会话里选择一个对话，点击分支图标即可开始。": "Pick a conversation under Accounts and conversations and click the branch icon to start.",
 
   // AI 与模型
-  "谁在用：": "Used by: ",
-  "还没有用途引用它": "No purpose uses it yet",
-  " 等 {0} 处": " and more ({0} in all)",
   "（在「用途」页签修改）": " (change it in the Purposes tab)",
   "默认聊天": "Default chat",
   "默认摘要": "Default summary",
