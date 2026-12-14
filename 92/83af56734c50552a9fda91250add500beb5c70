@@ -1,0 +1,18 @@
+console-ui/src/design-system.css
+  h_b680f75345178a 467
+tests/console-contract.test.mjs
+  h_b680f75345178a 229
+tests/deployment-feedback-1250.test.mjs
+  h_b680f75345178a 22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9283af56734c50552a9fda91250add500beb5c70",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
