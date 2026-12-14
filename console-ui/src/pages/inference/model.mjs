@@ -280,7 +280,8 @@ export function draftForModelId(id, { previous = null, replaced = null, defaults
   return { draft: defaults(id), inherited: null }
 }
 export function profileSupport(view, profile) {
-  return serviceDriver(view, view.accounts[profile.accountId].serviceId)?.support
+  const account = view.accounts?.[profile.accountId]
+  return account ? serviceDriver(view, account.serviceId)?.support : undefined
 }
 export function profileSelection(view, profile, kind = 'language') {
   const account = view.accounts[profile.accountId]
@@ -881,4 +882,101 @@ export function fallbackDocUrl(locale = 'zh-CN') {
   // percent-encoded: this directory allows no Chinese literal outside t() (tests/localization.test.mjs);
   // tests/console-small-1250.test.mjs checks it equals encodeURIComponent of that id.
   return locale === 'en' ? 'https://zhin.js.org/en/ai/model-policy#fallback-models' : 'https://zhin.js.org/ai/model-policy#%E5%A4%87%E7%94%A8%E6%A8%A1%E5%9E%8B-fallbacks'
+}
+
+/**
+ * Capability tags read strictly from a model's declared definition (service catalog or deployment
+ * snapshot) — never guessed from the model's name.
+ */
+export function profileCapabilities(view, profile, locale = 'zh-CN') {
+  const account = view?.accounts?.[profile.accountId]
+  const service = account ? view?.services?.[account.serviceId] : undefined
+  const definition = service?.models?.[profile.model]
+    ?? view?.deployment?.find(entry => entry.id === profile.id)?.definition
+  if (!definition) return []
+  const t = message => translate(locale, message)
+  const kinds = Array.isArray(definition.kinds) ? definition.kinds : []
+  const input = Array.isArray(definition.input) ? definition.input : []
+  const tags = []
+  if (kinds.includes('image')) tags.push({ key: 'image-gen', label: t('生图') })
+  if (kinds.includes('decision')) tags.push({ key: 'decision', label: t('决策') })
+  if (input.includes('image')) tags.push({ key: 'vision', label: t('识图') })
+  if (input.includes('audio')) tags.push({ key: 'audio', label: t('音频') })
+  if (input.includes('video')) tags.push({ key: 'video', label: t('视频') })
+  if (definition.toolCalling === true) tags.push({ key: 'tools', label: t('工具') })
+  if (definition.thinking === true) tags.push({ key: 'thinking', label: t('思考') })
+  return tags
+}
+
+/**
+ * Group models by Service for the 「模型」 tab: services with in-use models come first (descending by
+ * in-use count, then total count, then name; unresolved/orphaned profiles last). Inside each group,
+ * in-use models come before unused ones (default chat model on top). Groups with at least 1 in-use
+ * model expand by default, as do all groups when total models <= 8 or no model is in use.
+ */
+export function profileServiceGroups(view, locale = 'zh-CN') {
+  const profiles = Object.values(view?.profiles ?? {})
+  const byKey = new Map()
+  const usageRank = usages =>
+    usages?.some(usage => usage.key === 'default:chat' && !usage.ignored) ? 0
+      : usages?.some(usage => !usage.ignored && usage.level === 'default') ? 1
+        : usages?.some(usage => !usage.ignored) ? 2
+          : 3
+
+  for (let index = 0; index < profiles.length; index += 1) {
+    const profile = profiles[index]
+    const account = view?.accounts?.[profile.accountId]
+    const service = account ? view?.services?.[account.serviceId] : undefined
+    const driver = service ? serviceDriver(view, service.id) : undefined
+    const key = service ? `service:${service.id}` : 'service:__unknown__'
+    let group = byKey.get(key)
+    if (!group) {
+      const label = service ? (service.label || service.id) : translate(locale, '其他服务')
+      const resolvedDriver = driver ? driverLabel(driver, view.drivers ?? []) : undefined
+      group = {
+        key,
+        serviceId: service?.id ?? null,
+        label,
+        driverLabel: resolvedDriver && resolvedDriver !== label ? resolvedDriver : undefined,
+        orphaned: !service,
+        inUseCount: 0,
+        defaultExpanded: false,
+        entries: [],
+      }
+      byKey.set(key, group)
+    }
+    const usages = profileUsages(view?.purposes, profile.id, locale, view?.purposeEffects)
+    const inUse = usages !== null && usages.some(usage => !usage.ignored)
+    if (inUse) group.inUseCount += 1
+    group.entries.push({
+      profile,
+      account,
+      usages,
+      inUse,
+      capabilities: profileCapabilities(view, profile, locale),
+      _rank: usageRank(usages),
+      _index: index,
+    })
+  }
+
+  const groups = [...byKey.values()]
+  for (const group of groups) {
+    group.entries.sort((a, b) => a._rank - b._rank || a._index - b._index)
+    group.entries = group.entries.map(({ _rank, _index, ...entry }) => entry)
+  }
+
+  groups.sort((a, b) =>
+    Number(a.orphaned) - Number(b.orphaned)
+    || b.inUseCount - a.inUseCount
+    || b.entries.length - a.entries.length
+    || a.label.localeCompare(b.label, locale),
+  )
+
+  const totalProfiles = profiles.length
+  const anyInUse = groups.some(group => group.inUseCount > 0)
+  for (const group of groups) {
+    group.defaultExpanded = group.inUseCount > 0 || totalProfiles <= 8 || !anyInUse
+  }
+
+  return groups
 }

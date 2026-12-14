@@ -3,7 +3,7 @@ import { useI18n } from '../../i18n'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { RefreshCw, Download, Upload } from 'lucide-react'
-import { Alert, AlertDescription, AlertTitle, Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, ErrorAlert, HeroCard, SelectField, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, useConfirm } from '@zhin.js/console-ui'
+import { Alert, AlertDescription, AlertTitle, Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, ErrorAlert, SelectField, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, useConfirm } from '@zhin.js/console-ui'
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml'
 import { useInferenceManagement, type InferenceSource, type InferenceManagement } from './useInferenceManagement'
 import { Profiles } from './Profiles'
@@ -210,16 +210,25 @@ function InferencePages({ management: m, connectionScope }: { management: Infere
   return (
       <>
         {chatId ? (
-          <HeroCard variant="hero-2" className="flex flex-wrap items-center gap-6" aria-label={i18n.t("默认聊天模型")}>
-            <div className="flex min-w-0 flex-1 basis-80 flex-col gap-1">
-              <span className="text-sm text-muted-foreground">{i18n.t("默认聊天模型")}</span>
-              <h2 className="console-hero-title">{chatProfile ? [chatAccount?.label, chatProfile.model].filter(Boolean).join(' · ') : chatId}</h2>
-              <span className="text-sm text-muted-foreground">{chatFallbacks ? i18n.t("失败时依次换到 {0} 个备用模型", [chatFallbacks]) : i18n.t("没有备用模型")}</span>
+          <section
+            aria-label={i18n.t("默认聊天模型")}
+            className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-primary/20 bg-gradient-to-r from-primary/[0.06] to-transparent px-5 py-3.5"
+          >
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="text-xs font-medium text-muted-foreground">{i18n.t("默认聊天模型")}</span>
+              <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                <h2 className="truncate text-base font-semibold tracking-tight text-foreground">
+                  {chatProfile ? [chatAccount?.label, chatProfile.model].filter(Boolean).join(' · ') : chatId}
+                </h2>
+                <span className="text-xs text-muted-foreground">
+                  {chatFallbacks ? i18n.t("失败时依次换到 {0} 个备用模型", [chatFallbacks]) : i18n.t("没有备用模型")}
+                </span>
+              </div>
             </div>
             {m.view.hostAdministrator && tab !== 'purposes' ? (
               <Button variant="white" size="sm" onClick={() => void setTab('purposes')}>{i18n.t("换模型")}</Button>
             ) : null}
-          </HeroCard>
+          </section>
         ) : null}
         <Tabs value={tab} onValueChange={setTab}>
           {leaveTabDialog}

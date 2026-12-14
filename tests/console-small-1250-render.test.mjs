@@ -59,15 +59,15 @@ function view({ purposes, fallbacks = false } = {}) {
 const management = v => ({ view: v, source: { view: v }, busy: false, pending: null, canConfigure: true, error: '', active: () => true, setError: assert.fail,
   request: async () => ({ adapters: [], endpoints: [], scenes: [], agents: [] }), savePlan: async () => true })
 
-/** The 「谁在用」 line of one model row, by the model's label. */
+/** The usage tag row of one model row, by the model's label. */
 function usageLine(f, label) {
-  const isLine = node => node.type === 'p' && text(node).startsWith('谁在用：')
-  // The smallest block holding both the label and one usage line is that model's row.
+  const isLine = node => node.type === 'div' && node.props && Object.hasOwn(node.props, 'data-profile-usages')
+  // The smallest block holding both the label and one usage row is that model's row.
   const block = f.all().filter(node => node.type === 'div' && text(node).includes(label) && nodes(node).some(isLine))
     .sort((a, b) => text(a).length - text(b).length)[0]
   assert.ok(block, label)
   const row = nodes(block).find(isLine)
-  return { text: text(row), buttons: nodes(row).filter(node => node.type === 'button').map(text) }
+  return { blockText: text(block), text: text(row), buttons: nodes(row).filter(node => node.type === 'button').map(text) }
 }
 
 async function profilesPage({ onOpenPurpose, modelModule, purposes }) {
@@ -116,7 +116,8 @@ test('Profiles with onOpenPurpose keeps the hint when no purpose uses the model 
   await f.runtime.settle()
   const gamma = usageLine(f, 'Gamma')
   assert.deepEqual(gamma.buttons, [])
-  assert.match(gamma.text, /还没有用途引用它/u)
+  assert.match(gamma.blockText, /未引用/u)
+  assert.match(gamma.text, /未生效/u)
   assert.ok(gamma.text.endsWith(HINT), gamma.text)
   f.runtime.unmount()
 })
