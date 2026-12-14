@@ -19,9 +19,9 @@ const AMBIENT_OUTCOMES = ['spoke', 'watched', 'stayed_quiet', 'skipped']
 const GROUP_ID_PATTERN = /^[^:\s]+:[^\s]+$/
 
 export const BEHAVIOR_CHOICES = Object.freeze([
-  Object.freeze({ value: 'off', label: '关闭', hint: '机器人只在被 @ 或叫到时说话。' }),
-  Object.freeze({ value: 'watch', label: '只观察', hint: '机器人会判断要不要接话并记下来，但不会真的在群里开口。适合先试一试。' }),
-  Object.freeze({ value: 'join', label: '主动参与', hint: '没人叫它时，机器人觉得合适就会自己接话。' }),
+  Object.freeze({ value: 'off', label: '关闭', hint: '仅被 @ 或点名时回复' }),
+  Object.freeze({ value: 'watch', label: '只观察', hint: '只记录判断，不在群里开口' }),
+  Object.freeze({ value: 'join', label: '主动参与', hint: '觉得合适时主动接话' }),
 ])
 
 const OUTCOME_LABELS = Object.freeze({

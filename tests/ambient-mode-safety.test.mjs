@@ -102,7 +102,7 @@ async function ambientPage({ config, judge, ambient, apply = 'committed' }) {
   // The button starts the save without returning it: wait for the scripted Host to answer.
   const flush = async () => { for (let i = 0; i < 10; i++) { await new Promise(resolve => setTimeout(resolve, 5)); await runtime.settle() } runtime.render() }
   const save = async () => { saveButton().props.onClick(); await flush() }
-  const scope = value => { all().filter(node => node.type === 'radiogroup').find(node => node.props.name === 'ambient-group-scope').props.onValueChange(value); runtime.render() }
+  const scope = value => { all().find(node => node.type === 'ambient-group-picker').props.onScopeChange(value); runtime.render() }
   const setGroups = groups => { all().find(node => node.type === 'ambient-group-picker').props.onChange(groups); runtime.render() }
   const card = value => all().find(node => node.type === 'label' && node.props.className === 'console-choice-card' && nodes(node).some(child => child.type === 'radiogroupitem' && child.props.value === value))
   return { runtime, calls, all, radio, choose, scope, setGroups, card, saveButton, save, initial: () => initial, feedback: () => feedback, text: () => text(runtime.value) }
