@@ -297,7 +297,7 @@
   --im-at: 187 88% 26%;
 
   --console-shadow-color: 215 35% 15%;
-  --console-scrim: rgb(15 23 42 / 0.36);
+  --console-scrim: rgb(2 6 23 / 0.45);
   --console-gradient-hero: linear-gradient(135deg, #e6f8fb 0%, #e7f9f4 100%);
   --console-gradient-hero-2: linear-gradient(135deg, #e8f4fc 0%, #e9faf6 100%);
   --console-hero-overlay: rgb(255 255 255 / 0.78);
@@ -414,7 +414,7 @@
   --im-at: 187 92% 65%;
 
   --console-shadow-color: 210 50% 3%;
-  --console-scrim: rgb(2 6 12 / 0.68);
+  --console-scrim: rgb(2 6 23 / 0.68);
   --console-gradient-hero: linear-gradient(135deg, #0e2934 0%, #0e2c27 100%);
   --console-gradient-hero-2: linear-gradient(135deg, #10253a 0%, #0d2a28 100%);
   --console-hero-overlay: rgb(17 25 34 / 0.65);
@@ -512,7 +512,7 @@
     --im-at: 187 92% 65%;
 
     --console-shadow-color: 210 50% 3%;
-    --console-scrim: rgb(2 6 12 / 0.68);
+    --console-scrim: rgb(2 6 23 / 0.68);
     --console-gradient-hero: linear-gradient(135deg, #0e2934 0%, #0e2c27 100%);
     --console-gradient-hero-2: linear-gradient(135deg, #10253a 0%, #0d2a28 100%);
     --console-hero-overlay: rgb(17 25 34 / 0.65);
@@ -556,13 +556,63 @@
   }
 }
 
-/* Crisp elevated card, list, and overlay surfaces */
+/* Crisp elevated card, list, and 100% opaque overlay surfaces */
 .console-card,
 .console-list-group,
 .console-dialog,
 .console-popover,
-.console-sheet-content {
+.console-sheet-content,
+.console-drawer-panel {
   border: var(--console-border-hairline) solid hsl(var(--console-line));
+}
+
+.console-dialog,
+.console-sheet-content,
+.console-drawer-panel {
+  background: hsl(var(--console-surface));
+  color: hsl(var(--console-ink));
+  box-shadow: var(--console-dialog-elevation);
+  overscroll-behavior: contain;
+}
+
+.console-popover {
+  background: hsl(var(--console-surface));
+  color: hsl(var(--console-ink));
+  box-shadow: var(--console-popover-elevation);
+}
+
+.console-dialog-overlay,
+.console-sheet-overlay {
+  background: var(--console-scrim);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .console-dialog-overlay[data-state="open"],
+  .console-sheet-overlay[data-state="open"] {
+    animation: fadeIn var(--console-motion-fast) var(--console-ease-out) both;
+  }
+
+  .console-dialog-overlay[data-state="closed"],
+  .console-sheet-overlay[data-state="closed"] {
+    animation: console-overlay-fade-out var(--console-motion-fast) var(--console-ease-exit) both;
+  }
+
+  .console-dialog[data-state="open"] {
+    animation: contentShow var(--console-motion-base) var(--console-ease-out) both;
+  }
+
+  .console-dialog[data-state="closed"] {
+    animation: console-overlay-fade-out var(--console-motion-exit) var(--console-ease-exit) both;
+  }
+
+  .console-sheet-content[data-state="closed"] {
+    animation: console-overlay-fade-out var(--console-motion-exit) var(--console-ease-exit) both;
+  }
+}
+
+@keyframes console-overlay-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
 
 .console-card .console-card {
@@ -747,7 +797,129 @@ button.console-stat-card:hover {
 }
 
 @layer components {
-  /* ── Sticky tabs, sub-navigation & filter control bars ── */
+  /* ── Desktop table restore & mobile stacked-card alignment ── */
+  @media (width >= 48rem) {
+    .console-table-scroll {
+      overflow-x: auto;
+    }
+
+    .console-table table {
+      display: table;
+      width: 100%;
+    }
+
+    .console-table thead {
+      position: static;
+      display: table-header-group;
+      width: auto;
+      height: auto;
+      overflow: visible;
+      clip-path: none;
+      white-space: normal;
+    }
+
+    .console-table tbody {
+      display: table-row-group;
+    }
+
+    .console-table tbody tr {
+      display: table-row;
+      border-radius: 0;
+      padding: 0;
+      background: transparent;
+    }
+
+    .console-table tbody tr:hover {
+      background: var(--console-surface-hover);
+    }
+
+    .console-table td {
+      display: table-cell;
+      width: auto;
+      border-top: var(--console-divider-width) solid hsl(var(--console-line));
+      padding: var(--console-cell-padding);
+      text-align: left;
+    }
+
+    .console-table td[data-numeric] {
+      text-align: right;
+    }
+
+    .console-table td[data-label]::before {
+      content: none;
+    }
+
+    .console-table td[data-priority="secondary"] {
+      display: table-cell;
+    }
+  }
+
+  @media (width < 48rem) {
+    .console-table tbody tr {
+      border: var(--console-border-hairline) solid hsl(var(--console-line));
+      border-radius: var(--console-radius-3);
+      padding: var(--console-space-3) var(--console-space-4);
+      background: hsl(var(--console-surface));
+    }
+
+    .console-table td {
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--console-space-4);
+      padding-block: var(--console-space-1);
+      min-width: 0;
+      text-align: right;
+    }
+
+    .console-table td[data-label]::before {
+      flex-shrink: 0;
+      color: hsl(var(--console-muted));
+      font-size: var(--console-text-xs);
+      font-weight: var(--console-weight-medium);
+      text-align: left;
+    }
+  }
+
+  /* ── Page header: keep actions on the same row alongside short/medium subtitles on desktop ── */
+  @container console (width >= 40rem) {
+    .console-page-header-body {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      column-gap: var(--console-space-4);
+    }
+
+    .console-page-heading {
+      flex: 1 1 14rem;
+      min-width: 0;
+    }
+
+    .console-page-actions {
+      flex-shrink: 0;
+    }
+  }
+
+  @media (width >= 48rem) {
+    .console-page-header-body {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      column-gap: var(--console-space-4);
+    }
+
+    .console-page-heading {
+      flex: 1 1 14rem;
+      min-width: 0;
+    }
+
+    .console-page-actions {
+      flex-shrink: 0;
+    }
+  }
+
+  /* ── Sticky tabs, sub-navigation & filter control bars (100% opaque, zero bleed-through) ── */
   .console-underline-tabs.is-sticky {
     position: sticky;
     top: 0;
@@ -756,9 +928,16 @@ button.console-stat-card:hover {
     margin-inline: calc(var(--console-space-2) * -1);
     padding-top: var(--console-space-2);
     padding-inline: var(--console-space-2);
-    background: hsl(var(--console-bg) / 0.96);
-    -webkit-backdrop-filter: blur(10px);
-    backdrop-filter: blur(10px);
+    background: hsl(var(--console-bg));
+  }
+
+  .console-underline-tabs.is-sticky::before {
+    content: "";
+    position: absolute;
+    inset: auto 0 100% 0;
+    height: var(--console-space-3);
+    background: hsl(var(--console-bg));
+    pointer-events: none;
   }
 
   .console-sticky-tablist {
@@ -773,10 +952,18 @@ button.console-stat-card:hover {
     margin-top: calc(var(--console-space-2) * -1);
     margin-inline: calc(var(--console-space-2) * -1);
     padding: var(--console-space-2);
-    border-bottom: var(--console-border-hairline) solid hsl(var(--console-line) / 0.85);
-    background: hsl(var(--console-bg) / 0.96);
-    -webkit-backdrop-filter: blur(10px);
-    backdrop-filter: blur(10px);
+    border-bottom: var(--console-border-hairline) solid hsl(var(--console-line));
+    background: hsl(var(--console-bg));
+  }
+
+  .console-sticky-tablist--always::before,
+  .console-aihub-mobile-nav::before {
+    content: "";
+    position: absolute;
+    inset: auto 0 100% 0;
+    height: var(--console-space-3);
+    background: hsl(var(--console-bg));
+    pointer-events: none;
   }
 
   .console-aihub-aside {
@@ -806,20 +993,34 @@ button.console-stat-card:hover {
       margin-top: calc(var(--console-space-2) * -1);
       margin-inline: calc(var(--console-space-2) * -1);
       padding: var(--console-space-2);
-      border-bottom: var(--console-border-hairline) solid hsl(var(--console-line) / 0.85);
-      background: hsl(var(--console-bg) / 0.96);
-      -webkit-backdrop-filter: blur(10px);
-      backdrop-filter: blur(10px);
+      border-bottom: var(--console-border-hairline) solid hsl(var(--console-line));
+      background: hsl(var(--console-bg));
+    }
+
+    .console-sticky-tablist::before {
+      content: "";
+      position: absolute;
+      inset: auto 0 100% 0;
+      height: var(--console-space-3);
+      background: hsl(var(--console-bg));
+      pointer-events: none;
     }
 
     .console-sticky-filterbar {
       position: sticky;
       top: var(--zc-sticky-offset, 0px);
       z-index: 12;
-      background: hsl(var(--console-surface) / 0.97);
-      -webkit-backdrop-filter: blur(12px);
-      backdrop-filter: blur(12px);
+      background: hsl(var(--console-surface));
       box-shadow: var(--console-elevation-2);
+    }
+
+    .console-sticky-filterbar::before {
+      content: "";
+      position: absolute;
+      inset: auto 0 100% 0;
+      height: var(--console-space-3);
+      background: hsl(var(--console-bg));
+      pointer-events: none;
     }
   }
 }

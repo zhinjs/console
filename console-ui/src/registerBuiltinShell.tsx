@@ -274,7 +274,7 @@ export function registerBuiltinConsolePages() {
   app.addRoute({
     path: P.scope,
     name: '账号与会话',
-    parent: P.dashboard,
+    parent: null,
     icon: 'Bot',
     element: <ScopeObjectRoute />,
     meta: { group: NAV_GROUPS.WORK, hideInMenu: true },

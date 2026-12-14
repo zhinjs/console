@@ -177,7 +177,7 @@
     max-height: min(44rem, calc(100dvh - 2rem));
     border-color: hsl(var(--primary) / 0.2);
     border-radius: var(--console-radius-4);
-    background: hsl(var(--popover) / 0.98);
+    background: hsl(var(--console-surface));
     box-shadow: var(--console-elevation-3);
   }
 

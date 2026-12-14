@@ -1,7 +1,7 @@
 import { useId, useMemo, useRef, useState } from 'react'
 import { KeyRound, MoreHorizontal, Pencil, Plus, RefreshCw, ShieldCheck, Trash2, UserCheck, UserX } from 'lucide-react'
 import { useI18n } from '../../i18n'
-import { Badge, Button, Card, ConfirmDialog, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Input, PageHeader, PageShell, Skeleton, StatusDot, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tile } from '@zhin.js/console-ui'
+import { Badge, Button, Card, ConfirmDialog, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Input, PageHeader, PageShell, Skeleton, StatusDot, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@zhin.js/console-ui'
 import { StatusState } from '../../components/StatusState'
 import { ActionReceipt, useActionReceipt } from '../../components/ActionReceipt'
 import { useSaveOutcome } from '../../components/ApplyFeedback'
@@ -121,7 +121,12 @@ export default function AccessUsersPage() {
                     <TableCell className="min-w-0">
                       {/* The Access design: a round initial before the name (neutral: 访问控制 has no category colour). */}
                       <div className="flex min-w-0 items-center gap-3">
-                        <Tile size="sm" text>{Array.from(user.displayName || user.username)[0]?.toLocaleUpperCase() ?? '?'}</Tile>
+                        <span
+                          aria-hidden="true"
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-medium text-primary"
+                        >
+                          {Array.from(user.displayName || user.username)[0]?.toLocaleUpperCase() ?? '?'}
+                        </span>
                         <div className="min-w-0">
                           <div className="font-medium break-words">{user.displayName}</div>
                           <code className="console-access-id" title={user.username}>{user.username}</code>

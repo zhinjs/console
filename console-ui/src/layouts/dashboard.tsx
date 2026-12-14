@@ -608,6 +608,7 @@ export default function DashboardLayout() {
       </aside>
 
       <div className="flex flex-col flex-1 overflow-hidden min-w-0 w-full" inert={pageInert}>
+        <div className="console-topbar-chrome">
         <header className="console-topbar">
           <div className="console-topbar-location flex items-center gap-2 min-w-0">
             {isMobile ? (
@@ -706,6 +707,7 @@ export default function DashboardLayout() {
             />
           </div>
         </header>
+        </div>
 
         <main
           id="console-main-content"
