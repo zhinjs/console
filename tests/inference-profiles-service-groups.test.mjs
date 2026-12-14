@@ -251,6 +251,12 @@ test('Profiles renders collapsible service cards with status, capability, and cl
   // Group headers show summary counts and collapse state
   const details = f.all().filter(node => node.type === 'details')
   assert.deepEqual(details.map(d => d.props.open), [true, true, false, false])
+  // shell.css #console-main-content summary::before renders the disclosure chevron; summary must not render a duplicate icon
+  const summaries = f.all().filter(node => node.type === 'summary')
+  assert.equal(summaries.length, 4)
+  for (const summary of summaries) {
+    assert.equal(nodes(summary).filter(node => node.type === 'icon').length, 0, 'summary must not render a duplicate chevron icon')
+  }
   assert.match(text(cards[0]), /Alpha Cloud/)
   assert.match(text(cards[0]), /OpenAI Compatible/)
   assert.match(text(cards[0]), /2 在用 · 共 3 个模型/)
