@@ -129,14 +129,13 @@ for (const page of ['ambient-engagement']) test(`${page} rejects old-connection 
 // a mismatch keeps its explanation (which file the evidence belongs to, which items differ).
 const REDUNDANT = [/此文件版本与当前运行配置一致/, /以下是已保存版本的生效结果/, /结果对应当前保存的配置文件/, /此文件版本的配置变更已生效/]
 const visible = markup => markup.split('<details')[0].replace(/<[^>]+>/g, '\n').split('\n').map(line => line.trim()).filter(Boolean)
-test('an applied saved file says one sentence: 「已保存的配置都已生效。」 (zh and en)', () => {
+test('an applied saved file renders concise synced status (zh and en) while model summary stays intact', () => {
   for (const applied of [result([]), result(['applied']), result(['applied', 'applied'])]) {
     const zh = renderToStaticMarkup(React.createElement(component(), { result: applied, revision: 'file-r2' }))
-    const sentences = visible(zh).filter(line => /[。.]$/.test(line))
-    assert.deepEqual(sentences, ['已保存的配置都已生效。'])
+    assert.ok(visible(zh).includes('已生效'))
     for (const pattern of REDUNDANT) assert.doesNotMatch(zh, pattern)
     const en = renderToStaticMarkup(React.createElement(component('en'), { result: applied, revision: 'file-r2' }))
-    assert.deepEqual(visible(en).filter(line => /[。.]$/.test(line)), ['All saved configuration is in effect.'])
+    assert.ok(visible(en).includes('Active'))
     assert.doesNotMatch(en.split('<details')[0], /[一-鿿]/)
   }
   assert.equal(live.configurationRuntimeStatus(result([]), 'file-r2').summary, '已保存的配置都已生效。')

@@ -230,6 +230,8 @@ export default function DashboardLayout() {
   )
   const contentFullWidth = Boolean(navigation.current?.meta?.fullWidth)
   const contentFlush =
+    navigation.current?.path === '/sandbox' ||
+    navigation.current?.path === '/chat' ||
     navigation.current?.path === '/:adapter/:endpointId' ||
     navigation.current?.path === '/endpoints/:adapter/:endpointId'
 
@@ -712,17 +714,20 @@ export default function DashboardLayout() {
         <main
           id="console-main-content"
           ref={mainRef}
-          className="console-main flex-1 min-h-0 overflow-y-auto overflow-x-hidden"
+          className={cn(
+            "console-main flex-1 min-h-0",
+            contentFlush ? "overflow-hidden" : "overflow-y-auto overflow-x-hidden",
+          )}
         >
           <div
             className={cn(
               "console-main-inner mx-auto w-full min-w-0",
-              contentFlush ? "is-flush h-full max-w-none" : contentFullWidth ? "max-w-none" : "console-content-frame",
+              contentFlush ? "is-flush flex h-full min-h-0 max-w-none flex-col overflow-hidden" : contentFullWidth ? "max-w-none" : "console-content-frame",
             )}
           >
             {!contentFlush ? <InstanceUnavailableBanner /> : null}
             {!contentFlush ? <OnboardingBanner /> : null}
-            <div key={location.pathname} className={cn("console-route-view", contentFlush && "h-full")}>
+            <div key={location.pathname} className={cn("console-route-view", contentFlush && "flex h-full min-h-0 flex-1 flex-col overflow-hidden")}>
               {deniedPermissions ? <StatusState kind="forbidden" permissions={deniedPermissions} /> : <Outlet />}
             </div>
           </div>

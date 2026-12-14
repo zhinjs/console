@@ -314,49 +314,12 @@
     margin-bottom: var(--console-space-4);
   }
 
-  .console-settings-detail .console-field-group,
-  .console-settings-form .console-field-group {
-    border-color: hsl(var(--foreground) / 0.06);
-    border-radius: var(--console-radius-2);
-    background: rgba(255, 255, 255, 0.45);
-  }
-
-  .dark .console-settings-detail .console-field-group,
-  .dark .console-settings-form .console-field-group {
-    border-color: rgba(255, 255, 255, 0.07);
-    background: rgba(255, 255, 255, 0.03);
-  }
-
   .console-settings-form .console-config-actionbar {
     z-index: 15;
     border-bottom-color: hsl(var(--console-line));
     background: hsl(var(--console-surface) / 0.9);
     -webkit-backdrop-filter: blur(12px);
     backdrop-filter: blur(12px);
-  }
-
-  #console-main-content .console-settings-detail .console-field-group > summary,
-  #console-main-content .console-settings-form .console-field-group > summary {
-    border-radius: var(--console-radius-2);
-    background: hsl(var(--console-surface) / 0.92);
-    -webkit-backdrop-filter: blur(10px);
-    backdrop-filter: blur(10px);
-  }
-
-  .dark #console-main-content .console-settings-detail .console-field-group > summary,
-  .dark #console-main-content .console-settings-form .console-field-group > summary {
-    background: hsl(var(--console-surface) / 0.92);
-  }
-
-  .console-settings-detail .console-field-group[open] > summary,
-  .console-settings-form .console-field-group[open] > summary {
-    border-bottom-color: hsl(var(--foreground) / 0.06);
-    border-radius: var(--console-radius-2) var(--console-radius-2) 0 0;
-  }
-
-  .dark .console-settings-detail .console-field-group[open] > summary,
-  .dark .console-settings-form .console-field-group[open] > summary {
-    border-bottom-color: rgba(255, 255, 255, 0.07);
   }
 
   .console-settings-empty {

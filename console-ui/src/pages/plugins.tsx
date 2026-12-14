@@ -470,16 +470,20 @@ function PluginsPageSession({ connectionScope }: { connectionScope: string }) {
             </section>
 
             <section className="space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  {i18n.t("插件配置")}
-                </h3>
-              </div>
+              {(!canReadConfig || !matchedConfigKey) ? (
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    {i18n.t("插件配置")}
+                  </h3>
+                </div>
+              ) : null}
 
               {!canReadConfig ? (
                 <StatusState compact kind="forbidden" permissions={['ops.config.read']} />
               ) : matchedConfigKey ? (
                 <PluginConfigForm
+                  embedded
+                  displayTitle={i18n.t("插件配置")}
                   key={`${connectionScope}:${matchedConfigKey}`}
                   pluginName={matchedConfigKey}
                   sourceRevision={activeConfigScope ? configSource.revision || undefined : undefined}

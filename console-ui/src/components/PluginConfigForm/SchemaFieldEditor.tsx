@@ -125,16 +125,33 @@ function actionList(actions: ReactNode): ReactNode[] { return Array.isArray(acti
 /** Header controls live inside <summary>; their clicks must never toggle the group. */
 function keepGroupState(event?: { preventDefault(): void }) { event?.preventDefault() }
 
-/** One title row per key: name on the left, compact controls on the right. Called as a function so the rendered tree stays plain elements. */
-function renderFieldShell({ id, title, required, requiredLabel, actions, collapsible, meta, open, children }: { id?: string; title: ReactNode; required?: boolean; requiredLabel: string; actions: ReactNode[]; collapsible?: boolean; meta?: ReactNode; open?: boolean; children: ReactNode }) {
+/** One title row per key: name + inline default on the left, compact controls on the right. Called as a function so the rendered tree stays plain elements. */
+function renderFieldShell({ id, title, required, requiredLabel, defaultTag, description, actions, inlineControl, collapsible, meta, open, children }: { id?: string; title: ReactNode; required?: boolean; requiredLabel: string; defaultTag?: ReactNode; description?: ReactNode; actions: ReactNode[]; inlineControl?: ReactNode; collapsible?: boolean; meta?: ReactNode; open?: boolean; children?: ReactNode }) {
   const heading = <>{title}{required ? <span className="ml-1 text-destructive">{requiredLabel}</span> : null}</>
   const controls = actions.length ? <span className="console-field-actions" onClick={keepGroupState}>{actions}</span> : null
   if (collapsible) return <details className="console-field-group" open={open || undefined}>
     <summary><span className="text-sm font-medium">{heading}</span>{meta ? <span className="console-field-group-meta">{meta}</span> : null}{controls}</summary>
-    <div className="console-field-group-body space-y-2">{children}</div>
+    <div className="console-field-group-body space-y-2">{description}{children}</div>
   </details>
-  return <div className="console-field space-y-2">
-    <div className="console-field-head">{id ? <label htmlFor={id} className="text-sm font-medium">{heading}</label> : <span className="text-sm font-medium">{heading}</span>}{controls}</div>
+  if (inlineControl) return <div className="console-field is-boolean">
+    <div className="console-field-head">
+      <div className="console-field-label-group">
+        {id ? <label htmlFor={id} className="text-sm font-medium">{heading}</label> : <span className="text-sm font-medium">{heading}</span>}
+        {defaultTag}
+      </div>
+      {description}
+    </div>
+    <div className="console-field-control">{controls}{inlineControl}</div>
+  </div>
+  return <div className="console-field space-y-1.5">
+    <div className="console-field-head">
+      <div className="console-field-label-group">
+        {id ? <label htmlFor={id} className="text-sm font-medium">{heading}</label> : <span className="text-sm font-medium">{heading}</span>}
+        {defaultTag}
+      </div>
+      {controls}
+    </div>
+    {description}
     {children}
   </div>
 }
@@ -214,12 +231,12 @@ export function SchemaFieldEditor({ name, field: sourceField, value: rawValue, o
   const valueActions: ReactNode[] = []
   if (!inheritActions && editable) {
     const original = drafts?.originals?.get(path)
-    if (drafts?.originals?.has(path) && !sameValue(rawValue, original)) valueActions.push(<Button key="revert" type="button" variant="ghost" size="sm" title={i18n.t("撤销修改，恢复原值或默认值")} onClick={event => { keepGroupState(event); clearEditorDraftSubtree(path, drafts, onValidityChange); onChange(original === undefined ? undefined : structuredClone(original)) }}><Undo2 />{i18n.t("撤销")}</Button>)
-    if (clearable && rawValue !== undefined) valueActions.push(<Button key="clear" type="button" variant="ghost" size="sm" title={hasDefault ? i18n.t("清空（使用声明默认值）") : i18n.t("清空（保存时省略此项）")} onClick={event => { keepGroupState(event); clearEditorDraftSubtree(path, drafts, onValidityChange); onChange(undefined) }}><Eraser />{useDeclaredDefaults && hasDefault ? i18n.t("恢复默认") : i18n.t("清空")}</Button>)
+    if (drafts?.originals?.has(path) && !sameValue(rawValue, original)) valueActions.push(<Button key="revert" type="button" variant="ghost" size="sm" className="console-field-action-btn" title={i18n.t("撤销修改，恢复原值或默认值")} onClick={event => { keepGroupState(event); clearEditorDraftSubtree(path, drafts, onValidityChange); onChange(original === undefined ? undefined : structuredClone(original)) }}><Undo2 className="h-3 w-3" />{i18n.t("撤销")}</Button>)
+    if (clearable && rawValue !== undefined) valueActions.push(<Button key="clear" type="button" variant="ghost" size="sm" className="console-field-action-btn" title={hasDefault ? i18n.t("清空（使用声明默认值）") : i18n.t("清空（保存时省略此项）")} onClick={event => { keepGroupState(event); clearEditorDraftSubtree(path, drafts, onValidityChange); onChange(undefined) }}><Eraser className="h-3 w-3" />{useDeclaredDefaults && hasDefault ? i18n.t("恢复默认") : i18n.t("清空")}</Button>)
   }
   if (field.type === 'union' && !conversationScope && !constUnion) return <UnionValueEditor {...nested} label={title} actions={[...valueActions, ...actionList(actions)]} />
   const contentActions: ReactNode[] = []
-  if (canAppend) contentActions.push(<Button key="add" type="button" variant="secondary" size="sm" title={i18n.t("添加列表项")} onClick={event => { keepGroupState(event); event?.currentTarget?.closest('details')?.setAttribute('open', ''); onChange(appendedListItem(field, value)) }}><Plus />{i18n.t("添加列表项")}</Button>)
+  if (canAppend) contentActions.push(<Button key="add" type="button" variant="outline" size="sm" className="h-6 px-2 text-xs" title={i18n.t("添加")} onClick={event => { keepGroupState(event); event?.currentTarget?.closest('details')?.setAttribute('open', ''); onChange(appendedListItem(field, value)) }}><Plus className="h-3 w-3" />{i18n.t("添加")}</Button>)
   const passed = actionList(actions)
   // Title row holds only buttons; a union branch reuses the union's value controls instead of its own.
   const headerActions = [...contentActions, ...(inheritActions ? [] : valueActions), ...passed]
@@ -227,11 +244,19 @@ export function SchemaFieldEditor({ name, field: sourceField, value: rawValue, o
   const textPlaceholder = allowEnvironmentReferences ? secret ? i18n.t("建议使用环境变量引用，如 ${API_KEY}") : i18n.t("文本，或 ${ENV_NAME} 引用环境变量") : undefined
   const selectedChoices = Array.isArray(value) ? value : []
   const unknownChoices = choices ? selectedChoices.filter(item => !choices.some(option => sameValue(option.value, item))) : []
+  const description = field.description ? <p className="text-xs text-muted-foreground leading-relaxed">{field.description}</p> : null
+  const defaultTag = hasDefault ? <span className="console-field-default">{useDeclaredDefaults
+    ? rawValue === undefined ? i18n.t("默认") : i18n.t("已自定义")
+    : secret ? i18n.t("有默认值") : milliseconds && typeof field.default === 'number' ? i18n.t("默认 {0} 秒", [secondsText(field.default)]) : i18n.t("默认 {0}", [JSON.stringify(field.default)])}</span> : null
+  const inlineBoolean = !conversationScope && !options?.length && !choices && field.type === 'boolean' && (value === undefined || typeof value === 'boolean') && !secret
+  if (inlineBoolean) {
+    return renderFieldShell({
+      id, title, required: field.required, requiredLabel: i18n.t("必填"), defaultTag, description,
+      actions: headerActions,
+      inlineControl: <Switch id={id} aria-label={title} checked={value === true} onCheckedChange={onChange} />,
+    })
+  }
   const content = <>
-    {field.description ? <p className="text-xs text-muted-foreground">{field.description}</p> : null}
-    {hasDefault ? <p className="text-xs text-muted-foreground">{useDeclaredDefaults
-      ? rawValue === undefined ? i18n.t("使用默认值") : i18n.t("已自定义")
-      : secret ? i18n.t("已声明默认值") : milliseconds && typeof field.default === 'number' ? i18n.t("声明默认值：{0} 秒", [secondsText(field.default)]) : i18n.t("声明默认值：{0}", [JSON.stringify(field.default)])}</p> : null}
     {secret && !textInput ? <p className="text-xs text-muted-foreground">{allowEnvironmentReferences ? <>{i18n.t("建议填写环境变量引用，如 ")}{'${API_KEY}'}{i18n.t("；不要将密钥写入配置。")}</> : i18n.t("请按任务提供方要求填写；此处不解析环境变量引用。")}</p> : null}
     {conversationScope ? <ConversationScopeEditor field={field} value={value} onChange={onChange} /> : field.type === 'constraint' ? <p className="text-xs text-muted-foreground">{i18n.t("此约束不提供额外输入；提交后由 Host 校验，不在此处推断通过。")}</p> : field.type === 'intersect' ? <div className="space-y-3"><p className="text-xs text-muted-foreground">{i18n.t("所有约束共同适用；各组编辑同一份值，Host 最终校验。")}</p>{(field.list ?? []).map((branch, index) => <SchemaFieldEditor {...nested} key={index} path={`${path}/intersect:${index}`} field={inheritedField(field, branch)} name={branch.title ?? i18n.t("{0} 约束 {1}", [name, index + 1])} />)}</div> : options?.length ? <RadioGroup id={id} aria-label={title} className={choiceGroupClass} value={preservedOption ? 'preserved' : value === undefined ? '' : String(optionIndex)} onValueChange={index => {
       if (!/^(0|[1-9]\d*)$/.test(index)) return
@@ -254,8 +279,8 @@ export function SchemaFieldEditor({ name, field: sourceField, value: rawValue, o
     const declared = Object.keys(objectFields(field)).length
     // Open only when something here still needs input; otherwise the summary line is enough to scan.
     const needsInput = field.required && value === undefined
-    const meta = <>{field.type === 'list' || field.type === 'tuple' ? i18n.t("{0} 项", [entries]) : declared ? i18n.t("{0} 个字段 · 已设置 {1}", [declared, entries]) : i18n.t("已设置 {0}", [entries])}{value === undefined ? ` · ${i18n.t("尚未设置")}` : ''}</>
-    return renderFieldShell({ title, required: field.required, requiredLabel: i18n.t("必填"), actions: headerActions, collapsible: true, meta, open: needsInput, children: content })
+    const meta = <>{field.type === 'list' || field.type === 'tuple' ? i18n.t("{0} 项", [entries]) : declared ? i18n.t("{0} / {1} 项", [entries, declared]) : i18n.t("{0} 项", [entries])}</>
+    return renderFieldShell({ title, required: field.required, requiredLabel: i18n.t("必填"), description, actions: headerActions, collapsible: true, meta, open: needsInput, children: content })
   }
-  return renderFieldShell({ id, title, required: field.required, requiredLabel: i18n.t("必填"), actions: headerActions, children: content })
+  return renderFieldShell({ id, title, required: field.required, requiredLabel: i18n.t("必填"), defaultTag, description, actions: headerActions, children: content })
 }

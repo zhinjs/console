@@ -26,6 +26,8 @@ type EditableConfigProps = Omit<PluginConfigFormProps, 'schema' | 'initialConfig
   /** Presentation only: the owner retains one complete draft and CAS baseline. */
   fieldNames?: readonly string[]; excludedFieldNames?: readonly string[]
   displayTitle?: string
+  /** Render flat without an outer card chrome (e.g. inside slide-over drawers). */
+  embedded?: boolean
   /** Reports whether this form holds an unsaved draft; reported false again on unmount. */
   onDirtyChange?: (dirty: boolean) => void
 }
@@ -44,7 +46,7 @@ export function PluginConfigForm(props: EditableConfigProps) {
   return <PluginConfigFormSession key={JSON.stringify([scope, props.pluginName])} {...props} connectionScope={scope} />
 }
 
-function PluginConfigFormSession({ pluginName, onSuccess, onDirtyChange, sourceRevision, fieldNames, excludedFieldNames, displayTitle, connectionScope }: EditableConfigProps & { connectionScope: string }) {
+function PluginConfigFormSession({ pluginName, onSuccess, onDirtyChange, sourceRevision, fieldNames, excludedFieldNames, displayTitle, embedded, connectionScope }: EditableConfigProps & { connectionScope: string }) {
   const i18n = useI18n()
   const scoped = fieldNames !== undefined || excludedFieldNames !== undefined
   const filtersRootFields = fieldNames !== undefined || Boolean(excludedFieldNames?.length)
@@ -163,9 +165,9 @@ function PluginConfigFormSession({ pluginName, onSuccess, onDirtyChange, sourceR
     {form.schemaError ? <p className="text-xs text-muted-foreground">{form.schemaError}</p> : null}
     <Link className="text-sm underline" to="/ops/files">{i18n.t("打开文件管理")}</Link>
   </Card>
-  return <Card className="mt-0 p-4 pt-0 space-y-4">
+  const body = <>
     <div ref={actionbarRef} className="console-config-actionbar">
-      <div className="flex min-w-0 items-center gap-2"><Settings className="h-4 w-4 shrink-0" /><h3 className="truncate font-semibold">{displayTitle ?? `${i18n.t("配置 · ")}${pluginName}`}</h3>{dirty ? <span className="console-dirty-pill" role="status">{i18n.t("有未保存的修改")}</span> : null}</div>
+      <div className="flex min-w-0 items-center gap-2"><Settings className="h-4 w-4 shrink-0 text-muted-foreground" /><h3 className="truncate text-sm font-semibold">{displayTitle ?? `${i18n.t("配置 · ")}${pluginName}`}</h3>{dirty ? <span className="console-dirty-pill" role="status">{i18n.t("有未保存的修改")}</span> : null}</div>
       <SaveButton size="sm" onClick={() => void handleSave()} saving={saving} saved={saveFeedback.saved} disabled={saving || draftName !== pluginName || form.loading || !!form.error || hasInvalidFields}><Save className="h-4 w-4" />{scoped && pluginName === 'ai' ? i18n.t("保存全部修改") : i18n.t("保存配置")}</SaveButton>
     </div>
     {(saveError || form.error) ? <Alert variant="destructive"><AlertCircle className="h-4 w-4" /><AlertDescription>{saveError ?? form.error}{i18n.t("。草稿已保留。")}<Link className="ml-2 underline" to="/ops/files">{i18n.t("打开文件管理")}</Link>{form.errorOperation === 'read' ? <Button variant="secondary" size="sm" onClick={() => void form.load()}>{i18n.t("重试读取")}</Button> : null}</AlertDescription></Alert> : null}
@@ -180,14 +182,15 @@ function PluginConfigFormSession({ pluginName, onSuccess, onDirtyChange, sourceR
       onApply={supportsApply ? () => void form.applyConfiguration() : undefined}
       disabled={form.loading || saving || form.applyBlocked} applying={form.applyLoading} actionError={form.applyError} />
     {hasInvalidFields && <p role="alert" className="text-sm text-destructive">{i18n.t("有字段 JSON 草稿格式错误，修正后才能保存。")}</p>}
-    <fieldset key={draftVersion} disabled={saving || form.loading} className="space-y-3">{filtersRootFields && (!rootObject || !categoryFields.length) ? <div role="alert"><p>{i18n.t("此分类暂时无法编辑。")}</p><Link className="text-sm underline" to="/ops/files">{i18n.t("打开文件管理")}</Link></div> : rootObject ? <>{configFieldLayout(categoryFields).map(group => <section key={group.title ?? ''} className="console-config-group" aria-label={group.title ?? undefined}>
+    <fieldset key={draftVersion} disabled={saving || form.loading} className="console-config-fieldset">{filtersRootFields && (!rootObject || !categoryFields.length) ? <div role="alert"><p>{i18n.t("此分类暂时无法编辑。")}</p><Link className="text-sm underline" to="/ops/files">{i18n.t("打开文件管理")}</Link></div> : rootObject ? <>{configFieldLayout(categoryFields).map(group => <section key={group.title ?? ''} className="console-config-group" aria-label={group.title ?? undefined}>
       {group.title ? <h4 className="console-config-group-title">{group.title}</h4> : null}
-      {/* Scalars share a row on wide screens; objects, lists and JSON values take the full width. */}
       <div className="console-config-grid">{group.fields.map(([name, field]) => <div key={name} className={isWideConfigField(field) || (pluginName === 'ai' && name === 'agents') ? 'console-config-cell is-wide' : 'console-config-cell'}>{pluginName === 'ai' && name === 'agents' ? <AgentPresetsEditor value={objectConfig[name]} field={field} ai={objectConfig} onChange={value => change(name, value)} drafts={editorDrafts.current} onValidityChange={fieldValidity} /> : <SchemaFieldEditor path={`$/${JSON.stringify(name)}`} drafts={editorDrafts.current} onValidityChange={fieldValidity} name={name} useDeclaredDefaults={scoped} field={form.schema?.secret ? { ...field, secret: true } : field} value={objectConfig[name]} onChange={value => change(name, value)} />}</div>)}</div>
-    </section>)}{(!Object.keys(fields).length && !Object.keys(objectConfig).length && !form.schema.additional) ? <p>{i18n.t("此项无需配置。")}</p> : null}{!filtersRootFields && (form.schema.additional || Object.keys(objectConfig).some(key => !Object.hasOwn(fields, key))) ? <SchemaFieldEditor name={i18n.t("其他字段")} path="$/additional" drafts={editorDrafts.current} onValidityChange={fieldValidity} reservedKeys={Object.keys(fields)} field={{ type: 'object', object: {}, additional: form.schema.additional, secret: form.schema.secret }} value={Object.fromEntries(Object.entries(objectConfig).filter(([key]) => !Object.hasOwn(fields, key)))} onChange={value => {
+    </section>)}{(!Object.keys(fields).length && !Object.keys(objectConfig).length && !form.schema.additional) ? <p className="text-sm text-muted-foreground">{i18n.t("此项无需配置。")}</p> : null}{!filtersRootFields && (form.schema.additional || Object.keys(objectConfig).some(key => !Object.hasOwn(fields, key))) ? <div className="console-config-cell is-wide"><SchemaFieldEditor name={i18n.t("其他字段")} path="$/additional" drafts={editorDrafts.current} onValidityChange={fieldValidity} reservedKeys={Object.keys(fields)} field={{ type: 'object', object: {}, additional: form.schema.additional, secret: form.schema.secret }} value={Object.fromEntries(Object.entries(objectConfig).filter(([key]) => !Object.hasOwn(fields, key)))} onChange={value => {
       const next = Object.fromEntries(Object.entries(objectConfig).filter(([key]) => Object.hasOwn(fields, key)))
       if (value && typeof value === 'object' && !Array.isArray(value)) for (const [key, child] of Object.entries(value)) if (!Object.hasOwn(fields, key)) Object.defineProperty(next, key, { value: child, enumerable: true, configurable: true, writable: true })
       changeValue(next)
-    }} /> : null}</> : <SchemaFieldEditor name={displayTitle ?? pluginName} field={form.schema} value={localConfig} useDeclaredDefaults={scoped} onChange={changeValue} drafts={editorDrafts.current} onValidityChange={fieldValidity} />}</fieldset>
-  </Card>
+    }} /></div> : null}</> : <SchemaFieldEditor name={displayTitle ?? pluginName} field={form.schema} value={localConfig} useDeclaredDefaults={scoped} onChange={changeValue} drafts={editorDrafts.current} onValidityChange={fieldValidity} />}</fieldset>
+  </>
+  if (embedded) return <div className="console-config-form is-embedded space-y-3">{body}</div>
+  return <Card className="console-config-form mt-0 p-4 pt-0 space-y-4">{body}</Card>
 }
