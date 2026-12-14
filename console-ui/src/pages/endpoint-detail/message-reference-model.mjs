@@ -28,10 +28,6 @@ export function textReferencePrefix(kind, reference, t) {
 }
 
 /**
- * Send options for the current drafts. The local echo shows exactly the text that was sent, so a
- * text quote never looks like a platform quote card in the Console.
- */
-/**
  * Send options for the current drafts: a native quote-reply (`replyTo`, echoed locally as a quote
  * card) when the quote draft was taken as one and still can be, otherwise the text prefix.
  */
@@ -47,6 +43,10 @@ export function referenceSendOptions(drafts, nativeQuote, t) {
   return textReferenceSendOptions(drafts, t)
 }
 
+/**
+ * Text-quote send options for the current drafts. The local echo shows exactly the text that was sent, so a
+ * text quote never looks like a platform quote card in the Console.
+ */
 export function textReferenceSendOptions(drafts, t) {
   const kind = drafts.quote != null ? 'quote' : drafts.forward != null ? 'forward' : null
   if (!kind) return {}
