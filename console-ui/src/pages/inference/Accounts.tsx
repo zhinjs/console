@@ -88,35 +88,53 @@ export function Accounts({ management: m, focusAccount, onAddModel }: { manageme
         variant: 'destructive',
       })
     )
-      await m.action('/disconnect', {
-        accountId: account.id,
-        expectedRevision: view.statuses[account.id].revision,
-      })
+      await m.action(
+        '/disconnect',
+        {
+          accountId: account.id,
+          expectedRevision: view.statuses[account.id].revision,
+        },
+        undefined,
+        (message) => toast.error(message)
+      )
   }
   async function remove(account: Account) {
     const profiles = Object.values(view.profiles).filter(
       (profile) => profile.accountId === account.id
     )
     if (profiles.length) {
-      m.setError(i18n.t("请先在模型中删除或调整该账号关联的模型，再删除账号。"))
+      const message = i18n.t("请先在模型中删除或调整该账号关联的模型，再删除账号。")
+      m.setError(message)
+      toast.error(message)
       return
     }
+    const source = m.source ?? undefined
     if (
       await confirm({
         title: i18n.t("删除 {0}？", [account.label ?? account.id]),
         description: i18n.t("删除后重新新增不会继承原账号身份。"),
         variant: 'destructive',
       })
-      && await m.savePlan({ version: 1, remove: { accounts: [account.id] } }, { source: m.source! })
+      && await m.savePlan(
+        { version: 1, remove: { accounts: [account.id] } },
+        { source, onError: (message) => toast.error(message) }
+      )
     )
       toast.success(i18n.t("已删除 {0}", [account.label ?? account.id]))
   }
   async function test(account: Account) {
     if (!Object.values(view.profiles).some((profile) => profile.accountId === account.id)) {
-      m.setError(i18n.t("该账号还没有模型配置，无法测试连接。"))
+      const message = i18n.t("该账号还没有模型配置，无法测试连接。")
+      m.setError(message)
+      toast.error(message)
       return
     }
-    const tested = await m.action<{ result: ProbeResult }>('/account/test', { accountId: account.id }, connectionTestError)
+    const tested = await m.action<{ result: ProbeResult }>(
+      '/account/test',
+      { accountId: account.id },
+      connectionTestError,
+      (message) => toast.error(message)
+    )
     if (tested) setTests((previous) => ({ ...previous, [account.id]: tested.result }))
   }
   async function begin(account: Account) {
@@ -124,7 +142,7 @@ export function Accounts({ management: m, focusAccount, onAddModel }: { manageme
       loginId: string
       authorizationUrl: string
       redirectUri: string
-    }>('/login/begin', { accountId: account.id })
+    }>('/login/begin', { accountId: account.id }, undefined, (message) => toast.error(message))
     if (challenge) {
       setLogin({ account, challenge, source: m.source! })
       setCallback('')
@@ -262,10 +280,15 @@ export function Accounts({ management: m, focusAccount, onAddModel }: { manageme
                           size="sm"
                           disabled={disabled}
                           onClick={() =>
-                            void m.action('/login/prepare', {
-                              accountId: account.id,
-                              expectedRevision: status.revision,
-                            })
+                            void m.action(
+                              '/login/prepare',
+                              {
+                                accountId: account.id,
+                                expectedRevision: status.revision,
+                              },
+                              undefined,
+                              (message) => toast.error(message)
+                            )
                           }
                         >
                           {i18n.t("完成准备")}
@@ -332,6 +355,7 @@ export function Accounts({ management: m, focusAccount, onAddModel }: { manageme
               }}
               onKeyFailed={() => {
                 setEditing(null)
+                toast.error(i18n.t("账号已创建，但密钥写入失败，请在账号卡片点「设置密钥」重试。"))
               }}
             />
           ) : null}
