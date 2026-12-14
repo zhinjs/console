@@ -145,6 +145,27 @@ export function addManualGroups(selected, text) {
   return { groups, invalid: [] }
 }
 
+/** 搜索词是否匹配下拉列表首项「全部」。 */
+export function matchesAllGroupOption(query) {
+  const needle = String(query ?? '').trim().toLowerCase()
+  if (!needle) return true
+  return '全部'.includes(needle) || '所有群'.includes(needle) || 'all'.includes(needle)
+}
+
+/**
+ * 输入框里当前文本是否可以直接作为自定义「平台:群号」加入白名单。
+ * 只有全部格式合法且至少有一项尚未选中时才返回 `{ entries, groups }`，否则返回 null。
+ */
+export function manualGroupCandidate(selected, text) {
+  const entries = parseGroupList(text)
+  if (entries.length === 0) return null
+  const result = addManualGroups(selected, text)
+  if (result.invalid.length > 0) return null
+  const added = entries.filter((entry) => !selected.includes(entry))
+  if (added.length === 0) return null
+  return { entries: added, groups: result.groups }
+}
+
 /**
  * 群列表区域只处于一种状态：读取中 / 无权限 / 读取失败 / 没有群 / 搜索无结果 / 可选择。
  * 读取失败（包括所有在线账号都失败）绝不显示成「没有群」。

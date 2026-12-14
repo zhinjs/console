@@ -135,7 +135,7 @@ function WorkroomBoardPage({ embedded = false }: { embedded?: boolean } = {}) {
         <StatusState kind="empty" title={i18n.t("Workroom 未启用")} description={agentOff.description}
           actions={<Button asChild variant="secondary" size="sm"><Link to={CONSOLE_PATHS.ai}>{i18n.t("打开 AI 与模型")}</Link></Button>} />
       ) : error ? (
-        <StatusState error={error} title={i18n.t("无法读取协作记录")} description={i18n.t("请检查连接，并确认当前令牌具有完整权限。")} onRetry={refresh} />
+        <StatusState error={error} permissions={['agent.view']} onRetry={refresh} />
       ) : (
         <div className="grid items-start gap-4 xl:grid-cols-[minmax(19rem,0.72fr)_minmax(0,1.28fr)]">
           <section className="console-dashboard-panel overflow-hidden" aria-labelledby="workroom-engagements-title">

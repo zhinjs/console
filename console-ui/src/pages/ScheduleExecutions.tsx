@@ -23,24 +23,27 @@ function useExecutionRead<T>(path: string, scope: string, parse: (body: unknown)
   const parser = useRef(parse); parser.current = parse
   const errorMessage = useRef(failure); errorMessage.current = failure
   const [revision, setRevision] = useState(0)
-  const [state, setState] = useState<{ identity: string; data: T | null; error: string | null }>({ identity, data: null, error: null })
+  const [state, setState] = useState<{ identity: string; data: T | null; error: string | null; status: number | null }>({ identity, data: null, error: null, status: null })
   useEffect(() => {
     if (!isInboxCacheScopeActive(scope)) return
     const controller = new AbortController()
     let alive = true
     const active = () => alive && owner.current === identity && isInboxCacheScopeActive(scope)
-    setState({ identity, data: null, error: null })
+    setState({ identity, data: null, error: null, status: null })
     void apiFetch(path, { signal: controller.signal, cache: 'no-store' }).then(async response => {
       if (!active()) return
-      if (!response.ok) throw new Error(errorMessage.current(response.status))
+      if (!response.ok) {
+        if (active()) setState({ identity, data: null, error: errorMessage.current(response.status), status: response.status })
+        return
+      }
       const body: unknown = await response.json()
-      if (active()) setState({ identity, data: parser.current(body), error: null })
-    }).catch(error => { if (active()) setState({ identity, data: null, error: error instanceof Error ? error.message : errorMessage.current(0) }) })
+      if (active()) setState({ identity, data: parser.current(body), error: null, status: response.status })
+    }).catch(error => { if (active()) setState({ identity, data: null, error: error instanceof Error ? error.message : errorMessage.current(0), status: 0 }) })
     return () => { alive = false; controller.abort() }
   }, [identity, path, scope, revision])
   const active = state.identity === identity && isInboxCacheScopeActive(scope)
   return {
-    data: active ? state.data : null, error: active ? state.error : null,
+    data: active ? state.data : null, error: active ? state.error : null, status: active ? state.status : null,
     refresh: () => { if (owner.current === identity && isInboxCacheScopeActive(scope)) setRevision(value => value + 1) },
   }
 }
@@ -61,11 +64,18 @@ function ResultContent({ result }: { result?: ExecutionResult }) {
   </div>
 }
 
+function isDeterministicActionKind(actionKind?: string): boolean {
+  return actionKind === 'template' || actionKind === 'tool' || actionKind === 'webhook'
+}
+
 function AttemptTrace({ attempt, scope }: { attempt: ExecutionAttempt; scope: string }) {
   const i18n = useI18n()
   const sessionKey = `schedule:${attempt.jobId}`
   const read = useExecutionRead<TraceDetail>(traceQuery('turn', sessionKey, attempt.attemptId), scope,
     body => readTraceDetail(body, sessionKey, attempt.attemptId, i18n.locale), status => traceFailure(status, i18n.locale))
+  if (read.status === 404) {
+    return <p className="text-sm text-muted-foreground">{i18n.t('本次尝试无 AI 诊断轨迹（模板、工具或 Webhook 任务不经过模型推理，或旧轨迹已过期清理）。')}</p>
+  }
   if (read.error) return <ReadError error={read.error} retry={read.refresh} />
   if (!read.data) return <StatusState kind="loading" compact title={i18n.t('正在读取诊断轨迹…')} onRetry={read.refresh} />
   return <div className="schedule-execution-trace">
@@ -77,9 +87,10 @@ function AttemptTrace({ attempt, scope }: { attempt: ExecutionAttempt; scope: st
   </div>
 }
 
-export function ExecutionRecordContent({ record, scope }: { record: ExecutionRecord; scope: string }) {
+export function ExecutionRecordContent({ record, scope, actionKind }: { record: ExecutionRecord; scope: string; actionKind?: string }) {
   const i18n = useI18n()
   const [traceAttempt, setTraceAttempt] = useState('')
+  const deterministic = isDeterministicActionKind(actionKind)
   const time = (value: number) => new Date(value).toLocaleString(i18n.locale)
   return <>
     <div className="schedule-execution-facts"><Badge variant={record.status === 'failed' ? 'destructive' : record.status === 'succeeded' ? 'outline' : 'secondary'}>{executionStatus(record.status, i18n.locale)}</Badge><span>{time(record.queuedAt)}</span><span>{i18n.t('{0} 次尝试', [record.attemptCount])}</span></div>
@@ -106,8 +117,12 @@ export function ExecutionRecordContent({ record, scope }: { record: ExecutionRec
           <ol className="schedule-execution-events">{attempt.progress.map((event, index) => <li key={index}><time dateTime={new Date(event.at).toISOString()}>{new Date(event.at).toLocaleTimeString(i18n.locale)}</time><span>{progressLabel(event, i18n.locale)}</span>{event.code ? <code>{event.code}</code> : null}</li>)}</ol>
           {attempt.result ? <><p>{attempt.result.status === 'budget_partial' ? i18n.t('部分完成（预算耗尽）') : attempt.result.success ? i18n.t('本次尝试已完成') : attempt.result.status === 'cancelled' ? i18n.t('本次尝试已取消') : i18n.t('本次尝试未完成')}{attempt.result.delivery ? ` · ${deliveryStatus(attempt.result.delivery.status, i18n.locale, attempt.result.delivery.deliveryUnknown)}` : ''}</p>{attempt.result.error ? <p className="text-destructive">{attempt.result.error}</p> : null}</> : <p className="text-muted-foreground">{i18n.t('尚未记录本次尝试结果。')}</p>}
           {attempt.retry ? <p className="text-muted-foreground">{i18n.t(attempt.retry.decision === 'retry' ? '继续重试：{0}' : '停止重试：{0}', [i18n.t(retryReasons[attempt.retry.reason] ?? attempt.retry.reason)])}</p> : null}
-          <Button variant="ghost" size="sm" onClick={() => setTraceAttempt(traceAttempt === attempt.attemptId ? '' : attempt.attemptId)} aria-expanded={traceAttempt === attempt.attemptId}>{i18n.t(traceAttempt === attempt.attemptId ? '收起诊断轨迹' : '查看诊断轨迹')}</Button>
-          {traceAttempt === attempt.attemptId ? <AttemptTrace key={attempt.attemptId} attempt={attempt} scope={scope} /> : null}
+          {deterministic
+            ? <p className="text-xs text-muted-foreground">{i18n.t('确定性任务直接执行，不经过 AI 推理。')}</p>
+            : <>
+                <Button variant="ghost" size="sm" onClick={() => setTraceAttempt(traceAttempt === attempt.attemptId ? '' : attempt.attemptId)} aria-expanded={traceAttempt === attempt.attemptId}>{i18n.t(traceAttempt === attempt.attemptId ? '收起诊断轨迹' : '查看诊断轨迹')}</Button>
+                {traceAttempt === attempt.attemptId ? <AttemptTrace key={attempt.attemptId} attempt={attempt} scope={scope} /> : null}
+              </>}
         </li>)}
       </ol></TabsContent>
     </Tabs>
@@ -116,13 +131,13 @@ export function ExecutionRecordContent({ record, scope }: { record: ExecutionRec
 
 const retryReasons: Record<string, string> = { cancelled: '任务已取消', timeout: '执行超时', attempt_budget_exhausted: '已达到尝试次数上限', committed: '操作已提交，避免重复执行', unknown: '操作结果未知，不能自动重放', not_retryable: '错误不支持重试', read_only: '仅执行了只读操作', not_submitted: '操作尚未提交' }
 
-function ExecutionDetail({ jobId, runId, scope }: { jobId: string; runId: string; scope: string }) {
+function ExecutionDetail({ jobId, runId, scope, actionKind }: { jobId: string; runId: string; scope: string; actionKind?: string }) {
   const i18n = useI18n()
   const read = useExecutionRead(executionDetailQuery(jobId, runId), scope, body => readExecutionDetail(body, jobId, runId, i18n.locale), status => executionFailure(status, i18n.locale))
-  return <>{read.error ? <ReadError error={read.error} retry={read.refresh} /> : read.data ? <><Button variant="ghost" size="sm" className="justify-self-start" onClick={read.refresh}><RefreshCw />{i18n.t('刷新记录')}</Button><ExecutionRecordContent key={runId} record={read.data} scope={scope} /></> : <StatusState kind="loading" compact title={i18n.t('正在读取执行记录…')} onRetry={read.refresh} />}</>
+  return <>{read.error ? <ReadError error={read.error} retry={read.refresh} /> : read.data ? <><Button variant="ghost" size="sm" className="justify-self-start" onClick={read.refresh}><RefreshCw />{i18n.t('刷新记录')}</Button><ExecutionRecordContent key={runId} record={read.data} scope={scope} actionKind={actionKind} /></> : <StatusState kind="loading" compact title={i18n.t('正在读取执行记录…')} onRetry={read.refresh} />}</>
 }
 
-export function ScheduleExecutions({ jobId, label, connectionScope }: { jobId?: string; label?: string; connectionScope: string }) {
+export function ScheduleExecutions({ jobId, label, actionKind, connectionScope }: { jobId?: string; label?: string; actionKind?: string; connectionScope: string }) {
   const i18n = useI18n()
   const sequence = useRef(0)
   const pending = useRef<AbortController | null>(null)
@@ -183,7 +198,7 @@ export function ScheduleExecutions({ jobId, label, connectionScope }: { jobId?: 
       <span className="schedule-execution-row-end">{run.deliveryStatus ? <Badge variant={run.deliveryStatus === 'failed' ? 'destructive' : 'outline'}>{deliveryStatus(run.deliveryStatus, i18n.locale)}</Badge> : null}{run.recordingIssue ? <span>{i18n.t('记录不完整')}</span> : null}<ChevronRight aria-hidden="true" /></span>
     </button></li>)}</ul> : null}
     {page?.nextCursor ? <Button variant="secondary" size="sm" disabled={loading} onClick={() => { void load(page.nextCursor ?? undefined) }}>{i18n.t(loading ? '读取中…' : '加载更早记录')}</Button> : null}
-    <Dialog open={Boolean(selected)} onOpenChange={open => { if (!open) setSelected(null) }}><DialogContent variant="drawer" className="schedule-execution-dialog"><DialogHeader className="border-b border-[color:var(--console-border-subtle)] pb-3"><DialogTitle>{selected?.label || label || i18n.t('定时任务')} · {i18n.t('执行记录')}</DialogTitle><DialogDescription className="sr-only">{i18n.t('查看单次运行的结果与各次尝试过程。')}</DialogDescription></DialogHeader>{selected ? <ExecutionDetail key={selected.runId} jobId={selected.jobId} runId={selected.runId} scope={connectionScope} /> : null}</DialogContent></Dialog>
+    <Dialog open={Boolean(selected)} onOpenChange={open => { if (!open) setSelected(null) }}><DialogContent variant="drawer" className="schedule-execution-dialog"><DialogHeader className="border-b border-[color:var(--console-border-subtle)] pb-3"><DialogTitle>{selected?.label || label || i18n.t('定时任务')} · {i18n.t('执行记录')}</DialogTitle><DialogDescription className="sr-only">{i18n.t('查看单次运行的结果与各次尝试过程。')}</DialogDescription></DialogHeader>{selected ? <ExecutionDetail key={selected.runId} jobId={selected.jobId} runId={selected.runId} scope={connectionScope} actionKind={actionKind} /> : null}</DialogContent></Dialog>
     <Dialog open={cleanupOpen} onOpenChange={setCleanupOpen}><DialogContent><DialogHeader><DialogTitle>{i18n.t('清理过期记录')}</DialogTitle><DialogDescription>{i18n.t('清理当前 Host 所有任务中超过一个自然月的非活动执行记录，正在运行的任务不受影响。')}</DialogDescription></DialogHeader>{cleanupResult ? <p role="alert">{cleanupResult}</p> : null}<DialogFooter><DialogClose asChild><Button variant="secondary">{i18n.t(cleaning ? '关闭' : '取消')}</Button></DialogClose><Button variant="destructive-solid" disabled={cleaning} onClick={() => { void cleanup() }}>{i18n.t(cleaning ? '清理中…' : '清理过期记录')}</Button></DialogFooter></DialogContent></Dialog>
   </section>
 }

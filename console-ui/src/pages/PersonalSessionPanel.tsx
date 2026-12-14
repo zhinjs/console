@@ -41,7 +41,7 @@ function PersonalSessionScope({ sessionKey, connectionScope, preferredOwnerId }:
         />
       ) : null}
       {m.error ? <ErrorAlert error={m.error} /> : null}
-      {!owner && !m.busy ? (
+      {!m.error && !owner && !m.busy ? (
         <p className="text-sm text-muted-foreground">{i18n.t("请使用关联此会话的个人身份登录。")}</p>
       ) : null}
       {owner && isPersonalSessionKey(sessionKey) ? (
@@ -69,13 +69,13 @@ function PersonalSessionReader({ management: m, owner, sessionKey, connectionSco
 }) {
   const i18n = useI18n()
   const [row, setRow] = useState<PersonalSessionRow | null>(null),
-    [error, setError] = useState(''),
+    [error, setError] = useState<{ message: string; kind?: '404' | 'other' } | null>(null),
     sequence = useRef(0)
   useEffect(() => {
     let stopped = false
     const id = ++sequence.current
     setRow(null)
-    setError('')
+    setError(null)
     void (async () => {
       try {
         let offset = 0
@@ -89,14 +89,14 @@ function PersonalSessionReader({ management: m, owner, sessionKey, connectionSco
             return
           }
           if (!page.hasMore) {
-            setError(i18n.t("在此个人身份下未找到该会话。"))
+            setError({ message: i18n.t("在此个人身份下未找到该会话。"), kind: '404' })
             return
           }
           if (!page.rows.length) throw new Error('invalid_response')
           offset += page.rows.length
         }
       } catch (failure) {
-        if (!stopped && id === sequence.current && m.active()) setError(inferenceError(failure, i18n.locale))
+        if (!stopped && id === sequence.current && m.active()) setError({ message: inferenceError(failure, i18n.locale), kind: 'other' })
       }
     })()
     return () => {
@@ -106,7 +106,7 @@ function PersonalSessionReader({ management: m, owner, sessionKey, connectionSco
   }, [m.revisionEpoch])
   return (
     <>
-      {error ? <ErrorAlert error={error} /> : null}
+      {error ? <ErrorAlert kind={error.kind} error={error.message} /> : null}
       {row && m.view ? (
         <PersonalSessionModelPicker
           sessionKey={row.sessionKey}

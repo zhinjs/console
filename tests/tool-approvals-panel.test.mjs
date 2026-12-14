@@ -199,10 +199,12 @@ test('permission and unavailable reads stay errors/unavailable states rather tha
   unavailable.runtime.unmount()
 })
 
-test('an identity without agent.configure mounts a read-only panel without approval reads, actions, or recurring work', async () => {
+test('an identity without agent.configure mounts forbidden state without approval reads, actions, or recurring work', async () => {
   const f = fixture({ readOnly: true }); await f.runtime.settle()
   assert.equal(f.calls.length, 0)
-  assert.match(text(f.runtime.value), /只读/)
+  const forbidden = elements(f.runtime.value).find(node => node.type === 'status-state' && node.props?.kind === 'forbidden')
+  assert.ok(forbidden, 'renders StatusState kind="forbidden"')
+  assert.deepEqual(forbidden.props.permissions, ['agent.configure'])
   assert.equal(f.dialog().props.open, false)
   f.runtime.unmount()
 })

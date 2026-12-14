@@ -41,7 +41,7 @@ function formatError(locale) {
 
 const TOKEN_KEYS = ['calls', 'inputTokens', 'outputTokens', 'cacheReadTokens']
 /** 新 Host 才有的可选字段：出现时必须是合法数字，缺失不报错。 */
-const OPTIONAL_COUNT_KEYS = ['cacheShare', 'cacheWriteTokens']
+const OPTIONAL_COUNT_KEYS = ['cacheShare', 'peakCacheShare', 'cacheWriteTokens']
 
 function validateTokens(row, locale, extra = []) {
   if (!isPlainObject(row)) throw formatError(locale)
@@ -105,6 +105,15 @@ export function cacheRatio(row) {
   if (!row) return 0
   if (typeof row.cacheShare === 'number' && Number.isFinite(row.cacheShare)) return Math.min(1, Math.max(0, row.cacheShare))
   return row.inputTokens > 0 ? Math.min(1, row.cacheReadTokens / row.inputTokens) : 0
+}
+
+/** 单次调用最高缓存命中率（新 Host 提供 peakCacheShare，0..1）；旧 Host 未提供时返回 null。 */
+export function peakCacheRatio(row) {
+  if (!row) return null
+  if (typeof row.peakCacheShare === 'number' && Number.isFinite(row.peakCacheShare)) {
+    return Math.min(1, Math.max(0, row.peakCacheShare))
+  }
+  return null
 }
 
 /** 任一层出现过缓存写入才显示该列 / 值；缺失或全为 0 时隐藏。 */
@@ -250,6 +259,12 @@ export function mergeUsageModels(stats, locale = 'zh-CN') {
     into.providerIds = [...new Set([...into.providerIds, ...ids])]
     // A per-row cache share cannot be summed; recompute from the merged counts.
     delete into.cacheShare
+    if (typeof row.peakCacheShare === 'number' || typeof into.peakCacheShare === 'number') {
+      into.peakCacheShare = Math.max(
+        typeof into.peakCacheShare === 'number' ? into.peakCacheShare : 0,
+        typeof row.peakCacheShare === 'number' ? row.peakCacheShare : 0,
+      )
+    }
   }
   const series = stats.series.map(point => {
     const byModel = {}
@@ -750,6 +765,9 @@ export function usageServiceGroups(byModel, locale = 'zh-CN') {
     const group = groups.get(name) ?? { key: name, name, models: [], calls: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, claimsWithoutToolCall: 0 }
     group.models.push(row)
     for (const field of ['calls', 'inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWriteTokens', 'claimsWithoutToolCall']) group[field] += isCount(row[field]) ? row[field] : 0
+    if (typeof row.peakCacheShare === 'number' && Number.isFinite(row.peakCacheShare)) {
+      group.peakCacheShare = Math.max(typeof group.peakCacheShare === 'number' ? group.peakCacheShare : 0, row.peakCacheShare)
+    }
     groups.set(name, group)
   }
   const total = [...groups.values()].reduce((sum, group) => sum + group.inputTokens, 0)

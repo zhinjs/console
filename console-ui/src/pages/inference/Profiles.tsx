@@ -1,16 +1,15 @@
 import { StatusState } from '../../components/StatusState'
 import { useI18n } from '../../i18n'
-import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Plus, Pencil, Trash2, RefreshCw } from 'lucide-react'
 import { Button, Card, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, ErrorAlert, Input, SelectField, useConfirm } from '@zhin.js/console-ui'
 import { ModelCapabilities } from './ModelCapabilities'
 import { SupportLabel, SupportNotice, supportLabel } from './SupportInfo'
-import { chatModelBadge, draftForModelId, usagePurposeFocus, ignoredReasonText, inferenceError, languageInputMissing, modelEntryView, withModelProtocol, profileSupport, profileUsages, serviceDriver, type ProfileUsage } from './model.mjs'
+import { chatModelBadge, draftForModelId, usagePurposeFocus, ignoredReasonText, inferenceError, languageInputMissing, modelEntryView, withModelProtocol, profileServiceGroups, profileSupport, serviceDriver, type ProfileServiceGroup, type ProfileUsage } from './model.mjs'
 import {
   driverKey,
   type Profile,
   type ObjectValue,
-  type Kind,
   type ModelDefinition,
 } from './model.mjs'
 import { SchemaFields } from './SchemaFields'
@@ -64,29 +63,68 @@ export function Profiles({ management: m, onCreateAccount, addModelFor, onAddMod
           {i18n.t("先添加账号，再选择模型。")}
         </Card>
       ) : (
-        <ProfileList
-          profiles={Object.values(view.profiles)}
-          usagesOf={(profile) => profileUsages(view.purposes, profile.id, i18n.locale, view.purposeEffects)}
-          row={(profile, usages) => {
-            const account = view.accounts[profile.accountId]
+        <ProfileServiceList
+          groups={profileServiceGroups(view, i18n.locale)}
+          renderRow={(entry) => {
+            const { profile, account, usages, inUse, capabilities } = entry
             // 「当前聊天模型」 only when no adapter, account or conversation chats through another model.
             const chat = chatModelBadge(view.purposes, profile.id, i18n.locale)
             return (
-              <div key={profile.id} className="flex items-center justify-between gap-4 p-4">
-                <div className="min-w-0">
-                  <p className="flex flex-wrap items-center gap-2 font-medium">
-                    <SupportLabel
-                      label={profile.label ?? profile.model}
-                      support={profileSupport(view, profile)}
-                    />
-                    {chat ? <span className="inline-flex items-center rounded-full bg-tint-3 px-3 text-sm font-medium leading-6 text-ink" title={chat.title ?? undefined}>{chat.label}</span> : null}
-                  </p>
-                  <p className="text-sm text-muted-foreground break-all">
-                    {profile.model} · {account.label ?? account.id}
-                  </p>
-                  {usages?.length ? <ProfileUsageLine usages={usages} onOpen={onOpenPurpose} /> : null}
+              <div key={profile.id} className="flex items-start justify-between gap-4 px-4 py-3.5">
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-medium">
+                      <SupportLabel
+                        label={profile.label ?? profile.model}
+                        support={profileSupport(view, profile)}
+                      />
+                    </span>
+                    {usages !== null ? (
+                      inUse ? (
+                        <span
+                          data-profile-tag="status"
+                          data-status="active"
+                          className="inline-flex items-center rounded-full border border-emerald-500/25 bg-emerald-500/12 px-2 py-0.5 text-xs font-medium leading-4 text-emerald-700 dark:text-emerald-300"
+                        >
+                          {i18n.t("在用")}
+                        </span>
+                      ) : (
+                        <span
+                          data-profile-tag="status"
+                          data-status="unused"
+                          className="inline-flex items-center rounded-full border border-border px-2 py-0.5 text-xs font-medium leading-4 text-muted-foreground"
+                        >
+                          {i18n.t("未引用")}
+                        </span>
+                      )
+                    ) : null}
+                    {chat ? (
+                      <span
+                        className="inline-flex items-center rounded-full bg-tint-3 px-2.5 py-0.5 text-xs font-medium leading-5 text-ink"
+                        title={chat.title ?? undefined}
+                      >
+                        {chat.label}
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                    <span className="break-all">
+                      {profile.model}{account ? ` · ${account.label ?? account.id}` : ''}
+                    </span>
+                    {capabilities.map((cap) => (
+                      <span
+                        key={cap.key}
+                        data-profile-tag="capability"
+                        data-capability={cap.key}
+                        className="inline-flex items-center rounded-md border border-indigo-500/20 bg-indigo-500/8 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-indigo-700 dark:text-indigo-300"
+                      >
+                        {cap.label}
+                      </span>
+                    ))}
+                  </div>
+                  {usages?.length ? <ProfileUsageTags usages={usages} onOpen={onOpenPurpose} /> : null}
                 </div>
-                <div className="flex gap-1">
+                <div className="flex shrink-0 gap-1">
                   <Button
                     variant="ghost"
                     size="icon"
@@ -444,83 +482,101 @@ function ProfileForm({
 }
 
 /**
- * The model list (zhinjs/zhin#1250 `ai-purposes-select`): models a purpose references come first under
- * 「正在使用」 (the default chat model on top); the rest fold into one 「未被用途引用」 disclosure instead of
- * repeating 「还没有用途引用它」 on every row. Without purposes (a personal identity cannot read them)
- * the list stays flat: unknown is not unused.
+ * Service-grouped model list: each service renders as a collapsible Card with a summary header.
+ * Groups with active models expand by default (and all groups expand when total models <= 8 or
+ * nothing is in use yet); unused services start collapsed.
  */
-function ProfileList({ profiles, usagesOf, row }: {
-  profiles: Profile[]
-  usagesOf: (profile: Profile) => ProfileUsage[] | null
-  row: (profile: Profile, usages: ProfileUsage[] | null) => ReactNode
+function ProfileServiceList({ groups, renderRow }: {
+  groups: ProfileServiceGroup[]
+  renderRow: (entry: ProfileServiceGroup['entries'][number]) => ReactNode
 }) {
   const i18n = useI18n()
-  const entries = profiles.map((profile) => ({ profile, usages: usagesOf(profile) }))
-  // One white panel; inside it only hairlines (console#125: page → panel, no cards inside cards).
-  if (entries.some((entry) => entry.usages === null)) {
-    return <Card className="console-profile-list divide-y overflow-hidden">{entries.map((entry) => row(entry.profile, entry.usages))}</Card>
-  }
-  const rank = (usages: ProfileUsage[] | null) => usages?.some((usage) => usage.key === 'default:chat') ? 0 : usages?.some((usage) => usage.level === 'default') ? 1 : 2
-  // A Profile whose only references do not take effect (purposeEffects) is not 「在用」.
-  const live = (usages: ProfileUsage[] | null) => usages!.some((usage) => !usage.ignored)
-  const used = entries.filter((entry) => live(entry.usages)).sort((a, b) => rank(a.usages) - rank(b.usages))
-  const unused = entries.filter((entry) => !live(entry.usages))
   return (
-    <Card className="console-profile-list overflow-hidden">
-      {used.length ? (
-        <section aria-label={i18n.t("正在使用")}>
-          <h4 className="px-4 pb-2 pt-3 text-sm font-medium">{i18n.t("正在使用")} <span className="text-muted-foreground">{used.length}</span></h4>
-          <div className="divide-y border-t">{used.map((entry) => row(entry.profile, entry.usages))}</div>
-        </section>
-      ) : (
-        <p className="p-4 text-sm text-muted-foreground">{i18n.t("还没有用途引用任何模型；在「用途」页签选择聊天等用途使用的模型。")}</p>
-      )}
-      {unused.length ? (
-        <details className="console-profile-unused border-t" open={!used.length}>
-          <summary className="cursor-pointer px-4 py-3 text-sm text-muted-foreground">
-            {i18n.t("未被用途引用的模型（{0}）", [unused.length])}
-          </summary>
-          <div className="divide-y border-t">{unused.map((entry) => row(entry.profile, entry.usages))}</div>
-        </details>
-      ) : null}
-    </Card>
+    <div className="space-y-3">
+      {groups.map((group) => (
+        <Card key={group.key} className="console-profile-list overflow-hidden" data-service-group={group.serviceId ?? 'unknown'}>
+          <details open={group.defaultExpanded}>
+            <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 select-none hover:bg-muted/40 [&::-webkit-details-marker]:hidden">
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <span className="truncate font-medium text-foreground">{group.label}</span>
+                {group.driverLabel ? (
+                  <span className="truncate text-xs text-muted-foreground">{group.driverLabel}</span>
+                ) : null}
+              </div>
+              <span className="shrink-0 text-xs text-muted-foreground">
+                {group.inUseCount > 0
+                  ? i18n.t("{0} 在用 · 共 {1} 个模型", [group.inUseCount, group.entries.length])
+                  : i18n.t("共 {0} 个模型", [group.entries.length])}
+              </span>
+            </summary>
+            <div className="divide-y border-t">
+              {group.entries.map((entry) => renderRow(entry))}
+            </div>
+          </details>
+        </Card>
+      ))}
+    </div>
   )
 }
 
-/** 「谁在用」：用途配置里引用这个模型的地方；个人身份看不到用途时不显示。 */
-function ProfileUsageLine({ usages, onOpen }: { usages: ProfileUsage[] | null; onOpen?: (focus: string) => void }) {
+/** 用途 Tag：每个有效用途渲染为可点击的浅蓝色药丸标签，最多显示 4 个并用 +N 折叠；未生效引用灰显。 */
+function ProfileUsageTags({ usages, onOpen }: { usages: ProfileUsage[] | null; onOpen?: (focus: string) => void }) {
   const i18n = useI18n()
   if (usages === null) return null
   const effective = usages.filter((usage) => !usage.ignored)
   // References that do not take effect (ADR 0066 D7) are listed after, dimmed, with the reason.
   const ignored = usages.filter((usage) => usage.ignored)
   const shown = effective.slice(0, 4)
+  const overflow = effective.length - shown.length
   // c111-repeated-help-text: when every name shown is a button, 「（在「用途」页签修改）」 would only repeat
   // itself. A plain-text name (a usage 用途 cannot focus, an ignored reference) or no usage in effect
   // leaves nothing to click, so the hint stays (review L1).
   const allLinked = Boolean(onOpen) && shown.length > 0 && !ignored.length && shown.every((usage) => usagePurposeFocus(usage.key))
   return (
-    <p className="mt-1 text-xs text-muted-foreground">
-      <span className="font-medium text-foreground">{i18n.t("谁在用：")}</span>
-      {effective.length ? shown.map((usage, index) => {
+    <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-xs text-muted-foreground" data-profile-usages="">
+      {shown.map((usage) => {
         // #64 profile-usage-not-linked: each usage opens 用途 at the row where it is set.
         const focus = onOpen ? usagePurposeFocus(usage.key) : undefined
-        return (
-          <Fragment key={usage.key}>
-            {index ? ' · ' : null}
-            {focus ? (
-              <button type="button" className="underline-offset-2 hover:text-foreground hover:underline" onClick={() => onOpen?.(focus)}>{usage.label}</button>
-            ) : usage.label}
-          </Fragment>
+        return focus ? (
+          <button
+            key={usage.key}
+            type="button"
+            data-profile-tag="usage"
+            className="inline-flex items-center rounded-full border border-sky-500/25 bg-sky-500/10 px-2 py-0.5 text-xs font-medium leading-4 text-sky-700 transition-colors hover:bg-sky-500/20 dark:text-sky-300"
+            onClick={() => onOpen?.(focus)}
+          >
+            {usage.label}
+          </button>
+        ) : (
+          <span
+            key={usage.key}
+            data-profile-tag="usage"
+            className="inline-flex items-center rounded-full border border-sky-500/20 bg-sky-500/8 px-2 py-0.5 text-xs font-medium leading-4 text-sky-700/80 dark:text-sky-300/80"
+          >
+            {usage.label}
+          </span>
         )
-      }) : i18n.t("还没有用途引用它")}
-      {effective.length > shown.length ? i18n.t(" 等 {0} 处", [effective.length]) : ''}
-      {ignored.length ? (
-        <span className="ml-1 italic" data-usage-ignored="">
-          {ignored.map((usage) => i18n.t("{0}（未生效：{1}）", [usage.label, ignoredReasonText(usage.reason, i18n.locale)])).join(' · ')}
+      })}
+      {overflow > 0 ? (
+        <span
+          data-profile-tag="usage-overflow"
+          className="inline-flex items-center rounded-full border border-sky-500/20 bg-sky-500/8 px-2 py-0.5 text-xs font-medium leading-4 text-sky-700 dark:text-sky-300"
+          title={effective.map((usage) => usage.label).join(' · ')}
+        >
+          +{overflow}
         </span>
       ) : null}
+      {ignored.map((usage) => (
+        <span
+          key={usage.key}
+          data-profile-tag="usage"
+          data-usage-ignored=""
+          className="inline-flex items-center rounded-full border border-dashed border-border px-2 py-0.5 text-xs italic leading-4 text-muted-foreground"
+        >
+          {i18n.t("{0}（未生效：{1}）", [usage.label, ignoredReasonText(usage.reason, i18n.locale)])}
+        </span>
+      ))}
       {allLinked ? null : <span className="ml-1">{i18n.t("（在「用途」页签修改）")}</span>}
-    </p>
+    </div>
   )
 }

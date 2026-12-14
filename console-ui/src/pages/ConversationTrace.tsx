@@ -9,8 +9,8 @@ import type { DiagnosticConversation } from './endpoint-detail/types'
 import { isKeyOnlySessionKey } from '../utils/session-label.mjs'
 import { ContextUsage, UsageSummary } from './ConversationUsage'
 import {
-  formatTraceMetric, promptContent, readTraceDetail, readTraceRequest, traceBodyStatus, traceFailure,
-  traceQuery, traceStatus, traceUsage, type TraceDetail, type TraceRequest, type TraceTurn,
+  formatTraceMetric, promptContent, readTraceDetail, readTraceRequest, traceBodyStatus, traceFailure, traceFailureKind,
+  traceQuery, traceStatus, traceUsage, type TraceDetail, type TraceFailureKind, type TraceRequest, type TraceTurn,
 } from './conversation-trace-model.mjs'
 
 function useTraceRead<T>(path: string, connectionScope: string | undefined, read: (body: unknown) => T) {
@@ -20,23 +20,31 @@ function useTraceRead<T>(path: string, connectionScope: string | undefined, read
   const parser = useRef(read)
   parser.current = read
   const [attempt, setAttempt] = useState(0)
-  const [state, setState] = useState<{ identity: string; data: T | null; error: string | null }>({ identity, data: null, error: null })
+  const [state, setState] = useState<{ identity: string; data: T | null; error: string | null; errorKind: TraceFailureKind | null }>({ identity, data: null, error: null, errorKind: null })
   useEffect(() => {
     if (!isInboxCacheScopeActive(connectionScope)) return
     const controller = new AbortController()
     let alive = true
     const active = () => alive && current.current === identity && isInboxCacheScopeActive(connectionScope)
-    setState({ identity, data: null, error: null })
+    setState({ identity, data: null, error: null, errorKind: null })
     void apiFetch(path, { signal: controller.signal, cache: 'no-store' }).then(async response => {
       if (!active()) return
-      if (!response.ok) throw new Error(traceFailure(response.status))
+      if (!response.ok) {
+        if (active()) setState({ identity, data: null, error: traceFailure(response.status), errorKind: traceFailureKind(response.status) })
+        return
+      }
       const body: unknown = await response.json()
-      if (active()) setState({ identity, data: parser.current(body), error: null })
-    }).catch(error => { if (active()) setState({ identity, data: null, error: error instanceof Error ? error.message : traceFailure(0) }) })
+      if (active()) setState({ identity, data: parser.current(body), error: null, errorKind: null })
+    }).catch(error => { if (active()) setState({ identity, data: null, error: error instanceof Error ? error.message : traceFailure(0), errorKind: 'other' }) })
     return () => { alive = false; controller.abort() }
   }, [identity, path, connectionScope, attempt])
   const active = state.identity === identity && isInboxCacheScopeActive(connectionScope)
-  return { data: active ? state.data : null, error: active ? state.error : null, retry: () => { if (isInboxCacheScopeActive(connectionScope) && current.current === identity) setAttempt(value => value + 1) } }
+  return {
+    data: active ? state.data : null,
+    error: active ? state.error : null,
+    errorKind: active ? state.errorKind : null,
+    retry: () => { if (isInboxCacheScopeActive(connectionScope) && current.current === identity) setAttempt(value => value + 1) },
+  }
 }
 
 const roleLabels: Record<string, string> = { user: '用户', assistant: '助手', tool: '工具', system: '系统', developer: '开发者' }
@@ -62,7 +70,7 @@ export function RequestDetails({ sessionKey, turnId, requestId, connectionScope,
   const i18n = useI18n()
   const result = useTraceRead(traceQuery('request', sessionKey, turnId, requestId, conversation), connectionScope, body => readTraceRequest(body, sessionKey, turnId, requestId))
   if (!isInboxCacheScopeActive(connectionScope)) return null
-  if (result.error) return <ErrorAlert error={i18n.t(result.error)} onRetry={result.retry} />
+  if (result.error) return <ErrorAlert kind={result.errorKind ?? undefined} error={i18n.t(result.error)} onRetry={result.retry} />
   return result.data ? <>{result.data.usage ? <UsageSummary turns={[{ usage_calls: [result.data.usage] }]} /> : null}<RequestBody request={result.data} /></> : <StatusState kind="loading" compact title={i18n.t('加载中…')} />
 }
 
@@ -91,18 +99,18 @@ export function TurnDetails({ turn, connectionScope, conversation }: { turn: Tra
   return <section className="conversation-turn-detail">
     <UsageSummary turns={[turn]} />
     {turn.context_budget ? <details className="conversation-turn-context"><summary>{i18n.t('上下文构成')}</summary><ContextUsage budget={turn.context_budget} /></details> : null}
-    {result.error ? <ErrorAlert error={i18n.t(result.error)} onRetry={result.retry} /> : result.data ? <TurnRequests key={result.data.turn_id} detail={result.data} sessionKey={turn.session_key} rootTurnId={turn.turn_id} connectionScope={connectionScope} conversation={conversation} /> : <StatusState kind="loading" compact title={i18n.t('加载中…')} onRetry={result.retry} />}
+    {result.error ? <ErrorAlert kind={result.errorKind ?? undefined} error={i18n.t(result.error)} onRetry={result.retry} /> : result.data ? <TurnRequests key={result.data.turn_id} detail={result.data} sessionKey={turn.session_key} rootTurnId={turn.turn_id} connectionScope={connectionScope} conversation={conversation} /> : <StatusState kind="loading" compact title={i18n.t('加载中…')} onRetry={result.retry} />}
   </section>
 }
 
-export function ConversationTrace({ turns, loading, error, refresh, selectedTurn, onSelectTurn, connectionScope, conversation, revision = 0 }: {
-  turns: TraceTurn[]; loading: boolean; error: string | null; refresh: () => void; selectedTurn: string; onSelectTurn: (id: string) => void; connectionScope?: string; conversation?: DiagnosticConversation; revision?: number
+export function ConversationTrace({ turns, loading, error, errorKind, refresh, selectedTurn, onSelectTurn, connectionScope, conversation, revision = 0 }: {
+  turns: TraceTurn[]; loading: boolean; error: string | null; errorKind?: TraceFailureKind | null; refresh: () => void; selectedTurn: string; onSelectTurn: (id: string) => void; connectionScope?: string; conversation?: DiagnosticConversation; revision?: number
 }) {
   const i18n = useI18n()
   const time = new Intl.DateTimeFormat(i18n.locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' })
   return <section className="conversation-traces" aria-label={i18n.t('轨迹')}>
     <div className="conversation-trace-toolbar"><span>{i18n.t('最近 {0} 个回合', [turns.length])}</span><Button variant="ghost" size="sm" onClick={refresh} disabled={loading}>{i18n.t('刷新')}</Button></div>
-    {error ? <ErrorAlert error={i18n.t(error)} onRetry={refresh} /> : null}
+    {error ? <ErrorAlert kind={errorKind ?? undefined} error={i18n.t(error)} onRetry={refresh} /> : null}
     {loading && !turns.length ? <StatusState kind="loading" compact title={i18n.t('加载中…')} /> : !error && !turns.length ? <p className="conversation-trace-empty">{i18n.t('暂无可关联的轨迹')}</p> : null}
     {turns.map(turn => {
       const selected = selectedTurn === turn.turn_id

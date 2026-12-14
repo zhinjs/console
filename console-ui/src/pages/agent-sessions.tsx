@@ -68,7 +68,7 @@ export default function AgentSessionsPage() {
   const [sessionKey, setSessionKey] = useState(sessionKeyFromUrl)
   const [directoryOpen, setDirectoryOpen] = useState(!sessionKeyFromUrl)
   const selectedKey = isLikelySessionKey(sessionKeyFromUrl) ? sessionKeyFromUrl : ''
-  const [resolvedConversation, setResolvedConversation] = useState<{ identity: string; conversation?: DiagnosticConversation; error?: string; retry?: () => void } | null>(null)
+  const [resolvedConversation, setResolvedConversation] = useState<{ identity: string; conversation?: DiagnosticConversation; error?: string; errorKind?: '404' | '503' | 'other'; retry?: () => void } | null>(null)
   const resolved = resolvedConversation?.identity === JSON.stringify([scope, selectedKey]) ? resolvedConversation : null
   const personal = isPersonalSessionKey(selectedKey)
   // Hashed keys (个人会话、群聊 scene-task) and `schedule:<id>` carry no conversation address: their
@@ -452,11 +452,11 @@ export default function AgentSessionsPage() {
                     turns={traces.turns}
                     onRefresh={traces.refresh}
                     onOpenTrace={(turnId) => { setTraceSelection({ identity, turnId }); setView('trace') }}
-                    onConversation={(conversation, error, retry) => setResolvedConversation({ identity, conversation, error, retry })}
+                    onConversation={(conversation, error, retry, errorKind) => setResolvedConversation({ identity, conversation, error, errorKind, retry })}
                   />}
                 </TabsContent>
                 <TabsContent value="trace">
-                  <ConversationTrace turns={traces.turns} revision={traces.revision} loading={keyOnly ? traces.loading : !resolved?.conversation && !resolved?.error || traces.loading} error={keyOnly ? traces.error : resolved?.error ?? traces.error}
+                  <ConversationTrace turns={traces.turns} revision={traces.revision} loading={keyOnly ? traces.loading : !resolved?.conversation && !resolved?.error || traces.loading} error={keyOnly ? traces.error : resolved?.error ?? traces.error} errorKind={keyOnly ? traces.errorKind : resolved?.error ? resolved.errorKind : traces.errorKind}
                     refresh={() => { if (keyOnly) void traces.refresh(); else if (resolved?.conversation) void traces.refresh(); else if (resolved?.retry) { setResolvedConversation({ identity }); resolved.retry() } }}
                     selectedTurn={traceSelection?.identity === identity ? traceSelection.turnId : ''}
                     onSelectTurn={(turnId) => setTraceSelection({ identity, turnId })} connectionScope={scope} conversation={resolved?.conversation} />

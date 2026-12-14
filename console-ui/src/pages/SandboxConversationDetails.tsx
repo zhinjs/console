@@ -36,6 +36,7 @@ function ConversationReader({ sessionKey, connectionScope, connectionId }: { ses
   const [resolved, setResolved] = useState<{
     conversation?: DiagnosticConversation
     error?: string
+    errorKind?: '404' | '503' | 'other'
     retry?: () => void
   } | null>(null)
   const [selectedTurn, setSelectedTurn] = useState('')
@@ -50,12 +51,13 @@ function ConversationReader({ sessionKey, connectionScope, connectionId }: { ses
       <ConversationHistory sessionKey={sessionKey} connectionScope={connectionScope} connectionId={connectionId} turns={traces.turns}
         onRefresh={traces.refresh}
         onOpenTrace={turnId => { setSelectedTurn(turnId); setView('trace') }}
-        onConversation={(conversation, error, retry) => setResolved({ conversation, error, retry })} />
+        onConversation={(conversation, error, retry, errorKind) => setResolved({ conversation, error, errorKind, retry })} />
     </TabsContent>
     <TabsContent value="trace">
       <ConversationTrace turns={traces.turns} revision={traces.revision}
         loading={!resolved?.conversation && !resolved?.error || traces.loading}
         error={resolved?.error ?? traces.error}
+        errorKind={resolved?.error ? resolved.errorKind : traces.errorKind}
         refresh={() => {
           if (resolved?.conversation) void traces.refresh()
           else if (resolved?.retry) { setResolved(null); resolved.retry() }

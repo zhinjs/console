@@ -155,7 +155,12 @@ export function scheduleAgentErrorMessage(error, locale = 'zh-CN') {
     return null
   }
   if (code === 'schedule_agent_profile') return translate(locale, '这是 Profile 例程，每次启动按 Profile 重新声明。请在 Profile 文件（默认 assistant.profile.yml）中该例程的 agent 字段修改。')
-  if (code === 'schedule_agent_heartbeat') return translate(locale, '心跳任务固定由默认 Agent 执行，不能指定 Agent。')
+  if (code === 'schedule_agent_heartbeat') {
+    if (/非\s*Agent|确定性|non-?agent|deterministic|template|tool|webhook/iu.test(message)) {
+      return translate(locale, '非 Agent 类型的确定性任务不能指定 Agent。')
+    }
+    return translate(locale, '心跳任务固定由默认 Agent 执行，不能指定 Agent。')
+  }
   if (code === 'unsupported') return translate(locale, '运行中的 Agent 包不支持修改任务的 Agent，请升级 zhin.js 后再试。')
   const missing = scheduleAgentNotFound(error)
   if (missing) {

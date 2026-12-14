@@ -11,7 +11,7 @@ export const SEGMENT_KEYS: readonly ['history', 'fixed', 'user']
 export const SEGMENT_LABELS: Readonly<Record<string, string>>
 
 export type UsageBucket = 'hour' | 'day'
-export interface UsageTokens { calls: number; inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheShare?: number; cacheWriteTokens?: number }
+export interface UsageTokens { calls: number; inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheShare?: number; peakCacheShare?: number; cacheWriteTokens?: number }
 export interface UsageModelRow extends UsageTokens {
   provider: string
   model: string
@@ -90,6 +90,7 @@ export function validateUsageStats(data: unknown, locale?: Locale): UsageStats
 export function formatTokens(value: number, locale?: Locale): string
 export function formatPercent(ratio: number, locale?: Locale): string
 export function cacheRatio(row: { inputTokens: number; cacheReadTokens: number; cacheShare?: number } | null | undefined): number
+export function peakCacheRatio(row: { peakCacheShare?: number } | null | undefined): number | null
 export function hasCacheWrite(stats: UsageStats): boolean
 export function cacheQuantiles(totals: UsageStats['totals']): { p50: number; p90: number } | null
 export function cacheLinePoints(series: UsagePoint[]): Array<{ bucketStart: number; value: number | null }>

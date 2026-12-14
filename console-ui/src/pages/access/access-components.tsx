@@ -30,7 +30,7 @@ export function IamLoadError({ error, kind, failure, onRetry, permissions = ['ia
   }
   if (kind === 'unavailable') {
     return <StatusState kind="error" error={failure ?? error} onRetry={onRetry} title={i18n.t('账号数据库未就绪')}
-      description={i18n.t('用户、角色和审计存放在项目数据库里，当前数据库不能存储账号或尚未就绪。到「运维 → 数据库」检查连接，或在服务器上运行 zhin console init --status 查看。')} />
+      description={i18n.t('用户、角色和审计存放在网关账号数据库（.zhin/gateway.db）中，当前数据库不可用或尚未就绪。请检查网关状态，或在服务器上运行 zhin console init --status 查看。')} />
   }
   return <StatusState error={failure ?? error} permissions={permissions} onRetry={onRetry} />
 }

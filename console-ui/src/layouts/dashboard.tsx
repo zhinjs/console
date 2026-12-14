@@ -710,15 +710,12 @@ export default function DashboardLayout() {
         <main
           id="console-main-content"
           ref={mainRef}
-          className={cn(
-            "console-main flex-1 min-h-0 overflow-y-auto overflow-x-hidden",
-            contentFlush && "p-0",
-          )}
+          className="console-main flex-1 min-h-0 overflow-y-auto overflow-x-hidden"
         >
           <div
             className={cn(
-              "mx-auto w-full min-w-0",
-              contentFlush ? "h-full max-w-none" : contentFullWidth ? "max-w-none" : "console-content-frame",
+              "console-main-inner mx-auto w-full min-w-0",
+              contentFlush ? "is-flush h-full max-w-none" : contentFullWidth ? "max-w-none" : "console-content-frame",
             )}
           >
             {!contentFlush ? <InstanceUnavailableBanner /> : null}

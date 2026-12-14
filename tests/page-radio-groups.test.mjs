@@ -33,7 +33,7 @@ function group(ast, name, bindings) {
 
 test('ambient radio groups retain their values and group identity and change only the original drafts', async () => {
   const ast = await page('ambient-engagement')
-  let behavior = 'watch', groupScope = 'some'
+  let behavior = 'watch'
   const behaviorGroup = group(ast, 'ambient-behavior', { BEHAVIOR_CHOICES, behavior, setBehavior: value => { behavior = value }, choiceSelectable: () => true, canWrite: true })
   const actual = RadioGroup.render(behaviorGroup.props, null)
   assert.equal(actual.props.name, 'ambient-behavior'); assert.equal(actual.props.value, 'watch')
@@ -41,10 +41,5 @@ test('ambient radio groups retain their values and group identity and change onl
   const html = renderToStaticMarkup(behaviorGroup)
   assert.equal((html.match(/role="radio"/g) ?? []).length, 3)
   assert.match(html, /value="watch"[^>]*data-state="checked"|data-state="checked"[^>]*value="watch"/)
-  actual.props.onValueChange('join'); assert.equal(behavior, 'join'); assert.equal(groupScope, 'some')
-  const scopeGroup = group(ast, 'ambient-group-scope', { groupScope, setGroupScope: value => { groupScope = value }, canWrite: true })
-  const scopeRoot = RadioGroup.render(scopeGroup.props, null)
-  assert.equal(scopeRoot.props.name, 'ambient-group-scope'); assert.equal(scopeRoot.props.value, 'some')
-  assert.equal(scopeRoot.props['aria-label'], '在哪些群里？')
-  scopeRoot.props.onValueChange('all'); assert.equal(groupScope, 'all'); assert.equal(behavior, 'join')
+  actual.props.onValueChange('join'); assert.equal(behavior, 'join')
 })
