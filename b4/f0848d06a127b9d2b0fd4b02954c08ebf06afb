@@ -1,0 +1,24 @@
+console-ui/src/i18n/messages.en.mjs
+  h_b680f75345178a 3647-3656
+console-ui/src/pages/cron.tsx
+  h_b680f75345178a 56-77,82,153,252,260,435-436,450,470,560-574
+console-ui/src/pages/inference/Profiles.tsx
+  h_b680f75345178a 4,498-500
+console-ui/src/pages/schedules.tsx
+  h_b680f75345178a 86-106,221,261,282,645,789-791,796,1172-1173,1206-1210,1365-1367,1537-1551
+tests/inference-profiles-service-groups.test.mjs
+  h_b680f75345178a 254-259
+tests/schedule-kind-ui.test.mjs
+  h_b680f75345178a 1-45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b4f0848d06a127b9d2b0fd4b02954c08ebf06afb",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
