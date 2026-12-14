@@ -241,6 +241,27 @@ test('the restart tracker reads the run facts, sends once, polls and settles; a 
   await refused.start()
   assert.deepEqual([refused.get().phase, refused.get().reason], ['failed', 'forbidden'])
   probe = false
+
+  // 重载依赖 (console#64) sends its own request through the same progress.
+  const reinstall = createRestartTracker(deps)
+  const other = []
+  await reinstall.start(async () => { other.push('gateway.packages.reinstall') })
+  assert.deepEqual(other, ['gateway.packages.reinstall'])
+  assert.equal(reinstall.get().phase, 'waiting')
+  const rolledBack = createRestartTracker({ ...deps, mayHaveRun: error => !error.reinstallFailed })
+  await rolledBack.start(async () => { throw Object.assign(new Error('pnpm failed'), { reinstallFailed: true }) })
+  assert.equal(rolledBack.get().phase, 'failed', 'a rolled back reinstall did not run')
+})
+
+test('a long reinstall request does not use up the restart wait window (console#64)', () => {
+  let state = restartReducer(undefined, { type: 'start', now: 0, kind: 'reinstall' })
+  assert.equal(state.kind, 'reinstall')
+  // pnpm install ran for 5 minutes before the gateway answered.
+  state = restartReducer(state, { type: 'sent', now: 300_000 })
+  assert.equal(state.waitingSince, 300_000)
+  state = restartReducer(state, { type: 'observe', status: null, probeOk: false, connected: false, now: 310_000 })
+  assert.equal(state.phase, 'waiting', 'the window counts from when the request answered')
+  assert.equal(restartReducer(state, { type: 'tick', now: 300_000 + RESTART_TIMEOUT_MS }).phase, 'timeout')
 })
 
 // ---------------------------------------------------------------- slow loading

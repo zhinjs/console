@@ -729,6 +729,40 @@ export function readLoginDeclaration(endpoint) {
   })
 }
 
+/**
+ * What an account without a login flow shows (ADR 0058 P5): a `credential` account logs in with the
+ * token or key in its configuration, an `external` one in another program (NapCat, Lagrange…) that
+ * Zhin only connects to — neither is told to wait for a QR code here. A `credential` account whose
+ * token the platform refused says so (`credential_invalid`).
+ */
+/**
+ * ADR 0058 P5: the platform refused a `credential` account's configured token. Newer Hosts say so
+ * (`loginFailure.code === 'credential_invalid'`); older ones only classify the start failure as `auth`.
+ */
+export function credentialInvalid(declaration, connected, endpoint) {
+  if (connected || declaration?.mode !== 'credential') return false
+  return endpoint?.loginFailure?.code === 'credential_invalid' || endpoint?.lastError?.category === 'auth'
+}
+
+export function idleLoginCopy(declaration, connected, t, endpoint) {
+  if (credentialInvalid(declaration, connected, endpoint)) {
+    return { kind: 'error', title: t('凭据无效'), description: t('平台拒绝了账号配置里的令牌或密钥。请到账号配置里更新凭据，保存后重新启动账号。') }
+  }
+  if (declaration?.mode === 'external') {
+    return connected
+      ? { title: t('不需要在这里登录'), description: t('这个账号在协议端（如 NapCat、Lagrange）里登录，Zhin 只负责连接。账号掉线时，请到协议端重新登录。') }
+      : { title: t('请在协议端完成登录'), description: t('这个账号在协议端（如 NapCat、Lagrange）里登录，Zhin 只负责连接。请先在协议端完成登录，再核对这里配置的连接地址和访问令牌。') }
+  }
+  if (declaration?.mode === 'credential') {
+    return connected
+      ? { title: t('不需要登录'), description: t('这个账号用配置里的令牌或密钥登录。凭据失效时，请到账号配置里更新。') }
+      : { title: t('请检查账号凭据'), description: t('这个账号用配置里的令牌或密钥登录，不需要扫码。请到账号配置里核对凭据，再重新启动账号。') }
+  }
+  return connected
+    ? { title: t('不需要登录'), description: t('账号已连接。需要扫码、短信或其它验证时，步骤会实时出现在这里。') }
+    : { title: t('没有进行中的登录'), description: t('账号未连接，平台也没有发来登录验证。可以先测试连接，或重新登录。') }
+}
+
 /** Label of a challenge kind (icons and fallbacks). */
 export const CHALLENGE_KIND_COPY = Object.freeze({
   qrcode: '扫码登录', link_verify: '链接验证', slider: '滑块验证', sms: '短信验证码', device: '设备锁验证', auth: '身份验证', confirm: '确认登录', other: '安全验证',

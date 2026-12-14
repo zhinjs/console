@@ -22,13 +22,38 @@ type Confirm = (options: {
  * again (gateway run facts changed, or seen down and answering again), up to RESTART_TIMEOUT_MS.
  * Every surface that offers a restart (立即重启 after a save, 首页, 环境变量) shows this progress.
  */
+/** Raised when the gateway answered a reinstall with a failed (rolled back) transaction: it did not run. */
+class ReinstallFailed extends Error {
+  readonly reinstallFailed = true
+}
+
+/** `pnpm install` can take minutes; the transaction answers once the instance started again. */
+const REINSTALL_TIMEOUT_MS = 15 * 60_000
+
+/**
+ * 重载依赖 (zhinjs/console#64): the gateway's `gateway.packages.reinstall` transaction reruns the
+ * package manager's install on the current manifests, then starts the instance in a fresh process.
+ * A rolled back transaction resolves with `ok: false`, reported as refused (the old instance is back).
+ */
+export async function requestReinstall(): Promise<void> {
+  const result = await requestConsole<{ ok?: boolean; error?: string; status?: string; rollbackError?: string; restartError?: string } | null>(
+    { type: 'gateway.packages.reinstall', data: { startInstance: true } },
+    { timeoutMs: REINSTALL_TIMEOUT_MS },
+  )
+  if (result && result.ok === false) {
+    // rollbackFailed: say why restoring or restarting failed too.
+    const reasons = [result.error, result.rollbackError, result.restartError].filter((reason): reason is string => typeof reason === 'string' && reason.length > 0)
+    throw new ReinstallFailed(reasons.join('；') || result.status || 'reinstall failed')
+  }
+}
+
 export const hostRestart = createRestartTracker({
   request: () => requestConsole({ type: CONSOLE_RPC.SYSTEM_RESTART }),
   readStatus: () => requestConsole({ type: GATEWAY_INSTANCE_RPC.STATUS }),
   probe: () => probeInstance(requestConsole),
   isConnected: () => getConsoleTransport().isConnected(),
   // Without a trustworthy answer the restart may have been sent: wait and see instead of failing.
-  mayHaveRun: error => outcomeUnknown(statusFromError(error)),
+  mayHaveRun: error => !(error instanceof ReinstallFailed) && outcomeUnknown(statusFromError(error)),
   now: () => Date.now(),
   setTimer: (fn, ms) => window.setTimeout(fn, ms),
   clearTimer: id => window.clearTimeout(id as number),
@@ -66,5 +91,16 @@ export function useHostRestart(confirm: Confirm) {
     if (ok) await hostRestart.start()
   }
 
-  return { restarting: restartInProgress(state), confirmRestart }
+  const confirmReinstall = async () => {
+    if (restartInProgress(hostRestart.get())) return
+    const ok = await confirm({
+      title: i18n.t("重载依赖并重启"),
+      description: i18n.t("网关会按当前 package.json 重新执行一次依赖安装（可能需要几分钟），然后在新进程里启动 Zhin；失败会恢复原来的文件和依赖并启动原来的实例。仅所有者可用。"),
+      confirmLabel: i18n.t("重载依赖"),
+      variant: 'destructive',
+    })
+    if (ok) await hostRestart.start(requestReinstall, 'reinstall')
+  }
+
+  return { restarting: restartInProgress(state), confirmRestart, confirmReinstall }
 }

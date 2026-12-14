@@ -15,6 +15,7 @@ import {
   engagementParticipants,
   engagementEventKind,
   engagementTotals,
+  engagementStopReasonText,
   maskPlatformIds,
   hasRunningEngagement,
   listOf,
@@ -252,7 +253,11 @@ function EngagementDetail({ detail, statusLabel }: {
           <p className="mt-1 text-sm text-muted-foreground">
             {summary.venue ? i18n.t("场所：{0}", [summary.venue]) : i18n.t("临时协作（未绑定场所）")}
             {' · '}{i18n.t("参与方：{0}", [engagementParticipants(summary).join(', ') || '—'])}
-            {summary.stopReason ? <>{' · '}{i18n.t("终止原因：{0}", [summary.stopReason])}</> : null}
+            {summary.stopReason || summary.stopReasonCode ? (
+              <span title={summary.stopReason}>
+                {' · '}{i18n.t("终止原因：{0}", [engagementStopReasonText(summary.stopReasonCode, (message) => i18n.t(message)) ?? summary.stopReason ?? summary.stopReasonCode])}
+              </span>
+            ) : null}
           </p>
         </div>
         <StatusMark status={summary.status} label={statusLabel(summary.status)} />

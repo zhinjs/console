@@ -215,3 +215,15 @@ export function flowsUnsupported(status: { kind: string; serverCode?: string; me
 export function flowControls(flow: LoginFlow | null | undefined, declaration: LoginDeclaration | undefined, canOperate: boolean): Readonly<{ relogin: boolean; refresh: boolean; cancel: boolean }>
 export function readLoginDeclaration(endpoint: unknown): LoginDeclaration | undefined
 export const CHALLENGE_KIND_COPY: Readonly<Record<LoginChallengeKind, string>>
+
+export function idleLoginCopy(
+  declaration: ReturnType<typeof readLoginDeclaration>,
+  connected: boolean,
+  t: (message: string) => string,
+  endpoint?: { readonly loginFailure?: { readonly code?: string }; readonly lastError?: { readonly category?: string } },
+): { readonly title: string; readonly description: string; readonly kind?: 'error' }
+export function credentialInvalid(
+  declaration: ReturnType<typeof readLoginDeclaration>,
+  connected: boolean,
+  endpoint?: { readonly loginFailure?: { readonly code?: string }; readonly lastError?: { readonly category?: string } },
+): boolean

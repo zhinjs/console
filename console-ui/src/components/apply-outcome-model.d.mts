@@ -30,6 +30,10 @@ export interface RestartInstanceStatus { readonly state: string; readonly genera
 export interface RestartState {
   readonly phase: RestartPhase
   readonly startedAt?: number
+  /** When the restart request answered; the timeout window counts from here. */
+  readonly waitingSince?: number
+  /** `reinstall`: 重载依赖 (the request itself reinstalls dependencies, for minutes). */
+  readonly kind?: 'reinstall'
   readonly finishedAt?: number
   readonly before?: RestartInstanceStatus
   readonly sawDown?: boolean
@@ -37,8 +41,8 @@ export interface RestartState {
 }
 export interface RestartObservation { readonly status?: RestartInstanceStatus | null; readonly probeOk?: boolean; readonly connected?: boolean; readonly now?: number }
 export type RestartEvent =
-  | { type: 'start'; now?: number }
-  | { type: 'sent'; before?: RestartInstanceStatus | null }
+  | { type: 'start'; now?: number; kind?: 'reinstall' }
+  | { type: 'sent'; before?: RestartInstanceStatus | null; now?: number }
   | { type: 'refused'; error: unknown }
   | ({ type: 'observe' } & RestartObservation)
   | { type: 'tick'; now?: number }

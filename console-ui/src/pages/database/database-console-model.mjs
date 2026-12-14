@@ -339,12 +339,30 @@ export function parseDefaultInput(text, type) {
 /**
  * The header line names the database by its engine (「SQLite 数据库」), not by the storage model
  * (「关系型」, which read as 「浏览和管理 关系型 中的数据」). The Host does not send a database or file
- * name, so the engine is the most specific thing the Console can show.
+ * name before zhin's `db:info` `name`; then the engine is the most specific thing the Console can show.
  */
-export function databaseDescription({ dialectLabel, readOnly = false } = {}, locale = 'zh-CN') {
+export function databaseDescription({ dialectLabel, databaseName, readOnly = false } = {}, locale = 'zh-CN') {
   const name = typeof dialectLabel === 'string' ? dialectLabel.trim() : ''
   if (!name) return translate(locale, '浏览和管理项目数据库中的数据；数据库由 Zhin 实例提供。')
+  // A newer Host names the database (`db:info` `name`: the SQLite file or database name, zhinjs/zhin console#64).
+  const named = typeof databaseName === 'string' ? databaseName.trim() : ''
+  if (named) {
+    return readOnly
+      ? translate(locale, '浏览 {0}（{1}）中的数据（只读）。', [named, name])
+      : translate(locale, '浏览和管理 {0}（{1}）中的数据；左栏选择对象，右侧查看与编辑。', [named, name])
+  }
   return readOnly
     ? translate(locale, '浏览 {0} 数据库中的数据（只读）。', [name])
     : translate(locale, '浏览和管理 {0} 数据库中的数据；左栏选择对象，右侧查看与编辑。', [name])
+}
+
+// ---- zhin system tables (read-only in the Console, zhinjs/zhin#1250) ----
+
+/**
+ * Whether the Host marks a table as one of zhin's own (`db:tables` row `system: true`: AI accounts,
+ * schedules, chat roles …). The Host refuses every write to it; the page only reads it. Older Hosts
+ * never send the field, and their tables stay editable as before.
+ */
+export function isSystemTable(table) {
+  return table?.system === true
 }

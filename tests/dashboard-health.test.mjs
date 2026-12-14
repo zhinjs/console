@@ -11,6 +11,10 @@ test('unreadable log statistics remain unknown while readable empty levels mean 
   assert.equal(summarizeOptional(null, null).errorLogs, null)
   assert.equal(summarizeOptional({ byLevel: {} }, null).errorLogs, 0)
   assert.equal(summarizeOptional({ byLevel: { error: 2 } }, null).errorLogs, 2)
+  // zhin#64 error-count-windows-differ: the 24-hour count, when the Host sends it, is kept apart.
+  assert.equal(summarizeOptional({ byLevel: { error: 2 } }, null).recentErrorLogs, null)
+  assert.equal(summarizeOptional({ byLevel: { error: 2 }, recentErrors: { count: 0, windowHours: 24 } }, null).recentErrorLogs, 0)
+  assert.match(readFileSync(new URL('../console-ui/src/pages/dashboard.tsx', import.meta.url), 'utf8'), /\(optional\.recentErrorLogs \?\? optional\.errorLogs\) === 0/)
 })
 test('missing Agent runtime is distinct from an installed runtime with no bindings', () => {
   assert.equal(summarizeOptional(null, { total: 0, note: 'Agent runtime 未装配（basic/cli 未接线 acquireAgentRuntime）' }).agentStatus, 'unavailable')
@@ -20,7 +24,7 @@ test('missing Agent runtime is distinct from an installed runtime with no bindin
 
 test('dashboard requires known zero errors and labels root-excluding statistics honestly', () => {
   const dashboard = readFileSync(new URL('../console-ui/src/pages/dashboard.tsx', import.meta.url), 'utf8')
-  assert.match(dashboard, /optional\.errorLogs === 0/)
+  assert.match(dashboard, /\(optional\.recentErrorLogs \?\? optional\.errorLogs\) === 0/)
   assert.match(dashboard, /\.\.\.optionalSummary/)
   assert.match(dashboard, /i18n\.t\("\{0\} 个正在运行", \[stats\.plugins\.active\]\)/)
   const plugins = readFileSync(new URL('../console-ui/src/pages/plugins.tsx', import.meta.url), 'utf8')
