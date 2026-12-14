@@ -316,6 +316,7 @@ export function BotAccountCard({
                 src={safeAvatarUrl}
                 alt=""
                 loading="lazy"
+                referrerPolicy="no-referrer"
                 onError={() => setImgFailed(true)}
                 className="h-10 w-10 rounded-xl border border-white/80 object-cover shadow-sm dark:border-white/15"
               />
