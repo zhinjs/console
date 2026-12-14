@@ -262,7 +262,7 @@ async function accountsPage(focusAccount) {
     react: runtime.api, 'react/jsx-runtime': jsxRuntime, './model.mjs': model, '../../components/SaveButton': saveButtonMock,
     '../../i18n': { useI18n: () => ({ locale: 'zh-CN', t: (m, values) => translate('zh-CN', m, values) }) },
     'lucide-react': new Proxy({}, { get: () => 'icon' }),
-    '@zhin.js/console-ui': { Button: 'button', Input: 'input', SelectField: 'select', Dialog: () => null, DialogContent: 'c', DialogHeader: 'h', DialogTitle: 't', DialogDescription: 'd', ErrorAlert: 'error', Card: 'card', useConfirm: () => ({ confirm: async () => true, ConfirmDialog: null }) }, './SupportInfo': { SupportLabel: 'support-label', SupportNotice: 'support-notice', supportLabel: label => label }, './SchemaFields': { SchemaFields: 'schema' },
+    '@zhin.js/console-ui': { Button: 'button', Input: 'input', SelectField: 'select', Dialog: () => null, DialogContent: 'c', DialogHeader: 'h', DialogTitle: 't', DialogDescription: 'd', ErrorAlert: 'error', Card: 'card', useConfirm: () => ({ confirm: async () => true, ConfirmDialog: null }) }, './SupportInfo': { SupportLabel: 'support-label', SupportNotice: 'support-notice', supportLabel: label => label }, './SchemaFields': { SchemaFields: 'schema' }, '../../components/toast': { useToast: () => ({ success: () => {} }) },
   }
   const module = { exports: {} }
   new Function('require', 'module', 'exports', code)(name => { assert.ok(name in deps, name); return deps[name] }, module, module.exports)

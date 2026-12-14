@@ -205,7 +205,7 @@ async function renderProfiles(view, { locale = 'zh-CN', onOpenPurpose } = {}) {
       useConfirm: () => ({ confirm: async () => false, ConfirmDialog: null }),
     },
     '../../components/StatusState': { StatusState: 'status-state' },
-    './SchemaFields': { SchemaFields: 'schema' },
+    './SchemaFields': { SchemaFields: 'schema' }, '../../components/toast': { useToast: () => ({ success: () => {} }) },
     './ModelCapabilities': { ModelCapabilities: 'capabilities' },
     'lucide-react': new Proxy({}, { get: () => 'icon' }),
     './model.mjs': model,

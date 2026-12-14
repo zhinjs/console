@@ -27,7 +27,7 @@ async function fixture({ modelModule = model } = {}) {
     '@zhin.js/console-ui': { Badge: 'badge', Button: 'button', Input: 'input', SelectField: 'select', SearchableSelectField: 'select', Card: 'card', ErrorAlert: 'error',
       Dialog: props => props.open ? createElement('dialog', props) : null, DialogContent: 'content', DialogHeader: 'header', DialogTitle: 'title', DialogDescription: 'description',
       useConfirm: () => ({ confirm: async () => false, ConfirmDialog: null }), DropdownMenu: 'menu', DropdownMenuContent: 'menu-content', DropdownMenuItem: 'menu-item', DropdownMenuTrigger: 'menu-trigger' },
-    '../../components/StatusState': { StatusState: 'status-state' }, './SchemaFields': { SchemaFields: 'schema' }, './ModelCapabilities': { ModelCapabilities: 'capabilities' },
+    '../../components/StatusState': { StatusState: 'status-state' }, './SchemaFields': { SchemaFields: 'schema' }, '../../components/toast': { useToast: () => ({ success: () => {} }) }, './ModelCapabilities': { ModelCapabilities: 'capabilities' },
     'lucide-react': new Proxy({}, { get: () => 'icon' }),
     './model.mjs': modelModule, './ambient-judge-model.mjs': ambientJudgeModel, '../../components/SaveButton': saveButtonMock,
     '../../utils/plugin-rpc': { pluginRpc: async () => { throw new Error('ambient status unavailable') } },

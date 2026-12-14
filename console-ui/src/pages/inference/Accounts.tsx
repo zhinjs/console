@@ -18,6 +18,7 @@ import {
   type ProbeResult,
 } from './model.mjs'
 import { SchemaFields } from './SchemaFields'
+import { useToast } from '../../components/toast'
 import type { InferenceManagement, InferenceSource } from './useInferenceManagement'
 
 type Translate = ReturnType<typeof useI18n>['t']
@@ -70,6 +71,7 @@ export function Accounts({ management: m, focusAccount, onAddModel }: { manageme
     [callbackChecked, setCallbackChecked] = useState(false),
     [clientSecret, setClientSecret] = useState('')
   const { confirm, ConfirmDialog: dialog } = useConfirm()
+  const toast = useToast()
   const callbackProblem = login && callbackChecked ? oauthCallbackProblem(callback, login.challenge.redirectUri) : null
   const callbackError = callbackProblem === 'empty' ? i18n.t("请粘贴授权后浏览器地址栏里的完整网址。")
     : callbackProblem === 'not-url' ? i18n.t("这不是一个完整的网址：请从浏览器地址栏复制，以 http:// 或 https:// 开头。")
@@ -105,8 +107,9 @@ export function Accounts({ management: m, focusAccount, onAddModel }: { manageme
         description: i18n.t("删除后重新新增不会继承原账号身份。"),
         variant: 'destructive',
       })
+      && await m.savePlan({ version: 1, remove: { accounts: [account.id] } }, { source: m.source! })
     )
-      await m.savePlan({ version: 1, remove: { accounts: [account.id] } }, { source: m.source! })
+      toast.success(i18n.t("已删除 {0}", [account.label ?? account.id]))
   }
   async function test(account: Account) {
     if (!Object.values(view.profiles).some((profile) => profile.accountId === account.id)) {
@@ -323,7 +326,10 @@ export function Accounts({ management: m, focusAccount, onAddModel }: { manageme
               source={editing.source}
               showNotice={!credential && !login}
               management={m}
-              onSaved={() => setEditing(null)}
+              onSaved={(name) => {
+                setEditing(null)
+                toast.success(i18n.t("已保存 {0}", [name]))
+              }}
             />
           ) : null}
         </DialogContent>
@@ -541,7 +547,8 @@ function AccountForm({
   showNotice: boolean
   account?: Account
   replacement?: boolean
-  onSaved: () => void
+  /** Called after a confirmed save with the saved account's name. */
+  onSaved: (name: string) => void
 }) {
   const i18n = useI18n()
   const view = source.view
@@ -596,7 +603,7 @@ function AccountForm({
         : {}),
       accounts: { [targetAccount]: { service: targetService, label, auth: authentication } },
     }, { source })
-    if (saved) onSaved()
+    if (saved) onSaved(label || targetAccount)
   }
   function chooseService(id: string) {
     setServiceId(id)

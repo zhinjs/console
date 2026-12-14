@@ -159,6 +159,7 @@ export const englishMessages = Object.freeze({
   "永不过期": "Never expires",
   "吊销": "Revoke",
   "已删除 {0}": "Deleted {0}",
+  "已保存 {0}": "Saved {0}",
   "用户": "Users",
   "能登录 Console 的账号与它们的角色绑定。禁用、删除或改密码会让该用户的会话立即失效。": "Accounts that can sign in to the Console, and their role bindings. Disabling, deleting or resetting a password ends that user's sessions immediately.",
   "新建用户": "New user",
