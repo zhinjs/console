@@ -1,0 +1,70 @@
+console-ui/src/i18n/messages.en.admin.mjs
+  h_b680f75345178a 21
+console-ui/src/i18n/messages.en.mjs
+  h_b680f75345178a 282,443-444,842,1502,2041,2508
+console-ui/src/i18n/messages.en.schedule-agent.mjs
+  h_b680f75345178a 16
+console-ui/src/pages/ConversationHistory.tsx
+  h_b680f75345178a 28,61,71
+console-ui/src/pages/ConversationTrace.tsx
+  h_b680f75345178a 12-13,23,29,32-35,37-38,42-47,73,102,106-107,113
+console-ui/src/pages/HostSelfChangesPanel.tsx
+  h_b680f75345178a 257
+console-ui/src/pages/HostToolApprovalsPanel.tsx
+  h_b680f75345178a 143
+console-ui/src/pages/PersonalSessionPanel.tsx
+  h_b680f75345178a 44,72,78,92,99,109
+console-ui/src/pages/SandboxConversationDetails.tsx
+  h_b680f75345178a 39,54,60
+console-ui/src/pages/SessionMessageDetails.tsx
+  h_b680f75345178a 20,31-38,40-43,47,57
+console-ui/src/pages/access/access-components.tsx
+  h_b680f75345178a 33
+console-ui/src/pages/access/iam-request.mjs
+  h_b680f75345178a 22,31
+console-ui/src/pages/agent-sessions.tsx
+  h_b680f75345178a 71,455,459
+console-ui/src/pages/conversation-trace-model.d.mts
+  h_b680f75345178a 17-18
+console-ui/src/pages/conversation-trace-model.mjs
+  h_b680f75345178a 116-119,122
+console-ui/src/pages/cron.tsx
+  h_b680f75345178a 76-77,99,412,415,437,452,463
+console-ui/src/pages/endpoint-detail/MessageDiagnostics.tsx
+  h_b680f75345178a 63
+console-ui/src/pages/permission-explanation-model.mjs
+  h_b680f75345178a 129-131
+console-ui/src/pages/schedule-agent-model.mjs
+  h_b680f75345178a 158-163
+console-ui/src/pages/schedule-executions-model.mjs
+  h_b680f75345178a 84
+console-ui/src/pages/schedules.tsx
+  h_b680f75345178a 470,1055,1281
+console-ui/src/pages/task-center.tsx
+  h_b680f75345178a 97
+console-ui/src/pages/useConversationTraces.ts
+  h_b680f75345178a 8,16,21,25-28,32,35,40,45
+console-ui/src/pages/workrooms.tsx
+  h_b680f75345178a 137
+tests/console-contract.test.mjs
+  h_b680f75345178a 333-334
+tests/false-empty-states.test.mjs
+  h_b680f75345178a 132,138-140
+tests/misleading-copy-audit.test.mjs
+  h_b680f75345178a 1-82
+tests/self-changes-panel.test.mjs
+  h_b680f75345178a 217,220-222
+tests/tool-approvals-panel.test.mjs
+  h_b680f75345178a 202,205-207
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e4ec64c483edc509b4c92a64f4dcd861c119c440",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
