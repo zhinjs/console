@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { Plus, Pencil, Trash2 } from 'lucide-react'
 import { Button, Card, Dialog, DialogContent, DialogHeader, DialogTitle, ErrorAlert, Input, SelectField, useConfirm } from '@zhin.js/console-ui'
 import { SchemaFields } from './SchemaFields'
+import { useToast } from '../../components/toast'
 import { SupportLabel, SupportNotice, supportLabel } from './SupportInfo'
 import { driverKey, serviceDriver, type Service, type ObjectValue } from './model.mjs'
 import type { InferenceManagement, InferenceSource } from './useInferenceManagement'
@@ -15,6 +16,7 @@ export function Services({ management: m }: { management: InferenceManagement })
     null
   )
   const { confirm, ConfirmDialog: dialog } = useConfirm()
+  const toast = useToast()
   // Writes need `agent.configure`; without it every action here stays visible but disabled.
   const locked = !m.canConfigure || m.busy || !!m.pending
   async function remove(service: Service) {
@@ -25,8 +27,9 @@ export function Services({ management: m }: { management: InferenceManagement })
         description: i18n.t("仍被账号引用的服务需要先处理关联账号。"),
         variant: 'destructive'
       })
+      && await m.savePlan({ version: 1, remove: { services: [service.id] } }, { source })
     )
-      await m.savePlan({ version: 1, remove: { services: [service.id] } }, { source })
+      toast.success(i18n.t("已删除 {0}", [service.label ?? service.id]))
   }
   return (
     <div className="space-y-4">
@@ -96,7 +99,10 @@ export function Services({ management: m }: { management: InferenceManagement })
               key={editing.service?.id ?? 'new'}
               {...editing}
               management={m}
-              onSaved={() => setEditing(null)}
+              onSaved={(name) => {
+                setEditing(null)
+                toast.success(i18n.t("已保存 {0}", [name]))
+              }}
             />
           ) : null}
         </DialogContent>
@@ -114,7 +120,8 @@ function ServiceForm({
   service?: Service
   source: InferenceSource
   management: InferenceManagement
-  onSaved: () => void
+  /** Called after a confirmed save with the saved service's name. */
+  onSaved: (name: string) => void
 }) {
   const i18n = useI18n()
   const [driverId, setDriverId] = useState(service ? driverKey(service.driver) : '')
@@ -135,6 +142,7 @@ function ServiceForm({
     }
     setError('')
     const id = service?.id ?? `service-${crypto.randomUUID()}`
+    const name = label || driver.label
     if (
       await m.savePlan(
         {
@@ -148,14 +156,14 @@ function ServiceForm({
               },
               options,
               models: service?.models ?? {},
-              label: label || driver.label
+              label: name
             }
           }
         },
         { source }
       )
     )
-      onSaved()
+      onSaved(name)
   }
   return (
     <form onSubmit={(event) => void submit(event)}>

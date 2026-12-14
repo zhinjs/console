@@ -13,6 +13,7 @@ import {
   type ModelDefinition,
 } from './model.mjs'
 import { SchemaFields } from './SchemaFields'
+import { useToast } from '../../components/toast'
 import type { InferenceManagement, InferenceSource } from './useInferenceManagement'
 
 export function Profiles({ management: m, onCreateAccount, addModelFor, onAddModelOpened, onOpenPurpose }: {
@@ -27,7 +28,8 @@ export function Profiles({ management: m, onCreateAccount, addModelFor, onAddMod
   const i18n = useI18n()
   const view = m.view!,
     [editing, setEditing] = useState<{ profile: Profile | null; source: InferenceSource; accountId?: string } | null>(null),
-    { confirm, ConfirmDialog: dialog } = useConfirm()
+    { confirm, ConfirmDialog: dialog } = useConfirm(),
+    toast = useToast()
   // Writes need `agent.configure`; without it every action here stays visible but disabled.
   const locked = !m.canConfigure || m.busy || !!m.pending
   useEffect(() => {
@@ -42,8 +44,9 @@ export function Profiles({ management: m, onCreateAccount, addModelFor, onAddMod
         description: i18n.t("已使用此模型的用途和会话需要重新选择。"),
         variant: 'destructive',
       })
+      && await m.savePlan({ version: 1, remove: { profiles: [profile.id] } }, { source: m.source! })
     )
-      await m.savePlan({ version: 1, remove: { profiles: [profile.id] } }, { source: m.source! })
+      toast.success(i18n.t("已删除 {0}", [profile.label ?? profile.model]))
   }
   return (
     <div className="space-y-4">
@@ -167,7 +170,10 @@ export function Profiles({ management: m, onCreateAccount, addModelFor, onAddMod
               defaultAccountId={editing.accountId}
               source={editing.source}
               management={m}
-              onSaved={() => setEditing(null)}
+              onSaved={(name) => {
+                setEditing(null)
+                toast.success(i18n.t("已保存 {0}", [name]))
+              }}
             />
           ) : null}
         </DialogContent>
@@ -192,7 +198,8 @@ function ProfileForm({
   defaultAccountId?: string
   source: InferenceSource
   management: InferenceManagement
-  onSaved: () => void
+  /** Called after a confirmed save with the saved model's name. */
+  onSaved: (name: string) => void
 }) {
   const i18n = useI18n()
   const view = source.view
@@ -344,7 +351,7 @@ function ProfileForm({
       },
     }, { source })
     setValidating(false)
-    if (saved) onSaved()
+    if (saved) onSaved(label || modelId)
   }
   return (
     <form onSubmit={(event) => void submit(event)}>
