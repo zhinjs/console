@@ -1,0 +1,28 @@
+client/style.css
+  h_b680f75345178a 140-144,956-961
+console-ui/src/i18n/messages.en.progressive-onboarding.mjs
+  h_b680f75345178a 41-43,45-46
+console-ui/src/pages/ai-hub.tsx
+  h_b680f75345178a 246
+console-ui/src/pages/inference/Profiles.tsx
+  h_b680f75345178a 178,381-383,441-468,496,508-525
+console-ui/src/pages/inference/QuickSetupCard.tsx
+  h_b680f75345178a 414
+console-ui/src/pages/onboarding/index.tsx
+  h_b680f75345178a 57,59,68,88-91,116-120,123,140,159
+console-ui/src/pages/onboarding/onboarding.css
+  h_b680f75345178a 2-4,7-8
+tests/progressive-ai-onboarding.test.mjs
+  h_b680f75345178a 562
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ed5427fc0bdcfba84121acc74d94d0e4ed24eb07",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
