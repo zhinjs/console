@@ -4,6 +4,8 @@ export interface EndpointInfo {
   adapter: string
   connected: boolean
   status: 'online' | 'offline'
+  /** Per conversation kind (`ConsoleEndpointSummary.kinds`); absent on older Hosts. */
+  kinds?: Partial<Record<'private' | 'group' | 'channel', { quote?: boolean }>>
 }
 
 export interface ReqItem {

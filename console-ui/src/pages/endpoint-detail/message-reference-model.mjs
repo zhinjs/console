@@ -1,14 +1,21 @@
 import { copyText } from '../clipboard-copy.mjs'
 
 /**
- * "Quote" and "forward" in the chat workspace are text-only on purpose.
- *
- * The Host's canonical `reply` segment exists, but the Console cannot tell which Endpoint honours it:
- * the endpoint summary only carries `operations` (recall / edit / reaction / typing) and
- * `managementCapabilities`, not the adapter profile's `messaging.quote` / `messaging.forward`. Without
- * that fact a reply segment would be guessed platform capability, so the reference is sent as a
- * plain-text prefix instead, and the controls are named after what they really do.
+ * "Quote" is a native quote-reply where the Host says the conversation kind has one
+ * (`ConsoleEndpointSummary.kinds[kind].quote`, from the adapter's `messaging.quote`) and the message
+ * has a platform message id: the Host then sends a canonical `reply` segment through the outbound
+ * chain (`endpoint.send_message` with `replyTo`). Everywhere else (an older Host without `kinds`,
+ * a platform without quote-replies, a row without a platform id) the reference stays a plain-text
+ * prefix, and the controls are named after what they really do. "Forward" is always text.
  */
+
+/** True when the Host says this conversation kind sends native quote-replies. */
+export function nativeQuoteAvailable(kinds, channelType) {
+  if (!kinds || typeof kinds !== 'object' || Array.isArray(kinds)) return false
+  if (channelType !== 'private' && channelType !== 'group' && channelType !== 'channel') return false
+  const facts = kinds[channelType]
+  return !!facts && typeof facts === 'object' && facts.quote === true
+}
 
 /** Longest summary taken from the referenced message (the original id is never sent). */
 export const TEXT_REFERENCE_SUMMARY_LIMIT = 96
@@ -21,7 +28,23 @@ export function textReferencePrefix(kind, reference, t) {
 }
 
 /**
- * Send options for the current drafts. The local echo shows exactly the text that was sent, so a
+ * Send options for the current drafts: a native quote-reply (`replyTo`, echoed locally as a quote
+ * card) when the quote draft was taken as one and still can be, otherwise the text prefix.
+ */
+export function referenceSendOptions(drafts, nativeQuote, t) {
+  const quote = drafts.quote
+  if (quote && quote.native === true && nativeQuote && typeof quote.platformId === 'string' && quote.platformId.trim()) {
+    const messageId = quote.platformId.trim()
+    return {
+      replyTo: { messageId },
+      displayPrefixSegments: [{ type: 'reply', data: { message_id: messageId, senderName: quote.senderName, summary: quote.summary } }],
+    }
+  }
+  return textReferenceSendOptions(drafts, t)
+}
+
+/**
+ * Text-quote send options for the current drafts. The local echo shows exactly the text that was sent, so a
  * text quote never looks like a platform quote card in the Console.
  */
 export function textReferenceSendOptions(drafts, t) {

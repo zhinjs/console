@@ -52,6 +52,8 @@ interface SendMessageOptions {
   overrideSegments?: MessageContent
   displayPrefixSegments?: MessageContent
   textPrefix?: string
+  /** Native quote-reply target (only offered where the Host says the kind supports it). */
+  replyTo?: { messageId: string }
   /** Called after a successful send with the conversation it went to (the user may have switched since). */
   onSent?: (sent: { draftKey: string | null }) => void
 }
@@ -326,6 +328,7 @@ export function useMessageHistory(params: {
           channelType: msgType,
           ...(rpcParent ? { parent: rpcParent } : {}),
           content: outgoingSegments,
+          ...(options?.replyTo ? { replyTo: options.replyTo } : {}),
         },
       })
       updateDraftStore<Record<string, string>>(sentStoreKey, 'text', clearSentText)

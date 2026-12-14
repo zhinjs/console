@@ -54,7 +54,7 @@ import {
   shouldResetMemberDrawer,
 } from './group-panel-model.mjs'
 import { ChatMessageRow, type MessageDraftReference } from './ChatMessageRow'
-import { textReferenceSendOptions } from './message-reference-model.mjs'
+import { nativeQuoteAvailable, referenceSendOptions } from './message-reference-model.mjs'
 import { ChatScrollArea } from './ChatScrollArea'
 import { MessageDiagnosticsAction, MessageDiagnosticsProvider } from './MessageDiagnostics'
 import { canShowReadEmpty } from './endpoint-request.mjs'
@@ -459,9 +459,11 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
     return [...baseSegments, ...attachmentSegments]
   }
 
+  const nativeQuote = nativeQuoteAvailable(info?.kinds, selection?.type === 'channel' ? selection.channelType : undefined)
+
   const handleSendWithDrafts = () => {
     const overrideSegments = buildComposerSegments()
-    const { textPrefix, displayPrefixSegments } = textReferenceSendOptions({ quote: quoteDraft, forward: forwardDraft }, i18n.t)
+    const { textPrefix, displayPrefixSegments, replyTo } = referenceSendOptions({ quote: quoteDraft, forward: forwardDraft }, nativeQuote, i18n.t)
 
     const sentExtras = composerExtras
     const sentStoreKey = draftStoreKey
@@ -469,6 +471,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
       overrideSegments,
       displayPrefixSegments,
       textPrefix,
+      replyTo,
       // Clear what was sent from the conversation it was sent to, even if the user switched away
       // (or left the tab: the store is cleared as well, so nothing is offered for a second send).
       onSent: ({ draftKey: sentKey }) => {
@@ -481,10 +484,12 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
   }
 
   const composerSegments = buildComposerSegments()
+  // A native quote-reply carries no text of its own: it needs a message to quote with.
+  const nativeQuoteDraft = quoteDraft?.native === true && nativeQuote && !!quoteDraft.platformId
   const canSend =
     !readOnly &&
     !sending &&
-    (hasRenderableComposerSegments(composerSegments) || quoteDraft != null || forwardDraft != null)
+    (hasRenderableComposerSegments(composerSegments) || (quoteDraft != null && !nativeQuoteDraft) || forwardDraft != null)
 
   const normalizedMembers = members.map((m, i) => {
     const record = m as Record<string, unknown>
@@ -785,6 +790,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                             continued={continued[index] && !showDate}
                             onDismiss={dismissLocal}
                             onRestore={restoreLocal}
+                            nativeQuote={nativeQuote}
                             onQuote={(ref) => {
                               setQuoteDraft(ref)
                               setForwardDraft(null)
@@ -826,16 +832,16 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                     </span>
                     <span className="im-draft-reference-main">
                       <span className="im-draft-reference-title">
-                        {quoteDraft ? i18n.t("引用文本 · {0}", [quoteDraft.senderName]) : i18n.t("以文本转发 · {0}", [forwardDraft?.senderName])}
+                        {quoteDraft ? (nativeQuoteDraft ? i18n.t("引用回复 · {0}", [quoteDraft.senderName]) : i18n.t("引用文本 · {0}", [quoteDraft.senderName])) : i18n.t("以文本转发 · {0}", [forwardDraft?.senderName])}
                       </span>
                       <span className="im-draft-reference-summary">
                         {quoteDraft?.summary ?? forwardDraft?.summary}
                       </span>
                       <span className="im-draft-reference-hint">
-                        {i18n.t("将作为纯文本摘要发送，不关联原消息")}
+                        {nativeQuoteDraft ? i18n.t("发送时以平台原生引用回复原消息") : i18n.t("将作为纯文本摘要发送，不关联原消息")}
                       </span>
                     </span>
-                    <button type="button" className="im-draft-reference-close" onClick={clearMessageDrafts} aria-label={quoteDraft ? i18n.t("取消引用文本") : i18n.t("取消以文本转发")}>
+                    <button type="button" className="im-draft-reference-close" onClick={clearMessageDrafts} aria-label={quoteDraft ? (nativeQuoteDraft ? i18n.t("取消引用回复") : i18n.t("取消引用文本")) : i18n.t("取消以文本转发")}>
                       <X className="h-3.5 w-3.5" />
                     </button>
                   </div>

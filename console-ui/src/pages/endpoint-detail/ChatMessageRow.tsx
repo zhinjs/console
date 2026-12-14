@@ -14,11 +14,17 @@ export interface MessageDraftReference {
   id: string
   senderName: string
   summary: string
+  /** Platform message id, when the row has one. */
+  platformId?: string
+  /** Taken as a native quote-reply (see message-reference-model). */
+  native?: boolean
 }
 
 interface ChatMessageRowProps {
   message: ChatRow
   onQuote: (ref: MessageDraftReference) => void
+  /** The conversation kind sends native quote-replies (Host `kinds[kind].quote`). */
+  nativeQuote?: boolean
   onForward: (ref: MessageDraftReference) => void
   /** Same sender shortly after the previous row: the name / time line is left out. */
   continued?: boolean
@@ -69,12 +75,13 @@ function senderNameOf(message: ChatRow, locale: 'zh-CN' | 'en' = 'zh-CN'): strin
 export function toDraftReference(message: ChatRow, locale: 'zh-CN' | 'en' = 'zh-CN'): MessageDraftReference {
   return {
     id: message.messageId ?? message.id,
+    ...(message.messageId ? { platformId: message.messageId } : {}),
     senderName: senderNameOf(message, locale),
     summary: messageContentSummary(message.content, TEXT_REFERENCE_SUMMARY_LIMIT, locale) || translate(locale, "[空消息]"),
   }
 }
 
-export function ChatMessageRow({ message, onQuote, onForward, continued = false, onDismiss, onRestore }: ChatMessageRowProps) {
+export function ChatMessageRow({ message, onQuote, nativeQuote = false, onForward, continued = false, onDismiss, onRestore }: ChatMessageRowProps) {
   const i18n = useI18n()
   const toast = useToast()
   const out = message.outgoing === true
@@ -85,6 +92,7 @@ export function ChatMessageRow({ message, onQuote, onForward, continued = false,
   })
   const pending = message.delivery === 'sending' || message.delivery === 'failed' || message.delivery === 'unknown'
   const draftRef = toDraftReference(message, i18n.locale)
+  const quoteReply = nativeQuote && !!draftRef.platformId && !pending
 
   const copySummary = async () => {
     const result = await copyMessageSummary(
@@ -118,8 +126,10 @@ export function ChatMessageRow({ message, onQuote, onForward, continued = false,
       </div>
       <div className="im-message-actions" aria-label={i18n.t("消息操作")}>
         {!out && !message.local && <MessageDiagnosticsAction message={message} />}
-        {/* Text-only: the Console cannot read the adapter's quote / forward capability (see message-reference-model). */}
-        <button type="button" title={i18n.t("引用文本：把消息摘要作为文字放进输入框上方，发送时以纯文本发出")} aria-label={i18n.t("引用文本")} onClick={() => onQuote(draftRef)}><Quote className="size-4" /></button>
+        {/* A native quote-reply where the Host says this kind has one and the row has a platform id; text otherwise (see message-reference-model). */}
+        {quoteReply
+          ? <button type="button" title={i18n.t("引用回复：发送时用平台原生的引用回复这条消息")} aria-label={i18n.t("引用回复")} onClick={() => onQuote({ ...draftRef, native: true })}><Quote className="size-4" /></button>
+          : <button type="button" title={i18n.t("引用文本：把消息摘要作为文字放进输入框上方，发送时以纯文本发出")} aria-label={i18n.t("引用文本")} onClick={() => onQuote(draftRef)}><Quote className="size-4" /></button>}
         <button type="button" title={i18n.t("以文本转发：把消息摘要作为文字放进输入框上方，发送时以纯文本发出，不是原样转发")} aria-label={i18n.t("以文本转发")} onClick={() => onForward(draftRef)}><Forward className="size-4" /></button>
         <button type="button" title={i18n.t("复制摘要")} aria-label={i18n.t("复制摘要")} onClick={() => { void copySummary() }}><Copy className="size-4" /></button>
       </div>
