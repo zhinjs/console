@@ -244,6 +244,7 @@
     flex-direction: column;
     /* stylelint-disable-next-line console/scale-values -- compact 2px gap matching .console-nav-group */
     gap: 0.125rem;
+    padding-block: var(--console-space-1);
     transform-origin: top center;
     animation: console-nav-expand var(--console-motion-base) var(--console-ease-out) both;
   }
@@ -608,13 +609,19 @@
   .console-user-menu-hint svg { width: 0.875rem; height: 0.875rem; }
 
   /* ---------- Content column ---------- */
+  /* Keep scrollport flush (padding: 0) so sticky toolbars/tabs at top: 0 never leave a bleed-through gap above them. */
   .console-main {
-    padding: var(--console-page-padding-block) var(--console-page-padding-inline);
-    padding-bottom: calc(var(--console-page-padding-block) + var(--zc-log-panel-reserve, 0px));
+    padding: 0;
+    padding-bottom: var(--zc-log-panel-reserve, 0px);
     max-width: 100%;
     min-width: 0;
   }
 
+  .console-main-inner {
+    padding: var(--console-page-padding-block) var(--console-page-padding-inline);
+  }
+
+  .console-main-inner.is-flush,
   .console-main.p-0 {
     padding: 0;
     padding-bottom: var(--zc-log-panel-reserve, 0px);
