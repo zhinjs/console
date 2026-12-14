@@ -289,7 +289,7 @@ function PluginsPageSession({ connectionScope }: { connectionScope: string }) {
               <p className="sr-only">{i18n.t("共 {0} 个", [rows.length])}</p>
               {/* The Plugins design's filter: one segmented control with the counts (formerly the four stat cards). */}
               <Segmented role="radiogroup" aria-label={i18n.t("健康状态")} value={statusFilter} onValueChange={setStatusFilter} className="console-plugin-catalog-filters"
-                options={FILTERS.map(option => ({ value: option.key, label: <>{i18n.t(option.label)} <span className="console-plugin-filter-count">{counts[option.key]}</span></> }))} />
+                options={FILTERS.map(option => ({ value: option.key, label: <span className="inline-flex items-center gap-1 whitespace-nowrap">{i18n.t(option.label)}<span className="console-plugin-filter-count">{counts[option.key]}</span></span> }))} />
               <Segmented role="radiogroup" aria-label={i18n.t("分组方式")} value={groupBy} onValueChange={setGroupBy} className="console-plugin-catalog-groups"
                 options={GROUPS.map(option => ({ value: option.key, label: i18n.t(option.label) }))} />
               <div className="console-plugin-catalog-sort">

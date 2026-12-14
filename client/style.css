@@ -131,6 +131,12 @@
   outline: none;
 }
 
+/* The ambient group combobox renders its focus halo on the rounded outer wrapper, never the inner input. */
+[data-group-combobox] input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -738,6 +744,7 @@ button.console-stat-card:hover {
 
 .console-segment {
   border-radius: var(--console-radius-1);
+  white-space: nowrap;
 }
 
 .console-nav-icon,
@@ -799,7 +806,15 @@ button.console-stat-card:hover {
 @layer components {
   /* ── Desktop table restore & mobile stacked-card alignment ── */
   @media (width >= 48rem) {
+    .console-table {
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+    }
+
     .console-table-scroll {
+      width: 100%;
+      max-width: 100%;
       overflow-x: auto;
     }
 
@@ -814,16 +829,30 @@ button.console-stat-card:hover {
       width: auto;
       height: auto;
       overflow: visible;
+      clip: auto;
       clip-path: none;
       white-space: normal;
     }
 
+    .console-table tr,
+    .console-table thead tr {
+      display: table-row;
+      width: auto;
+    }
+
+    .console-table th {
+      display: table-cell;
+      width: auto;
+    }
+
     .console-table tbody {
       display: table-row-group;
+      width: auto;
     }
 
     .console-table tbody tr {
       display: table-row;
+      width: auto;
       border-radius: 0;
       padding: 0;
       background: transparent;
@@ -934,8 +963,8 @@ button.console-stat-card:hover {
   .console-underline-tabs.is-sticky::before {
     content: "";
     position: absolute;
-    inset: auto 0 100% 0;
-    height: var(--console-space-3);
+    inset: auto calc(var(--console-space-4) * -1) 100% calc(var(--console-space-4) * -1);
+    height: var(--console-space-6);
     background: hsl(var(--console-bg));
     pointer-events: none;
   }
@@ -960,8 +989,8 @@ button.console-stat-card:hover {
   .console-aihub-mobile-nav::before {
     content: "";
     position: absolute;
-    inset: auto 0 100% 0;
-    height: var(--console-space-3);
+    inset: auto calc(var(--console-space-4) * -1) 100% calc(var(--console-space-4) * -1);
+    height: var(--console-space-6);
     background: hsl(var(--console-bg));
     pointer-events: none;
   }
@@ -1000,8 +1029,8 @@ button.console-stat-card:hover {
     .console-sticky-tablist::before {
       content: "";
       position: absolute;
-      inset: auto 0 100% 0;
-      height: var(--console-space-3);
+      inset: auto calc(var(--console-space-4) * -1) 100% calc(var(--console-space-4) * -1);
+      height: var(--console-space-6);
       background: hsl(var(--console-bg));
       pointer-events: none;
     }
@@ -1017,8 +1046,8 @@ button.console-stat-card:hover {
     .console-sticky-filterbar::before {
       content: "";
       position: absolute;
-      inset: auto 0 100% 0;
-      height: var(--console-space-3);
+      inset: auto calc(var(--console-space-4) * -1) 100% calc(var(--console-space-4) * -1);
+      height: var(--console-space-6);
       background: hsl(var(--console-bg));
       pointer-events: none;
     }

@@ -352,7 +352,8 @@ export function AmbientGroupPickerView({
             if (!open) setOpen(true)
           }}
           onKeyDown={handleKeyDown}
-          className="min-w-28 flex-1 border-0 bg-transparent py-0.5 text-sm shadow-none outline-none ring-0 focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0 placeholder:text-muted-foreground"
+          style={{ outline: 'none', boxShadow: 'none' }}
+          className="min-w-28 flex-1 border-0 bg-transparent py-0.5 text-sm shadow-none outline-none ring-0 focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0 [outline:none!important] placeholder:text-muted-foreground"
         />
 
         <button
