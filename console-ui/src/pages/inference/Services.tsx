@@ -20,14 +20,17 @@ export function Services({ management: m }: { management: InferenceManagement })
   // Writes need `agent.configure`; without it every action here stays visible but disabled.
   const locked = !m.canConfigure || m.busy || !!m.pending
   async function remove(service: Service) {
-    const source = m.source!
+    const source = m.source ?? undefined
     if (
       await confirm({
         title: i18n.t("删除 {0}？", [service.label ?? service.id]),
         description: i18n.t("仍被账号引用的服务需要先处理关联账号。"),
         variant: 'destructive'
       })
-      && await m.savePlan({ version: 1, remove: { services: [service.id] } }, { source })
+      && await m.savePlan(
+        { version: 1, remove: { services: [service.id] } },
+        { source, onError: (message) => toast.error(message) }
+      )
     )
       toast.success(i18n.t("已删除 {0}", [service.label ?? service.id]))
   }

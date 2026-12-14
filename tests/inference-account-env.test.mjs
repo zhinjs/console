@@ -93,6 +93,6 @@ test('测试连接 appears only on Hosts that have it; a missing route reads as 
   const source = await readFile(new URL('../console-ui/src/pages/inference/Accounts.tsx', import.meta.url), 'utf8')
   assert.match(source, /supportsConnectionTest\(view\) && Object\.values\(view\.profiles\)/)
   assert.match(source, /supportsConnectionTest\(credential\.source\.view\) \? \(\s*<Button/)
-  assert.match(source, /'\/account\/test', \{ accountId: account\.id \}, connectionTestError\)/)
+  assert.match(source, /'\/account\/test',\s*\{ accountId: account\.id \},\s*connectionTestError/)
   assert.equal((source.match(/\{i18n\.t\("测试连接"\)\}/g) ?? []).length, 2)
 })

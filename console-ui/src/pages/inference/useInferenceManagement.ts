@@ -42,6 +42,8 @@ interface SaveOptions {
   readonly onCommitted?: (source: InferenceSource) => void
   /** Called once the change committed, with the Host's review warnings (empty when none). */
   readonly onWarnings?: (warnings: NonNullable<Prepared['warnings']>) => void
+  /** Called when the save fails with the localized error message, for callers outside a dialog. */
+  readonly onError?: (message: string) => void
 }
 interface PlanSaveOptions extends SaveOptions {
   readonly bindings?: ReturnType<typeof resourceBindings>
@@ -207,7 +209,9 @@ export function useInferenceManagement(connectionScope?: string, initialOwnerId?
     if (!canConfigure || !active() || busyOperation.current !== null || pendingId.current) return false
     if (!origin || origin.connectionScope !== connectionScope || origin.base !== getApiBase()
       || origin.view.ownerId !== renderedIdentity.ownerId || origin.view.rootId !== view?.rootId) {
-      setError(inferenceError(new InferenceRequestError('stale-operation'), copy.current.locale))
+      const message = inferenceError(new InferenceRequestError('stale-operation'), copy.current.locale)
+      setError(message)
+      options.onError?.(message)
       return false
     }
     const identity = renderedIdentity
@@ -246,7 +250,11 @@ export function useInferenceManagement(connectionScope?: string, initialOwnerId?
         options.onCommitted?.(committed)
       return true
     } catch (failure) {
-      if (current(identity)) setError(inferenceError(failure, copy.current.locale))
+      if (current(identity)) {
+        const message = inferenceError(failure, copy.current.locale)
+        setError(message)
+        options.onError?.(message)
+      }
       return false
     } finally {
       if (current(identity) && busyOperation.current === identity.epoch) {
@@ -289,7 +297,8 @@ export function useInferenceManagement(connectionScope?: string, initialOwnerId?
   async function action<T>(
     path: string,
     body: unknown,
-    describe: (failure: unknown, locale: 'zh-CN' | 'en') => string = inferenceError
+    describe: (failure: unknown, locale: 'zh-CN' | 'en') => string = inferenceError,
+    onError?: (message: string) => void
   ): Promise<T | undefined> {
     if (!canConfigure || !active() || busyOperation.current !== null || pendingId.current) return undefined
     const identity = renderedIdentity
@@ -302,7 +311,11 @@ export function useInferenceManagement(connectionScope?: string, initialOwnerId?
       await load(identity.ownerId)
       return result
     } catch (failure) {
-      if (current(identity)) setError(describe(failure, copy.current.locale))
+      if (current(identity)) {
+        const message = describe(failure, copy.current.locale)
+        setError(message)
+        onError?.(message)
+      }
       return undefined
     } finally {
       if (current(identity) && busyOperation.current === identity.epoch) {

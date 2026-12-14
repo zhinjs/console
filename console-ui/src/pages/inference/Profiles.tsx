@@ -44,13 +44,17 @@ export function Profiles({ management: m, onCreateAccount, addModelFor, onAddMod
     onAddModelOpened?.()
   }, [addModelFor]) // eslint-disable-line react-hooks/exhaustive-deps
   async function remove(profile: Profile) {
+    const source = m.source ?? undefined
     if (
       await confirm({
         title: i18n.t("删除 {0}？", [profile.label ?? profile.model]),
         description: i18n.t("已使用此模型的用途和会话需要重新选择。"),
         variant: 'destructive',
       })
-      && await m.savePlan({ version: 1, remove: { profiles: [profile.id] } }, { source: m.source! })
+      && await m.savePlan(
+        { version: 1, remove: { profiles: [profile.id] } },
+        { source, onError: (message) => toast.error(message) }
+      )
     )
       toast.success(i18n.t("已删除 {0}", [profile.label ?? profile.model]))
   }
