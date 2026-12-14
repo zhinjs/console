@@ -19,6 +19,7 @@ export class IamRequestError extends Error {
 }
 
 const UNKNOWN_RPC = /unknown rpc type/iu
+const IAM_UNAVAILABLE_CODES = new Set(['unavailable', 'iam_unavailable', 'database_unavailable'])
 
 /** Error kind the pages branch on. */
 export function iamErrorKind(error) {
@@ -27,7 +28,7 @@ export function iamErrorKind(error) {
   if (error.code === 'last_owner') return 'last_owner'
   if (error.status === 403 || error.code === 'forbidden') return 'forbidden'
   if (error.code === 'database_busy') return 'database_busy'
-  if (error.status === 503 || error.code === 'unavailable') return 'unavailable'
+  if (IAM_UNAVAILABLE_CODES.has(error.code)) return 'unavailable'
   return 'failed'
 }
 

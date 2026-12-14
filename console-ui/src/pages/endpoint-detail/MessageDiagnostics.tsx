@@ -60,7 +60,7 @@ export function MessageDiagnosticsAction({ message, endpoint, selection }: { mes
       if (!current()) return
       if (!response.ok) {
         const messages: Record<number, string> = { 404: i18n.t("当前 Host 尚不支持消息诊断，请更新 Host 后重试；这不表示消息没有问题。"),
-          403: i18n.t("当前身份无权读取消息诊断，需要 full scope。"), 401: i18n.t("登录已失效，请重新连接 Host。"),
+          403: i18n.t("当前身份无权读取消息诊断，需要 status.view 权限。"), 401: i18n.t("登录已失效，请重新连接 Host。"),
           503: i18n.t("Host 的 IM 消息诊断尚未就绪，请确认运行时已启动后刷新。") }
         throw new Error(messages[response.status] ?? i18n.t("诊断读取失败（HTTP {0}），请检查 Host 状态后刷新。", [response.status]))
       }

@@ -126,6 +126,7 @@ export function permissionOutcomeLabel(outcome, locale = 'zh-CN') {
 export function permissionHttpError(status, locale = 'zh-CN') {
   return status === 404 ? translate(locale, "当前 Host 尚不支持权限说明，或命令已移除；请更新 Host 并刷新目录。")
     : status === 409 ? translate(locale, "运行代已变化，请刷新命令目录并重新检查。")
-      : status === 401 || status === 403 ? translate(locale, "需要当前 Host 有效的 full scope Token，不能使用演示权限。")
-        : status === 400 ? translate(locale, "假设身份或会话格式不完整，请检查填写内容。") : translate(locale, "权限说明读取失败，请检查 Host 后重试。")
+      : status === 401 ? translate(locale, "登录已失效，请重新登录。")
+        : status === 403 ? translate(locale, "当前身份无权查看权限说明，需要 status.view 权限。")
+          : status === 400 ? translate(locale, "假设身份或会话格式不完整，请检查填写内容。") : translate(locale, "权限说明读取失败，请检查 Host 后重试。")
 }

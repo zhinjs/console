@@ -254,7 +254,7 @@ export function HostSelfChangeSession({ scope }: { scope?: string }) {
     </CardHeader>
     <CardContent className="space-y-3">
       {error && current && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-      {denied ? <p className="text-sm text-muted-foreground">{i18n.t('只读')}</p>
+      {denied ? <StatusState kind="forbidden" compact permissions={['agent.configure']} />
         : !current ? <p className="text-sm text-muted-foreground">{i18n.t('连接 Host 后读取自我变更')}</p>
         : loading && !catalog ? <StatusState kind="loading" compact title={i18n.t('正在读取自我变更…')} />
         : readFailure && !catalog ? <StatusState error={readFailure} compact permissions={['agent.configure']} onRetry={() => void refresh()} />

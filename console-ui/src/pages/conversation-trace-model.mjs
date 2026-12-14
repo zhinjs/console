@@ -113,9 +113,13 @@ export function turnsForMessage(turns, ref) {
     && diagnosticConversationKey(turn.origin.conversation) === key) : []
 }
 
+export function traceFailureKind(status) {
+  return status === 404 ? '404' : status === 503 ? '503' : 'other'
+}
+
 export function traceFailure(status, locale = 'zh-CN') {
   return translate(locale, status === 403 ? '当前身份无权读取轨迹。'
-    : status === 404 ? '记录已不可用，或 Host 尚不支持此功能。'
+    : status === 404 ? '该记录未保存或已过期。'
       : status === 503 ? '轨迹暂不可用，请稍后重试。' : '轨迹读取失败，请重试。')
 }
 

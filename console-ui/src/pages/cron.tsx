@@ -73,6 +73,8 @@ interface PersistentCron {
   /** `profile` = an Assistant Profile routine (its Agent is changed in the Profile file). */
   source?: string
   kind?: string
+  /** Execution mode: `'agent'` (default) or deterministic `'template' | 'tool' | 'webhook'`. */
+  actionKind?: string
 }
 
 /** A refused schedule write in the UI language when the Console knows the refusal, else the Host's text. */
@@ -94,7 +96,7 @@ function PersistentRunStatus({ state, job, now, showAgent = false, onChangeAgent
       {target?.valid && target.display ? <span>{i18n.t("发送到：")}{target.display}</span> : null}
       {target && !target.valid ? <span><Badge variant="warning">{i18n.t("⚠ 无效")}</Badge> {target.display ? `${target.display} · ` : ''}{scheduleTargetWarning(target, timestamp, i18n.locale)}</span> : null}
       {showAgent && !agent.missing ? <span>{i18n.t("Agent：")}{agent.label}</span> : null}
-      {agent.missing ? <span className="console-cron-agent-missing"><Badge variant="warning">{i18n.t("⚠ Agent 不存在")}</Badge> {i18n.t("「{0}」已从配置中删除，任务运行会失败。", [agent.name])}{onChangeAgent ? <> <Button variant="link" size="sm" className="h-auto p-0" onClick={onChangeAgent}>{i18n.t("修改 Agent")}</Button></> : null}</span> : null}
+      {showAgent && agent.missing ? <span className="console-cron-agent-missing"><Badge variant="warning">{i18n.t("⚠ Agent 不存在")}</Badge> {i18n.t("「{0}」已从配置中删除，任务运行会失败。", [agent.name])}{onChangeAgent ? <> <Button variant="link" size="sm" className="h-auto p-0" onClick={onChangeAgent}>{i18n.t("修改 Agent")}</Button></> : null}</span> : null}
       {lastStatus ? <Badge variant={failed ? 'destructive' : lastStatus === 'ok' ? 'outline' : 'secondary'}>{failed ? i18n.t("上次执行失败") : lastStatus === 'ok' ? i18n.t("上次执行成功") : lastStatus === 'skipped' ? i18n.t("上次已跳过") : lastStatus}</Badge> : <span>{i18n.t("最近结果：")}{'—'}</span>}
       {state ? <Link className="font-medium text-foreground hover:underline" to={taskTabHref('assistant', { q: job.id })}>{i18n.t("执行详情 →")}</Link> : null}
     </div>
@@ -407,9 +409,10 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
               const detailsId = `cron-details-${encodeURIComponent(job.id)}`
               const label = job.label && job.label !== job.id ? job.label : null
               const canWrite = !readOnly && persistentAvailable
+              const deterministic = job.actionKind === 'template' || job.actionKind === 'tool' || job.actionKind === 'webhook'
               const agentBlock = scheduleAgentEditBlock(job, i18n.locale)
               // The action needs the Host's Agent list (an older engine only runs the default).
-              const agentEditable = canWrite && agents !== null && !agentBlock
+              const agentEditable = !deterministic && canWrite && agents !== null && !agentBlock
               const agentView = scheduleAgentView(job, i18n.locale)
               const agentNoteId = `cron-agent-note-${encodeURIComponent(job.id)}`
               return <Card key={job.id} className="console-schedule-row">
@@ -431,7 +434,7 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
                       <Button variant="destructive" size="icon" aria-label={i18n.t("删除")} title={i18n.t("删除")} disabled={togglePending !== null} onClick={() => setDeleteTarget(job)}><Trash2 /></Button>
                     </div>}
                   </div>
-                  <PersistentRunStatus state={jobStates.get(job.id)} job={job} now={now} showAgent={agents !== null || !agentView.isDefault} onChangeAgent={agentEditable ? () => openAgentDialog(job) : undefined} />
+                  <PersistentRunStatus state={jobStates.get(job.id)} job={job} now={now} showAgent={!deterministic && (agents !== null || !agentView.isDefault)} onChangeAgent={agentEditable ? () => openAgentDialog(job) : undefined} />
                   <div id={detailsId} hidden={!isExpanded}>
                     {isExpanded && <div className="console-cron-details">
                       <div><p className="console-cron-detail-label">{i18n.t("任务内容")}</p><pre className="whitespace-pre-wrap [overflow-wrap:anywhere] text-sm">{job.prompt}</pre></div>
@@ -446,7 +449,7 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
                             setTimeout(() => { if (isInboxCacheScopeActive(connectionScope)) setCopiedId(null) }, 1500)
                           } catch { if (isInboxCacheScopeActive(connectionScope)) toastError(i18n.t("复制失败，请手动选择任务 ID 复制。")) }
                         }}>{copiedId === job.id ? <Check /> : <Copy />}</Button></dd></div>
-                        {(agents !== null || !agentView.isDefault) && <div><dt>{i18n.t("执行的 Agent")}</dt><dd className="console-cron-agent">
+                        {!deterministic && (agents !== null || !agentView.isDefault) && <div><dt>{i18n.t("执行的 Agent")}</dt><dd className="console-cron-agent">
                           <span className="flex flex-wrap items-center gap-2">
                             <span>{agentView.label}</span>
                             {agentView.missing ? <Badge variant="warning">{i18n.t("⚠ Agent 不存在")}</Badge> : null}
@@ -457,7 +460,7 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
                         <div><dt>{i18n.t("创建时间")}</dt><dd>{job.createdAt ? new Date(job.createdAt).toLocaleString(i18n.locale) : '—'}</dd></div>
                         {job.lastExecutedAt != null && <div><dt>{i18n.t("最近执行")}</dt><dd>{new Date(job.lastExecutedAt).toLocaleString(i18n.locale)}</dd></div>}
                       </dl>
-                      <ScheduleExecutions key={`${connectionScope}:${job.id}`} jobId={job.id} label={job.label} connectionScope={connectionScope} />
+                      <ScheduleExecutions key={`${connectionScope}:${job.id}`} jobId={job.id} label={job.label} actionKind={job.actionKind} connectionScope={connectionScope} />
                     </div>}
                   </div>
                 </CardContent>

@@ -14,6 +14,8 @@ export function readTraceRequest(body: unknown, sessionKey: string, turnId: stri
 export function traceUsage(turns: Array<Pick<TraceTurn, 'usage_calls' | 'total_tokens'>>): Record<UsageKey | 'uncachedInput', TraceMetric>
 export function formatTraceMetric(metric: TraceMetric, locale?: 'zh-CN' | 'en'): string
 export function turnsForMessage(turns: TraceTurn[], ref: { conversation: DiagnosticConversation; id: string }): TraceTurn[]
+export type TraceFailureKind = '404' | '503' | 'other'
+export function traceFailureKind(status: number): TraceFailureKind
 export function traceFailure(status: number, locale?: 'zh-CN' | 'en'): string
 export function traceStatus(status: string, locale?: 'zh-CN' | 'en'): string
 export function traceBodyStatus(status: string, locale?: 'zh-CN' | 'en'): string

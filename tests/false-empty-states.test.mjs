@@ -129,13 +129,15 @@ test('Workroom without an Agent shows 「Workroom 未启用」 with the way to A
   f.close()
 })
 
-test('Workroom keeps 「无法读取协作记录」 for real failures: permission, network and gateway errors', async () => {
+test('Workroom delegates real failures to StatusState with agent.view permission context', async () => {
   for (const error of ['HTTP 403', '没有 agent:read 权限', '连接已断开', 'The Zhin instance is not running', 'HTTP 500']) {
     const f = workroomFixture()
     await f.finish({ error })
     const states = ofType(f.tree, 'status-state')
     assert.equal(states.length, 1, error)
-    assert.equal(states[0].props.title, '无法读取协作记录', error)
+    assert.equal(states[0].props.title, undefined, error)
+    assert.equal(states[0].props.description, undefined, error)
+    assert.deepEqual(states[0].props.permissions, ['agent.view'], error)
     assert.equal(states[0].props.error, error)
     f.close()
   }
