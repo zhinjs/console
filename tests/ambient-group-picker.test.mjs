@@ -8,6 +8,8 @@ import {
   groupNamesFromCatalog,
   groupPickerView,
   groupsOutsideCatalog,
+  manualGroupCandidate,
+  matchesAllGroupOption,
   readGroupEndpoints,
   toggleGroupSelection,
 } from '../console-ui/src/pages/ambient-group-picker-model.mjs'
@@ -56,6 +58,13 @@ test('whitelist entries missing from the group list stay visible and removable',
 test('manual input stays as a fallback and only adds well-formed platform:groupId entries', () => {
   assert.deepEqual(addManualGroups(['qq:1'], ' qq:2，qq:1\nwechat:abc '), { groups: ['qq:1', 'qq:2', 'wechat:abc'], invalid: [] })
   assert.deepEqual(addManualGroups(['qq:1'], 'qq:2, 123456'), { groups: ['qq:1'], invalid: ['123456'] })
+  assert.deepEqual(manualGroupCandidate(['qq:1'], 'qq:2'), { entries: ['qq:2'], groups: ['qq:1', 'qq:2'] })
+  assert.equal(manualGroupCandidate(['qq:1'], 'qq:1'), null)
+  assert.equal(manualGroupCandidate(['qq:1'], '开发群'), null)
+  assert.equal(matchesAllGroupOption(''), true)
+  assert.equal(matchesAllGroupOption('全部'), true)
+  assert.equal(matchesAllGroupOption('ALL'), true)
+  assert.equal(matchesAllGroupOption('开发'), false)
 })
 
 test('only 401/403 count as a permission problem; other failures keep their real reason', () => {

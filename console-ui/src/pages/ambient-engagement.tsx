@@ -481,14 +481,21 @@ function AmbientSettingsForm({ initial, onReload, currentReadEpoch, focusGroup =
       </div> : null}
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium">{i18n.t("机器人要不要自己接话？")}</legend>
-        <RadioGroup aria-label={i18n.t("机器人要不要自己接话？")} name="ambient-behavior" disabled={!canWrite} value={behavior} onValueChange={value => setBehavior(value as AmbientBehavior)}>
+        <RadioGroup
+          aria-label={i18n.t("机器人要不要自己接话？")}
+          name="ambient-behavior"
+          disabled={!canWrite}
+          value={behavior}
+          onValueChange={value => setBehavior(value as AmbientBehavior)}
+          className="grid grid-cols-1 gap-2.5 sm:grid-cols-3"
+        >
           {BEHAVIOR_CHOICES.map((choice) => {
             // Review N3: a locked choice is locked as a whole card, not only its dot.
             const locked = !choiceSelectable(choice.value)
             return <label key={choice.value} className="console-choice-card" aria-disabled={locked || undefined} data-disabled={locked ? '' : undefined}>
-            <RadioGroupItem value={choice.value} className="mt-1" disabled={locked} />
-            <span><span className="font-medium">{i18n.t(choice.label, undefined, "state")}</span><span className="block text-xs text-muted-foreground">{i18n.t(choice.hint)}</span></span>
-          </label>
+              <RadioGroupItem value={choice.value} className="mt-0.5 shrink-0" disabled={locked} />
+              <span className="font-medium leading-tight">{i18n.t(choice.label, undefined, "state")}</span>
+            </label>
           })}
         </RadioGroup>
         {behavior === 'off' && initial.settings.groups.length > 0 && <p className="text-xs text-muted-foreground">{i18n.t("关闭后会清空下面的群列表，以后重新打开时要再填一次。")}</p>}
@@ -501,15 +508,13 @@ function AmbientSettingsForm({ initial, onReload, currentReadEpoch, focusGroup =
 
       {showsGroupOptions && <fieldset className="space-y-2">
         <legend className="text-sm font-medium">{i18n.t("在哪些群里？")}</legend>
-        <RadioGroup aria-label={i18n.t("在哪些群里？")} name="ambient-group-scope" disabled={!canWrite} value={groupScope} onValueChange={value => setGroupScope(value as AmbientSettings['groupScope'])} className="flex flex-wrap gap-4">
-        <label className="flex items-center gap-2">
-          <RadioGroupItem value="all" />
-          <span>{i18n.t("所有群")}</span></label>
-        <label className="flex items-center gap-2">
-          <RadioGroupItem value="some" />
-          <span>{i18n.t("只在这些群")}</span></label>
-        </RadioGroup>
-        {groupScope === 'some' && <AmbientGroupPicker groups={groups} onChange={setGroups} readOnly={!canWrite} />}
+        <AmbientGroupPicker
+          groupScope={groupScope}
+          onScopeChange={setGroupScope}
+          groups={groups}
+          onChange={setGroups}
+          readOnly={!canWrite}
+        />
       </fieldset>}
 
       {showsGroupOptions && <label className="block space-y-1 text-sm">

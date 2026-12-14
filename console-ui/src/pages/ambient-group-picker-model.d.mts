@@ -21,4 +21,6 @@ export function groupsOutsideCatalog(selected: readonly string[], catalog: Group
 export function groupNamesFromCatalog(catalog: GroupCatalog): Map<string, string>
 export function toggleGroupSelection(selected: readonly string[], value: string): string[]
 export function addManualGroups(selected: readonly string[], text: string): { groups: string[]; invalid: string[] }
+export function matchesAllGroupOption(query: string): boolean
+export function manualGroupCandidate(selected: readonly string[], text: string): { entries: string[]; groups: string[] } | null
 export function groupPickerView(input: { loading: boolean; error: string | null; catalog: GroupCatalog | null; query: string }): GroupPickerView

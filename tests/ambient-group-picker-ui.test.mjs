@@ -33,6 +33,32 @@ function staticHooks() {
   }
 }
 
+/** Stateful hook runner for multi-step combobox interaction tests (typing, Enter, Backspace, open/close). */
+function statefulHooks() {
+  const states = []
+  const refs = []
+  let s = 0
+  let r = 0
+  return {
+    reset() { s = 0; r = 0 },
+    hooks: {
+      useState(initial) {
+        const idx = s++
+        if (!(idx in states)) states[idx] = typeof initial === 'function' ? initial() : initial
+        return [states[idx], next => { states[idx] = typeof next === 'function' ? next(states[idx]) : next }]
+      },
+      useRef(current) {
+        const idx = r++
+        if (!(idx in refs)) refs[idx] = { current }
+        return refs[idx]
+      },
+      useCallback: fn => fn,
+      useMemo: fn => fn(),
+      useEffect() {},
+    },
+  }
+}
+
 const ui = {
   'lucide-react': new Proxy({}, { get: () => 'icon' }),
   '@zhin.js/console-ui': { Badge: 'badge', Button: 'button', Checkbox: 'checkbox', Input: 'input', Textarea: 'textarea', Card: 'article', CardContent: 'section', CardDescription: 'p', CardHeader: 'header', CardTitle: 'h2', Table: 'table', TableBody: 'tbody', TableCell: 'td', TableHead: 'th', TableHeader: 'thead', TableRow: 'tr', Skeleton: 'skeleton', RadioGroup: 'radio-group', RadioGroupItem: 'radio', ErrorAlert: 'error-alert', PageHeader: 'page-header', PageShell: 'page-shell' },
@@ -69,11 +95,20 @@ const elements = node => node && typeof node === 'object' ? [node, ...[node.prop
 const text = node => typeof node === 'string' || typeof node === 'number' ? String(node) : node && typeof node === 'object' ? [node.props?.children].flat(Infinity).map(text).join('') : ''
 const ofType = (tree, type) => elements(tree).filter(node => node.type === type)
 
-async function pickerView(catalogRead, groups) {
+async function pickerView(catalogRead, groups, { groupScope = 'some', defaultOpen = true, readOnly = false } = {}) {
   const module = compile(await read('pages/AmbientGroupPicker.tsx'), { ...ui, react: staticHooks() })
   const changes = []
-  const tree = module.AmbientGroupPickerView({ groups, onChange: next => changes.push(next), read: catalogRead })
-  return { tree, changes }
+  const scopes = []
+  const tree = module.AmbientGroupPickerView({
+    groupScope,
+    onScopeChange: next => scopes.push(next),
+    groups,
+    onChange: next => changes.push(next),
+    read: catalogRead,
+    defaultOpen,
+    readOnly,
+  })
+  return { tree, changes, scopes }
 }
 
 const catalog = pickerModel.buildGroupCatalog([
@@ -81,38 +116,115 @@ const catalog = pickerModel.buildGroupCatalog([
   { adapter: 'slack', endpoint: 'work', groups: [{ group_id: 'C0123ABC', name: 'general' }] },
 ])
 
-test('groups are chosen from the account group lists, grouped by account, showing name and id', async () => {
+test('combobox dropdown puts 全部 first, groups options by account, and toggles selections', async () => {
   let retried = 0
-  const { tree, changes } = await pickerView({ loading: false, error: null, catalog, retry: () => { retried++ } }, ['qq:1001', 'qq:999'])
-  const legends = ofType(tree, 'legend').map(text)
-  assert.deepEqual(legends, ['main-bot · qq', 'work · slack'])
-  const boxes = ofType(tree, 'checkbox')
-  assert.deepEqual(boxes.map(box => box.props.checked), [true, false, false])
-  const options = ofType(tree, 'label').map(text)
-  assert.ok(options.some(option => option.includes('闲聊群') && option.includes('qq:1002')))
-  boxes[1].props.onCheckedChange(true)
+  const { tree, changes, scopes } = await pickerView({ loading: false, error: null, catalog, retry: () => { retried++ } }, ['qq:1001', 'qq:999'])
+  const options = elements(tree).filter(node => node.props?.role === 'option')
+  assert.equal(options[0].props['data-group-option'], 'all', 'first option in dropdown is 全部')
+  assert.match(text(options[0]), /全部.*对所有群生效/)
+
+  const categories = elements(tree).filter(node => node.props?.role === 'group').map(node => node.props['aria-label'])
+  assert.deepEqual(categories, ['main-bot · qq', 'work · slack'])
+
+  const groupOptions = options.filter(option => option.props['data-group-option'] !== 'all')
+  assert.deepEqual(groupOptions.map(option => option.props['aria-selected']), [true, false, false])
+  assert.ok(groupOptions.some(option => text(option).includes('闲聊群') && text(option).includes('qq:1002')))
+
+  groupOptions[1].props.onClick()
   assert.deepEqual(changes.at(-1), ['qq:1001', 'qq:999', 'qq:1002'])
-  boxes[0].props.onCheckedChange(false)
+  groupOptions[0].props.onClick()
   assert.deepEqual(changes.at(-1), ['qq:999'])
-  const search = ofType(tree, 'input').find(input => input.props.type === 'search')
-  assert.equal(search.props['aria-label'], '搜索群名或群号')
-  assert.equal(search.props.disabled, false)
+
+  options[0].props.onClick()
+  assert.equal(scopes.at(-1), 'all')
+
+  const input = ofType(tree, 'input').find(node => node.props.role === 'combobox')
+  assert.equal(input.props['aria-label'], '搜索群名、群号或输入平台:群号')
+  assert.equal(input.props.disabled, undefined)
   assert.equal(retried, 0)
 })
 
-test('whitelisted groups missing from the list are visible, marked and removable', async () => {
-  const { tree, changes } = await pickerView({ loading: false, error: null, catalog, retry() {} }, ['qq:1001', 'qq:999'])
-  const selected = elements(tree).find(node => node.props?.['aria-label'] === '已选的群')
-  const rows = ofType(selected, 'li')
-  assert.equal(rows.length, 2)
-  assert.ok(text(rows[0]).includes('开发群') && text(rows[0]).includes('qq:1001'))
-  assert.ok(text(rows[1]).includes('qq:999') && text(rows[1]).includes('不在群列表中'))
-  assert.ok(!text(rows[0]).includes('不在群列表中'))
-  ofType(rows[1], 'button').find(button => button.props['aria-label'] === '移除 qq:999').props.onClick()
-  assert.deepEqual(changes.at(-1), ['qq:1001'])
+test('selecting 全部 shows the 全部 chip and picking a specific group switches back to some', async () => {
+  const { tree, changes, scopes } = await pickerView(
+    { loading: false, error: null, catalog, retry() {} },
+    ['qq:1001'],
+    { groupScope: 'all', defaultOpen: true },
+  )
+  const allChip = elements(tree).find(node => node.props?.['data-group-chip'] === 'all')
+  assert.ok(allChip, '全部 chip is shown in the input box')
+  assert.match(text(allChip), /全部/)
+
+  const opt = elements(tree).find(node => node.props?.['data-group-option'] === 'qq:1002')
+  assert.equal(opt.props['aria-selected'], false)
+  opt.props.onClick()
+  assert.equal(scopes.at(-1), 'some')
+  assert.deepEqual(changes.at(-1), ['qq:1002'])
 })
 
-test('a failed group list read shows the real error with retry, never the empty state, and keeps manual input', async () => {
+test('combobox filters across categories and supports inline custom platform:groupId entry and backspace removal', async () => {
+  const runner = statefulHooks()
+  const module = compile(await read('pages/AmbientGroupPicker.tsx'), { ...ui, react: runner.hooks })
+  let groupScope = 'some'
+  let groups = ['qq:1001']
+  const render = () => {
+    runner.reset()
+    return module.AmbientGroupPickerView({
+      groupScope,
+      onScopeChange: next => { groupScope = next },
+      groups,
+      onChange: next => { groups = next },
+      read: { loading: false, error: null, catalog, retry() {} },
+      defaultOpen: true,
+    })
+  }
+
+  // Search by group name filters categories and hides non-matching categories.
+  let tree = render()
+  let input = ofType(tree, 'input').find(node => node.props.role === 'combobox')
+  input.props.onChange({ target: { value: 'general' } })
+  tree = render()
+  const categories = elements(tree).filter(node => node.props?.role === 'group').map(node => node.props['aria-label'])
+  assert.deepEqual(categories, ['work · slack'])
+
+  // Typing a valid custom platform:groupId shows "+ 添加「...」" and Enter adds it directly.
+  input = ofType(tree, 'input').find(node => node.props.role === 'combobox')
+  input.props.onChange({ target: { value: 'icqq:742600824' } })
+  tree = render()
+  const manualOption = elements(tree).find(node => node.props?.['data-group-option'] === 'manual-add')
+  assert.ok(manualOption, 'inline manual add action row is rendered')
+  assert.match(text(manualOption), /添加「icqq:742600824」/)
+
+  input = ofType(tree, 'input').find(node => node.props.role === 'combobox')
+  input.props.onKeyDown({ key: 'Enter', preventDefault() {} })
+  assert.deepEqual(groups, ['qq:1001', 'icqq:742600824'])
+
+  // Backspace on empty input removes the last chip.
+  tree = render()
+  input = ofType(tree, 'input').find(node => node.props.role === 'combobox')
+  assert.equal(input.props.value, '')
+  input.props.onKeyDown({ key: 'Backspace', preventDefault() {} })
+  assert.deepEqual(groups, ['qq:1001'])
+})
+
+test('whitelisted groups missing from the list stay visible as chips, explained, and removable', async () => {
+  const { tree, changes } = await pickerView({ loading: false, error: null, catalog, retry() {} }, ['qq:1001', 'qq:999'])
+  const chips = elements(tree).filter(node => node.props?.['data-group-chip'])
+  assert.equal(chips.length, 2)
+  assert.ok(text(chips[0]).includes('开发群'))
+  assert.equal(chips[0].props.title, 'qq:1001')
+  assert.ok(text(chips[1]).includes('qq:999'))
+
+  const removeBtn = ofType(chips[1], 'button').find(button => button.props['aria-label'] === '移除 qq:999')
+  removeBtn.props.onClick({ stopPropagation() {} })
+  assert.deepEqual(changes.at(-1), ['qq:1001'])
+
+  const missingNotice = elements(tree).find(node => node.props?.['aria-label'] === '不在群列表中的已选群')
+  assert.ok(missingNotice)
+  assert.ok(text(missingNotice).includes('qq:999') && text(missingNotice).includes('不在群列表中'))
+  assert.ok(!text(missingNotice).includes('qq:1001'))
+})
+
+test('a failed group list read shows the real error with retry, never the empty state, and keeps inline input', async () => {
   let retried = 0
   const { tree } = await pickerView({ loading: false, error: 'REST request failed', catalog: null, retry: () => { retried++ } }, ['qq:5'])
   const [alert] = ofType(tree, 'error-alert')
@@ -121,7 +233,7 @@ test('a failed group list read shows the real error with retry, never the empty 
   const all = text(tree)
   assert.doesNotMatch(all, /没有在线的账号|没有读到群|权限/)
   assert.ok(all.includes('qq:5'), 'existing whitelist stays visible')
-  assert.ok(ofType(tree, 'input').some(input => input.props.id === 'ambient-manual-group'))
+  assert.ok(ofType(tree, 'input').some(input => input.props.role === 'combobox'))
   const denied = await pickerView({ loading: false, error: 'Token scope does not allow this route', catalog: null, retry() {} }, [])
   assert.equal(ofType(denied.tree, 'error-alert').length, 0)
   assert.match(text(denied.tree), /没有读取群列表的权限/)
@@ -134,7 +246,8 @@ test('one account failing is reported next to the groups that did load', async (
   ])
   let retried = 0
   const { tree } = await pickerView({ loading: false, error: null, catalog: partial, retry: () => { retried++ } }, [])
-  assert.equal(ofType(tree, 'checkbox').length, 1)
+  const groupOptions = elements(tree).filter(node => node.props?.role === 'option' && node.props['data-group-option'] !== 'all')
+  assert.equal(groupOptions.length, 1)
   assert.match(text(tree), /backup（qq）的群列表没读到：HTTP 500/)
   ofType(tree, 'button').find(button => text(button) === '重新读取群列表').props.onClick()
   assert.equal(retried, 1)
@@ -171,15 +284,22 @@ test('a status read failure shows the real reason and retry', async () => {
   tree.props.onRetry(); assert.equal(retried, 1)
 })
 
-test('the "only these groups" whitelist uses the group picker instead of a free-text box', async () => {
+test('ambient settings uses the unified group combobox and compact horizontal behavior cards without subtitles', async () => {
   const module = await page()
   const initial = { settings: { behavior: 'join', groupScope: 'some', groups: ['qq:1001', 'qq:999'], maxPerHour: 3 }, revision: 'r1' }
   const tree = module.AmbientSettingsForm({ initial, onReload: async () => null })
   assert.equal(ofType(tree, 'textarea').length, 0)
   const [picker] = ofType(tree, 'ambient-group-picker')
-  assert.ok(picker, 'group picker is shown')
+  assert.ok(picker, 'group combobox is shown')
+  assert.equal(picker.props.groupScope, 'some')
+  assert.equal(typeof picker.props.onScopeChange, 'function')
   assert.deepEqual(picker.props.groups, ['qq:1001', 'qq:999'])
   assert.equal(typeof picker.props.onChange, 'function')
+
+  const [behaviorGroup] = ofType(tree, 'radio-group')
+  assert.match(behaviorGroup.props.className, /sm:grid-cols-3/)
+  const choiceLabels = ofType(behaviorGroup, 'label').map(text)
+  assert.deepEqual(choiceLabels, ['关闭', '只观察', '主动参与'])
 })
 
 // #64 `ambient-picker-stale-and-sandbox`: 「不在群列表中」 alone did not say whether the bot left the group,
@@ -204,11 +324,11 @@ test('a whitelisted group missing from the lists says why', async () => {
   for (const [value, [reason]] of Object.entries(cases)) assert.equal(pickerModel.groupOutsideReason(value, read), reason, value)
   assert.equal(pickerModel.groupOutsideReason('nonsense', read), null)
   const { tree } = await pickerView({ loading: false, error: null, catalog: read, retry() {} }, ['icqq:1001', ...Object.keys(cases)])
-  const rows = ofType(elements(tree).find(node => node.props?.['aria-label'] === '已选的群'), 'li')
-  assert.ok(!text(rows[0]).includes('不在群列表中'), 'a listed group has no reason')
+  const rows = ofType(elements(tree).find(node => node.props?.['aria-label'] === '不在群列表中的已选群'), 'li')
+  assert.equal(rows.length, Object.keys(cases).length, 'listed group is excluded from missing notice')
   Object.values(cases).forEach(([, line], index) => {
-    assert.ok(text(rows[index + 1]).includes('不在群列表中'))
-    assert.ok(text(rows[index + 1]).includes(line), line)
+    assert.ok(text(rows[index]).includes('不在群列表中'))
+    assert.ok(text(rows[index]).includes(line), line)
   })
 })
 
@@ -240,15 +360,18 @@ test('without the permission config:patch needs, the settings form is read-only 
   assert.doesNotMatch(text(writable), /只能查看/)
 })
 
-test('a read-only group picker keeps search and 重新读取 but cannot change the selection', async () => {
-  const module = compile(await read('pages/AmbientGroupPicker.tsx'), { ...ui, react: staticHooks() })
+test('a read-only group combobox keeps search and 重新读取 but cannot change the selection', async () => {
   let retried = 0
   const partial = { ...catalog, failures: [{ adapter: 'qq', endpoint: 'side', error: 'timeout' }] }
-  const tree = module.AmbientGroupPickerView({ groups: ['qq:1001'], onChange: () => assert.fail('no change'), read: { loading: false, error: null, catalog: partial, retry: () => { retried++ } }, readOnly: true })
-  assert.equal(ofType(tree, 'checkbox').every(box => box.props.disabled === true), true)
+  const { tree } = await pickerView(
+    { loading: false, error: null, catalog: partial, retry: () => { retried++ } },
+    ['qq:1001'],
+    { readOnly: true, defaultOpen: true },
+  )
+  const options = elements(tree).filter(node => node.props?.role === 'option')
+  assert.equal(options.every(option => option.props.disabled === true), true)
   assert.equal(ofType(tree, 'button').find(button => button.props['aria-label']?.startsWith('移除')).props.disabled, true)
-  assert.equal(ofType(tree, 'input').find(input => input.props.id === 'ambient-manual-group').props.disabled, true)
-  assert.equal(ofType(tree, 'input').find(input => input.props.type === 'search').props.disabled, false)
+  assert.equal(ofType(tree, 'input').find(input => input.props.role === 'combobox').props.disabled, undefined)
   const reread = ofType(tree, 'button').find(button => text(button) === '重新读取群列表')
   assert.notEqual(reread.props.disabled, true); reread.props.onClick(); assert.equal(retried, 1)
 })
