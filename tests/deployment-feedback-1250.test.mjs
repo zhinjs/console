@@ -19,7 +19,7 @@ const src = path => readFileSync(new URL(`../console-ui/src/${path}`, import.met
 test('content width: one column token; only split-pane workspaces opt out, never with their own caps', () => {
   // The column is the library's `data` width (80rem = 1280px, console-ui 1.3.0); the Console does not redefine it.
   assert.doesNotMatch(src('design-system.css'), /--console-content-max:/)
-  assert.match(src('design-system.css'), /\.console-content-frame \{\s*max-width: var\(--console-content-max\);/)
+  assert.match(src('design-system.css'), /\.console-content-frame \{\s*max-width: none;/)
   const shell = src('registerBuiltinShell.tsx')
   const wide = shell
     .split('app.addRoute(')

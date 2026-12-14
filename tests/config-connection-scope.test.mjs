@@ -718,7 +718,7 @@ test('tuple positions do not shift and tail values use their own projected schem
   const tree = f.editor.SequenceValueEditor(props), fields = elements(tree).filter(item => item.type === f.editor.SchemaFieldEditor)
   assert.deepEqual(fields.map(item => item.props.field.type), ['string', 'number', 'any'])
   fields[1].props.onChange(9); assert.deepEqual(value, ['first', 9, { old: true }]); assert.equal(elements(tree).filter(item => item.type === 'button' && label(item) === '删除此项').length, 1)
-  const fixed = f.editor.SequenceValueEditor({ ...props, field: { ...props.field, inner: false } }); assert.equal(button(fixed, '添加列表项'), undefined)
+  const fixed = f.editor.SequenceValueEditor({ ...props, field: { ...props.field, inner: false } }); assert.equal(button(fixed, '添加'), undefined)
 })
 
 test('Host-only conditional constraints cannot edit, remove or default the shared intersection value', () => {
@@ -801,7 +801,7 @@ test('deleting a row with invalid JSON does not transfer its text to an equal-va
   assert.equal(fields()[0].props.path, second.path)
   json.runtime.remount(() => json.editor.JsonValueEditor(fields()[0].props)); assert.deepEqual(JSON.parse(elements(json.runtime.value).find(item => item.type === 'code-editor').props.value), { same: true }); json.runtime.unmount()
   // Add sits on the list's own title row, outside the row editor.
-  button(f.editor.SchemaFieldEditor(props()), '添加列表项').props.onClick(); f.runtime.render()
+  button(f.editor.SchemaFieldEditor(props()), '添加').props.onClick(); f.runtime.render()
   assert.notEqual(fields()[1].props.path, first.path); assert.notEqual(fields()[1].props.path, second.path)
   assert.ok(!drafts.json.has(first.path)); f.runtime.unmount()
 })
@@ -924,7 +924,7 @@ test('booleans render only a title-row switch, and list enums are checkboxes tha
   assert.deepEqual(boxes.map(item => item.props.checked), [false, true, false])
   boxes[2].props.onCheckedChange(true); assert.deepEqual(changes.at(-1), ['b', 'c', 'zzz'])
   boxes[1].props.onCheckedChange(false); assert.deepEqual(changes.at(-1), ['zzz'])
-  assert.equal(button(list, '添加列表项'), undefined)
+  assert.equal(button(list, '添加'), undefined)
 })
 
 test('settings categories share one raw root draft and original CAS without materializing defaults or losing hidden siblings', async () => {
@@ -993,7 +993,7 @@ test('scoped scalar defaults are displayed without writes and restore-default re
   let tree = f.editor.SchemaFieldEditor(props(undefined))
   assert.equal(elements(tree).find(item => item.type === 'switch').props.checked, true)
   assert.deepEqual(changes, [])
-  assert.match(label(tree), /使用默认值/)
+  assert.match(label(tree), /默认/)
   assert.equal(button(tree, '恢复默认'), undefined)
   tree = f.editor.SchemaFieldEditor(props(false))
   assert.equal(elements(tree).find(item => item.type === 'switch').props.checked, false)

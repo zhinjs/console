@@ -61,7 +61,7 @@ test('SchemaFieldEditor wires custom scope before generic lists and suppresses b
  const Button=({children,...props})=><button {...props}>{children}</button>;
  ${implementation}`)
  const html=renderToStaticMarkup(React.createElement(module.SchemaFieldEditor,{name:'scope',field,value:[],onChange(){assert.fail('render must not change scope')}}))
- assert.match(html,/精确会话控件/);assert.doesNotMatch(html,/取消此项设置|添加列表项|清空|撤销/)
+ assert.match(html,/精确会话控件/);assert.doesNotMatch(html,/取消此项设置|添加列表项|>添加<|清空|撤销/)
 })
 
 
