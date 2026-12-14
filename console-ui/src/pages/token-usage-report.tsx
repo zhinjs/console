@@ -58,7 +58,7 @@ type Translate = ReturnType<typeof useI18n>['t']
 export type UsageView = 'models' | 'sessions' | 'agents' | 'purposes'
 export type TrendDimension = 'service' | 'model'
 type SortKey = 'turns' | 'calls' | 'inputTokens' | 'outputTokens' | 'cacheReadTokens' | 'cache'
-type Counts = { calls: number; inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens?: number; cacheShare?: number; turns?: number }
+type Counts = { calls: number; inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens?: number; cacheShare?: number; peakCacheShare?: number; turns?: number }
 export type UsageSelection =
   | { kind: 'service'; key: string }
   | { kind: 'model'; key: string }
