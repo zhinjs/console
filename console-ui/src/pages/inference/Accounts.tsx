@@ -1,9 +1,9 @@
 import { useI18n } from '../../i18n'
-import { useEffect, useState, type FormEvent } from 'react'
-import { Plus, Pencil, KeyRound, LogIn, Unplug, Trash2, Activity } from 'lucide-react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Plus, Pencil, KeyRound, LogIn, Unplug, Trash2, Activity, Eye, EyeOff } from 'lucide-react'
 import { Button, Card, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, ErrorAlert, Input, SelectField, useConfirm } from '@zhin.js/console-ui'
 import { SupportLabel, SupportNotice, supportLabel } from './SupportInfo'
-import { accountFailureDetails, accountHasModels, driverLabel, effectiveAuthMethod, oauthCallbackProblem, serviceDriver } from './model.mjs'
+import { accountFailureDetails, accountHasModels, driverLabel, effectiveAuthMethod, isEnvApiKeyReference, oauthCallbackProblem, serviceDriver } from './model.mjs'
 import {
   driverKey,
   canReferenceEnvironment,
@@ -330,6 +330,9 @@ export function Accounts({ management: m, focusAccount, onAddModel }: { manageme
                 setEditing(null)
                 toast.success(i18n.t("已保存 {0}", [name]))
               }}
+              onKeyFailed={() => {
+                setEditing(null)
+              }}
             />
           ) : null}
         </DialogContent>
@@ -534,13 +537,14 @@ export function Accounts({ management: m, focusAccount, onAddModel }: { manageme
     </div>
   )
 }
-function AccountForm({
+export function AccountForm({
   management: m,
   source,
   showNotice,
   account,
   replacement = false,
   onSaved,
+  onKeyFailed,
 }: {
   management: InferenceManagement
   source: InferenceSource
@@ -549,6 +553,8 @@ function AccountForm({
   replacement?: boolean
   /** Called after a confirmed save with the saved account's name. */
   onSaved: (name: string) => void
+  /** Called when the account was created but chaining /key/prepare failed, so the dialog closes without duplicating. */
+  onKeyFailed?: () => void
 }) {
   const i18n = useI18n()
   const view = source.view
@@ -563,6 +569,14 @@ function AccountForm({
   const [options, setOptions] = useState<ObjectValue>(originalService?.options ?? {})
   const [method, setMethod] = useState(account?.authentication.method ?? '')
   const [authSource, setAuthSource] = useState(!replacement ? account?.authentication.source ?? '' : '')
+  const [showKey, setShowKey] = useState(false)
+  const [pendingKeyAccount, setPendingKeyAccount] = useState<{
+    accountId: string
+    name: string
+    committed: InferenceSource
+  } | null>(null)
+  const pendingKeyRef = useRef('')
+  const keyStepStartedRef = useRef(false)
   const service = view.services[serviceId]
   const driver = view.drivers.find(
     (value) => driverKey(value) === (service ? driverKey(service.driver) : driverId)
@@ -572,17 +586,55 @@ function AccountForm({
     driver?.authentication.filter((value) => view.hostAdministrator || value !== 'oauth') ?? []
   // A new account whose service type offers one method starts with it (an existing account keeps its own).
   const authMethod = updating ? method : effectiveAuthMethod(method, methods)
-  const disabled = !m.canConfigure || m.busy || !!m.pending
+  const trimmedAuthSource = authSource.trim()
+  const isEnvInput = isEnvApiKeyReference(trimmedAuthSource) || trimmedAuthSource.startsWith('env://')
+  const disabled = !m.canConfigure || m.busy || !!m.pending || !!pendingKeyAccount
+
+  // Run step 2 (/key/prepare) on the fresh render after step 1 commits,
+  // so `m.active()` reflects the updated revision epoch and reads the new account's revision.
+  useEffect(() => {
+    if (!pendingKeyAccount || m.busy || !m.source || keyStepStartedRef.current) return
+    keyStepStartedRef.current = true
+    const keySource = pendingKeyAccount.committed
+    const expectedRevision =
+      keySource.view.statuses[pendingKeyAccount.accountId]?.revision
+      ?? keySource.view.accounts[pendingKeyAccount.accountId]?.revision
+      ?? 0
+    const secret = pendingKeyRef.current
+    pendingKeyRef.current = ''
+    void (async () => {
+      const saved = await m.save(
+        '/key/prepare',
+        {
+          accountId: pendingKeyAccount.accountId,
+          expectedRevision,
+          key: secret,
+        },
+        { source: keySource },
+      )
+      setPendingKeyAccount(null)
+      setAuthSource('')
+      if (saved) {
+        onSaved(pendingKeyAccount.name)
+      } else {
+        m.setError(i18n.t("账号已创建，但密钥写入失败，请在账号卡片点「设置密钥」重试。"))
+        onKeyFailed?.()
+      }
+    })()
+  }, [pendingKeyAccount, m.busy, m.source]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (!driver) return
     const targetService = serviceId || `service-${crypto.randomUUID()}`
     const targetAccount = updating ? account!.id : `account-${crypto.randomUUID()}`
+    const envSource = !updating && authMethod === 'api-key' && isEnvInput ? trimmedAuthSource : ''
+    const directKey = !updating && authMethod === 'api-key' && trimmedAuthSource && !isEnvInput ? trimmedAuthSource : ''
     const authentication = updating
       ? account!.authentication
-      : { method: authMethod, ...(authMethod === 'api-key' && authSource ? { source: authSource } : {}) }
+      : { method: authMethod, ...(authMethod === 'api-key' && envSource ? { source: envSource } : {}) }
     const updateService = !service || (updating && canEditService)
+    let committedReceived = false
     const saved = await m.savePlan({
       version: 1,
       ...(updateService
@@ -602,8 +654,33 @@ function AccountForm({
           }
         : {}),
       accounts: { [targetAccount]: { service: targetService, label, auth: authentication } },
-    }, { source })
-    if (saved) onSaved(label || targetAccount)
+    }, {
+      source,
+      ...(directKey
+        ? {
+            onCommitted: (committed) => {
+              committedReceived = true
+              pendingKeyRef.current = directKey
+              keyStepStartedRef.current = false
+              setPendingKeyAccount({
+                accountId: targetAccount,
+                name: label || targetAccount,
+                committed,
+              })
+            },
+          }
+        : {}),
+    })
+    if (!saved) return
+    if (!directKey) {
+      onSaved(label || targetAccount)
+      return
+    }
+    if (!committedReceived) {
+      setAuthSource('')
+      m.setError(i18n.t("账号已创建，但密钥写入失败，请在账号卡片点「设置密钥」重试。"))
+      onKeyFailed?.()
+    }
   }
   function chooseService(id: string) {
     setServiceId(id)
@@ -700,7 +777,45 @@ function AccountForm({
             />
           </label>
         ) : null}
-        {authMethod === 'api-key' && (canReferenceEnvironment(view) || (updating && authSource)) ? (
+        {authMethod === 'api-key' && !updating ? (
+          <label className="block space-y-2 text-sm">
+            <span>{i18n.t("API Key（可选）")}</span>
+            <div className="relative flex items-center">
+              <Input
+                type={isEnvInput || showKey ? 'text' : 'password'}
+                className={isEnvInput ? 'font-mono' : 'pr-10 font-mono'}
+                value={authSource}
+                onChange={(event) => setAuthSource(event.target.value)}
+                placeholder={canReferenceEnvironment(view)
+                  ? i18n.t("粘贴密钥，或填写 env://*_API_KEY")
+                  : i18n.t("粘贴 API Key")}
+                autoComplete="off"
+              />
+              {!isEnvInput ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="absolute right-1 h-8 w-8"
+                  aria-label={showKey ? i18n.t("隐藏 API Key") : i18n.t("显示 API Key")}
+                  onClick={() => setShowKey((prev) => !prev)}
+                >
+                  {showKey ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+                </Button>
+              ) : null}
+            </div>
+            {canReferenceEnvironment(view) ? (
+              <span className="block text-xs text-muted-foreground">
+                {i18n.t("直接粘贴密钥会在保存账号后加密写入 Host，也可留空稍后在「设置密钥」里填写。")}{' '}
+                {i18n.t("只能引用以 _API_KEY 结尾的变量。env:// 引用保存后不能在 Console 修改（首次调用或测试连接成功时激活）；要随时重设，请在「设置密钥」里填写 ${VAR:-}。")}
+              </span>
+            ) : (
+              <span className="block text-xs text-muted-foreground">
+                {i18n.t("直接粘贴密钥会在保存账号后加密写入 Host，也可留空稍后在「设置密钥」里填写。")}
+              </span>
+            )}
+          </label>
+        ) : authMethod === 'api-key' && updating && authSource ? (
           <label className="block space-y-2 text-sm">
             <span>{i18n.t("环境变量引用（可选）")}</span>
             <Input
@@ -710,16 +825,7 @@ function AccountForm({
               placeholder="env://MODEL_API_KEY"
               autoComplete="off"
             />
-            {!updating ? (
-              <span className="block text-muted-foreground">
-                {i18n.t("只能引用以 _API_KEY 结尾的变量。env:// 引用保存后不能在 Console 修改（首次调用或测试连接成功时激活）；要随时重设，请在「设置密钥」里填写 ${VAR:-}。")}
-              </span>
-            ) : null}
           </label>
-        ) : authMethod === 'api-key' && !updating ? (
-          <p className="text-sm text-muted-foreground">
-            {i18n.t("Console 用户的账号不能引用 Host 环境变量，请直接填写密钥，或由 Host 管理员在本机用命令添加（zhin ai account add）")}
-          </p>
         ) : null}
         <Button type="submit" disabled={!optionsValid || !authMethod || !driver}>
           {i18n.t("保存")}

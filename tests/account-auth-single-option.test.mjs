@@ -20,7 +20,7 @@ test('a single authentication method is the one used; a choice among several is 
 test('the form saves, shows and enables 保存 with that method; existing accounts keep theirs', () => {
   assert.match(source, /const authMethod = updating \? method : effectiveAuthMethod\(method, methods\)/)
   assert.match(source, /value=\{authMethod\}\s+onValueChange=\{setMethod\}/)
-  assert.match(source, /\{ method: authMethod, \.\.\.\(authMethod === 'api-key' && authSource/)
+  assert.match(source, /\{ method: authMethod, \.\.\.\(authMethod === 'api-key' && envSource/)
   assert.match(source, /disabled=\{!optionsValid \|\| !authMethod \|\| !driver\}/)
   assert.doesNotMatch(source, /disabled=\{!optionsValid \|\| !method \|\| !driver\}/)
 })
