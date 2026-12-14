@@ -137,6 +137,11 @@
   box-shadow: none;
 }
 
+/* Console UI controls (.console-control) draw their own focus ring; avoid doubling with *:focus-visible. */
+.console-control:focus-visible {
+  outline: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -948,25 +953,20 @@ button.console-stat-card:hover {
     }
   }
 
-  /* ── Sticky tabs, sub-navigation & filter control bars (100% opaque, zero bleed-through) ── */
+  .console-page-header .console-page-description {
+    color: hsl(var(--muted-foreground));
+    opacity: 1;
+  }
+
+  /* ── Sticky tabs, sub-navigation & filter control bars (100% opaque, zero sibling overlap) ── */
   .console-underline-tabs.is-sticky {
     position: sticky;
     top: 0;
     z-index: 14;
-    margin-top: calc(var(--console-space-2) * -1);
     margin-inline: calc(var(--console-space-2) * -1);
     padding-top: var(--console-space-2);
     padding-inline: var(--console-space-2);
     background: hsl(var(--console-bg));
-  }
-
-  .console-underline-tabs.is-sticky::before {
-    content: "";
-    position: absolute;
-    inset: auto calc(var(--console-space-4) * -1) 100% calc(var(--console-space-4) * -1);
-    height: var(--console-space-6);
-    background: hsl(var(--console-bg));
-    pointer-events: none;
   }
 
   .console-sticky-tablist {
@@ -978,21 +978,10 @@ button.console-stat-card:hover {
     position: sticky;
     top: 0;
     z-index: 13;
-    margin-top: calc(var(--console-space-2) * -1);
     margin-inline: calc(var(--console-space-2) * -1);
     padding: var(--console-space-2);
     border-bottom: var(--console-border-hairline) solid hsl(var(--console-line));
     background: hsl(var(--console-bg));
-  }
-
-  .console-sticky-tablist--always::before,
-  .console-aihub-mobile-nav::before {
-    content: "";
-    position: absolute;
-    inset: auto calc(var(--console-space-4) * -1) 100% calc(var(--console-space-4) * -1);
-    height: var(--console-space-6);
-    background: hsl(var(--console-bg));
-    pointer-events: none;
   }
 
   .console-aihub-aside {
@@ -1019,20 +1008,10 @@ button.console-stat-card:hover {
       position: sticky;
       top: var(--zc-sticky-offset, 0px);
       z-index: 12;
-      margin-top: calc(var(--console-space-2) * -1);
       margin-inline: calc(var(--console-space-2) * -1);
       padding: var(--console-space-2);
       border-bottom: var(--console-border-hairline) solid hsl(var(--console-line));
       background: hsl(var(--console-bg));
-    }
-
-    .console-sticky-tablist::before {
-      content: "";
-      position: absolute;
-      inset: auto calc(var(--console-space-4) * -1) 100% calc(var(--console-space-4) * -1);
-      height: var(--console-space-6);
-      background: hsl(var(--console-bg));
-      pointer-events: none;
     }
 
     .console-sticky-filterbar {
@@ -1041,15 +1020,6 @@ button.console-stat-card:hover {
       z-index: 12;
       background: hsl(var(--console-surface));
       box-shadow: var(--console-elevation-2);
-    }
-
-    .console-sticky-filterbar::before {
-      content: "";
-      position: absolute;
-      inset: auto calc(var(--console-space-4) * -1) 100% calc(var(--console-space-4) * -1);
-      height: var(--console-space-6);
-      background: hsl(var(--console-bg));
-      pointer-events: none;
     }
   }
 }

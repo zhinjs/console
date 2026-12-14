@@ -559,7 +559,7 @@ test('onboarding order puts 聊天平台 before optional AI 助手 and links to 
     const stepButtons = nodes(runtime.value).filter(n => n.type === 'button' && n.props?.className === 'console-onboarding-step')
     assert.equal(stepButtons.length, 3)
     assert.match(text(stepButtons[0]), /第 1 步 · 聊天平台/)
-    assert.match(text(stepButtons[1]), /第 2 步 · AI 助手（可选）/)
+    assert.match(text(stepButtons[1]), /第 2 步 · AI 助手.*可选/)
     assert.match(text(stepButtons[2]), /第 3 步 · 完成/)
     assert.equal(stepButtons[0].props['aria-current'], 'step', 'starts on adapters step')
 

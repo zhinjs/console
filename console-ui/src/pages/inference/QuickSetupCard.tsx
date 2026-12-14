@@ -411,7 +411,7 @@ export function QuickSetupCard({
           ) : null}
 
           <div className="flex flex-wrap items-center gap-3">
-            <Button type="submit" disabled={locked}>
+            <Button type="submit" variant="primary" disabled={locked}>
               {keyRetryOnly ? (
                 <>
                   <KeyRound className="h-4 w-4" aria-hidden="true" />

@@ -243,7 +243,7 @@ export default function AiHubPage(): ReactElement {
           </div>
 
           <div className="console-aihub-activation-actions">
-            <Button asChild>
+            <Button asChild variant="primary">
               <Link to={P.marketplace}>
                 <Package className="h-4 w-4" aria-hidden="true" />
                 {i18n.t('前往插件市场安装')}
