@@ -3,7 +3,7 @@ import { translate } from '../i18n/locale.mjs'
 import { useI18n } from '../i18n'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { ArrowRight, Check, Code2, Command, CornerDownLeft, Languages, Moon, Search, Sun } from 'lucide-react'
+import { ArrowRight, Check, Code2, CornerDownLeft, Languages, Moon, Search, Sun } from 'lucide-react'
 import { cn, Dialog, DialogContent, DialogDescription, DialogTitle, ListItemButton } from '@zhin.js/console-ui'
 import { type ConsoleRouteRecord } from '@zhin.js/client'
 import { getSidebarLucideIcon } from './sidebarMenuIcons'
@@ -529,7 +529,7 @@ export function ConsoleCommandCenter({
           <DialogTitle className="sr-only">Console Command Center</DialogTitle>
           <DialogDescription className="sr-only">{i18n.t("搜索 Console 页面或执行快捷动作")}</DialogDescription>
 
-          <div className="console-command-search">
+          <div className="console-command-search pr-16">
             <Search aria-hidden="true" />
             <input
               ref={inputRef}
@@ -544,7 +544,7 @@ export function ConsoleCommandCenter({
               aria-activedescendant={visibleTargets[selectedIndex] ? `console-command-${selectedIndex}` : undefined}
               autoComplete="off"
             />
-            {query ? <span className="console-command-count">{visibleTargets.length}</span> : <Command />}
+            {query ? <span className="console-command-count">{visibleTargets.length}</span> : null}
           </div>
 
           <div id="console-command-results" className="console-command-results" role="listbox">
@@ -583,8 +583,10 @@ export function ConsoleCommandCenter({
                         </span>
                         <span className="console-command-description">{target.description}</span>
                       </span>
-                      {target.shortcut ? <kbd className="console-command-shortcut">{target.shortcut}</kbd> : null}
-                      {current ? <span className="console-command-current"><Check />{i18n.t("当前")}</span> : <ArrowRight />}
+                      <span className="console-command-trailing inline-flex shrink-0 flex-nowrap items-center gap-2 whitespace-nowrap">
+                        {target.shortcut ? <kbd className="console-command-shortcut">{target.shortcut}</kbd> : null}
+                        {current ? <span className="console-command-current"><Check />{i18n.t("当前")}</span> : <ArrowRight />}
+                      </span>
                     </ListItemButton>
                   )
                 })}

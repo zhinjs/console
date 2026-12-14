@@ -187,8 +187,8 @@
     align-items: center;
     gap: var(--console-space-3);
     border-bottom: var(--console-border-hairline) solid hsl(var(--border) / 0.62);
-    /* Room on the right for the dialog's close button, so it does not sit on the ⌘ hint. */
-    padding: 0 var(--console-space-7) 0 var(--console-space-4);
+    /* Room on the right for the dialog's close button, so it never overlaps search results count. */
+    padding: 0 calc(var(--console-space-8) + var(--console-space-2)) 0 var(--console-space-4);
   }
 
   .console-command-search > svg {
@@ -285,13 +285,24 @@
   }
 
   .console-command-icon svg,
-  .console-command-item > svg {
+  .console-command-item > svg,
+  .console-command-trailing > svg {
     width: 1rem;
     height: 1rem;
+    flex-shrink: 0;
   }
 
-  .console-command-item > svg {
+  .console-command-item > svg,
+  .console-command-trailing > svg {
     color: hsl(var(--muted-foreground) / 0.5);
+  }
+
+  .console-command-trailing {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: var(--console-space-2);
+    white-space: nowrap;
   }
 
   .console-command-title,
