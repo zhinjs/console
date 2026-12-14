@@ -216,10 +216,11 @@ function InferencePages({ management: m, connectionScope }: { management: Infere
           >
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="text-xs font-medium text-muted-foreground">{i18n.t("默认聊天模型")}</span>
-              <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                 <h2 className="truncate text-base font-semibold tracking-tight text-foreground">
                   {chatProfile ? [chatAccount?.label, chatProfile.model].filter(Boolean).join(' · ') : chatId}
                 </h2>
+                <span aria-hidden="true" className="text-xs text-muted-foreground/50">·</span>
                 <span className="text-xs text-muted-foreground">
                   {chatFallbacks ? i18n.t("失败时依次换到 {0} 个备用模型", [chatFallbacks]) : i18n.t("没有备用模型")}
                 </span>

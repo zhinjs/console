@@ -1764,6 +1764,7 @@ export const englishMessages = Object.freeze({
   "清空全部日志": "Clear all logs",
   "来源聚合": "Sources",
   "全部历史来源（按级别与搜索筛选）": "All historical sources (filtered by level and search)",
+  "{0} 个来源": "{0} sources",
   "全部来源": "All sources",
   "当前来源：": "Current source: ",
   " · 清除": " · Clear",

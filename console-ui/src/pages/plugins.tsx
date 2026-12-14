@@ -286,38 +286,34 @@ function PluginsPageSession({ connectionScope }: { connectionScope: string }) {
             ) : null}
 
             <div className="console-plugin-catalog-toolbar is-sticky">
-              <div className="console-plugin-catalog-toolbar-meta">
-                <p className="sr-only">{i18n.t("共 {0} 个", [rows.length])}</p>
-                {/* The Plugins design's filter: one segmented control with the counts (formerly the four stat cards). */}
-                <Segmented role="radiogroup" aria-label={i18n.t("健康状态")} value={statusFilter} onValueChange={setStatusFilter} className="console-plugin-catalog-filters"
-                  options={FILTERS.map(option => ({ value: option.key, label: <>{i18n.t(option.label)} <span className="console-plugin-filter-count">{counts[option.key]}</span></> }))} />
-                <Segmented role="radiogroup" aria-label={i18n.t("分组方式")} value={groupBy} onValueChange={setGroupBy} className="console-plugin-catalog-groups"
-                  options={GROUPS.map(option => ({ value: option.key, label: i18n.t(option.label) }))} />
+              <p className="sr-only">{i18n.t("共 {0} 个", [rows.length])}</p>
+              {/* The Plugins design's filter: one segmented control with the counts (formerly the four stat cards). */}
+              <Segmented role="radiogroup" aria-label={i18n.t("健康状态")} value={statusFilter} onValueChange={setStatusFilter} className="console-plugin-catalog-filters"
+                options={FILTERS.map(option => ({ value: option.key, label: <>{i18n.t(option.label)} <span className="console-plugin-filter-count">{counts[option.key]}</span></> }))} />
+              <Segmented role="radiogroup" aria-label={i18n.t("分组方式")} value={groupBy} onValueChange={setGroupBy} className="console-plugin-catalog-groups"
+                options={GROUPS.map(option => ({ value: option.key, label: i18n.t(option.label) }))} />
+              <div className="console-plugin-catalog-sort">
+                <SelectField
+                  aria-label={i18n.t("排序字段")}
+                  value={sortKey}
+                  onValueChange={value => { if (SORT_KEYS.includes(value as InventorySortKey)) setSortTo(value as InventorySortKey, sortDirection) }}
+                  options={SORT_KEYS.map(key => ({ value: key, label: i18n.t(SORT_LABELS[key]) }))}
+                  className="console-plugin-sort-select"
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setSortTo(sortKey, sortDirection === 'asc' ? 'desc' : 'asc')}
+                >
+                  {sortDirection === 'asc' ? <ArrowUp aria-hidden="true" /> : <ArrowDown aria-hidden="true" />}
+                  {sortDirection === 'asc' ? i18n.t("升序") : i18n.t("降序")}
+                </Button>
               </div>
-              <div className="console-plugin-catalog-toolbar-controls">
-                <div className="console-plugin-catalog-sort">
-                  <SelectField
-                    aria-label={i18n.t("排序字段")}
-                    value={sortKey}
-                    onValueChange={value => { if (SORT_KEYS.includes(value as InventorySortKey)) setSortTo(value as InventorySortKey, sortDirection) }}
-                    options={SORT_KEYS.map(key => ({ value: key, label: i18n.t(SORT_LABELS[key]) }))}
-                    className="console-plugin-sort-select"
-                  />
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => setSortTo(sortKey, sortDirection === 'asc' ? 'desc' : 'asc')}
-                  >
-                    {sortDirection === 'asc' ? <ArrowUp aria-hidden="true" /> : <ArrowDown aria-hidden="true" />}
-                    {sortDirection === 'asc' ? i18n.t("升序") : i18n.t("降序")}
-                  </Button>
-                </div>
-                <div className="console-plugin-catalog-search">
-                  <Search aria-hidden="true" />
-                  <Input type="search" aria-label={i18n.t("搜索插件…")} placeholder={i18n.t("搜索插件…")} value={search}
-                    onChange={e => setSearch(e.target.value)} className="pl-10" />
-                </div>
+              <div className="console-plugin-catalog-search">
+                <Search aria-hidden="true" />
+                <Input type="search" aria-label={i18n.t("搜索插件…")} placeholder={i18n.t("搜索插件…")} value={search}
+                  onChange={e => setSearch(e.target.value)} className="pl-10" />
               </div>
             </div>
 
@@ -628,6 +624,7 @@ function CatalogItem({ row, href, configurable, pluginPages, onQuickConfig }: {
           type="button"
           variant="secondary"
           size="sm"
+          className="min-w-[5.75rem] justify-center"
           aria-label={configurable ? i18n.t("快速配置 {0}", [row.name]) : i18n.t("预览 {0}", [row.name])}
           onClick={onQuickConfig}
         >

@@ -1198,35 +1198,6 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                                   </Badge>
                                   {isExpanded ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
                                 </span>
-                                {label && previewText && <span className="console-cron-prompt">{previewText}</span>}
-                                <span className="console-cron-meta-row">
-                                  <span className="console-cron-schedule tabular-nums">
-                                    {previewCronExpression(job.cronExpression, i18n.locale) ?? i18n.t("自定义执行时间")}
-                                  </span>
-                                  {scheduleKind !== 'solar' && scheduleKindMeta?.badgeKey && (
-                                    <Badge variant="outline" className="console-cron-meta-badge">
-                                      <span>{i18n.t(scheduleKindMeta.badgeKey)}</span>
-                                    </Badge>
-                                  )}
-                                  {job.agent && (
-                                    <Badge variant={job.agentMissing ? 'destructive' : 'outline'} className="console-cron-meta-badge">
-                                      <Bot className="h-3 w-3" aria-hidden="true" />
-                                      <span>{job.agentMissing ? i18n.t("Agent 不存在：{0}", [job.agent]) : job.agent}</span>
-                                    </Badge>
-                                  )}
-                                  {toolsCount > 0 && (
-                                    <Badge variant="outline" className="console-cron-meta-badge tabular-nums">
-                                      <Wrench className="h-3 w-3" aria-hidden="true" />
-                                      <span>{i18n.t("{0} 个工具", [String(toolsCount)])}</span>
-                                    </Badge>
-                                  )}
-                                  {targetBadge && (
-                                    <Badge variant={targetBadge.unresolved ? 'destructive' : 'outline'} className="console-cron-meta-badge">
-                                      <Send className="h-3 w-3" aria-hidden="true" />
-                                      <span className="truncate max-w-[14rem]">{targetBadge.label}</span>
-                                    </Badge>
-                                  )}
-                                </span>
                               </button>
 
                               {!readOnly && persistentAvailable && (
@@ -1303,6 +1274,36 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                                     <TooltipContent>{i18n.t("删除")}</TooltipContent>
                                   </Tooltip>
                                 </div>
+                              )}
+                            </div>
+
+                            {label && previewText && <p className="console-cron-prompt">{previewText}</p>}
+                            <div className="console-cron-meta-row">
+                              <span className="console-cron-schedule tabular-nums">
+                                {previewCronExpression(job.cronExpression, i18n.locale) ?? i18n.t("自定义执行时间")}
+                              </span>
+                              {scheduleKind !== 'solar' && scheduleKindMeta?.badgeKey && (
+                                <Badge variant="outline" className="console-cron-meta-badge">
+                                  <span>{i18n.t(scheduleKindMeta.badgeKey)}</span>
+                                </Badge>
+                              )}
+                              {job.agent && (
+                                <Badge variant={job.agentMissing ? 'destructive' : 'outline'} className="console-cron-meta-badge">
+                                  <Bot className="h-3 w-3" aria-hidden="true" />
+                                  <span>{job.agentMissing ? i18n.t("Agent 不存在：{0}", [job.agent]) : job.agent}</span>
+                                </Badge>
+                              )}
+                              {toolsCount > 0 && (
+                                <Badge variant="outline" className="console-cron-meta-badge tabular-nums">
+                                  <Wrench className="h-3 w-3" aria-hidden="true" />
+                                  <span>{i18n.t("{0} 个工具", [String(toolsCount)])}</span>
+                                </Badge>
+                              )}
+                              {targetBadge && (
+                                <Badge variant={targetBadge.unresolved ? 'destructive' : 'outline'} className="console-cron-meta-badge">
+                                  <Send className="h-3 w-3" aria-hidden="true" />
+                                  <span className="truncate max-w-[14rem]">{targetBadge.label}</span>
+                                </Badge>
                               )}
                             </div>
 

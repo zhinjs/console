@@ -8,8 +8,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: var(--console-space-3);
+    gap: var(--console-space-2);
   }
 
   .console-marketplace-sticky-bar {
@@ -49,24 +48,28 @@
   }
 
   /* Health filter and grouping: library Segmented controls (soft cards). */
-  .console-plugin-catalog-filters { width: min(30rem, 100%); }
-  .console-plugin-catalog-groups { width: min(18rem, 100%); }
+  .console-plugin-catalog-filters { width: auto; max-width: 100%; }
+  .console-plugin-catalog-groups { width: auto; max-width: 100%; }
   .console-plugin-filter-count { color: inherit; opacity: 0.7; font-variant-numeric: tabular-nums; }
 
   .console-plugin-catalog-sort {
     display: flex;
+    flex-shrink: 0;
     align-items: center;
     gap: var(--console-space-2);
   }
 
   .console-plugin-sort-select {
     width: auto;
-    min-width: 7rem;
+    min-width: 6.5rem;
   }
 
   .console-plugin-catalog-search {
     position: relative;
-    width: min(100%, 20rem);
+    flex: 1 1 13rem;
+    min-width: 12rem;
+    max-width: 18rem;
+    margin-left: auto;
   }
 
   .console-plugin-catalog-search > svg {
@@ -289,7 +292,9 @@
   .console-plugin-catalog-actions {
     display: flex;
     flex-shrink: 0;
+    min-width: 11.5rem;
     align-items: center;
+    justify-content: flex-end;
     gap: var(--console-space-2);
     border-left: var(--console-border-hairline) solid hsl(var(--console-line));
     padding: var(--console-space-3) var(--console-space-4);
@@ -335,6 +340,8 @@
 
     .console-plugin-catalog-search {
       width: 100%;
+      max-width: none;
+      margin-left: 0;
     }
 
     .console-plugin-catalog-item {
@@ -356,6 +363,7 @@
     }
 
     .console-plugin-catalog-actions {
+      min-width: 0;
       justify-content: flex-end;
       flex-wrap: wrap;
       border-left: 0;

@@ -50,7 +50,14 @@ function useExecutionRead<T>(path: string, scope: string, parse: (body: unknown)
 
 function ReadError({ error, retry }: { error: string; retry: () => void }) {
   const i18n = useI18n()
-  return <Alert variant="destructive"><AlertDescription>{error}<Button variant="ghost" size="sm" onClick={retry}>{i18n.t('重新读取')}</Button></AlertDescription></Alert>
+  return (
+    <Alert variant="destructive">
+      <AlertDescription className="flex flex-wrap items-center gap-2">
+        <span>{error}</span>
+        <Button variant="outline" size="sm" className="ml-2" onClick={retry}>{i18n.t('重新读取')}</Button>
+      </AlertDescription>
+    </Alert>
+  )
 }
 
 function ResultContent({ result }: { result?: ExecutionResult }) {
