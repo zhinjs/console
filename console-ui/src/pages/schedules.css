@@ -23,7 +23,7 @@
     flex: 1 1 18rem;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: flex-end;
+    justify-content: flex-start;
     gap: var(--console-space-2);
   }
 
@@ -61,6 +61,7 @@
   .console-cron-item-heading {
     display: flex;
     align-items: flex-start;
+    justify-content: space-between;
     gap: var(--console-space-3);
   }
 
@@ -674,18 +675,13 @@
     color: #cbd5e1;
   }
 
-  @container console (width < 40rem) {
+  @container (width < 40rem) {
     .console-cron-item-heading {
-      flex-direction: column;
-    }
-
-    .console-cron-toggle {
-      width: 100%;
-      flex: none;
+      flex-wrap: wrap;
     }
 
     .console-cron-actions {
-      align-self: flex-end;
+      margin-left: auto;
     }
   }
 }

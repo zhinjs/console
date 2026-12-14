@@ -590,16 +590,23 @@ export function Purposes({ management: m, focus, onDirtyChange }: { management: 
           ]),
         ].map((name) => {
           const label = targets?.agents.find((agent) => agent.name === name)?.nickname ?? name
+          const agentOptions = choices('language', i18n.t("跟随聊天"))
+          const selectedValue = draft.agents?.[name] ?? ''
+          const selectedOption = agentOptions.find((option) => option.value === selectedValue)
+          const selectedTitle = typeof selectedOption?.label === 'string' ? selectedOption.label : undefined
           return (
-            <fieldset key={name} disabled={readOnly} className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 text-sm">
+            <fieldset key={name} disabled={readOnly} className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-[minmax(8rem,1fr)_minmax(14rem,1.4fr)] text-sm">
               <span className="self-center">{label}</span>
-              <SearchableSelectField
-                aria-label={label}
-                variant={draft.agents?.[name] ? 'default' : 'ghost'}
-                value={draft.agents?.[name] ?? ''}
-                onValueChange={(value) => agentValue(name, value)}
-                options={choices('language', i18n.t("跟随聊天"))}
-              />
+              <div className="min-w-[14rem]" title={selectedTitle}>
+                <SearchableSelectField
+                  aria-label={label}
+                  className="w-full min-w-[14rem]"
+                  variant={selectedValue ? 'default' : 'ghost'}
+                  value={selectedValue}
+                  onValueChange={(value) => agentValue(name, value)}
+                  options={agentOptions}
+                />
+              </div>
               {fallbacks ? (
                 <div className="min-w-0 sm:col-span-2">
                   <FallbackChain

@@ -173,8 +173,8 @@ export function LogWorkbench({ state, actions, endRef }: LogWorkbenchProps) {
           ) : null}
         </div>
 
-        <div className="console-log-toolbar">
-          <div className="relative min-w-0 flex-1 sm:max-w-md">
+        <div className="console-log-toolbar gap-2">
+          <div className="relative min-w-[14rem] flex-1 sm:max-w-md">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input type="search" aria-label={i18n.t("搜索日志消息或来源")} placeholder={i18n.t("搜索消息、来源…")} value={state.query} onChange={(event) => actions.changeQuery(event.target.value)} className="pl-10" />
           </div>
@@ -203,7 +203,7 @@ export function LogWorkbench({ state, actions, endRef }: LogWorkbenchProps) {
 
       <div className={cn("console-log-layout console-log-layout--disclosure", sourcesOpen && "has-sources", selection && "has-inspector")}>
         {sourcesOpen ? <aside id="log-source-directory" className="console-log-sources" aria-label={i18n.t("来源聚合")}>
-          <header><span className="console-eyebrow">{i18n.t("全部历史来源（按级别与搜索筛选）")}</span><small>{state.logsKnown ? sourceCounts.length : '—'} sources</small></header>
+          <header><span className="console-eyebrow">{i18n.t("全部历史来源（按级别与搜索筛选）")}</span><small>{state.logsKnown ? i18n.t("{0} 个来源", [sourceCounts.length]) : '—'}</small></header>
           <ListItemButton type="button" className={!state.source ? 'is-selected' : undefined} onClick={() => actions.selectSource('')}>
             <span>{i18n.t("全部来源")}</span><strong>{state.logsKnown ? sourceCounts.reduce((sum,row)=>sum+row.count,0) : '—'}</strong>
           </ListItemButton>

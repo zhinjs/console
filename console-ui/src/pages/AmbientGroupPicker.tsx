@@ -289,7 +289,7 @@ export function AmbientGroupPickerView({
       <div
         data-group-combobox=""
         onClick={() => { inputRef.current?.focus(); setOpen(true) }}
-        className={`flex min-h-10 w-full cursor-text flex-wrap items-center gap-1.5 rounded-md border border-input px-2.5 py-1.5 text-sm shadow-xs transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/50 ${readOnly ? 'bg-muted/40' : 'bg-background'}`}
+        className={`flex min-h-10 w-full cursor-text flex-wrap items-center gap-1.5 rounded-md border border-input px-2.5 py-1.5 text-sm shadow-xs transition-colors focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/40 ${readOnly ? 'bg-muted/40' : 'bg-background'}`}
       >
         {groupScope === 'all' ? (
           <span
@@ -352,7 +352,7 @@ export function AmbientGroupPickerView({
             if (!open) setOpen(true)
           }}
           onKeyDown={handleKeyDown}
-          className="min-w-28 flex-1 bg-transparent py-0.5 text-sm outline-none placeholder:text-muted-foreground"
+          className="min-w-28 flex-1 border-0 bg-transparent py-0.5 text-sm shadow-none outline-none ring-0 focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0 placeholder:text-muted-foreground"
         />
 
         <button

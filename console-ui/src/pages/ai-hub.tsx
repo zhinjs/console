@@ -158,7 +158,7 @@ export default function AiHubPage(): ReactElement {
       <nav
         ref={mobileNavRef}
         aria-label={i18n.t('AI 中心导航')}
-        className="console-aihub-mobile-nav flex items-center gap-1.5 overflow-x-auto lg:hidden [scrollbar-width:none]"
+        className="console-aihub-mobile-nav flex flex-wrap items-center gap-1.5 lg:hidden"
       >
         {allVisibleItems.map((item) => {
           const Icon = item.icon
@@ -170,7 +170,7 @@ export default function AiHubPage(): ReactElement {
               aria-current={selected ? 'page' : undefined}
               onClick={() => selectSection(item.id)}
               className={cn(
-                'inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap',
+                'inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap',
                 selected
                   ? 'border-[#0891B2]/35 bg-[#ECFEFF] text-[#0891B2] dark:border-cyan-400/35 dark:bg-cyan-400/15 dark:text-cyan-300'
                   : 'border-[#E2EBF0] bg-white text-muted-foreground hover:text-foreground dark:border-white/[0.08] dark:bg-[#111922]',
