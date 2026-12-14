@@ -49,10 +49,27 @@ export interface Account extends Resource {
   incarnation: string
   authentication: { method: string; source?: string }
 }
+export type HarnessProfileTier = 'minimal' | 'standard' | 'guided'
+export type HarnessProfileSelection = 'auto' | HarnessProfileTier
+export interface ProfileBenchmark {
+  effectiveProfile: HarnessProfileTier
+  recommendedProfile: HarnessProfileTier
+  override?: HarnessProfileTier
+  matched: boolean
+  family: string
+  scores?: {
+    intelligenceIndex?: number
+    toolCallingScore?: number
+    multiTurnScore?: number
+  }
+  sources: string[]
+  updatedAt: string
+}
 export interface Profile extends Resource {
   accountId: string
   model: string
   parameters: ObjectValue
+  benchmark?: ProfileBenchmark
 }
 export interface AccountLastCall {
   outcome: 'ok' | 'auth' | 'rate-limit' | 'server' | 'rejected' | 'timeout' | 'network'
@@ -346,12 +363,27 @@ export interface ProfileCapabilityTag {
   label: string
 }
 export function profileCapabilities(view: View, profile: Profile, locale?: 'zh-CN' | 'en'): ProfileCapabilityTag[]
+export interface ProfileHarnessTag {
+  tier: HarnessProfileTier
+  label: string
+  manual: boolean
+  title: string
+}
+export const HARNESS_PROFILE_TIERS: readonly HarnessProfileTier[]
+export function readHarnessProfile(parameters: ObjectValue | null | undefined): HarnessProfileSelection
+export function omitHarnessProfile(parameters: ObjectValue | null | undefined): ObjectValue
+export function withHarnessProfile(parameters: ObjectValue | null | undefined, selection: HarnessProfileSelection): ObjectValue
+export function stripHarnessProfileFromSchema(schema: Record<string, unknown> | null | undefined): Record<string, unknown> | null | undefined
+export function harnessProfileOptions(locale?: 'zh-CN' | 'en'): Array<{ value: HarnessProfileSelection; label: string }>
+export function harnessProfileHelperText(benchmark: ProfileBenchmark | null | undefined, locale?: 'zh-CN' | 'en'): string
+export function profileHarnessTag(profile: Pick<Profile, 'parameters' | 'benchmark'> | null | undefined, locale?: 'zh-CN' | 'en'): ProfileHarnessTag | null
 export interface ProfileServiceGroupEntry {
   profile: Profile
   account: Account | undefined
   usages: ProfileUsage[] | null
   inUse: boolean
   capabilities: ProfileCapabilityTag[]
+  harnessProfile: ProfileHarnessTag | null
 }
 export interface ProfileServiceGroup {
   key: string
