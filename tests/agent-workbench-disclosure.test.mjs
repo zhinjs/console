@@ -2,8 +2,8 @@ import { test } from 'node:test';import assert from 'node:assert/strict';import 
 test('configuration-only bindings never assert Agent execution or MCP connection readiness',()=>{
  const source=readFileSync(new URL('../console-ui/src/pages/agent-workbench.tsx',import.meta.url),'utf8');
  assert.doesNotMatch(source,/个 Agent 可用|可用 Agent|所连接的 MCP|使用本地工具目录/);
- assert.match(source,/声明不代表 Agent 已启用或 MCP 已连接/);
- assert.match(source,/模型连接及实际对话结果需在对应会话中验证/);
+ assert.match(source,/不代表已启用或已连接/);
+ assert.match(source,/实际对话请在会话中验证/);
 });
 
  test('workbench starts with actionable state and discloses the explanation instead of a marketing hero',()=>{

@@ -284,7 +284,7 @@ function EditableConfigSession({ connectionScope }: { connectionScope: string })
               <>
                 {activeGroup.id === 'plugins' ? (
                   <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/80 bg-muted/35 px-4 py-3 text-xs text-muted-foreground">
-                    <span>{i18n.t("已安装的插件：来源、版本与健康状态。插件在哪些范围开启，在功能矩阵和对象树里设置。")}</span>
+                    <span>{i18n.t("已安装插件与状态，范围开关在功能矩阵设置。")}</span>
                     <Button asChild variant="outline" size="sm" className="h-7 shrink-0 text-xs">
                       <Link to="/plugins">{i18n.t("打开{0}", [i18n.t("插件")])}<ArrowUpRight className="ml-1 h-3.5 w-3.5" aria-hidden="true" /></Link>
                     </Button>

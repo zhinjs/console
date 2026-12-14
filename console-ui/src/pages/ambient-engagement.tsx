@@ -129,7 +129,7 @@ function AmbientEngagementSession() {
   return <PageShell>
     <PageHeader
       title={i18n.t("群聊插话")}
-      description={i18n.t("没人 @ 机器人的时候，它要不要自己在群里接话。")}
+      description={i18n.t("配置群聊中未被 @ 时是否主动接话")}
       actions={<Button variant="secondary" size="sm" onClick={refreshAll} disabled={loading}><RefreshCw className={loading ? 'animate-spin' : ''} />{i18n.t("刷新")}</Button>}
     />
     <ScopeFilterBar
@@ -166,7 +166,7 @@ function AmbientStatusSection({ read, onRetry }: { read: StatusReadState; onRetr
         {i18n.t("现在：")}<Badge variant={view.behavior === i18n.t('主动参与') ? 'outline' : 'secondary'}>{view.behavior}</Badge>
         <span className="text-sm font-normal text-muted-foreground">{i18n.t("范围：")}{view.groupScope}</span>
       </CardTitle>
-      <CardDescription>{i18n.t("缓冲内观察：最近 24 小时、实例这次启动以来的记录，重启后重新计数。")}</CardDescription>
+      <CardDescription>{i18n.t("仅统计本次启动后最近 24 小时，重启后清零。")}</CardDescription>
     </CardHeader>
     <CardContent className="space-y-4">
       {failure && <StatusState compact error={read.error} onRetry={onRetry} description={i18n.t("刷新失败，下面是上次读到的数据。")} />}
@@ -179,7 +179,7 @@ function AmbientStatusSection({ read, onRetry }: { read: StatusReadState; onRetr
       <AmbientJudgeStatus status={read.data.status} />
       {view.hasActivity
         ? <AmbientRecentActivity recent={view.recent} />
-        : <StatusState kind="empty" compact title={i18n.t("最近 24 小时还没有记录。")} description={i18n.t("打开插话并有群消息进来后，这里会记录机器人每次接话或不接话。")} />}
+        : <StatusState kind="empty" compact title={i18n.t("最近 24 小时还没有记录。")} description={i18n.t("开启插话后，群内触发判断的记录会显示在这里。")} />}
     </CardContent>
   </Card>
 }

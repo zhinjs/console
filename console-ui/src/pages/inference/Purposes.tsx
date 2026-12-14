@@ -380,7 +380,7 @@ export function Purposes({ management: m, focus, onDirtyChange }: { management: 
         </div>
       </div>
       <p className="text-sm text-muted-foreground">
-        {i18n.t("聊天模型的优先级：子 Agent 的绑定高于适配器、账号和会话场景的聊天覆盖，这些覆盖又高于默认聊天模型。")}
+        {i18n.t("优先级：子 Agent 绑定 > 适配器/账号/会话覆盖 > 默认聊天模型。")}
         {fallbacks ? <>
           {' ' + i18n.t("主模型额度用完、余额不足、密钥被拒、连续超时，或网络错误和 5xx 在同模型重试后仍失败时，按顺序换用这一层配置的备用模型。")}{' '}
           <a className="underline underline-offset-2" href={fallbackDocUrl(i18n.locale)} target="_blank" rel="noreferrer">{i18n.t("切换规则")}</a>
@@ -946,7 +946,7 @@ function AmbientJudgeSection({
       <div className="space-y-1">
         <h4 className="font-medium">{i18n.t("插话判断")}</h4>
         <p className="text-sm text-muted-foreground">
-          {i18n.t("插话判断：群里没人叫机器人时，决定要不要插话。只决定说不说，说什么由「聊天」用途写。可以选普通语言模型或决策模型（如 TypeSafe），两类可以混排成备用链。")}
+          {i18n.t("决定群里未被 @ 时是否插话（内容由「聊天」模型生成），支持普通语言与决策模型混排备用链。")}
         </p>
       </div>
       {notice ? (

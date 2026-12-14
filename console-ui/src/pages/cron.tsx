@@ -398,7 +398,7 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
         <AlertDescription><strong>{i18n.t("定时 AI 任务未启用")}</strong> {assistantOff}</AlertDescription>
       </Alert> : !readOnly && !persistentAvailable && <Alert>
         <AlertDescription>
-          {i18n.t("当前实例尚未启用持久化 AI 调度，暂不能创建、暂停或删除任务。已有插件注册的任务仍可在下方查看。 如需定时 AI 任务，请在运行实例中安装并配置 Agent 及持久化调度引擎，再刷新本页。")}</AlertDescription>
+          {i18n.t("未启用持久化 AI 调度，暂不可增改任务；插件任务仍可查看。")}</AlertDescription>
       </Alert>}
 
       {(persistentCrons.length > 0 || memoryCrons.length > 0) && <div className="console-cron-toolbar">

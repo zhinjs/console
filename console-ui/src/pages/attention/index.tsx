@@ -43,7 +43,7 @@ export default function AttentionPage() {
   const header = (
     <PageHeader
       title={i18n.t('需要你处理')}
-      description={i18n.t('登录、账号、插件、配置、审批等需要你动手的事项都汇总在这里，点「去处理」直达修复的位置。')}
+      description={i18n.t('登录、插件、配置与审批待办汇总')}
       actions={(
         <Button variant="secondary" onClick={attention.refresh} disabled={state.refreshing}>
           <RefreshCw className={state.refreshing ? 'animate-spin' : ''} />
@@ -117,7 +117,7 @@ export default function AttentionPage() {
         <StatusState compact error={state.error} onRetry={attention.refresh} description={i18n.t('刷新失败，下面是上次读取的结果。')} />
       ) : null}
       {data.mode === 'fallback' ? (
-        <p className="console-attention-note">{i18n.t('此 Host 不提供汇总接口，还不能汇总登录、插件、配置和审批事项；这里只列出 Console 能从运行状态推断的几项。Host 提供汇总接口后会显示完整列表。')}</p>
+        <p className="console-attention-note">{i18n.t('此 Host 不提供汇总接口，仅展示可推断项。')}</p>
       ) : null}
       {data.unavailable.length ? (
         <p className="console-attention-note is-warning">
@@ -138,7 +138,7 @@ export default function AttentionPage() {
             </p>
           </div>
         ) : (
-          <StatusState kind="empty" title={i18n.t('没有推迟或忽略的事项')} description={i18n.t('在事项上点「稍后提醒」或「忽略」后，会出现在这里，可随时恢复。')} />
+          <StatusState kind="empty" title={i18n.t('没有推迟或忽略的事项')} description={i18n.t('推迟或忽略的事项会显示在这里，可随时恢复。')} />
         )
       ) : (
         groupAttention(shown).map(group => (

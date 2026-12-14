@@ -2,7 +2,7 @@
 export const ambientJudgeMessages = Object.freeze({
   // 用途页：插话判断
   "插话判断": "Interjection judge",
-  "插话判断：群里没人叫机器人时，决定要不要插话。只决定说不说，说什么由「聊天」用途写。可以选普通语言模型或决策模型（如 TypeSafe），两类可以混排成备用链。": "Interjection judge: when nobody addresses the bot in a group, it decides whether the bot should chime in. It only decides whether to speak; what to say is written by the Chat purpose. Pick a language model or a decision model (such as TypeSafe); the two kinds can be mixed in the fallback chain.",
+  "决定群里未被 @ 时是否插话（内容由「聊天」模型生成），支持普通语言与决策模型混排备用链。": "Decides whether to chime in when unmentioned (Chat writes the reply). Supports mixed language and decision fallbacks.",
   "插话判断模型": "Judge model",
   "备用链": "Fallback chain",
   "对照模型": "Compared model",

@@ -13,7 +13,7 @@ export const softCardMessages = Object.freeze({
   "没有访问令牌也没有所有者，任何能访问的人都有全部权限": "no access token and no owner, so anyone who can reach it has full access",
   // Overview
   "待登录": "Sign-in needed",
-  "页面导航、配置入口和能力目录保持可用。重新连接后，聊天账号、Agent 与运行状态会在这里恢复。": "Navigation, configuration and the capability catalog stay available. Chat accounts, Agent and runtime status return here after reconnecting.",
+  "导航与配置仍可用，重连后自动恢复运行状态。": "Navigation and settings remain available; runtime status restores on reconnect.",
   "正在读取聊天账号": "Loading chat accounts",
   // 账号与会话 (Accounts design)
   "{0} 需要{1}": "{0} needs {1}",

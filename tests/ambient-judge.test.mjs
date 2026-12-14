@@ -546,7 +546,7 @@ const statusReads = { count: 0 }
 test('the purposes page shows one 插话判断 (mixed models, chain, compared model) and five decision purposes', async () => {
   const page = await purposesPage(view({ purposes: { defaults: { chat: 'chat' }, ambient: { profile: 'ts', fallbacks: ['flash'], minConfidence: 0.7, mode: 'active' }, decisions: {} } }))
   try {
-    assert.match(page.text(), /插话判断：群里没人叫机器人时，决定要不要插话。只决定说不说，说什么由「聊天」用途写。/u)
+    assert.match(page.text(), /决定群里未被 @ 时是否插话（内容由「聊天」模型生成）/u)
     assert.equal(page.select('旁听'), undefined, '旁听 is part of the judge')
     assert.equal(page.select('旁听参与判断模式'), undefined)
     assert.deepEqual(page.all().filter(node => node.type === 'select' && / 模式$|模式$/u.test(node.props['aria-label'] ?? '')).map(node => node.props['aria-label']),

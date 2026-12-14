@@ -86,13 +86,13 @@ function WorkroomBoardPage({ embedded = false }: { embedded?: boolean } = {}) {
     <>
       {embedded ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-muted-foreground">{i18n.t("查看多 Agent 协作（Engagement）的参与方、预算消耗、共享黑板与事件。此页只读。")}</p>
+          <p className="text-xs text-muted-foreground">{i18n.t("多 Agent 协作的参与方、预算、黑板与事件（只读）。")}</p>
           {headerActions}
         </div>
       ) : (
         <PageHeader
           title={i18n.t("Workroom 协作记录")}
-          description={i18n.t("查看多 Agent 协作（Engagement）的参与方、预算消耗、共享黑板与事件。此页只读。")}
+          description={i18n.t("多 Agent 协作的参与方、预算、黑板与事件（只读）。")}
           actions={headerActions}
         />
       )}

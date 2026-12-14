@@ -341,7 +341,7 @@ function MarketplaceSession({ scope, embedded = false }: { scope?: string; embed
       {embedded ? null : (
         <PageHeader
           title={i18n.t("插件市场")}
-          description={i18n.t("探索 Zhin.js 生态中的插件。列表为发现索引，打开详情后核验注册表 latest；安装由管理网关作为依赖事务执行。")}
+          description={i18n.t("发现并安装 Zhin.js 生态插件")}
           actions={<>
             <Button variant="secondary" size="sm" asChild><Link to="/plugins"><Package />{i18n.t("插件")}</Link></Button>
             <Button variant="secondary" size="sm" onClick={() => checkUpdates()} disabled={updatesLoading} aria-busy={updatesLoading || undefined}>
@@ -383,7 +383,7 @@ function MarketplaceSession({ scope, embedded = false }: { scope?: string; embed
                   })}
                 </ul>
                 <p className="text-xs text-muted-foreground">
-                  {i18n.t("更新在插件详情页执行：网关先生成计划，确认后停止实例、安装新版本、校验并重新启动，失败自动回滚。")}
+                  {i18n.t("更新需在插件详情页执行，变更由网关自动停启实例并支持失败回滚。")}
                   {updates.length > 5 && <> <Link className="underline" to="/plugins">{i18n.t("另有 {0} 个，在「插件」页查看", [updates.length - 5])}</Link></>}
                 </p>
               </AlertDescription>

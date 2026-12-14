@@ -65,7 +65,7 @@ export default function OnboardingPage() {
     status === 'done' || status === 'complete' ? <CheckCircle2 aria-hidden="true" /> : status === 'skipped' ? <MinusCircle aria-hidden="true" /> : <Circle aria-hidden="true" />
 
   return <PageShell>
-    <PageHeader title={i18n.t('开始使用')} description={i18n.t('机器人已经可以登录。先接入聊天平台，再按需接入 AI 助手；每一步都可以跳过，以后从左侧「AI 中心」或「插件中心」随时设置。')}
+    <PageHeader title={i18n.t('开始使用')} description={i18n.t('接入聊天平台并按需配置 AI，均可跳过稍后设置。')}
       actions={<Button variant="ghost" onClick={() => navigate(P.dashboard)}>{i18n.t('以后再说')}</Button>} />
 
     {!state && <p className="console-admin-note" role="note">{i18n.t('此 Host 没有记录引导进度。下面的步骤仍然可以按需完成。')}</p>}
@@ -98,8 +98,8 @@ export default function OnboardingPage() {
     {active === 'adapters' && <Card>
       <CardHeader><CardTitle className="text-base">{i18n.t('接入聊天平台')}</CardTitle></CardHeader>
       <CardContent className="space-y-4 text-sm">
-        <p>{i18n.t('选择机器人要上线的平台（可以多选）：在插件市场安装适配器，再到「适配器」为每个平台添加第一个账号并测试上线。')}</p>
-        <p className="text-muted-foreground">{i18n.t('暂时只想在 Console 里试聊，可以跳过这一步。')}</p>
+        <p>{i18n.t('在插件市场安装平台适配器，再添加账号上线。')}</p>
+        <p className="text-muted-foreground">{i18n.t('仅在 Console 试聊可跳过此步。')}</p>
         {canInstall && <AdapterInstallSection onAdapterReady={() => setAdapterReady(true)} />}
         {adapterReady && <p role="status" className="text-sm">{i18n.t('适配器已启用。可以到「查看聊天账号」确认账号上线，或继续安装其他平台。')}</p>}
         <div className="console-onboarding-links">
@@ -118,7 +118,7 @@ export default function OnboardingPage() {
           <code className="whitespace-nowrap font-mono">npx zhin setup --ai</code>
           {i18n.t('），再到「AI 中心」通过快速接入 30 秒完成默认聊天模型配置。')}
         </p>
-        <p className="text-muted-foreground">{i18n.t('只用聊天功能（命令、插件、定时任务）不需要 AI：选「不接入 AI」即可，以后随时可以再接入。')}</p>
+        <p className="text-muted-foreground">{i18n.t('仅用命令、插件与定时任务无需 AI，以后随时可开启。')}</p>
         <div className="console-onboarding-links">
           <Button asChild variant="secondary"><Link to={P.marketplace}>{i18n.t('打开插件市场')}</Link></Button>
           <Button asChild variant="secondary"><Link to={P.ai}>{i18n.t('前往 AI 快速接入')}</Link></Button>
@@ -146,9 +146,9 @@ export default function OnboardingPage() {
 
 /** What to do next after finishing, by what was skipped (IM-only setups finish without AI). */
 function finishHint(ai: OnboardingStepStatus | undefined, adapters: OnboardingStepStatus | undefined, t: (message: string) => string): string {
-  if (adapters !== 'done' && ai !== 'done') return t('现在还没有接入聊天平台和 AI：可以在「账号与会话」里用沙盒账号试聊，以后在「插件市场」安装适配器。')
-  if (adapters !== 'done') return t('还没有接入聊天平台：以后在「插件市场」安装适配器，再到「账号与会话」添加账号。')
-  if (ai !== 'done') return t('机器人只用聊天功能（命令、插件、定时任务）。需要 AI 时到「AI 与模型」添加模型。')
+  if (adapters !== 'done' && ai !== 'done') return t('暂未接入平台与 AI，可先用沙盒试聊，稍后在插件市场安装适配器。')
+  if (adapters !== 'done') return t('暂未接入聊天平台，稍后在插件市场安装适配器并添加账号。')
+  if (ai !== 'done') return t('当前仅启用基础聊天能力，需要 AI 时前往「AI 与模型」配置。')
   return t('AI 和聊天平台都已接入。到「账号与会话」确认账号在线。')
 }
 

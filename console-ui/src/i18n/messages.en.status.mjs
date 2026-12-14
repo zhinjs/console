@@ -130,7 +130,7 @@ export const statusMessages = Object.freeze({
   "Host 不可达，先解决上面的问题。": "The Host is unreachable; fix the problem above first.",
   "未通过": "Failed",
   "需要注意": "Needs attention",
-  "在这个浏览器里检查 Console 到 Host 的每一段连接，找出一直「正在连接」的原因。": "Checks every leg of the connection from this browser to the Host to find out why the Console keeps \"connecting\".",
+  "逐段检测 Console 到 Host 的连接状态": "Diagnose every leg of the Console-to-Host connection",
   "重新检查": "Check again",
   "检查的 Host": "Host checked",
   "Console 页面": "Console page",

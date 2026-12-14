@@ -194,7 +194,7 @@ function FileManageSession() {
     <div className="space-y-4">
       <PageHeader
         title={i18n.t("项目文件")}
-        description={readOnly ? i18n.t("浏览工作空间中的配置文件和源代码（只读）") : i18n.t("浏览和编辑工作空间中的配置文件和源代码")}
+        description={readOnly ? i18n.t("浏览工作空间配置与源码（只读）") : i18n.t("浏览和编辑工作空间配置与源码")}
         actions={
           <Button className="file-control" variant="secondary" size="sm" onClick={() => void loadTree().catch(() => {})} disabled={loading}>
             <RefreshCw className={`w-4 h-4 mr-1 ${loading ? 'animate-spin' : ''}`} />
@@ -328,8 +328,8 @@ function FileManageSession() {
                     {error || !loaded
                       ? i18n.t("文件列表尚未读取成功，请先重试或使用有权限的身份连接。")
                       : readOnly
-                        ? i18n.t("从左侧目录树选择文件查看源码，或点击下方常用核心入口快速打开。")
-                        : i18n.t("从左侧目录树选择文件编辑，或点击下方常用核心入口快速打开。")}
+                        ? i18n.t("从左侧选择文件查看，或点击下方快捷入口。")
+                        : i18n.t("从左侧选择文件编辑，或点击下方快捷入口。")}
                   </p>
                   {loaded && !error && tree.length > 0 ? (
                     <div className="mt-6 grid w-full max-w-lg grid-cols-1 gap-2.5 text-left sm:grid-cols-2">

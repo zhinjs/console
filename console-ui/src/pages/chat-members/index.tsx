@@ -65,11 +65,11 @@ export default function ChatMembersPage() {
   return (
     <PageShell>
       <PageHeader title={i18n.t('聊天成员')}
-        description={i18n.t('聊天里的「人」：一个人可以有多个平台身份，角色授予属于人。在这里核对身份、归并同一个人在不同平台的账号，或拆分误归并的身份。')}
+        description={i18n.t('核对、归并或拆分同一人在多平台的聊天身份。')}
         actions={<Button variant="secondary" size="sm" onClick={load} disabled={state.status === 'loading'}><RefreshCw className={state.status === 'loading' ? 'animate-spin' : ''} />{i18n.t('刷新')}</Button>} />
       <MyChatIdentitySection highlight={params.get('me') === '1'} />
       <ObjectSection title={i18n.t('全部成员')} description={i18n.t('有全局 iam.manage 时列出全部成员；只在部分适配器上有 iam.manage 时，只列出这些适配器上的身份，同一个人在其他适配器上的身份只显示数量。')}>
-        {state.status === 'unsupported' ? <StatusState kind="unsupported" description={i18n.t('当前 Host 还没有「聊天成员」（chat-principals.*），升级后可在这里管理。')} />
+        {state.status === 'unsupported' ? <StatusState kind="unsupported" description={i18n.t('当前 Host 不支持聊天成员管理，升级后可用。')} />
           : state.status === 'failed' ? <StatusState error={state.error} onRetry={load} permissions={['iam.manage']} />
           : state.status === 'loading' ? <StatusState kind="loading" placeholder={<div className="space-y-2">{[0, 1, 2].map(index => <Skeleton key={index} className="h-16" />)}</div>} />
           : (

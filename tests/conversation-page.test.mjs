@@ -342,8 +342,8 @@ test('「从这里继续」 follows the protocol (agent.configure), not endpoint
 test('the page description follows both abilities: chatting (endpoint.operate) and continuing from another message (the leaf route)', () => {
   // #64 sessions-description-permission-mismatch
   const description = granted => { const f = fixture('icqq:bot:group:room', granted); const value = find(f, 'page-header').props.description; f.close(); return value }
-  assert.equal(description(new Set()), '按聊天账号和会话查看机器人和大家聊过什么（只读）。')
-  assert.equal(description(new Set(['endpoint.operate'])), '按聊天账号和会话查看机器人和大家聊过什么，也可以接着聊。')
-  assert.equal(description(new Set(['agent.configure'])), '按聊天账号和会话查看机器人和大家聊过什么，也可以从其他消息继续。')
-  assert.equal(description(new Set(['endpoint.operate', 'agent.configure'])), '按聊天账号和会话查看机器人和大家聊过什么，可以接着聊，也可以从其他消息继续。')
+  assert.equal(description(new Set()), '按账号和会话查看记录（只读）。')
+  assert.equal(description(new Set(['endpoint.operate'])), '按账号和会话查看记录，支持接着聊。')
+  assert.equal(description(new Set(['agent.configure'])), '按账号和会话查看记录，支持从其他消息继续。')
+  assert.equal(description(new Set(['endpoint.operate', 'agent.configure'])), '按账号和会话查看记录，支持接着聊或从其他消息继续。')
 })

@@ -19,7 +19,7 @@ export default function NotFoundPage({ homePath }: { homePath: string }) {
       {/* The library's not-found line art (ADR 0063 D28); the page keeps its own h1, address and two ways on. */}
       <EmptyIllustration name="not-found" className="console-empty-art" />
       <h1 id="console-not-found-title">{i18n.t('找不到这个页面')}</h1>
-      <p>{i18n.t('Console 里没有这个地址对应的页面。链接可能已过期，或者提供它的插件没有安装。')}</p>
+      <p>{i18n.t('页面不存在，链接可能已过期或对应插件未安装。')}</p>
       <code className="console-not-found-address">{address}</code>
       <div className="console-not-found-actions">
         <Button variant="primary" asChild><Link to={homePath}><Home />{i18n.t('返回首页')}</Link></Button>

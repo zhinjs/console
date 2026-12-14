@@ -162,7 +162,7 @@ export default function TaskHubPage() {
     overview: <OverviewPanel history={history} sources={overviewSources} onSources={onSources} open={select} readable={readable} />, admin: <TaskCenterPage />, schedule: <CronPage />, assistant: <AssistantJobsPage />, history: <HistoryPanel />,
   }
   return <PageShell className="console-resource-page console-tasks-hub">
-    <PageHeader title={i18n.t("定时任务")} description={i18n.t("「全部任务」汇总每个任务的状态、下次运行、最近结果、目标与审批；创建、暂停和查看记录在各自页签。")} />
+    <PageHeader title={i18n.t("定时任务")} description={i18n.t("统一查看任务状态、下次运行与审批，管理操作在各页签。")} />
     {denied ? (
       <p className="text-sm text-muted-foreground" role="status">
         {denied.permission

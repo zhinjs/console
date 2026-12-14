@@ -4,8 +4,8 @@
  * /agent/sessions/<key>/leaf，按协议表查）。两样都没有时才说「只读」。返回中文原文，由页面翻译。
  */
 export function sessionsPageDescription({ canChat, canBranch }) {
-  if (canChat && canBranch) return '按聊天账号和会话查看机器人和大家聊过什么，可以接着聊，也可以从其他消息继续。'
-  if (canChat) return '按聊天账号和会话查看机器人和大家聊过什么，也可以接着聊。'
-  if (canBranch) return '按聊天账号和会话查看机器人和大家聊过什么，也可以从其他消息继续。'
-  return '按聊天账号和会话查看机器人和大家聊过什么（只读）。'
+  if (canChat && canBranch) return '按账号和会话查看记录，支持接着聊或从其他消息继续。'
+  if (canChat) return '按账号和会话查看记录，支持接着聊。'
+  if (canBranch) return '按账号和会话查看记录，支持从其他消息继续。'
+  return '按账号和会话查看记录（只读）。'
 }

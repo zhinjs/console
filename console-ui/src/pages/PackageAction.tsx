@@ -164,7 +164,7 @@ export function PackageActionPanel({ action, onDeclared, readOnly }: {
 function planErrorText(error: unknown, t: (message: string, values?: readonly unknown[]) => string): string | undefined {
   const record = error && typeof error === 'object' ? error as { status?: number; code?: string } : {}
   if (record.status === 409 || record.code === 'conflict') return t('另一个依赖事务正在进行。等它结束后再试；进度在「运维 → 实例」页。')
-  if (record.code === 'unsupported') return t('当前网关不支持依赖事务（需要 ADR 0054 网关）。')
+  if (record.code === 'unsupported') return t('当前网关版本不支持依赖事务，请升级 Zhin。')
   if (record.status === 403 || record.code === 'forbidden') return t('需要 plugin.manage 权限才能安装、更新或卸载插件。')
   return undefined
 }
