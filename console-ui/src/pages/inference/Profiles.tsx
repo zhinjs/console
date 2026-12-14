@@ -5,7 +5,7 @@ import { Plus, Pencil, Trash2, RefreshCw } from 'lucide-react'
 import { Button, Card, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, ErrorAlert, Input, SelectField, useConfirm } from '@zhin.js/console-ui'
 import { ModelCapabilities } from './ModelCapabilities'
 import { SupportLabel, SupportNotice, supportLabel } from './SupportInfo'
-import { chatModelBadge, draftForModelId, harnessProfileHelperText, harnessProfileOptions, usagePurposeFocus, ignoredReasonText, inferenceError, languageInputMissing, modelEntryView, omitHarnessProfile, withHarnessProfile, withModelProtocol, profileServiceGroups, profileSupport, readHarnessProfile, serviceDriver, stripHarnessProfileFromSchema, type HarnessProfileSelection, type HarnessProfileTier, type ProfileServiceGroup, type ProfileUsage } from './model.mjs'
+import { chatModelBadge, draftForModelId, harnessProfileHelperText, harnessProfileOptions, usagePurposeFocus, ignoredReasonText, inferenceError, languageInputMissing, modelEntryView, omitHarnessProfile, profileBenchmark, withHarnessProfile, withModelProtocol, profileServiceGroups, profileSupport, readHarnessProfile, serviceDriver, stripHarnessProfileFromSchema, type HarnessProfileSelection, type HarnessProfileTier, type ProfileServiceGroup, type ProfileUsage } from './model.mjs'
 import {
   driverKey,
   type Profile,
@@ -293,7 +293,7 @@ function ProfileForm({
   const currentSchema = modelId === committedModelId && schemaResult?.key === schemaKey ? schemaResult : null
   const schema = currentSchema?.status === 'ready' ? stripHarnessProfileFromSchema(currentSchema.schema) : null
   const schemaError = currentSchema?.status === 'failed' ? currentSchema.error : ''
-  const activeBenchmark = profile && modelId === profile.model ? profile.benchmark : undefined
+  const activeBenchmark = profile && modelId === profile.model ? profileBenchmark(view, profile) : undefined
 
   function chooseModel(id: string, commit = true) {
     if (commit) setCommittedModelId(id)

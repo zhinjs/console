@@ -83,22 +83,54 @@ test('harnessProfileOptions and harnessProfileHelperText localize cleanly and ha
     recommendedProfile: 'minimal',
     matched: true,
     family: 'claude-sonnet-4',
-    sources: ['Artificial Analysis', 'BFCL', 'τ-bench'],
+    sources: ['artificial-analysis', 'bfcl', 'tau-bench', 'livebench'],
     updatedAt: '2026-12-01',
   }
   assert.equal(
     model.harnessProfileHelperText(benchmark, 'zh-CN'),
-    '榜单推荐：极简（依据 Artificial Analysis / BFCL / τ-bench，更新于 2026-12-01）· 安全护栏三档一致',
+    '榜单推荐：极简（依据 Artificial Analysis / BFCL / τ-bench / LiveBench，更新于 2026-12-01）· 安全护栏三档一致',
   )
   assert.equal(
     model.harnessProfileHelperText(benchmark, 'en'),
-    'Benchmark recommendation: Minimal (based on Artificial Analysis / BFCL / τ-bench, updated 2026-12-01) · safety guardrails identical across tiers',
+    'Benchmark recommendation: Minimal (based on Artificial Analysis / BFCL / τ-bench / LiveBench, updated 2026-12-01) · safety guardrails identical across tiers',
+  )
+  assert.equal(
+    model.harnessProfileHelperText({ ...benchmark, sources: ['bfcl', 'custom-bench'] }, 'zh-CN'),
+    '榜单推荐：极简（依据 BFCL / custom-bench，更新于 2026-12-01）· 安全护栏三档一致',
   )
 
   assert.equal(
     model.harnessProfileHelperText({ ...benchmark, matched: false, recommendedProfile: 'standard' }, 'zh-CN'),
     '未匹配到权威榜单，默认均衡 · 安全护栏三档一致',
   )
+})
+
+test('profileBenchmark prefers view.profileBenchmarks and falls back to profile.benchmark', () => {
+  const fromView = {
+    effectiveProfile: 'minimal',
+    recommendedProfile: 'minimal',
+    matched: true,
+    family: 'from-view',
+    sources: ['artificial-analysis'],
+    updatedAt: '2026-12-01',
+  }
+  const fromProfile = {
+    effectiveProfile: 'guided',
+    recommendedProfile: 'guided',
+    matched: true,
+    family: 'from-profile',
+    sources: ['bfcl'],
+    updatedAt: '2026-11-01',
+  }
+  assert.strictEqual(
+    model.profileBenchmark({ profileBenchmarks: { p1: fromView } }, { id: 'p1', benchmark: fromProfile }),
+    fromView,
+  )
+  assert.strictEqual(
+    model.profileBenchmark({ profileBenchmarks: {} }, { id: 'p1', benchmark: fromProfile }),
+    fromProfile,
+  )
+  assert.equal(model.profileBenchmark({}, { id: 'p1' }), undefined)
 })
 
 test('profileHarnessTag stays clean: omits legacy & auto-standard, shows minimal/guided and manual standard', () => {
@@ -130,7 +162,7 @@ test('profileHarnessTag stays clean: omits legacy & auto-standard, shows minimal
   assert.equal(manualStandard.manual, true)
   assert.equal(manualStandard.title, '推理策略：均衡（手动指定）')
 
-  // Auto minimal shows benchmark tooltip
+  // Auto minimal shows benchmark tooltip (formatting kebab-case source IDs)
   const autoMinimal = model.profileHarnessTag({
     parameters: {},
     benchmark: {
@@ -138,34 +170,33 @@ test('profileHarnessTag stays clean: omits legacy & auto-standard, shows minimal
       recommendedProfile: 'minimal',
       matched: true,
       family: 'opus',
-      sources: ['Artificial Analysis', 'BFCL'],
+      sources: ['artificial-analysis', 'bfcl', 'livebench'],
       updatedAt: '2026-12-01',
     },
   }, 'zh-CN')
   assert.equal(autoMinimal.tier, 'minimal')
   assert.equal(autoMinimal.label, '极简')
   assert.equal(autoMinimal.manual, false)
-  assert.equal(autoMinimal.title, '推理策略：极简（按榜单自动分档：Artificial Analysis / BFCL，更新于 2026-12-01）')
+  assert.equal(autoMinimal.title, '推理策略：极简（按榜单自动分档：Artificial Analysis / BFCL / LiveBench，更新于 2026-12-01）')
 
   // Manual guided overriding a minimal recommendation
   const manualGuided = model.profileHarnessTag({
     parameters: { harnessProfile: 'guided' },
-    benchmark: {
-      effectiveProfile: 'guided',
-      recommendedProfile: 'minimal',
-      override: 'guided',
-      matched: true,
-      family: 'opus',
-      sources: ['Artificial Analysis'],
-      updatedAt: '2026-12-01',
-    },
-  }, 'en')
+  }, 'en', {
+    effectiveProfile: 'guided',
+    recommendedProfile: 'minimal',
+    override: 'guided',
+    matched: true,
+    family: 'opus',
+    sources: ['artificial-analysis', 'tau-bench'],
+    updatedAt: '2026-12-01',
+  })
   assert.equal(manualGuided.tier, 'guided')
   assert.equal(manualGuided.label, 'Guided')
   assert.equal(manualGuided.manual, true)
   assert.equal(
     manualGuided.title,
-    'Harness profile: Guided (manual override; benchmark recommends Minimal based on Artificial Analysis)',
+    'Harness profile: Guided (manual override; benchmark recommends Minimal based on Artificial Analysis / τ-bench)',
   )
 })
 
@@ -225,14 +256,6 @@ function makeView() {
         model: 'frontier-model',
         label: 'Frontier',
         parameters: { temperature: 0.3 },
-        benchmark: {
-          effectiveProfile: 'minimal',
-          recommendedProfile: 'minimal',
-          matched: true,
-          family: 'frontier',
-          sources: ['Artificial Analysis', 'BFCL', 'τ-bench'],
-          updatedAt: '2026-12-01',
-        },
       },
       p_auto_standard: {
         id: 'p_auto_standard',
@@ -243,14 +266,6 @@ function makeView() {
         model: 'mid-model',
         label: 'Mid Auto',
         parameters: {},
-        benchmark: {
-          effectiveProfile: 'standard',
-          recommendedProfile: 'standard',
-          matched: true,
-          family: 'mid',
-          sources: ['BFCL'],
-          updatedAt: '2026-12-01',
-        },
       },
       p_manual_guided: {
         id: 'p_manual_guided',
@@ -271,6 +286,24 @@ function makeView() {
         model: 'legacy-model',
         label: 'Legacy Host Model',
         parameters: {},
+      },
+    },
+    profileBenchmarks: {
+      p_minimal: {
+        effectiveProfile: 'minimal',
+        recommendedProfile: 'minimal',
+        matched: true,
+        family: 'frontier',
+        sources: ['artificial-analysis', 'bfcl', 'tau-bench'],
+        updatedAt: '2026-12-01',
+      },
+      p_auto_standard: {
+        effectiveProfile: 'standard',
+        recommendedProfile: 'standard',
+        matched: true,
+        family: 'mid',
+        sources: ['bfcl'],
+        updatedAt: '2026-12-01',
       },
     },
     statuses: {},
