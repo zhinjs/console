@@ -1,0 +1,132 @@
+console-ui/src/i18n/messages.en.admin.mjs
+  h_b680f75345178a 19,33,35,57,77,79-81,84,102,121
+console-ui/src/i18n/messages.en.ambient-judge.mjs
+  h_b680f75345178a 5
+console-ui/src/i18n/messages.en.attention.mjs
+  h_b680f75345178a 18,24,30
+console-ui/src/i18n/messages.en.auth.mjs
+  h_b680f75345178a 91-92
+console-ui/src/i18n/messages.en.batch3.mjs
+  h_b680f75345178a 7
+console-ui/src/i18n/messages.en.feedback.mjs
+  h_b680f75345178a 7,26
+console-ui/src/i18n/messages.en.insights.mjs
+  h_b680f75345178a 24,30,51-53,66
+console-ui/src/i18n/messages.en.mjs
+  h_b680f75345178a 119,128,168,1108-1111,1148,1167,1275,1363-1364,1401-1402,1657-1658,2382,2413,2734,3247,3386,3388,3472,3595,3604-3605,3613,3627,3728,3746-3747
+console-ui/src/i18n/messages.en.ops.mjs
+  h_b680f75345178a 34,78,179-180
+console-ui/src/i18n/messages.en.plugins.mjs
+  h_b680f75345178a 7-8,26,31,45,47,49,55,57,67,74,76,80,88,132
+console-ui/src/i18n/messages.en.progressive-onboarding.mjs
+  h_b680f75345178a 32,35,43
+console-ui/src/i18n/messages.en.soft-cards.mjs
+  h_b680f75345178a 16
+console-ui/src/i18n/messages.en.status.mjs
+  h_b680f75345178a 133
+console-ui/src/i18n/messages.en.usage-names.mjs
+  h_b680f75345178a 49
+console-ui/src/pages/PackageAction.tsx
+  h_b680f75345178a 167
+console-ui/src/pages/TaskOverview.tsx
+  h_b680f75345178a 133
+console-ui/src/pages/access/access-components.tsx
+  h_b680f75345178a 29
+console-ui/src/pages/access/audit.tsx
+  h_b680f75345178a 68
+console-ui/src/pages/access/iam-request.mjs
+  h_b680f75345178a 45
+console-ui/src/pages/access/roles.tsx
+  h_b680f75345178a 99
+console-ui/src/pages/access/tokens.tsx
+  h_b680f75345178a 85,103
+console-ui/src/pages/access/users.tsx
+  h_b680f75345178a 90
+console-ui/src/pages/account/index.tsx
+  h_b680f75345178a 38
+console-ui/src/pages/agent-sessions-description.mjs
+  h_b680f75345178a 7-10
+console-ui/src/pages/agent-workbench.tsx
+  h_b680f75345178a 231,237,274,291
+console-ui/src/pages/ai-hub.tsx
+  h_b680f75345178a 195,207,219,270
+console-ui/src/pages/ambient-engagement.tsx
+  h_b680f75345178a 132,169,182
+console-ui/src/pages/attention/index.tsx
+  h_b680f75345178a 46,120,141
+console-ui/src/pages/bot-replay.tsx
+  h_b680f75345178a 215,222
+console-ui/src/pages/chat-members/index.tsx
+  h_b680f75345178a 68,72
+console-ui/src/pages/config.tsx
+  h_b680f75345178a 287
+console-ui/src/pages/cron.tsx
+  h_b680f75345178a 401
+console-ui/src/pages/dashboard.tsx
+  h_b680f75345178a 772,887
+console-ui/src/pages/database/database-console-model.mjs
+  h_b680f75345178a 346,351-352,355-356
+console-ui/src/pages/env.tsx
+  h_b680f75345178a 712
+console-ui/src/pages/files/files-page.tsx
+  h_b680f75345178a 197,331-332
+console-ui/src/pages/inference/Purposes.tsx
+  h_b680f75345178a 383,949
+console-ui/src/pages/introspection/index.tsx
+  h_b680f75345178a 221
+console-ui/src/pages/marketplace.tsx
+  h_b680f75345178a 344,386
+console-ui/src/pages/not-found.tsx
+  h_b680f75345178a 22
+console-ui/src/pages/onboarding/index.tsx
+  h_b680f75345178a 68,101-102,121,149-151
+console-ui/src/pages/ops/gateway-model.mjs
+  h_b680f75345178a 91
+console-ui/src/pages/ops/instance.tsx
+  h_b680f75345178a 59
+console-ui/src/pages/ops/ops-components.tsx
+  h_b680f75345178a 23
+console-ui/src/pages/ops/self-check.tsx
+  h_b680f75345178a 91
+console-ui/src/pages/ops/terminal.tsx
+  h_b680f75345178a 106
+console-ui/src/pages/plugin-detail.tsx
+  h_b680f75345178a 439,469,477,520,525,570,596,599
+console-ui/src/pages/plugins.tsx
+  h_b680f75345178a 243,272,368,458,503,507
+console-ui/src/pages/schedules.tsx
+  h_b680f75345178a 455,942,1107,1120
+console-ui/src/pages/scope/global-page.tsx
+  h_b680f75345178a 22
+console-ui/src/pages/skills-assistant.tsx
+  h_b680f75345178a 46,70,85
+console-ui/src/pages/task-hub.tsx
+  h_b680f75345178a 165
+console-ui/src/pages/token-usage.tsx
+  h_b680f75345178a 173
+console-ui/src/pages/workrooms.tsx
+  h_b680f75345178a 89,95
+tests/agent-workbench-disclosure.test.mjs
+  h_b680f75345178a 5-6
+tests/ambient-judge.test.mjs
+  h_b680f75345178a 549
+tests/console-batch3.test.mjs
+  h_b680f75345178a 124,171
+tests/conversation-page.test.mjs
+  h_b680f75345178a 345-348
+tests/dashboard-overview-model.test.mjs
+  h_b680f75345178a 94
+tests/database-subtitle-copy.test.mjs
+  h_b680f75345178a 7-8,10-13,15-16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a3db9e8995b7e4f75bee15279c208986e85dbec6",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
