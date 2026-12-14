@@ -321,6 +321,8 @@ export const englishMessages = Object.freeze({
   "停止重试：{0}": "Retries stopped: {0}",
   "收起诊断轨迹": "Hide diagnostic trace",
   "查看诊断轨迹": "View diagnostic trace",
+  "确定性任务直接执行，不经过 AI 推理。": "Deterministic task runs directly without AI reasoning.",
+  "本次尝试无 AI 诊断轨迹（模板、工具或 Webhook 任务不经过模型推理，或旧轨迹已过期清理）。": "No AI diagnostic trace for this attempt (template, tool, or webhook tasks do not invoke the model, or older traces have been pruned).",
   "任务已取消": "Task cancelled",
   "执行超时": "Run timed out",
   "已达到尝试次数上限": "Attempt limit reached",
