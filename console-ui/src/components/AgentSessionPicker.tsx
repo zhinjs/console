@@ -35,14 +35,22 @@ import {
 } from '../utils/agent-session'
 import { ENDPOINT_RPC } from '../contracts/zhin-console'
 import { requestConsole } from '../utils/console-rpc'
-import { relativeSince, type RecentSession } from '../pages/agent-session-recent.mjs'
+import { relativeSince, sessionPickerSections, type RecentSession } from '../pages/agent-session-recent.mjs'
 import { sessionLabelParts } from '../utils/session-label.mjs'
+import { StatusState } from './StatusState'
 
 interface AgentSessionPickerProps {
   value: string
   history: string[]
   /** Sessions the Host recorded Agent activity for; null while unknown or unavailable. */
   recent?: RecentSession[] | null
+  /**
+   * When the 「最近会话」 read began while it has not answered; null once it answered (or when nothing
+   * is read). Until then the picker says it is reading, never 「还没有最近对话」.
+   */
+  recentLoadingSince?: number | null
+  /** The 「最近会话」 read failed or is unavailable (the page says so): no 「还没有最近对话」. */
+  recentUnread?: boolean
   loading?: boolean
   actionLabel?: string
   onChange: (value: string) => void
@@ -766,6 +774,8 @@ export function AgentSessionPicker({
   value,
   history,
   recent,
+  recentLoadingSince,
+  recentUnread,
   loading,
   actionLabel,
   onChange,
@@ -791,6 +801,8 @@ export function AgentSessionPicker({
       navigate(`/agent/sessions?sessionKey=${encodeURIComponent(targetKey)}`)
     }
   }
+  const recentPending = recentLoadingSince !== null && recentLoadingSince !== undefined
+  const sections = sessionPickerSections(candidates.length, recentPending, recentUnread)
 
   return (
     <section className="console-agent-session-picker" aria-labelledby="session-picker-title">
@@ -804,7 +816,18 @@ export function AgentSessionPicker({
         </Button>
       </div>
 
-      {candidates.length > 0 ? (
+      {sections.loading ? (
+        <StatusState
+          key={recentLoadingSince}
+          kind="loading"
+          compact
+          className="mb-3"
+          title={i18n.t('正在读取最近会话…')}
+          since={recentLoadingSince ?? undefined}
+        />
+      ) : null}
+
+      {sections.list ? (
         <div className="console-session-candidates">
           {candidates.map((key) => {
             const active = value === key
@@ -829,7 +852,7 @@ export function AgentSessionPicker({
             )
           })}
         </div>
-      ) : (
+      ) : sections.empty ? (
         <div className="console-session-picker-empty">
           <span><Bot /></span>
           <div>
@@ -840,7 +863,7 @@ export function AgentSessionPicker({
             {i18n.t("选择会话")}
           </Button>
         </div>
-      )}
+      ) : null}
 
       <details className="console-session-advanced">
         <summary>{i18n.t("输入会话标识")}</summary>

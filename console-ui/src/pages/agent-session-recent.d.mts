@@ -14,3 +14,7 @@ export function summarizeRecentSessions(body: unknown, now?: number): RecentSess
 export function sessionsNeedingGroupNames(rows: readonly RecentSession[] | null | undefined): boolean
 /** Rows whose group shows only its number get its name from `names` (「平台:群号」 → 群名). */
 export function withGroupNames(rows: RecentSession[], names: ReadonlyMap<string, string> | null | undefined): RecentSession[]
+/** Whether the 「最近会话」 read for this connection has not answered yet (#64 `session-picker-recent-loading-false-empty`). */
+export function recentSessionsPending(state: { scopeActive: boolean; personal: boolean; settled: boolean }): boolean
+/** What the session picker shows; the empty state only once the list answered empty. */
+export function sessionPickerSections(candidateCount: number, recentPending: boolean, recentUnread?: boolean): { list: boolean; loading: boolean; empty: boolean }

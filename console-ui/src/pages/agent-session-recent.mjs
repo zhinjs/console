@@ -51,6 +51,27 @@ function shownGroupName(row) {
 }
 
 /**
+ * Whether the 「最近会话」 read for this connection has not answered yet (#64
+ * `session-picker-recent-loading-false-empty`). A personal session and a page without a connection
+ * read nothing; an answer — rows, none, unavailable or failed — settles it.
+ */
+export function recentSessionsPending({ scopeActive, personal, settled }) {
+  return Boolean(scopeActive) && !personal && !settled
+}
+
+/**
+ * What the session picker shows: the candidates it has (this browser's history stays usable while the
+ * list loads), a loading line while the read is pending, and the empty state only once it answered empty.
+ * A read that failed or is unavailable (`recentUnread`) is no evidence of 「还没有最近对话」: the page
+ * says why the list is missing, and the picker shows no empty state next to it.
+ */
+export function sessionPickerSections(candidateCount, recentPending, recentUnread = false) {
+  const list = candidateCount > 0
+  const loading = Boolean(recentPending)
+  return { list, loading, empty: !list && !loading && !recentUnread }
+}
+
+/**
  * Whether a group in the list shows only its number (#64 `session-group-name-missing`: older traces kept
  * no `conversation.name`), so the page should read the group lists for its name.
  */
