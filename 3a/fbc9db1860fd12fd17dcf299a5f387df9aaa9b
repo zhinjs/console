@@ -1,0 +1,32 @@
+console-ui/src/i18n/messages.en.mjs
+  h_b680f75345178a 3069-3080
+console-ui/src/pages/AmbientGroupPicker.tsx
+  h_b680f75345178a 3-4,9,16,18-19,24,34-54,98,109-128,132-141,143-145,148-167,171-172,175-223,225-227,229-232,235-311,313-332,334-336,338-355,357-366,368-505,507
+console-ui/src/pages/ambient-engagement-model.mjs
+  h_b680f75345178a 22-24
+console-ui/src/pages/ambient-engagement.tsx
+  h_b680f75345178a 484-491,496-498,511-517
+console-ui/src/pages/ambient-group-picker-model.d.mts
+  h_b680f75345178a 24-25
+console-ui/src/pages/ambient-group-picker-model.mjs
+  h_b680f75345178a 148-168
+tests/ambient-group-picker-ui.test.mjs
+  h_b680f75345178a 36-61,98,101-111,119,121-133,135,137-143,147-209,211-218,220-224,227,236,249-250,287,293-295,298-302,327-328,330-331,363,366-372,374
+tests/ambient-group-picker.test.mjs
+  h_b680f75345178a 11-12,61-67
+tests/ambient-mode-safety.test.mjs
+  h_b680f75345178a 105
+tests/page-radio-groups.test.mjs
+  h_b680f75345178a 36,44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3afbc9db1860fd12fd17dcf299a5f387df9aaa9b",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
