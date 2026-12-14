@@ -1131,3 +1131,194 @@ export function profileServiceGroups(view, locale = 'zh-CN') {
 
   return groups
 }
+
+const ENV_API_KEY_REFERENCE = /^env:\/\/[A-Za-z_][A-Za-z0-9_]*_API_KEY$/u
+
+const QUICK_SETUP_RECOMMENDED_MODELS = Object.freeze({
+  openai: ['gpt-4o-mini', 'gpt-4.1-mini', 'gpt-4o'],
+  anthropic: ['claude-sonnet-4-5', 'claude-haiku-4-5'],
+  deepseek: ['deepseek-chat', 'deepseek-reasoner'],
+  google: ['gemini-2.5-flash', 'gemini-2.5-pro'],
+  gemini: ['gemini-2.5-flash', 'gemini-2.5-pro'],
+  openrouter: ['openai/gpt-4o-mini', 'anthropic/claude-sonnet-4-5'],
+  moonshot: ['kimi-k2-0711-preview', 'moonshot-v1-8k'],
+  zhipu: ['glm-4-flash', 'glm-4-plus'],
+  glm: ['glm-4-flash', 'glm-4-plus'],
+  qwen: ['qwen-plus', 'qwen-turbo'],
+  dashscope: ['qwen-plus', 'qwen-turbo'],
+  xai: ['grok-3-mini', 'grok-3'],
+  siliconflow: ['deepseek-ai/DeepSeek-V3'],
+  ollama: ['llama3.2', 'qwen2.5'],
+})
+
+/** Whether a key input is a valid Host `env://*_API_KEY` reference. */
+export function isEnvApiKeyReference(value) {
+  return typeof value === 'string' && ENV_API_KEY_REFERENCE.test(value.trim())
+}
+
+/** Drivers eligible for the 30-second API-key quick setup (language-capable + `api-key` auth). */
+export function quickSetupDrivers(view) {
+  return (view?.drivers ?? []).filter(driver =>
+    Array.isArray(driver?.authentication)
+    && driver.authentication.includes('api-key')
+    && (!Array.isArray(driver.modelContracts)
+      || driver.modelContracts.length === 0
+      || driver.modelContracts.some(contract => Array.isArray(contract?.kinds) && contract.kinds.includes('language')))
+  )
+}
+
+function isDefaultServiceOptions(options) {
+  if (!isRecord(options)) return true
+  return Object.keys(options).length === 0
+}
+
+/**
+ * Find an existing matching Service for `driver` to reuse in quick setup:
+ * prefers an owned default service (empty options), then any owned matching service, then a shared one.
+ */
+export function quickSetupServiceForDriver(view, driver) {
+  if (!view || !driver) return undefined
+  const key = driverKey(driver)
+  const matches = Object.values(view.services ?? {}).filter(service => service && driverKey(service.driver) === key)
+  if (!matches.length) return undefined
+  return matches.find(service => service.ownerId === view.ownerId && isDefaultServiceOptions(service.options))
+    ?? matches.find(service => service.ownerId === view.ownerId)
+    ?? matches[0]
+}
+
+/** Recommended language model IDs for a driver (service catalog first, then curated defaults). */
+export function quickSetupRecommendedModels(view, driver) {
+  if (!driver) return []
+  const seen = new Set()
+  const result = []
+  const push = (id) => {
+    if (typeof id !== 'string') return
+    const trimmed = id.trim()
+    if (!trimmed || seen.has(trimmed)) return
+    seen.add(trimmed)
+    result.push(trimmed)
+  }
+  const existing = quickSetupServiceForDriver(view, driver)
+  for (const model of Object.values(existing?.models ?? {})) {
+    if (Array.isArray(model?.kinds) && model.kinds.includes('language')) push(model.id)
+  }
+  const key = String(driver.id ?? '').trim().toLowerCase()
+  for (const id of QUICK_SETUP_RECOMMENDED_MODELS[key] ?? []) push(id)
+  return result
+}
+
+/**
+ * Build an atomic `savePlan` payload that creates (or reuses a matching default service)
+ * `Service + Account + Profile` and binds `purposes.chat` to the new profile.
+ */
+export function buildQuickSetupPlan({
+  view,
+  driverId,
+  apiKey,
+  modelId,
+  label,
+  createId = (prefix) => `${prefix}-${crypto.randomUUID()}`,
+}) {
+  const drivers = quickSetupDrivers(view)
+  const driver = drivers.find(item => driverKey(item) === driverId || item.id === driverId)
+  if (!driver) return { ok: false, code: 'driver-required' }
+  const trimmedModel = typeof modelId === 'string' ? modelId.trim() : ''
+  if (!trimmedModel) return { ok: false, code: 'model-required' }
+  const trimmedKey = typeof apiKey === 'string' ? apiKey.trim() : ''
+  if (!trimmedKey) return { ok: false, code: 'key-required' }
+
+  const isEnvRef = isEnvApiKeyReference(trimmedKey)
+  if (isEnvRef && !canReferenceEnvironment(view)) {
+    return { ok: false, code: 'environment-not-allowed' }
+  }
+
+  const languageContract = driver.modelContracts?.find(item => Array.isArray(item?.kinds) && item.kinds.includes('language'))
+    ?? driver.modelContracts?.[0]
+  const modelDefinition = {
+    id: trimmedModel,
+    protocol: languageContract?.protocol ?? 'openai-compatible',
+    kinds: ['language'],
+    input: ['text'],
+  }
+
+  const existing = quickSetupServiceForDriver(view, driver)
+  let serviceId
+  let services
+  let reusedService = false
+  if (existing && Object.hasOwn(existing.models ?? {}, trimmedModel)) {
+    serviceId = existing.id
+    reusedService = true
+  } else if (existing && existing.ownerId === view.ownerId) {
+    serviceId = existing.id
+    reusedService = true
+    services = {
+      [existing.id]: {
+        driver: {
+          id: existing.driver.id,
+          owner: existing.driver.owner,
+          contractVersion: existing.driver.contractVersion,
+        },
+        options: existing.options ?? {},
+        models: { ...(existing.models ?? {}), [trimmedModel]: modelDefinition },
+        ...(existing.label ? { label: existing.label } : {}),
+      },
+    }
+  } else {
+    serviceId = createId('service')
+    services = {
+      [serviceId]: {
+        driver: {
+          id: driver.id,
+          owner: driver.owner,
+          contractVersion: driver.contractVersion,
+        },
+        options: {},
+        models: { [trimmedModel]: modelDefinition },
+        label: driver.label,
+      },
+    }
+  }
+
+  const accountId = createId('account')
+  const profileId = createId('profile')
+  const trimmedLabel = typeof label === 'string' ? label.trim() : ''
+  const accountLabel = trimmedLabel || driver.label
+  const profileLabel = trimmedLabel || `${driver.label} · ${trimmedModel}`
+  const auth = isEnvRef
+    ? { method: 'api-key', source: trimmedKey }
+    : { method: 'api-key' }
+
+  const plan = {
+    version: 1,
+    ...(services ? { services } : {}),
+    accounts: {
+      [accountId]: {
+        service: serviceId,
+        label: accountLabel,
+        auth,
+      },
+    },
+    profiles: {
+      [profileId]: {
+        account: accountId,
+        model: trimmedModel,
+        parameters: {},
+        label: profileLabel,
+      },
+    },
+    purposes: {
+      chat: { profile: profileId },
+    },
+  }
+
+  return {
+    ok: true,
+    plan,
+    serviceId,
+    accountId,
+    profileId,
+    profileLabel,
+    needsKeyPrepare: !isEnvRef,
+    reusedService,
+  }
+}

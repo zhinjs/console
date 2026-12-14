@@ -175,8 +175,8 @@ export function Profiles({ management: m, onCreateAccount, addModelFor, onAddMod
           if (!open) setEditing(null)
         }}
       >
-        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
-          <DialogHeader>
+        <DialogContent className="flex max-h-[85vh] max-w-2xl flex-col overflow-hidden">
+          <DialogHeader className="shrink-0">
             <DialogTitle>{editing?.profile ? i18n.t("编辑模型") : i18n.t("添加模型")}</DialogTitle>
             <DialogDescription>{i18n.t("同一账号可添加多个模型，无需重复认证。")}</DialogDescription>
           </DialogHeader>
@@ -378,8 +378,9 @@ function ProfileForm({
     if (saved) onSaved(label || modelId)
   }
   return (
-    <form onSubmit={(event) => void submit(event)}>
-      <fieldset disabled={disabled || validating} className="space-y-4">
+    <form onSubmit={(event) => void submit(event)} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="min-h-0 flex-1 overflow-y-auto pb-4 pr-1">
+        <fieldset disabled={disabled || validating} className="space-y-4">
         {formError ? <ErrorAlert error={formError} /> : null}
         {management.error ? <ErrorAlert error={management.error} /> : null}
         {driver ? <SupportNotice support={driver.support} /> : null}
@@ -437,33 +438,35 @@ function ProfileForm({
                   : entry.hint === 'none-returned' ? <span className="block text-xs text-muted-foreground">{i18n.t("服务没有返回任何模型，请手填模型 ID。")}</span>
                     : null}
             </label>
-            <div className="flex flex-wrap gap-2">
-              {entry.canToggle ? <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setManualEntry((value) => !value)}
-              >
-                {manualEntry ? i18n.t("从目录选择") : i18n.t("输入模型 ID")}
-              </Button> : null}
-              {driver?.discovery === true ? (
-                <Button type="button" variant="secondary" size="sm" onClick={() => void discover()}>
-                  <RefreshCw />
-                  {i18n.t("从服务读取模型")}
-                </Button>
-              ) : null}
-            </div>
+            {entry.canToggle || driver?.discovery === true || (known && canEditDeclaration && !modelDraft) ? (
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                {entry.canToggle ? <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setManualEntry((value) => !value)}
+                >
+                  {manualEntry ? i18n.t("从目录选择") : i18n.t("输入模型 ID")}
+                </Button> : null}
+                {driver?.discovery === true ? (
+                  <Button type="button" variant="secondary" size="sm" onClick={() => void discover()}>
+                    <RefreshCw />
+                    {i18n.t("从服务读取模型")}
+                  </Button>
+                ) : null}
+                {known && canEditDeclaration && !modelDraft ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setModelDraft(structuredClone(known))}
+                  >
+                    {i18n.t("调整模型能力")}
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
           </>
-        ) : null}
-        {known && canEditDeclaration && !modelDraft ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => setModelDraft(structuredClone(known))}
-          >
-            {i18n.t("调整模型能力")}
-          </Button>
         ) : null}
         {modelDraft && driver && canEditDeclaration && inheritedFrom ? (
           <p className="text-xs text-muted-foreground" role="status">{i18n.t("已沿用原模型 {0} 的能力声明，请确认是否适用于新的模型 ID。", [inheritedFrom])}</p>
@@ -490,18 +493,7 @@ function ProfileForm({
         {currentSchema?.status === 'loading' ? (
           <StatusState kind="loading" compact title={i18n.t("正在读取生成参数…")} />
         ) : null}
-        {schemaError ? (
-          <div className="space-y-2">
-            <ErrorAlert error={schemaError} />
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => void readSchema()}
-            >
-              {i18n.t("重新读取参数")}
-            </Button>
-          </div>
-        ) : null}
+        {schemaError ? <ErrorAlert error={schemaError} /> : null}
         {schema ? (
           <fieldset>
             <SchemaFields
@@ -513,12 +505,27 @@ function ProfileForm({
             />
           </fieldset>
         ) : null}
+        </fieldset>
+      </div>
+      <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border pt-3">
+        {schemaError ? (
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={disabled || validating}
+            onClick={() => void readSchema()}
+          >
+            {i18n.t("重新读取参数")}
+          </Button>
+        ) : null}
         <Button
           type="submit"
+          variant="primary"
+          disabled={disabled || validating}
         >
           {i18n.t("保存")}
         </Button>
-      </fieldset>
+      </div>
     </form>
   )
 }

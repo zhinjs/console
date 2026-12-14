@@ -1,23 +1,32 @@
-import { useCallback, useRef, type ReactElement } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   Activity,
   BarChart3,
   Brain,
+  Check,
+  Copy,
   History,
   Layers,
   MessageSquare,
-  SlidersHorizontal,
+  Package,
+  RefreshCw,
   Sparkles,
+  Terminal,
   UserCog,
 } from 'lucide-react'
-import { Alert, AlertDescription, Card, cn, PageHeader, PageShell } from '@zhin.js/console-ui'
+import { Alert, AlertDescription, Button, Card, cn, PageHeader, PageShell } from '@zhin.js/console-ui'
 import { useI18n } from '../i18n'
 import { useDeveloperMode } from '../hooks/useDeveloperMode'
 import { useInboxCacheScope } from '../utils/useInboxCacheScope'
 import { isInboxCacheScopeActive } from '../utils/inbox-cache'
 import { hasConsolePermission } from '../utils/console-access.mjs'
 import { useConsoleAccess } from '../hooks/use-console-access'
+import { apiFetch } from '../utils/auth'
+import { copyText } from './clipboard-copy.mjs'
+import { CONSOLE_PATHS as P } from '../console-routes.mjs'
+import { StatusState } from '../components/StatusState'
+import { probeAgentAvailability, type AgentAvailability } from './ai-hub-model.mjs'
 import { ModelPolicySettings } from './ModelPolicySettings'
 import PersonalModelsPage from './personal-models'
 import AmbientEngagementPage from './ambient-engagement'
@@ -26,6 +35,7 @@ import AgentWorkbenchPage from './agent-workbench'
 import TokenUsagePage from './token-usage'
 import BotReplayPage from './bot-replay'
 import WorkroomsPage from './workrooms'
+import './ai-hub.css'
 
 type AiSectionId =
   | 'policy'
@@ -49,6 +59,8 @@ interface NavGroup {
   readonly label: string
   readonly items: readonly NavItem[]
 }
+
+const SETUP_AI_COMMAND = 'npx zhin setup --ai'
 
 function resolveSection(params: URLSearchParams): AiSectionId {
   const section = params.get('section')
@@ -84,6 +96,34 @@ export default function AiHubPage(): ReactElement {
   const access = useConsoleAccess()
   const readOnly = !hasConsolePermission('agent.configure', access)
   const activeSection = resolveSection(searchParams)
+  const scopeActive = Boolean(scope && isInboxCacheScopeActive(scope))
+
+  const [availability, setAvailability] = useState<'checking' | AgentAvailability>(
+    () => (scopeActive ? 'checking' : 'installed'),
+  )
+  const [probeEpoch, setProbeEpoch] = useState(0)
+  const [copiedCli, setCopiedCli] = useState(false)
+
+  useEffect(() => {
+    if (!scopeActive) {
+      setAvailability('installed')
+      return
+    }
+    const controller = new AbortController()
+    setAvailability('checking')
+    void probeAgentAvailability(apiFetch, controller.signal, i18n.locale).then((result) => {
+      if (!controller.signal.aborted) setAvailability(result)
+    })
+    return () => controller.abort()
+  }, [scope, scopeActive, probeEpoch, i18n.locale])
+
+  const handleCopyCli = async () => {
+    const ok = await copyText(SETUP_AI_COMMAND, globalThis.navigator?.clipboard, globalThis.document)
+    if (ok) {
+      setCopiedCli(true)
+      setTimeout(() => setCopiedCli(false), 1800)
+    }
+  }
 
   const groups: readonly NavGroup[] = [
     {
@@ -147,6 +187,82 @@ export default function AiHubPage(): ReactElement {
     mobileNavObserver.current = observer
   }, [])
 
+  if (availability === 'checking') {
+    return (
+      <PageShell className="min-w-0 w-full overflow-x-clip">
+        <PageHeader
+          title={i18n.t('AI 中心')}
+          description={i18n.t('统一管理模型池、用途分配、群聊插话、技能与运行观测。')}
+        />
+        <StatusState kind="loading" compact title={i18n.t('正在检查 AI 智能体状态…')} />
+      </PageShell>
+    )
+  }
+
+  if (availability === 'not-installed') {
+    return (
+      <PageShell className="min-w-0 w-full overflow-x-clip">
+        <PageHeader
+          title={i18n.t('AI 中心')}
+          description={i18n.t('按需启用大模型对话、智能体技能与群聊插话。')}
+        />
+        <Card className="console-aihub-activation" data-ai-hub-activation="agent-not-installed">
+          <div className="console-aihub-activation-head">
+            <span className="console-aihub-activation-badge font-medium">
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              {i18n.t('轻量 IM 模式')}
+            </span>
+            <h2 className="text-lg font-semibold tracking-tight text-foreground">
+              {i18n.t('按需开启 AI 智能体')}
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              {i18n.t('当前仅运行轻量 IM 核心，命令、插件与多平台消息均可独立使用。需要大模型对话、技能或群聊插话时，安装 @zhin.js/agent 即可启用。')}
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <span className="block text-xs font-medium text-muted-foreground">
+              {i18n.t('在项目目录运行命令行向导')}
+            </span>
+            <div className="console-aihub-cli-pill">
+              <code className="console-aihub-cli-code">
+                <Terminal className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <span>{SETUP_AI_COMMAND}</span>
+              </code>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => void handleCopyCli()}
+                aria-label={copiedCli ? i18n.t('已复制安装命令') : i18n.t('复制安装命令')}
+              >
+                {copiedCli ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
+                <span>{copiedCli ? i18n.t('已复制') : i18n.t('复制')}</span>
+              </Button>
+            </div>
+          </div>
+
+          <div className="console-aihub-activation-actions">
+            <Button asChild variant="primary">
+              <Link to={P.marketplace}>
+                <Package className="h-4 w-4" aria-hidden="true" />
+                {i18n.t('前往插件市场安装')}
+              </Link>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setProbeEpoch((value) => value + 1)}
+            >
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              {i18n.t('重新检测')}
+            </Button>
+          </div>
+        </Card>
+      </PageShell>
+    )
+  }
+
   return (
     <PageShell className="min-w-0 w-full overflow-x-clip">
       <PageHeader
@@ -172,8 +288,8 @@ export default function AiHubPage(): ReactElement {
               className={cn(
                 'inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap',
                 selected
-                  ? 'border-[#0891B2]/35 bg-[#ECFEFF] text-[#0891B2] dark:border-cyan-400/35 dark:bg-cyan-400/15 dark:text-cyan-300'
-                  : 'border-[#E2EBF0] bg-white text-muted-foreground hover:text-foreground dark:border-white/[0.08] dark:bg-[#111922]',
+                  ? 'border-primary/35 bg-primary/10 text-primary'
+                  : 'border-border bg-card text-muted-foreground hover:text-foreground',
               )}
             >
               <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -207,7 +323,7 @@ export default function AiHubPage(): ReactElement {
                       className={cn(
                         'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13.5px] font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                         selected
-                          ? 'bg-[#ECFEFF] text-[#0891B2] ring-1 ring-[#0891B2]/20 dark:bg-cyan-400/15 dark:text-cyan-300 dark:ring-cyan-400/25'
+                          ? 'bg-primary/10 text-primary ring-1 ring-primary/20'
                           : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground',
                       )}
                     >
@@ -226,7 +342,7 @@ export default function AiHubPage(): ReactElement {
           className="min-w-0 w-full max-w-full overflow-x-clip [&_.console-page]:min-w-0 [&_.console-page]:max-w-full [&_.console-page]:gap-5 [&_header.console-page-header]:items-center [&_header.console-page-header]:gap-3 [&_header.console-page-header_h1]:hidden [&_.console-page-description]:mt-0 [&_.console-page-description]:text-xs"
         >
           {activeSection === 'policy' ? (
-            !scope || !isInboxCacheScopeActive(scope) ? (
+            !scopeActive ? (
               <Card className="p-5 text-sm text-muted-foreground" role="status">
                 {i18n.t('连接身份已变化，请登录当前 Host 后重新读取配置。')}
               </Card>
@@ -237,7 +353,7 @@ export default function AiHubPage(): ReactElement {
                     <AlertDescription>{i18n.t('当前身份没有执行此操作的权限。')}</AlertDescription>
                   </Alert>
                 ) : null}
-                <ModelPolicySettings key={scope} connectionScope={scope} />
+                <ModelPolicySettings key={scope} connectionScope={scope!} />
               </>
             )
           ) : null}

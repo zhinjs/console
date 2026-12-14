@@ -82,12 +82,9 @@ export const authMessages = Object.freeze({
   // Onboarding
   "聊天平台": "Chat platforms",
   "开始使用": "Get started",
-  "机器人已经可以登录。接下来接入 AI 和聊天平台；每一步都可以跳过，以后从「功能」区随时设置。": "Sign-in is ready. Next, connect AI and chat platforms; every step can be skipped and set up later from Features.",
   "以后再说": "Later",
   "此 Host 没有记录引导进度。下面的步骤仍然可以按需完成。": "This Host does not record onboarding progress. You can still follow the steps below as needed.",
   "引导步骤": "Onboarding steps",
-  "接入 AI": "Connect AI",
-  "如果要让机器人用大模型对话：先在插件市场安装 @zhin.js/agent 和所选模型服务的 SDK，再到「AI 与模型」添加第一个模型并测试。": "To let the bot chat with a large language model, install @zhin.js/agent and your model provider's SDK from the marketplace, then add and test the first model under AI & models.",
   "打开插件市场": "Open the marketplace",
   "打开 AI 与模型": "Open AI & models",
   "接入聊天平台": "Connect chat platforms",

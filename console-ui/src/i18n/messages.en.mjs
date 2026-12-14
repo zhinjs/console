@@ -18,9 +18,11 @@ import { usageNameMessages } from './messages.en.usage-names.mjs'
 import { sessionLabelMessages } from './messages.en.session-labels.mjs'
 import { softCardMessages } from './messages.en.soft-cards.mjs'
 import { harnessProfileMessages } from './messages.en.harness-profile.mjs'
+import { progressiveOnboardingMessages } from './messages.en.progressive-onboarding.mjs'
 
 /** Authored Console UI copy. Interpolated content is never translated. */
 export const englishMessages = Object.freeze({
+  ...progressiveOnboardingMessages,
   ...harnessProfileMessages,
   ...softCardMessages,
   ...authMessages,
