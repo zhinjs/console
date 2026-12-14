@@ -11,6 +11,8 @@ import { Services } from './Services'
 import { Accounts } from './Accounts'
 import { Purposes } from './Purposes'
 import { PersonalSessions } from './PersonalSessions'
+import { QuickSetupCard } from './QuickSetupCard'
+import { quickSetupDrivers } from './model.mjs'
 import { inferenceFocusAccount, inferenceFocusPurpose, inferencePurposeParams, inferenceTabParams, resolveInferenceTab } from './models-entry.mjs'
 import { planWarningText, type PlanWarning } from './ambient-judge-model.mjs'
 
@@ -201,7 +203,24 @@ function InferencePages({ management: m, connectionScope }: { management: Infere
   }
   // 「添加模型」 on an account card: switch to 模型 and open its add dialog with that account.
   const [addModelFor, setAddModelFor] = useState<string | null>(null)
+  const [showFullConfig, setShowFullConfig] = useState(false)
+  const [quickSetupInFlight, setQuickSetupInFlight] = useState(false)
   if (!m.view) return null
+  const hasExplicitDeepLink = Boolean(searchParams.get('tab') || focusAccount || focusPurpose)
+  const showQuickSetup = m.view.hostAdministrator
+    && m.canConfigure
+    && quickSetupDrivers(m.view).length > 0
+    && !showFullConfig
+    && (quickSetupInFlight || (Object.keys(m.view.profiles).length === 0 && !hasExplicitDeepLink))
+  if (showQuickSetup) {
+    return (
+      <QuickSetupCard
+        management={m}
+        onEscapeHatch={() => setShowFullConfig(true)}
+        onPhaseChange={setQuickSetupInFlight}
+      />
+    )
+  }
   // The Models design's hero-2: the default chat model and its fallback chain, the page's one most important thing.
   const chatId = m.view.purposes?.defaults?.chat
   const chatProfile = chatId ? m.view.profiles[chatId] : undefined

@@ -401,3 +401,28 @@ export interface ProfileServiceGroup {
   entries: ProfileServiceGroupEntry[]
 }
 export function profileServiceGroups(view: View, locale?: 'zh-CN' | 'en'): ProfileServiceGroup[]
+export function isEnvApiKeyReference(value: string): boolean
+export function quickSetupDrivers(view: Pick<View, 'drivers'> | null | undefined): Driver[]
+export function quickSetupServiceForDriver(view: Pick<View, 'ownerId' | 'services'> | null | undefined, driver: Driver | null | undefined): Service | undefined
+export function quickSetupRecommendedModels(view: Pick<View, 'ownerId' | 'services'> | null | undefined, driver: Driver | null | undefined): string[]
+export type QuickSetupPlanErrorCode = 'driver-required' | 'model-required' | 'key-required' | 'environment-not-allowed'
+export type QuickSetupPlanResult =
+  | { ok: false; code: QuickSetupPlanErrorCode }
+  | {
+      ok: true
+      plan: Record<string, unknown>
+      serviceId: string
+      accountId: string
+      profileId: string
+      profileLabel: string
+      needsKeyPrepare: boolean
+      reusedService: boolean
+    }
+export function buildQuickSetupPlan(input: {
+  view: View
+  driverId: string
+  apiKey: string
+  modelId: string
+  label?: string
+  createId?: (prefix: 'service' | 'account' | 'profile') => string
+}): QuickSetupPlanResult

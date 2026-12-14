@@ -243,7 +243,7 @@ export async function waitForHost({ probe, intervalMs = 2000, timeoutMs = 120_00
 // ---------------------------------------------------------------- onboarding (ADR 0053 §2, §4)
 
 /** Steps the `/onboarding` page walks through after the owner exists. */
-export const ONBOARDING_FLOW_STEPS = Object.freeze(['ai', 'adapters', 'finish'])
+export const ONBOARDING_FLOW_STEPS = Object.freeze(['adapters', 'ai', 'finish'])
 const STEP_STATUSES = new Set(['pending', 'done', 'skipped'])
 const STATE_STEPS = ['database', 'owner', 'ai', 'adapters']
 
@@ -273,9 +273,9 @@ export function onboardingIncomplete(state) {
   return Boolean(state) && !onboardingComplete(state)
 }
 
-/** First flow step still pending; `finish` once AI and adapters are done or skipped. */
+/** First flow step still pending; `finish` once adapters and AI are done or skipped. */
 export function nextOnboardingStep(state) {
-  for (const step of ['ai', 'adapters']) {
+  for (const step of ['adapters', 'ai']) {
     if ((state?.steps?.[step] ?? 'pending') === 'pending') return step
   }
   return 'finish'

@@ -17,7 +17,7 @@ import './onboarding.css'
 import '../admin-pages.css'
 
 /**
- * Onboarding after the owner exists (zhinjs/zhin ADR 0053 §2 steps 3–5): AI, adapters, finish.
+ * Onboarding after the owner exists (zhinjs/zhin ADR 0053 §2 steps 3–5): adapters, optional AI, finish.
  * Each step links to the pages that do the work; any step can be skipped and revisited.
  */
 export default function OnboardingPage() {
@@ -50,13 +50,13 @@ export default function OnboardingPage() {
       navigate(P.dashboard)
       return true
     }
-    setActive(step === 'ai' ? 'adapters' : 'finish')
+    setActive(step === 'adapters' ? 'ai' : 'finish')
     return true
   }
 
   const steps: Array<{ id: OnboardingFlowStep; label: string; icon: typeof Bot }> = [
-    { id: 'ai', label: i18n.t('AI'), icon: Bot },
     { id: 'adapters', label: i18n.t('聊天平台'), icon: Cable },
+    { id: 'ai', label: i18n.t('AI 助手（可选）'), icon: Bot },
     { id: 'finish', label: i18n.t('完成'), icon: Flag },
   ]
   const statusLabel = (status: ReturnType<typeof statusOf>) =>
@@ -65,7 +65,7 @@ export default function OnboardingPage() {
     status === 'done' || status === 'complete' ? <CheckCircle2 aria-hidden="true" /> : status === 'skipped' ? <MinusCircle aria-hidden="true" /> : <Circle aria-hidden="true" />
 
   return <PageShell>
-    <PageHeader title={i18n.t('开始使用')} description={i18n.t('机器人已经可以登录。接下来接入 AI 和聊天平台；每一步都可以跳过，以后从「功能」区随时设置。')}
+    <PageHeader title={i18n.t('开始使用')} description={i18n.t('机器人已经可以登录。先接入聊天平台，再按需接入 AI 助手；每一步都可以跳过，以后从「功能」区随时设置。')}
       actions={<Button variant="ghost" onClick={() => navigate(P.dashboard)}>{i18n.t('以后再说')}</Button>} />
 
     {!state && <p className="console-admin-note" role="note">{i18n.t('此 Host 没有记录引导进度。下面的步骤仍然可以按需完成。')}</p>}
@@ -92,19 +92,6 @@ export default function OnboardingPage() {
       })}
     </ol>
 
-    {active === 'ai' && <Card>
-      <CardHeader><CardTitle className="text-base">{i18n.t('接入 AI')}</CardTitle></CardHeader>
-      <CardContent className="space-y-4 text-sm">
-        <p>{i18n.t('如果要让机器人用大模型对话：先在插件市场安装 @zhin.js/agent 和所选模型服务的 SDK，再到「AI 与模型」添加第一个模型并测试。')}</p>
-        <p className="text-muted-foreground">{i18n.t('只用聊天功能（命令、插件、定时任务）不需要 AI：选「不接入 AI」即可，以后随时可以再接入。')}</p>
-        <div className="console-onboarding-links">
-          <Button asChild variant="secondary"><Link to={P.marketplace}>{i18n.t('打开插件市场')}</Link></Button>
-          <Button asChild variant="secondary"><Link to={P.ai}>{i18n.t('打开 AI 与模型')}</Link></Button>
-        </div>
-        <StepActions saving={saving} onDone={() => void mark('ai', 'done')} onSkip={() => void mark('ai', 'skipped')} skipLabel={i18n.t('不接入 AI，只用聊天功能')} />
-      </CardContent>
-    </Card>}
-
     {active === 'adapters' && <Card>
       <CardHeader><CardTitle className="text-base">{i18n.t('接入聊天平台')}</CardTitle></CardHeader>
       <CardContent className="space-y-4 text-sm">
@@ -117,6 +104,19 @@ export default function OnboardingPage() {
           <Button asChild variant="secondary"><Link to={P.scope}>{i18n.t('查看聊天账号')}</Link></Button>
         </div>
         <StepActions saving={saving} onDone={() => void mark('adapters', 'done')} onSkip={() => void mark('adapters', 'skipped')} />
+      </CardContent>
+    </Card>}
+
+    {active === 'ai' && <Card>
+      <CardHeader><CardTitle className="text-base">{i18n.t('接入 AI 助手（可选）')}</CardTitle></CardHeader>
+      <CardContent className="space-y-4 text-sm">
+        <p>{i18n.t('如果要让机器人用大模型对话：先在插件市场安装 @zhin.js/agent（或运行 npx zhin setup --ai），再到「AI 中心」通过快速接入 30 秒完成默认聊天模型配置。')}</p>
+        <p className="text-muted-foreground">{i18n.t('只用聊天功能（命令、插件、定时任务）不需要 AI：选「不接入 AI」即可，以后随时可以再接入。')}</p>
+        <div className="console-onboarding-links">
+          <Button asChild variant="secondary"><Link to={P.ai}>{i18n.t('前往 AI 快速接入')}</Link></Button>
+          <Button asChild variant="ghost"><Link to={P.marketplace}>{i18n.t('打开插件市场')}</Link></Button>
+        </div>
+        <StepActions saving={saving} onDone={() => void mark('ai', 'done')} onSkip={() => void mark('ai', 'skipped')} skipLabel={i18n.t('不接入 AI，只用聊天功能')} />
       </CardContent>
     </Card>}
 

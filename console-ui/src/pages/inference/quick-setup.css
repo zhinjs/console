@@ -1,0 +1,154 @@
+@layer components {
+  .console-quick-setup {
+    max-width: 40rem;
+    margin-inline: auto;
+    padding: var(--console-space-6);
+    display: flex;
+    flex-direction: column;
+    gap: var(--console-space-5);
+  }
+
+  .console-quick-setup-header {
+    display: flex;
+    flex-direction: column;
+    gap: var(--console-space-2);
+  }
+
+  .console-quick-setup-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--console-space-1);
+    width: fit-content;
+    padding: var(--console-space-1) var(--console-space-3);
+    border-radius: var(--console-radius-full);
+    border: var(--console-border-hairline) solid hsl(var(--primary) / 0.25);
+    background: hsl(var(--primary) / 0.08);
+    color: hsl(var(--primary));
+    font-size: var(--console-text-label);
+  }
+
+  .console-quick-setup-providers {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--console-space-2);
+  }
+
+  @container console (width < 40rem) {
+    .console-quick-setup {
+      padding: var(--console-space-4);
+    }
+
+    .console-quick-setup-providers {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .console-quick-setup-provider {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--console-space-1);
+    padding: var(--console-space-2) var(--console-space-3);
+    border-radius: var(--console-radius-2);
+    border: var(--console-border-hairline) solid hsl(var(--border));
+    background: hsl(var(--background));
+    color: hsl(var(--foreground));
+    text-align: left;
+    cursor: pointer;
+    transition:
+      border-color var(--console-motion-fast) var(--console-ease-out),
+      background-color var(--console-motion-fast) var(--console-ease-out);
+  }
+
+  .console-quick-setup-provider:hover:not(:disabled) {
+    border-color: hsl(var(--primary) / 0.45);
+    background: hsl(var(--muted) / 0.45);
+  }
+
+  .console-quick-setup-provider:focus-visible {
+    outline: var(--console-border-default) solid hsl(var(--ring));
+    outline-offset: var(--console-space-1);
+  }
+
+  .console-quick-setup-provider[aria-pressed='true'] {
+    border-color: hsl(var(--primary) / 0.6);
+    background: hsl(var(--primary) / 0.08);
+    color: hsl(var(--primary));
+  }
+
+  .console-quick-setup-provider:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .console-quick-setup-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--console-space-2);
+  }
+
+  .console-quick-setup-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: var(--console-space-1) var(--console-space-3);
+    border-radius: var(--console-radius-full);
+    border: var(--console-border-hairline) solid hsl(var(--border));
+    background: hsl(var(--muted) / 0.45);
+    color: hsl(var(--muted-foreground));
+    font-size: var(--console-text-label);
+    font-family: var(--console-font-mono);
+    cursor: pointer;
+    transition:
+      border-color var(--console-motion-fast) var(--console-ease-out),
+      background-color var(--console-motion-fast) var(--console-ease-out),
+      color var(--console-motion-fast) var(--console-ease-out);
+  }
+
+  .console-quick-setup-chip:hover:not(:disabled) {
+    border-color: hsl(var(--primary) / 0.4);
+    color: hsl(var(--foreground));
+  }
+
+  .console-quick-setup-chip[aria-pressed='true'] {
+    border-color: hsl(var(--primary) / 0.5);
+    background: hsl(var(--primary) / 0.1);
+    color: hsl(var(--primary));
+  }
+
+  .console-quick-setup-key-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .console-quick-setup-key-wrap input {
+    padding-right: var(--console-space-8);
+  }
+
+  .console-quick-setup-key-toggle {
+    position: absolute;
+    right: var(--console-space-1);
+  }
+
+  .console-quick-setup-progress {
+    display: flex;
+    align-items: center;
+    gap: var(--console-space-2);
+    padding: var(--console-space-2) var(--console-space-3);
+    border-radius: var(--console-radius-2);
+    border: var(--console-border-hairline) solid hsl(var(--border));
+    background: hsl(var(--muted) / 0.4);
+    font-size: var(--console-text-label);
+    color: hsl(var(--muted-foreground));
+  }
+
+  .console-quick-setup-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--console-space-3);
+    padding-top: var(--console-space-4);
+    border-top: var(--console-border-hairline) solid hsl(var(--border));
+  }
+}
