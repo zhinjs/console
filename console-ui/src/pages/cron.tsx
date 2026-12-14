@@ -53,10 +53,33 @@ interface MemoryCron extends MemoryScheduleLike {
   plugin?: string
 }
 
+type ScheduleKind = 'solar' | 'workday' | 'freeDay' | 'holiday' | 'lunar'
+
+const SCHEDULE_KIND_OPTIONS: ReadonlyArray<{ value: ScheduleKind; labelKey: string; badgeKey: string }> = [
+  { value: 'solar', labelKey: '公历（按星期/日期）', badgeKey: '' },
+  { value: 'workday', labelKey: '中国法定工作日（含调休上班）', badgeKey: '法定工作日' },
+  { value: 'freeDay', labelKey: '中国法定休息日（周末与节假日）', badgeKey: '法定休息日' },
+  { value: 'holiday', labelKey: '中国法定节假日', badgeKey: '法定节假日' },
+  { value: 'lunar', labelKey: '农历', badgeKey: '农历' },
+]
+
+function resolveJobScheduleKind(job: { scheduleKind?: string }): ScheduleKind {
+  if (
+    job.scheduleKind === 'workday'
+    || job.scheduleKind === 'freeDay'
+    || job.scheduleKind === 'holiday'
+    || job.scheduleKind === 'lunar'
+  ) {
+    return job.scheduleKind
+  }
+  return 'solar'
+}
+
 interface PersistentCron {
   type: 'persistent'
   id: string
   cronExpression: string
+  scheduleKind?: ScheduleKind
   prompt: string
   label?: string
   enabled: boolean
@@ -127,7 +150,7 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
   const [addDialogOpen, setAddDialogOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<PersistentCron | null>(null)
   const [submitting, setSubmitting] = useState(false)
-  const [newCron, setNewCron] = useState({ cronExpression: '', prompt: '', label: '', agent: '' })
+  const [newCron, setNewCron] = useState<{ cronExpression: string; scheduleKind: ScheduleKind; prompt: string; label: string; agent: string }>({ cronExpression: '', scheduleKind: 'solar', prompt: '', label: '', agent: '' })
   // `agents` on `schedule:list` (#1250 b52); null = an older engine that only runs the default Agent.
   const [agents, setAgents] = useState<string[] | null>(null)
   const [agentTarget, setAgentTarget] = useState<PersistentCron | null>(null)
@@ -226,6 +249,7 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
       const reply = await requestConsole<{ job?: { id?: unknown } }>({
         type: CONSOLE_RPC.CRON_ADD,
         cronExpression: newCron.cronExpression.trim(),
+        ...(newCron.scheduleKind !== 'solar' ? { scheduleKind: newCron.scheduleKind } : {}),
         prompt: newCron.prompt.trim(),
         label: newCron.label,
         ...(agent ? { agent } : {}),
@@ -233,7 +257,7 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
       if (!isInboxCacheScopeActive(connectionScope)) return
       setAddDialogOpen(false)
       const submitted = { cronExpression: newCron.cronExpression.trim(), prompt: newCron.prompt.trim() }
-      setNewCron({ cronExpression: '', prompt: '', label: '', agent: '' })
+      setNewCron({ cronExpression: '', scheduleKind: 'solar', prompt: '', label: '', agent: '' })
       const id = typeof reply?.job?.id === 'string' ? reply.job.id : null
       void saved.report(i18n.t('已新建定时任务'), outcomeFromScheduleWrite(), async () => {
         const job = (await readPersistent()).find(item => id ? item.id === id : item.prompt === submitted.prompt && item.cronExpression === submitted.cronExpression)
@@ -408,6 +432,8 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
               const isExpanded = expandedId === job.id
               const detailsId = `cron-details-${encodeURIComponent(job.id)}`
               const label = job.label && job.label !== job.id ? job.label : null
+              const scheduleKind = resolveJobScheduleKind(job)
+              const scheduleKindMeta = SCHEDULE_KIND_OPTIONS.find((opt) => opt.value === scheduleKind)
               const canWrite = !readOnly && persistentAvailable
               const deterministic = job.actionKind === 'template' || job.actionKind === 'tool' || job.actionKind === 'webhook'
               const agentBlock = scheduleAgentEditBlock(job, i18n.locale)
@@ -421,6 +447,7 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
                     <button type="button" className="console-cron-toggle" aria-expanded={isExpanded} aria-controls={detailsId} onClick={() => setExpandedId(isExpanded ? null : job.id)}>
                       <span className="console-cron-title-row">
                         <span className="console-cron-title">{label || job.prompt || i18n.t("定时任务")}</span>
+                        {scheduleKind !== 'solar' && scheduleKindMeta?.badgeKey ? <Badge variant="outline">{i18n.t(scheduleKindMeta.badgeKey)}</Badge> : null}
                         <Badge variant={job.enabled ? 'secondary' : 'outline'}>{job.enabled ? i18n.t("已启用") : i18n.t("已暂停")}</Badge>
                         {isExpanded ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
                       </span>
@@ -440,6 +467,7 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
                       <div><p className="console-cron-detail-label">{i18n.t("任务内容")}</p><pre className="whitespace-pre-wrap [overflow-wrap:anywhere] text-sm">{job.prompt}</pre></div>
                       <dl className="console-cron-metadata">
                         <div><dt>{i18n.t("Cron 表达式")}</dt><dd><code>{job.cronExpression}</code></dd></div>
+                        {scheduleKind !== 'solar' && scheduleKindMeta && <div><dt>{i18n.t("调度日历")}</dt><dd>{i18n.t(scheduleKindMeta.labelKey)}</dd></div>}
                         <div><dt>{i18n.t("任务 ID")}</dt><dd className="flex items-start gap-2"><code className="min-w-0 flex-1">{job.id}</code><Button variant="ghost" size="icon" className="shrink-0" aria-label={i18n.t("复制 ID")} title={i18n.t("复制 ID")} onClick={async () => {
                           if (!isInboxCacheScopeActive(connectionScope)) return
                           try {
@@ -528,6 +556,21 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
                 value={newCron.label}
                 onChange={(e) => setNewCron((p) => ({ ...p, label: e.target.value }))}
               />
+            </div>
+            <div>
+              <label id={`${fieldId}-schedule-kind`} className="text-sm font-medium mb-2 block">{i18n.t("调度日历")}</label>
+              <SelectField
+                aria-labelledby={`${fieldId}-schedule-kind`}
+                className="w-full"
+                value={newCron.scheduleKind}
+                onValueChange={(value) => setNewCron((p) => ({ ...p, scheduleKind: value as ScheduleKind }))}
+                options={SCHEDULE_KIND_OPTIONS.map((opt) => ({ value: opt.value, label: i18n.t(opt.labelKey) }))}
+              />
+              {(newCron.scheduleKind === 'workday' || newCron.scheduleKind === 'freeDay' || newCron.scheduleKind === 'holiday') && (
+                <p className="text-xs text-muted-foreground mt-1">
+                  {i18n.t("日期、月份与星期字段将按中国法定日历自动判断，仅需关注时分秒（例如：0 30 8 * * *）。")}
+                </p>
+              )}
             </div>
             <div>
               <label htmlFor={`${fieldId}-cron`} className="text-sm font-medium mb-2 block">{i18n.t("Cron 表达式")}</label>

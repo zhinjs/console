@@ -83,6 +83,27 @@ const CRON_PRESETS = [
 ] as const
 
 type CronActionKind = 'agent' | 'template' | 'tool' | 'webhook'
+type ScheduleKind = 'solar' | 'workday' | 'freeDay' | 'holiday' | 'lunar'
+
+const SCHEDULE_KIND_OPTIONS: ReadonlyArray<{ value: ScheduleKind; labelKey: string; badgeKey: string }> = [
+  { value: 'solar', labelKey: '公历（按星期/日期）', badgeKey: '' },
+  { value: 'workday', labelKey: '中国法定工作日（含调休上班）', badgeKey: '法定工作日' },
+  { value: 'freeDay', labelKey: '中国法定休息日（周末与节假日）', badgeKey: '法定休息日' },
+  { value: 'holiday', labelKey: '中国法定节假日', badgeKey: '法定节假日' },
+  { value: 'lunar', labelKey: '农历', badgeKey: '农历' },
+]
+
+function resolveJobScheduleKind(job: { scheduleKind?: string }): ScheduleKind {
+  if (
+    job.scheduleKind === 'workday'
+    || job.scheduleKind === 'freeDay'
+    || job.scheduleKind === 'holiday'
+    || job.scheduleKind === 'lunar'
+  ) {
+    return job.scheduleKind
+  }
+  return 'solar'
+}
 
 const ACTION_MODES: ReadonlyArray<{ kind: CronActionKind; labelKey: string; icon: typeof Sparkles }> = [
   { kind: 'agent', labelKey: 'AI 智能', icon: Sparkles },
@@ -197,6 +218,7 @@ interface PersistentCron {
   type: 'persistent'
   id: string
   cronExpression: string
+  scheduleKind?: ScheduleKind
   prompt: string
   label?: string
   enabled: boolean
@@ -236,6 +258,7 @@ interface AvailableToolOption {
 
 interface CronFormState {
   actionKind: CronActionKind
+  scheduleKind: ScheduleKind
   label: string
   cronExpression: string
   prompt: string
@@ -256,6 +279,7 @@ interface CronFormState {
 
 const EMPTY_FORM: CronFormState = {
   actionKind: 'agent',
+  scheduleKind: 'solar',
   label: '',
   cronExpression: '',
   prompt: '',
@@ -618,6 +642,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
     setEditingJob(job)
     setForm({
       actionKind: kind,
+      scheduleKind: resolveJobScheduleKind(job),
       label: job.label && job.label !== job.id ? job.label : '',
       cronExpression: job.cronExpression,
       prompt: job.prompt ?? '',
@@ -761,10 +786,14 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
         }
       }
 
+      const shouldSendScheduleKind = form.scheduleKind !== 'solar'
+        || (editingJob != null && resolveJobScheduleKind(editingJob) !== 'solar')
+
       const payload: { type: string } & Record<string, unknown> = {
         type: editingJob ? 'schedule:update' : 'schedule:add',
         ...(editingJob ? { id: editingJob.id } : {}),
         cronExpression: form.cronExpression.trim(),
+        ...(shouldSendScheduleKind ? { scheduleKind: form.scheduleKind } : {}),
         ...modePayload,
         label: form.label,
         ...deliveryPayload,
@@ -1140,6 +1169,8 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                       const detailsId = `cron-details-${encodeURIComponent(job.id)}`
                       const label = job.label && job.label !== job.id ? job.label : null
                       const kind = resolveJobActionKind(job)
+                      const scheduleKind = resolveJobScheduleKind(job)
+                      const scheduleKindMeta = SCHEDULE_KIND_OPTIONS.find((opt) => opt.value === scheduleKind)
                       const modeMeta = ACTION_MODES.find((m) => m.kind === kind) ?? ACTION_MODES[0]
                       const previewText = resolveJobPreview(job)
                       const targetBadge = resolveTargetBadge(job)
@@ -1172,6 +1203,11 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                                   <span className="console-cron-schedule tabular-nums">
                                     {previewCronExpression(job.cronExpression, i18n.locale) ?? i18n.t("自定义执行时间")}
                                   </span>
+                                  {scheduleKind !== 'solar' && scheduleKindMeta?.badgeKey && (
+                                    <Badge variant="outline" className="console-cron-meta-badge">
+                                      <span>{i18n.t(scheduleKindMeta.badgeKey)}</span>
+                                    </Badge>
+                                  )}
                                   {job.agent && (
                                     <Badge variant={job.agentMissing ? 'destructive' : 'outline'} className="console-cron-meta-badge">
                                       <Bot className="h-3 w-3" aria-hidden="true" />
@@ -1326,6 +1362,9 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                                   )}
                                   <dl className="console-cron-metadata">
                                     <div><dt>{i18n.t("Cron 表达式")}</dt><dd><code>{job.cronExpression}</code></dd></div>
+                                    {scheduleKind !== 'solar' && scheduleKindMeta && (
+                                      <div><dt>{i18n.t("调度日历")}</dt><dd>{i18n.t(scheduleKindMeta.labelKey)}</dd></div>
+                                    )}
                                     <div>
                                       <dt>{i18n.t("任务 ID")}</dt>
                                       <dd className="flex items-start gap-2">
@@ -1493,6 +1532,21 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                   value={form.label}
                   onChange={(e) => setForm((p) => ({ ...p, label: e.target.value }))}
                 />
+              </div>
+
+              <div>
+                <label id={`${fieldId}-schedule-kind`} className="console-form-field-label mb-1.5 block font-medium">{i18n.t("调度日历")}</label>
+                <SelectField
+                  aria-labelledby={`${fieldId}-schedule-kind`}
+                  value={form.scheduleKind}
+                  onValueChange={(value) => setForm((p) => ({ ...p, scheduleKind: value as ScheduleKind }))}
+                  options={SCHEDULE_KIND_OPTIONS.map((opt) => ({ value: opt.value, label: i18n.t(opt.labelKey) }))}
+                />
+                {(form.scheduleKind === 'workday' || form.scheduleKind === 'freeDay' || form.scheduleKind === 'holiday') && (
+                  <p className="mt-1.5 text-xs text-muted-foreground">
+                    {i18n.t("日期、月份与星期字段将按中国法定日历自动判断，仅需关注时分秒（例如：0 30 8 * * *）。")}
+                  </p>
+                )}
               </div>
 
               <div className="space-y-2.5">

@@ -1,7 +1,7 @@
 import { StatusState } from '../../components/StatusState'
 import { useI18n } from '../../i18n'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Plus, Pencil, Trash2, RefreshCw, ChevronRight } from 'lucide-react'
+import { Plus, Pencil, Trash2, RefreshCw } from 'lucide-react'
 import { Button, Card, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, ErrorAlert, Input, SelectField, useConfirm } from '@zhin.js/console-ui'
 import { ModelCapabilities } from './ModelCapabilities'
 import { SupportLabel, SupportNotice, supportLabel } from './SupportInfo'
@@ -495,10 +495,9 @@ function ProfileServiceList({ groups, renderRow }: {
     <div className="space-y-3">
       {groups.map((group) => (
         <Card key={group.key} className="console-profile-list overflow-hidden" data-service-group={group.serviceId ?? 'unknown'}>
-          <details className="group" open={group.defaultExpanded}>
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 select-none hover:bg-muted/40 [&::-webkit-details-marker]:hidden">
-              <div className="flex min-w-0 items-center gap-2">
-                <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" />
+          <details open={group.defaultExpanded}>
+            <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 select-none hover:bg-muted/40 [&::-webkit-details-marker]:hidden">
+              <div className="flex min-w-0 flex-1 items-center gap-2">
                 <span className="truncate font-medium text-foreground">{group.label}</span>
                 {group.driverLabel ? (
                   <span className="truncate text-xs text-muted-foreground">{group.driverLabel}</span>
