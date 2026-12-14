@@ -1363,7 +1363,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                                       <div><dt>{i18n.t("投递目标")}</dt><dd>{targetBadge.label}</dd></div>
                                     )}
                                   </dl>
-                                  <ScheduleExecutions key={`${connectionScope}:${job.id}`} jobId={job.id} label={job.label} connectionScope={connectionScope} />
+                                  <ScheduleExecutions key={`${connectionScope}:${job.id}`} jobId={job.id} label={job.label} actionKind={job.actionKind} connectionScope={connectionScope} />
                                 </div>
                               )}
                             </div>
