@@ -1,0 +1,20 @@
+console-ui/src/i18n/messages.en.mjs
+  h_b680f75345178a 2832-2835
+console-ui/src/pages/inference/Accounts.tsx
+  h_b680f75345178a 2-3,6,333-335,540,547,556-557,572-579,589-624,631-632,635,637,657-683,780-818
+tests/account-auth-single-option.test.mjs
+  h_b680f75345178a 23
+tests/account-form-direct-api-key.test.mjs
+  h_b680f75345178a 1-307
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8285de759a1d13d954eec690ca6b28357b067e5e",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
