@@ -1,15 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronDown, ChevronRight, Eraser, Lock, Pencil, RefreshCw, Save, Search, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, Lock, RefreshCw, RotateCcw, Search } from 'lucide-react'
 import { Alert, AlertDescription, Badge, Button, Card, cn, Input, Skeleton, Switch } from '@zhin.js/console-ui'
 import { useI18n } from '../../i18n'
 import { StatusState } from '../../components/StatusState'
 import { ActionReceipt, useActionReceipt } from '../../components/ActionReceipt'
 import { outcomeFromFeatureWrite } from '../../components/apply-outcome-model.mjs'
 import { receiptBlocksActions, type ReceiptPlan } from '../../components/action-receipt-model.mjs'
-import { SchemaFieldEditor } from '../../components/PluginConfigForm/SchemaFieldEditor'
-import type { SchemaEditorDrafts } from '../../components/PluginConfigForm/types'
-import { CONSOLE_PATHS, featureGlobalHref } from '../../console-routes.mjs'
+import { featureGlobalHref } from '../../console-routes.mjs'
 import { FEATURE_RPC } from '../../contracts/zhin-console'
 import { useConsoleAccess } from '../../hooks/use-console-access'
 import { hasConsolePermission, scopePermissionTarget } from '../../utils/console-access.mjs'
@@ -18,30 +16,31 @@ import { statusFromError } from '../../components/status-state-model.mjs'
 import { ObjectSection } from '../../scope/ObjectPageLayout'
 import { SCOPE_LEVEL_LABELS, scopeHref, scopeKey, type Scope } from '../../scope/scope-tree.mjs'
 import {
-  containsEnvironmentReference, featuresAtLevel, jsonSchemaToField, overrideDraftSeed, readFeatureDetail, readFeatureWriteResult, removeOverrideRequest, setEnabledRequest,
+  featuresAtLevel, readFeatureDetail, readFeatureWriteResult, removeOverrideRequest, setEnabledRequest,
   setOverrideRequest, type FeatureDetail, type FeatureFieldRow, type FeatureLevel, type FeatureOverrideLevel, type FeatureSummary,
 } from './feature-model.mjs'
 import {
-  FEATURE_ROW_FILTERS, featureChangeApplied, featureFieldView, featureLevelRow, featureLockHref,
-  featureReadBackMismatch, featureReceiptOutcome, featureRowCounts, featureValueText, featureWriteSharesRevision, filterFeatureRows, overrideProvenance, parentFeatureTarget,
+  FEATURE_ROW_FILTERS, featureChangeApplied, featureLevelRow, featureLockHref,
+  featureReadBackMismatch, featureReceiptOutcome, featureRowCounts, featureValueText, featureWriteSharesRevision, filterFeatureRows, overrideProvenance,
   type FeatureChange, type FeatureLevelRow, type FeatureRowFilter,
 } from './feature-scope-model.mjs'
 import { useFeatureList } from './use-feature-data'
 import { SwitchHitArea } from './feature-switch'
+import { ScopedFieldGroup } from './ScopedFieldGroup'
 import { featureReceiptKey } from './adapter-switch-model.mjs'
 import './feature-level-panel.css'
 
 type I18n = ReturnType<typeof useI18n>
 type DetailState = { status: 'loading' | 'ready' | 'failed'; value: FeatureDetail | null; error: unknown }
 
-function levelCopy(level: FeatureOverrideLevel, i18n: I18n): { title: string; description: string } {
-  if (level === 'adapter') return { title: i18n.t('这个适配器的功能'), description: i18n.t('这里的设置作用于该适配器下的所有账号与会话；没有覆盖的字段继承全局。') }
-  if (level === 'endpoint') return { title: i18n.t('这个账号的功能'), description: i18n.t('这里的设置只作用于该账号及其会话；没有覆盖的字段继承适配器或全局。') }
-  return { title: i18n.t('这个会话的功能'), description: i18n.t('这里的设置只作用于这个会话；只能改插件声明为会话可改的字段。上级禁用的功能在这里不能打开。') }
+function levelTitle(level: FeatureOverrideLevel, i18n: I18n): string {
+  if (level === 'adapter') return i18n.t('这个适配器的功能')
+  if (level === 'endpoint') return i18n.t('这个账号的功能')
+  return i18n.t('这个会话的功能')
 }
 
 function filterLabel(id: FeatureRowFilter, i18n: I18n): string {
-  return id === 'all' ? i18n.t('全部') : id === 'overridden' ? i18n.t('本层有覆盖') : id === 'disabled' ? i18n.t('已关闭') : i18n.t('已锁定')
+  return id === 'all' ? i18n.t('全部') : id === 'overridden' ? i18n.t('已自定义') : id === 'disabled' ? i18n.t('已关闭') : i18n.t('上级已关闭')
 }
 
 function detailRequest(plugin: string, level: FeatureLevel, key?: string) {
@@ -83,11 +82,10 @@ function useLevelDetails(plugins: readonly string[], level: FeatureLevel, key: s
 }
 
 /**
- * 功能 tab below 全局 (ADR 0050 / 0052 / 0055): one row per plugin with its effective state, the level
- * that decided it, whether this level overrides it and which level locks it (linking to that level's
- * object page). Expanded, every field shows its inherited value, this level's override, the effective
- * value and its source. Writes go through an ActionReceipt; locked and conflicting writes are
- * reported with StatusState.
+ * 功能 tab below 全局 (ADR 0050 / 0052 / 0055): one row per plugin with its effective state,
+ * subtle `已自定义` indicator when customized here, and clean parent-disabled link when turned off
+ * above. Expanded, `<ScopedFieldGroup>` shows editable fields directly, tucks extra defaults into
+ * `更多设置`, and separates read-only fields into compact key → value rows.
  */
 export function FeatureLevelPanel({ scope }: { scope: Scope }) {
   const i18n = useI18n()
@@ -102,7 +100,7 @@ export function FeatureLevelPanel({ scope }: { scope: Scope }) {
   const rows = useMemo(() => features.map(feature => featureLevelRow(feature, details[feature.plugin]?.value ?? null, level)), [features, details, level])
   const counts = featureRowCounts(rows)
   const visible = filterFeatureRows(rows, filter, query)
-  const copy = levelCopy(level, i18n)
+  const title = levelTitle(level, i18n)
   const refresh = () => { list.refresh(); reloadAll() }
   if (list.status === 'unsupported' || list.status === 'forbidden') {
     return (
@@ -111,7 +109,7 @@ export function FeatureLevelPanel({ scope }: { scope: Scope }) {
     )
   }
   return (
-    <ObjectSection title={copy.title} description={copy.description}
+    <ObjectSection title={title}
       actions={<Button variant="secondary" size="sm" onClick={refresh} disabled={list.status === 'loading'}><RefreshCw className={list.status === 'loading' ? 'animate-spin' : ''} />{i18n.t('刷新')}</Button>}>
       <FeatureReadOnlyNote scope={scope} />
       {level === 'conversation' && Object.values(details).some(state => state.value?.persistent === false) ? (
@@ -141,7 +139,7 @@ export function FeatureLevelPanel({ scope }: { scope: Scope }) {
           {!visible.length ? (
             <StatusState kind="empty" compact title={i18n.t('没有符合条件的功能')} actions={<Button size="sm" variant="secondary" onClick={() => { setFilter('all'); setQuery('') }}>{i18n.t('清除筛选')}</Button>} />
           ) : (
-            <Card className="console-feature-rows overflow-hidden p-0" role="list" aria-label={copy.title}>
+            <Card className="console-feature-rows overflow-hidden p-0" role="list" aria-label={title}>
               {visible.map(row => {
                 const feature = features.find(item => item.plugin === row.plugin)!
                 return <FeatureRow key={row.plugin} scope={scope} level={level} levelKey={key} feature={feature} row={row}
@@ -159,25 +157,26 @@ export function FeatureLevelPanel({ scope }: { scope: Scope }) {
 
 function StateBadge({ row }: { row: FeatureLevelRow }) {
   const i18n = useI18n()
-  if (row.state === 'locked') return <Badge variant="secondary" size="sm"><Lock className="h-3 w-3" aria-hidden="true" />{i18n.t('已锁定')}</Badge>
+  if (row.state === 'locked') return null
   if (row.state === 'enabled') return <Badge variant="outline" size="sm">{i18n.t('启用')}</Badge>
   if (row.state === 'disabled') return <Badge variant="outline" size="sm">{i18n.t('已关闭')}</Badge>
   return <Badge variant="outline" size="sm">{i18n.t('状态未知')}</Badge>
 }
 
-/** 「被 适配器 icqq 锁定」 linking to the locking level's 功能 tab. */
+/** Clean read-only state when turned off at a higher scope: 「由全局关闭」 + compact 「去修改 →」 link. */
 function LockLink({ row, scope }: { row: FeatureLevelRow; scope: Scope }) {
   const i18n = useI18n()
   if (!row.lockedBy) return null
-  const target = row.lockedBy === 'global' ? i18n.t('全局')
-    : row.lockedBy === 'adapter' ? `${i18n.t('适配器')} ${scope.adapter}` : `${i18n.t('账号')} ${scope.endpoint}`
+  const label = row.lockedBy === 'global' ? i18n.t('由全局关闭')
+    : row.lockedBy === 'adapter' ? i18n.t('由适配器关闭') : i18n.t('由账号关闭')
   // A nested plugin is locked wherever an ancestor is off at a level above (ADR 0050 §4): the Host
   // names the level, not which of the two switched it off.
   const parent = row.plugin.includes('/') ? row.plugin.slice(0, row.plugin.lastIndexOf('/')) : null
   return (
     <span className="console-feature-lock">
+      <Badge variant="secondary" size="sm"><Lock className="h-3 w-3" aria-hidden="true" />{label}</Badge>
       <Link to={featureLockHref(row.lockedBy, scope)} className="console-feature-lock-link">
-        <Lock aria-hidden="true" />{i18n.t('被 {0} 锁定', [target])}
+        {i18n.t('去修改 →')}
       </Link>
       {parent ? <span className="console-feature-source">{i18n.t('本插件或上级插件 {0} 在那一层停用', [parent])}</span> : null}
     </span>
@@ -208,7 +207,6 @@ function FeatureRow({ scope, level, levelKey, feature, row, detail, reload, adop
   const canToggle = hasConsolePermission('feature.toggle', access, target)
   const canConfigure = hasConsolePermission('feature.configure', access, target)
   const [open, setOpen] = useState(false)
-  const [editing, setEditing] = useState<string | null>(null)
   const value = detail.value
   // Kept per scope + plugin outside the tab (action-receipt-store): leaving 功能 mid-write or with an
   // unknown outcome and coming back shows the same receipt, so the write cannot be sent twice.
@@ -258,7 +256,6 @@ function FeatureRow({ scope, level, levelKey, feature, row, detail, reload, adop
       // A verified write applies like any other at this level (features.md「生效方式」).
       return { applied, ...(applied && (level === 'adapter' || level === 'endpoint' || level === 'conversation') ? { apply: outcomeFromFeatureWrite({ status: 'saved' }, level) ?? undefined } : {}) }
     },
-    onSettled: () => setEditing(null),
   })
   const busy = receiptBlocksActions(receipt.state)
   // The field whose last save the Host refused for an environment reference (shown in its editor).
@@ -288,36 +285,35 @@ function FeatureRow({ scope, level, levelKey, feature, row, detail, reload, adop
   const saveField = (field: FeatureFieldRow, next: unknown) => {
     if (!value) return
     prepare({ body: setOverrideRequest({ plugin: feature.plugin, level, key: levelKey, field: field.name, value: next, revision: value.revision }), change: { kind: 'set', field: field.name, value: next } }, {
-      title: i18n.t('在{0}覆盖 {1} · {2}', [where, row.displayName, field.name]),
+      title: i18n.t('修改 {0} · {1}', [row.displayName, field.name]),
       changes: [i18n.t('{0}：{1} → {2}', [field.name, featureValueText(field.overridden ? field.stored : field.effective, valueCopy), featureValueText(next, valueCopy)])],
-      confirmLabel: i18n.t('保存覆盖'),
+      confirmLabel: i18n.t('保存修改'),
     })
   }
   const removeField = (field: FeatureFieldRow) => {
     if (!value) return
     prepare({ body: removeOverrideRequest({ plugin: feature.plugin, level, key: levelKey, field: field.name, revision: value.revision }), change: { kind: 'remove', field: field.name } }, {
-      title: i18n.t('移除{0}对 {1} · {2} 的覆盖', [where, row.displayName, field.name]),
-      changes: [i18n.t('{0} 改回继承上级的值', [field.name])],
+      title: i18n.t('将 {0} · {1} 恢复默认', [row.displayName, field.name]),
+      changes: [i18n.t('{0} 将恢复为默认值', [field.name])],
       danger: true,
-      confirmLabel: i18n.t('移除覆盖'),
+      confirmLabel: i18n.t('恢复默认'),
     })
   }
   const clearAll = () => {
     if (!value) return
     prepare({ body: removeOverrideRequest({ plugin: feature.plugin, level, key: levelKey, revision: value.revision }), change: { kind: 'clear' } }, {
-      title: i18n.t('移除{0}对 {1} 的全部覆盖', [where, row.displayName]),
+      title: i18n.t('将 {0} 恢复默认', [row.displayName]),
       changes: [
-        ...(row.switchOverridden ? [i18n.t('启用状态改回继承上级')] : []),
-        ...row.fields.filter(field => field.overridden).map(field => i18n.t('{0} 改回继承上级的值', [field.name])),
+        ...(row.switchOverridden ? [i18n.t('开关将恢复为默认状态')] : []),
+        ...row.fields.filter(field => field.overridden).map(field => i18n.t('{0} 将恢复为默认值', [field.name])),
       ],
       danger: true,
-      confirmLabel: i18n.t('全部移除'),
+      confirmLabel: i18n.t('恢复默认'),
     })
   }
   // While a write is in flight the switch only reads as disabled (aria-disabled): a real `disabled`
   // would drop keyboard focus to the page start.
   const switchState = { checked: row.state === 'enabled', disabled: !value || row.state === 'locked' || !canToggle, busy }
-  const sourceLabel = row.stateSource ? i18n.t(SCOPE_LEVEL_LABELS[row.stateSource]) : null
   const expandable = Boolean(value)
   // Who changed this level and through what (chat self-service, Console, CLI), when the Host says (#1250).
   const provenance = value && row.overriddenHere ? overrideProvenance(value, i18n.locale) : null
@@ -335,9 +331,8 @@ function FeatureRow({ scope, level, levelKey, feature, row, detail, reload, adop
         <div className="console-feature-row-meta">
           {detail.status === 'loading' && !value ? <Skeleton className="h-5 w-24" /> : value ? <>
             <StateBadge row={row} />
-            {row.lockedBy ? <LockLink row={row} scope={scope} />
-              : sourceLabel ? <span className="console-feature-source">{row.stateSource === level ? i18n.t('本层设置') : i18n.t('继承自{0}', [sourceLabel])}</span> : null}
-            {row.overriddenHere ? <Badge variant="info" size="sm" title={provenance ?? undefined}>{row.fieldOverrides ? i18n.t('本层覆盖 {0} 项', [row.fieldOverrides + (row.switchOverridden ? 1 : 0)]) : i18n.t('本层覆盖开关')}</Badge> : null}
+            {row.lockedBy ? <LockLink row={row} scope={scope} /> : null}
+            {row.overriddenHere ? <Badge variant="info" size="sm" title={provenance ?? undefined}>{i18n.t('已自定义')}</Badge> : null}
             {!row.configurable ? <Badge variant="outline" size="sm">{i18n.t('仅开关')}</Badge> : null}
           </> : null}
         </div>
@@ -354,151 +349,26 @@ function FeatureRow({ scope, level, levelKey, feature, row, detail, reload, adop
       {open && value ? (
         <div className="console-feature-row-body">
           {provenance ? <p className="text-xs text-muted-foreground" role="note">{provenance}</p> : null}
-          <FeatureFields scope={scope} feature={feature} level={level} detail={value} row={row} editing={editing} setEditing={setEditing}
-            canConfigure={canConfigure} busy={busy} onSave={saveField} onRemove={removeField} canReferenceEnv={canReferenceEnv} envRefused={envRefused} />
+          <ScopedFieldGroup
+            scope={scope}
+            feature={feature}
+            level={level}
+            fields={row.fields}
+            configurable={row.configurable}
+            canConfigure={canConfigure}
+            busy={busy}
+            onSave={saveField}
+            onRemove={removeField}
+            canReferenceEnv={canReferenceEnv}
+            envRefused={envRefused}
+          />
           {row.overriddenHere && canConfigure ? (
             <div className="flex justify-end">
-              <Button variant="secondary" size="sm" disabled={busy} onClick={clearAll}><Eraser />{i18n.t('移除此层全部覆盖')}</Button>
+              <Button variant="secondary" size="sm" disabled={busy} onClick={clearAll}><RotateCcw />{i18n.t('恢复默认')}</Button>
             </div>
           ) : null}
         </div>
       ) : null}
-    </div>
-  )
-}
-
-interface FeatureFieldsProps {
-  readonly scope: Scope
-  readonly feature: FeatureSummary
-  readonly level: FeatureOverrideLevel
-  readonly detail: FeatureDetail
-  readonly row: FeatureLevelRow
-  readonly editing: string | null
-  readonly setEditing: (name: string | null) => void
-  readonly canConfigure: boolean
-  readonly busy: boolean
-  readonly onSave: (field: FeatureFieldRow, value: unknown) => void
-  readonly onRemove: (field: FeatureFieldRow) => void
-  /** Global ops.env.write: values may hold `${…}` / `env://` references. */
-  readonly canReferenceEnv: boolean
-  /** Field whose last save was refused for an environment reference. */
-  readonly envRefused: string | null
-}
-
-/** Parent level's `feature.get`, only when a field is overridden (its 继承值 is not in this level's reply). */
-function useParentDetail(plugin: string, level: FeatureOverrideLevel, key: string | undefined, needed: boolean) {
-  const [state, setState] = useState<{ value: FeatureDetail | null; failed: boolean }>({ value: null, failed: false })
-  const parent = parentFeatureTarget(level, key)
-  const parentLevel = parent?.level
-  const parentKey = parent?.key
-  useEffect(() => {
-    if (!needed || !parentLevel) return
-    let cancelled = false
-    readDetail(plugin, parentLevel, parentKey).then(
-      value => { if (!cancelled) setState({ value, failed: false }) },
-      () => { if (!cancelled) setState({ value: null, failed: true }) },
-    )
-    return () => { cancelled = true }
-  }, [plugin, parentLevel, parentKey, needed])
-  return state
-}
-
-function FeatureFields({ scope, feature, level, detail, row, editing, setEditing, canConfigure, busy, onSave, onRemove, canReferenceEnv, envRefused }: FeatureFieldsProps) {
-  const i18n = useI18n()
-  const parent = useParentDetail(feature.plugin, level, scopeKey(scope) ?? undefined, row.fieldOverrides > 0)
-  if (!row.fields.length) {
-    return <p className="console-feature-note">{row.configurable ? i18n.t('这个功能没有可配置的字段，只有开关。') : i18n.t('这个功能在这一层只有开关；字段在全局配置。')}</p>
-  }
-  const copy = { unset: i18n.t('未设置'), masked: i18n.t('已隐藏的敏感值') }
-  const sourceText = (source: FeatureLevel | null) => source ? i18n.t(SCOPE_LEVEL_LABELS[source]) : '—'
-  return (
-    <>
-      {level === 'conversation' ? (
-        <p className="console-feature-note">{feature.conversationFields?.length
-          ? i18n.t('会话层可改：{0}。其余字段只读。', [feature.conversationFields.join('、')])
-          : i18n.t('这个功能在会话层只能开关，字段都只读。')}</p>
-      ) : null}
-      <div className="console-feature-fields" role="table" aria-label={i18n.t('{0} 的字段', [row.displayName])}>
-        <div className="console-feature-field is-head" role="row">
-          <span role="columnheader">{i18n.t('字段')}</span>
-          <span role="columnheader">{i18n.t('继承值')}</span>
-          <span role="columnheader">{i18n.t('本层覆盖')}</span>
-          <span role="columnheader">{i18n.t('有效值')}</span>
-          <span role="columnheader">{i18n.t('来源')}</span>
-          <span role="columnheader" className="text-right">{i18n.t('操作')}</span>
-        </div>
-        {row.fields.map(field => {
-          const view = featureFieldView(field, parent.value)
-          const schema = jsonSchemaToField(field.schema)
-          const title = schema.title ?? field.name
-          return (
-            <div key={field.name} role="rowgroup" className="console-feature-field-group">
-              <div className={cn('console-feature-field', field.overridden && 'is-overridden')} role="row">
-                <span role="cell" className="console-feature-field-name" data-label={i18n.t('字段')}>
-                  <span className="font-medium">{title}</span>
-                  {title !== field.name ? <code>{field.name}</code> : null}
-                  {!field.editable ? <Badge variant="outline" size="sm">{level === 'conversation' ? i18n.t('会话层只读') : i18n.t('仅全局')}</Badge> : null}
-                </span>
-                <span role="cell" data-label={i18n.t('继承值')} className="console-feature-value is-muted">
-                  {view.inherited.known ? featureValueText(view.inherited.value, copy) : parent.failed ? i18n.t('读取失败') : '…'}
-                </span>
-                <span role="cell" data-label={i18n.t('本层覆盖')} className="console-feature-value">
-                  {view.here ? featureValueText(view.here.value, copy) : <span className="text-muted-foreground">—</span>}
-                </span>
-                <span role="cell" data-label={i18n.t('有效值')} className="console-feature-value is-strong">{featureValueText(view.effective, copy)}</span>
-                <span role="cell" data-label={i18n.t('来源')}>
-                  {field.overridden ? <Badge variant="info" size="sm">{i18n.t('本层')}</Badge> : <span className="text-muted-foreground">{sourceText(view.source)}</span>}
-                </span>
-                <span role="cell" className="console-feature-field-actions">
-                  {field.editable && canConfigure && editing !== field.name ? <>
-                    <Button variant="ghost" size="sm" disabled={busy} onClick={() => setEditing(field.name)}><Pencil />{field.overridden ? i18n.t('编辑') : i18n.t('覆盖')}</Button>
-                    {field.overridden ? <Button variant="ghost" size="sm" disabled={busy} onClick={() => onRemove(field)}><Eraser />{i18n.t('移除')}</Button> : null}
-                  </> : null}
-                </span>
-              </div>
-              {editing === field.name ? (
-                <FieldEditor field={field} busy={busy} onCancel={() => setEditing(null)} onSave={next => onSave(field, next)}
-                  canReferenceEnv={canReferenceEnv} refused={envRefused === field.name} />
-              ) : null}
-            </div>
-          )
-        })}
-      </div>
-    </>
-  )
-}
-
-function FieldEditor({ field, busy, onCancel, onSave, canReferenceEnv, refused }: {
-  field: FeatureFieldRow; busy: boolean; onCancel: () => void; onSave: (value: unknown) => void
-  /** Global ops.env.write: the Host accepts environment references from this identity. */
-  canReferenceEnv: boolean
-  /** The Host refused the last save of this field (400 `environment-reference`). */
-  refused: boolean
-}) {
-  const i18n = useI18n()
-  const [draft, setDraft] = useState<unknown>(() => overrideDraftSeed(field))
-  const [invalid, setInvalid] = useState<ReadonlySet<string>>(new Set())
-  const [drafts] = useState<SchemaEditorDrafts>(() => ({ json: new Map(), unions: new Map(), originals: new Map() }))
-  const schema = useMemo(() => jsonSchemaToField(field.schema), [field.schema])
-  // The Host refuses `${…}` / `env://` from identities without a global ops.env.write; say so before sending.
-  const referenceBlocked = !canReferenceEnv && containsEnvironmentReference(draft)
-  return (
-    <div className="console-feature-editor">
-      <SchemaFieldEditor name={field.name} field={schema} value={draft} onChange={setDraft} path={`$/${field.name}`} drafts={drafts}
-        onValidityChange={(path, bad) => setInvalid(previous => {
-          if (previous.has(path) === bad) return previous
-          const next = new Set(previous); if (bad) next.add(path); else next.delete(path); return next
-        })} />
-      {draft === undefined ? <p className="console-feature-note">{i18n.t('填写一个值后才能保存覆盖。')}</p> : null}
-      {referenceBlocked || refused ? (
-        <p role="alert" className="console-feature-env-note">
-          {i18n.t('不能在这里引用环境变量；如需使用密钥，请在环境变量页配置')} <Link to={CONSOLE_PATHS.opsEnv}>{i18n.t('打开环境变量')}</Link>
-        </p>
-      ) : null}
-      <div className="flex justify-end gap-2">
-        <Button variant="ghost" size="sm" onClick={onCancel}><X />{i18n.t('取消')}</Button>
-        <Button size="sm" disabled={busy || draft === undefined || invalid.size > 0 || referenceBlocked} onClick={() => onSave(draft)}><Save />{i18n.t('预览修改')}</Button>
-      </div>
     </div>
   )
 }
