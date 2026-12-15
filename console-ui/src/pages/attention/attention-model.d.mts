@@ -77,6 +77,7 @@ export const ATTENTION_SNOOZE_MS: number
 export const ATTENTION_REFRESH_MS: number
 export const ATTENTION_NOT_READY_REFRESH_MS: number
 export const ATTENTION_PUSH_DEBOUNCE_MS: number
+export const ATTENTION_FOCUS_RECENT_MS: number
 export const DASHBOARD_ATTENTION_LIMIT: number
 export const ATTENTION_STORAGE_PREFIX: string
 export const ATTENTION_PREFS_LIMIT: number
