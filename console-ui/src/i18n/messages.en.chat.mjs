@@ -2,6 +2,7 @@
 export const chatMessages = Object.freeze({
   // 聊天：工作区
   "返回会话列表": "Back to conversations",
+  "刷新成员列表": "Refresh members",
   "打开会话页": "Open conversation page",
   "正在读取会话": "Loading conversations",
   "账号离线，暂时不能发送消息。账号恢复在线后输入框会出现。": "The account is offline, so messages cannot be sent. The message box returns when the account is back online.",

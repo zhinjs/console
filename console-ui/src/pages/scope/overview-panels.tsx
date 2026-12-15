@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Bot, Cable, ChevronRight, KeyRound, MessageSquare, MessagesSquare, Plus, RefreshCw, Search, SlidersHorizontal } from 'lucide-react'
-import { Badge, Button, Card, cn, HeroCard, Input, Segmented, Skeleton, StatusDot, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tile } from '@zhin.js/console-ui'
+import { Badge, Button, Card, cn, HeroCard, Input, Segmented, Skeleton, StatusBadge, StatusDot, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tile } from '@zhin.js/console-ui'
 import { useI18n } from '../../i18n'
 import { BotAccountCard } from '../../components/BotAccountCard'
 import { EndpointErrorNotice } from '../../components/EndpointErrorNotice'
@@ -31,7 +31,8 @@ function AccountStatusBadge({ endpoint, tasks }: { endpoint: ScopeEndpoint; task
   const i18n = useI18n()
   const status = accountStatus(endpoint, tasks)
   if (status === 'waiting') return <WaitingLoginBadge endpoint={endpoint} />
-  return <Badge variant={status === 'online' ? 'outline' : 'warning'} size="sm" className="whitespace-nowrap">{status === 'online' ? i18n.t('在线') : i18n.t('离线')}</Badge>
+  if (status === 'online') return <StatusBadge status="ok" className="whitespace-nowrap">{i18n.t('在线')}</StatusBadge>
+  return <Badge variant="warning" size="sm" className="whitespace-nowrap">{i18n.t('离线')}</Badge>
 }
 
 /** Scrolls to the adapter's 「连接与平台管理」 workspace under the account list. */

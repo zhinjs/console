@@ -7,18 +7,16 @@
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    border: var(--console-border-hairline) solid var(--console-border-subtle);
-    border-radius: var(--console-radius-5);
+    border: 0;
+    border-radius: var(--console-card-radius);
     background: var(--console-surface-raised);
     color: hsl(var(--console-ink));
     box-shadow: var(--console-elevation-1);
-    transition:
-      border-color var(--console-motion-fast) var(--console-ease-out),
-      box-shadow var(--console-motion-fast) var(--console-ease-out);
+    transition: box-shadow var(--console-motion-fast) var(--console-ease-out);
   }
 
   .console-bot-card:hover {
-    border-color: var(--console-border-default);
+    box-shadow: var(--console-elevation-2);
   }
 
   .console-bot-card[data-selected="true"] {

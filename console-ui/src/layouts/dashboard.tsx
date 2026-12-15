@@ -26,7 +26,7 @@ import { OnboardingBanner } from "../components/onboarding-banner"
 import { InstanceUnavailableBanner } from "../components/InstanceUnavailableBanner"
 import { ConnectionIndicator } from "../components/ConnectionIndicator"
 import { CONSOLE_PATHS, LEGACY_ROUTE_REDIRECTS, isPluginPageRedirect } from "../console-routes.mjs"
-import { objectPageOwnsBreadcrumb } from "../scope/scope-tree.mjs"
+import { objectPageOwnsBreadcrumb, parseScopePath, scopeHref } from "../scope/scope-tree.mjs"
 import { canSeeRoute, deniedRoutePermissions } from "../navigation-sections.mjs"
 import { ConsoleCommandCenter } from "../components/ConsoleCommandCenter"
 import { LogPanel, LogPanelButton, useLogPanelLayout } from "../components/log-panel/LogPanel"
@@ -222,7 +222,7 @@ export default function DashboardLayout() {
       items.sort((a, b) => (a.meta?.order ?? 999) - (b.meta?.order ?? 999))
     }
     return map
-  }, [menuRoutes, pluginTabRoutes])
+  }, [menuRoutes, pluginTabRoutes, adapterWorkbenchRoutes])
 
   const navigation = useMemo(
     () => resolveNavigationLocation(routes, location.pathname, (pattern, pathname) => matchPath({ path: pattern, end: true }, pathname) !== null, i18n.locale),
@@ -233,6 +233,15 @@ export default function DashboardLayout() {
     (navigation.current?.path === '/scope/:adapter/:endpoint' ||
       navigation.current?.path === '/scope/:adapter/:endpoint/:conversation') &&
     new URLSearchParams(location.search).get('tab') === 'chat'
+  const scopeChatContext = useMemo(() => {
+    if (!isScopeChatTab) return null
+    const parsed = parseScopePath(location.pathname)
+    if (!parsed?.ok) return null
+    const { scope } = parsed
+    if (scope.level !== 'endpoint' && scope.level !== 'conversation') return null
+    if (!scope.adapter || !scope.endpoint) return null
+    return { adapter: scope.adapter, endpoint: scope.endpoint }
+  }, [isScopeChatTab, location.pathname])
   const contentFlush =
     navigation.current?.path === '/sandbox' ||
     navigation.current?.path === '/chat' ||
@@ -630,7 +639,26 @@ export default function DashboardLayout() {
                 <Menu className="h-5 w-5" aria-hidden="true" />
               </Button>
             ) : null}
-            {navigation.current && !objectPageOwnsBreadcrumb(location.pathname) ? (
+            {scopeChatContext ? (
+              <nav aria-label={i18n.t("当前位置")} className="console-breadcrumb">
+                <Link
+                  className="console-breadcrumb-link"
+                  to={scopeHref({ level: 'adapter', adapter: scopeChatContext.adapter })}
+                >
+                  {scopeChatContext.adapter}
+                </Link>
+                <ChevronRight aria-hidden="true" className="console-breadcrumb-sep" />
+                <Link
+                  className="console-breadcrumb-link"
+                  to={scopeHref({ level: 'endpoint', adapter: scopeChatContext.adapter, endpoint: scopeChatContext.endpoint })}
+                  title={i18n.t("返回账号概览")}
+                >
+                  {scopeChatContext.endpoint}
+                </Link>
+                <ChevronRight aria-hidden="true" className="console-breadcrumb-sep" />
+                <span aria-current="page" className="console-breadcrumb-current">{i18n.t("聊天")}</span>
+              </nav>
+            ) : navigation.current && !objectPageOwnsBreadcrumb(location.pathname) ? (
               <nav aria-label={i18n.t("当前位置")} className="console-breadcrumb">
                 {endpointRouteMatch ? (
                   <>

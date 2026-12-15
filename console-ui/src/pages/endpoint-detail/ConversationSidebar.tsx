@@ -13,6 +13,8 @@ import { SystemInboxSection } from './SystemInboxSection'
 interface ConversationSidebarProps {
   /** Adapter identifier used as fallback for the back link when backHref is omitted. */
   adapter?: string
+  /** Account / endpoint identifier shown in the compact identity chip so multi-account users never lose context. */
+  endpointId?: string
   /** Target href for the sidebar's back button (e.g. account overview `/scope/:adapter/:endpoint`). */
   backHref?: string
   /** Accessible label for the sidebar's back button. */
@@ -47,6 +49,7 @@ interface ConversationSidebarProps {
  */
 export function ConversationSidebar({
   adapter,
+  endpointId,
   backHref,
   backLabel,
   loadErr,
@@ -106,10 +109,22 @@ export function ConversationSidebar({
               </Link>
             </Button>
           ) : null}
-          <h2 className="im-sidebar-title">
-            {i18n.t('会话')}
-            {!listLoading ? <span className="im-sidebar-count">{total}</span> : null}
-          </h2>
+          <div className="min-w-0 flex flex-col">
+            <h2 className="im-sidebar-title">
+              {i18n.t('会话')}
+              {!listLoading ? <span className="im-sidebar-count">{total}</span> : null}
+            </h2>
+            {adapter && endpointId ? (
+              <span
+                className="inline-flex max-w-full items-center gap-1 truncate font-mono text-[11px] leading-tight text-muted-foreground"
+                title={`${adapter} · ${endpointId}`}
+              >
+                <span className="truncate">{adapter}</span>
+                <span aria-hidden="true">·</span>
+                <span className="truncate">{endpointId}</span>
+              </span>
+            ) : null}
+          </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <Button

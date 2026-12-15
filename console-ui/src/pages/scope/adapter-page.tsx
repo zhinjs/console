@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { Suspense, useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { BookOpen, Cable, Plus, RefreshCw, Settings2, X } from 'lucide-react'
 import { AdapterConsolePage, type AdapterConsoleToolbarControls } from '@zhin.js/client'
 import { useI18n } from '../../i18n'
@@ -51,10 +52,9 @@ export function AdapterObjectPage({ scope }: { scope: Scope & { level: 'adapter'
     <>
       <ObjectPageLayout
         scope={scope}
-        title={scope.adapter!}
-        description={workbench?.description ?? i18n.t('该适配器下的账号、连接与功能覆盖。')}
+        title={i18n.t(platform)}
+        description={workbench?.description}
         icon={Cable}
-        platform={platform !== scope.adapter ? i18n.t(platform) : undefined}
         status={data.loaded ? <Badge variant={online < accounts.length ? 'warning' : 'outline'}>{i18n.t('{0} / {1} 在线', [online, accounts.length])}</Badge> : null}
         actions={
           <Button variant="secondary" size="sm" onClick={refresh} disabled={data.loading}><RefreshCw className={data.loading ? 'animate-spin' : ''} />{i18n.t('刷新')}</Button>
@@ -129,10 +129,24 @@ function ConnectionManagement({ adapter, refreshKey }: { adapter: string; refres
   const i18n = useI18n()
   const access = useConsoleAccess()
   const managed = useManagedAccounts()
+  const [searchParams, setSearchParams] = useSearchParams()
   const headingId = useId()
   // The rows carry the controls only once the account controller is ready; until then (loading,
   // error, a Host without an account directory) the SDK page keeps its own cards and editor.
   const view = adapterAccountsView(managed)
+  // Deep-link `?edit=<endpoint>` (e.g. from the account page's 「编辑账号」 button) opens that account's editor directly.
+  const editParam = searchParams.get('edit')
+  useEffect(() => {
+    if (!editParam || managed?.state !== 'ready') return
+    const target = managed.rows.find(row => row.endpointId === editParam)
+    if (!target || !target.can.edit || target.disabled) return
+    target.edit()
+    setSearchParams(previous => {
+      const next = new URLSearchParams(previous)
+      next.delete('edit')
+      return next
+    }, { replace: true })
+  }, [editParam, managed, setSearchParams])
   // 编辑 in a table row moves focus directly to the expanded account editor below.
   const editing = managed?.editing?.instanceId
   useEffect(() => {
