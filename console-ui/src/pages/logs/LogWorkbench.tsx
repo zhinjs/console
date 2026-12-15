@@ -1,6 +1,6 @@
 import { StatusState } from '../../components/StatusState'
-import { translate } from '../../i18n/locale.mjs'
 import { useI18n } from '../../i18n'
+import { useDeveloperMode } from '../../hooks/useDeveloperMode'
 import { useState, type RefObject } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -8,6 +8,7 @@ import {
   ArrowRight,
   Circle,
   Copy,
+  Download,
   Filter,
   Info,
   Layers,
@@ -15,7 +16,6 @@ import {
   X,
   RefreshCw,
   Search,
-  Trash2,
   XCircle,
 } from 'lucide-react'
 import { selectedHistoryEntry } from './history-model.mjs'
@@ -92,21 +92,50 @@ export function getLevelMeta(level: string) {
   }
 }
 
+export function formatLogLine(log: LogEntry): string {
+  return `[${log.timestamp}] [${log.level}] ${log.source ? `${log.source} ` : ''}${log.message}`
+}
+
 export function LogWorkbench({ state, actions, endRef }: LogWorkbenchProps) {
   const i18n = useI18n()
+  const [developerMode] = useDeveloperMode()
   const [sourcesOpen, setSourcesOpen] = useState(false)
   const [selection, setSelection] = useState<LogEntry | null>(null)
+  const [copyRecentState, setCopyRecentState] = useState<'idle' | 'copied' | 'failed'>('idle')
   const selected = selection ? selectedHistoryEntry(state.logs,selection) : null
   const logEntries = state.logs.map(log => ({log,id:String(log.id)}))
   const selectedOnPage = selected ? state.logs.some(log => String(log.id) === String(selected.id)) : false
   const sourceCounts = state.sources
   const levelCount = (level: KnownLogLevel) => state.stats?.byLevel[level] ?? 0
   const visibleTotal = state.logs.length
+  const visibleLevels: KnownLogLevel[] = developerMode || state.level === 'debug'
+    ? ['debug', 'info', 'warn', 'error']
+    : ['info', 'warn', 'error']
 
+  const handleCopyRecentLogs = async () => {
+    if (state.logs.length === 0) return
+    const text = state.logs.map(formatLogLine).join('\n')
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopyRecentState('copied')
+      window.setTimeout(() => setCopyRecentState('idle'), 2000)
+    } catch {
+      setCopyRecentState('failed')
+    }
+  }
 
-  const levelShare = (level: KnownLogLevel) => state.stats && state.stats.total > 0
-    ? Math.round((levelCount(level) / state.stats.total) * 100)
-    : null
+  const handleExportLogs = () => {
+    if (state.logs.length === 0) return
+    const text = state.logs.map(formatLogLine).join('\n')
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = `zhin-logs-${stamp}.log`
+    anchor.click()
+    URL.revokeObjectURL(url)
+  }
 
   return (
     <section className="console-log-workbench" aria-label={i18n.t("日志诊断工作台")}>
@@ -179,13 +208,21 @@ export function LogWorkbench({ state, actions, endRef }: LogWorkbenchProps) {
             <Input type="search" aria-label={i18n.t("搜索日志消息或来源")} placeholder={i18n.t("搜索消息、来源…")} value={state.query} onChange={(event) => actions.changeQuery(event.target.value)} className="pl-10" />
           </div>
           <SelectField value={state.level} onValueChange={actions.selectLevel} className="w-32" aria-label={i18n.t("日志级别")}
-            options={[{ value: 'all', label: i18n.t("所有级别") }, ...['debug', 'info', 'warn', 'error'].map(value => ({ value, label: LEVEL_META[value as KnownLogLevel].label }))]} />
+            options={[{ value: 'all', label: i18n.t("所有级别") }, ...visibleLevels.map(value => ({ value, label: LEVEL_META[value].label }))]} />
           <label className="console-log-autoscroll">
             <Checkbox checked={state.autoScroll} onCheckedChange={(checked) => actions.changeAutoScroll(checked === true)} />
             <span>{i18n.t("跟随最新")}</span>
           </label>
           <div className="console-log-toolbar-actions">
             <Button variant="ghost" size="sm" onClick={actions.refresh}><RefreshCw />{i18n.t("刷新")}</Button>
+            <Button variant="secondary" size="sm" disabled={state.logs.length === 0} onClick={() => { void handleCopyRecentLogs() }}>
+              <Copy />
+              {copyRecentState === 'copied' ? i18n.t("已复制最近日志") : i18n.t("复制最近日志")}
+            </Button>
+            <Button variant="secondary" size="sm" disabled={state.logs.length === 0} onClick={handleExportLogs}>
+              <Download />
+              {i18n.t("导出日志")}
+            </Button>
             <Button variant="secondary" size="sm" aria-expanded={sourcesOpen} aria-controls="log-source-directory" onClick={() => setSourcesOpen(open => !open)}><Filter />{state.source ? i18n.t("来源：{0}", [state.source]) : i18n.t("来源筛选")}</Button>
             {!state.readOnly ? <DropdownMenu>
               <DropdownMenuTrigger asChild><Button variant="ghost" size="sm" disabled={!state.canManage} aria-label={i18n.t("日志维护操作")}><MoreHorizontal />{i18n.t("维护")}</Button></DropdownMenuTrigger>
@@ -252,13 +289,13 @@ export function LogWorkbench({ state, actions, endRef }: LogWorkbenchProps) {
           </nav>
         </section>
 
-        {selected ? <LogInspector key={String(selected.id)} log={selected} offPage={!selectedOnPage} onFilterSource={actions.selectSource} onClose={() => setSelection(null)} /> : null}
+        {selected ? <LogInspector key={String(selected.id)} log={selected} offPage={!selectedOnPage} developerMode={developerMode} onFilterSource={actions.selectSource} onClose={() => setSelection(null)} /> : null}
       </div>
     </section>
   )
 }
 
-export function LogInspector({ log, offPage, onFilterSource, onClose }: { log: LogEntry | null; offPage:boolean; onFilterSource(source: string): void; onClose(): void }) {
+export function LogInspector({ log, offPage, developerMode = false, onFilterSource, onClose }: { log: LogEntry | null; offPage:boolean; developerMode?: boolean; onFilterSource(source: string): void; onClose(): void }) {
   const i18n = useI18n()
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
   if (!log) {
@@ -266,7 +303,7 @@ export function LogInspector({ log, offPage, onFilterSource, onClose }: { log: L
   }
   const meta = getLevelMeta(log.level)
   const Icon = meta.icon
-  const line = `[${log.timestamp}] [${log.level}] ${log.source ? `${log.source} ` : ''}${log.message}`
+  const line = formatLogLine(log)
   const runtimeFilter = encodeURIComponent(log.source || log.message.slice(0, 80))
   return (
     <aside className="console-log-inspector" aria-label={i18n.t("事件 Inspector")}>
@@ -276,14 +313,16 @@ export function LogInspector({ log, offPage, onFilterSource, onClose }: { log: L
         <h3>{log.message}</h3>
       </header>
       {offPage ? <p role="status">{i18n.t("所选事件不在当前页或当前筛选中；下方保留该事件快照。")}</p> : null}
-      <details>
-        <summary>{i18n.t("技术字段")}</summary>
-        <dl>
-        <div><dt>source</dt><dd>{log.source || 'runtime'}</dd></div>
-        <div><dt>timestamp</dt><dd>{log.timestamp}</dd></div>
-        <div><dt>level</dt><dd>{log.level}</dd></div>
-        </dl>
-      </details>
+      {developerMode ? (
+        <details>
+          <summary>{i18n.t("技术字段")}</summary>
+          <dl>
+          <div><dt>source</dt><dd>{log.source || 'runtime'}</dd></div>
+          <div><dt>timestamp</dt><dd>{log.timestamp}</dd></div>
+          <div><dt>level</dt><dd>{log.level}</dd></div>
+          </dl>
+        </details>
+      ) : null}
       <div className="console-log-inspector-actions">
         <Button
           size="sm"
@@ -298,13 +337,15 @@ export function LogInspector({ log, offPage, onFilterSource, onClose }: { log: L
           }}
         ><Copy />{copyState === 'copied' ? i18n.t("已复制") : i18n.t("复制事件")}</Button>
         {log.source ? <Button size="sm" variant="secondary" onClick={() => onFilterSource(log.source)}><Filter />{i18n.t("仅看此来源")}</Button> : null}
-        <Button size="sm" variant="ghost" asChild><Link to={`/introspection?tab=commands&filter=${runtimeFilter}`}>{i18n.t("在能力目录中搜索来源名称")}<ArrowRight /></Link></Button>
+        {developerMode ? <Button size="sm" variant="ghost" asChild><Link to={`/introspection?tab=commands&filter=${runtimeFilter}`}>{i18n.t("在能力目录中搜索来源名称")}<ArrowRight /></Link></Button> : null}
       </div>
       {copyState === 'failed' ? <p className="console-log-copy-error" role="status">{i18n.t("浏览器拒绝了剪贴板访问，请展开原始事件后手动复制。")}</p> : null}
-      <details>
-        <summary>{i18n.t("原始事件")}</summary>
-        <pre>{line}</pre>
-      </details>
+      {developerMode || copyState === 'failed' ? (
+        <details>
+          <summary>{i18n.t("原始事件")}</summary>
+          <pre>{line}</pre>
+        </details>
+      ) : null}
     </aside>
   )
 }

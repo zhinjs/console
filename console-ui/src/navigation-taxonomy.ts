@@ -15,7 +15,8 @@ import {
  * Navigation vocabulary shared by route registration and shell surfaces.
  *
  * Standard Mode exposes a calm primary workspace (overview, conversations,
- * AI hub & plugins, plus IAM access control when permitted) with settings in the footer.
+ * AI hub & plugins, plus IAM access control when permitted) with settings and
+ * runtime logs in the footer utility section.
  * Developer tools live behind the Developer Mode toggle while remaining deep-linkable and
  * searchable via Cmd+K. Legacy group values and ADR 0052 section labels remain available
  * to third-party plugins.

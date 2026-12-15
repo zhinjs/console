@@ -344,8 +344,8 @@ export default function HomePage() {
   const access = useConsoleAccess()
   const readOnly = !hasConsolePermission('agent.configure', access)
   const canRestart = hasConsolePermission('ops.restart', access)
-  // 重载依赖 is a gateway dependency transaction: plugin.manage (the gateway also requires an owner).
-  const canReinstall = canRestart && hasConsolePermission('plugin.manage', access)
+  // 重载依赖 is a low-level gateway dependency transaction: plugin.manage + developer mode.
+  const canReinstall = developerMode && canRestart && hasConsolePermission('plugin.manage', access)
   const canViewStatus = hasConsolePermission('status.view', access)
   const accountsAllowed = hasConsolePermission('endpoint.view', access)
   const routes = useSyncExternalStore(app.subscribe, () => app.getRoutes(), () => app.getRoutes())
