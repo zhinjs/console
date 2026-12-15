@@ -1,0 +1,24 @@
+console-ui/src/i18n/messages.en.mjs
+  h_b680f75345178a 3750-3754
+console-ui/src/layouts/dashboard.tsx
+  h_b680f75345178a 5,47,52-54,72-108,174-185,195-202,285-293,297-303,306,435-442,458,461,468-473,481-498,643-724,748
+console-ui/src/layouts/workspace-navigation.css
+  h_b680f75345178a 39-110,160,200-203,207-208
+console-ui/src/navigation-taxonomy.ts
+  h_b680f75345178a 33,51,161,166-167
+tests/navigation-taxonomy.test.mjs
+  h_b680f75345178a 25,30
+tests/workspace-navigation.test.mjs
+  h_b680f75345178a 33,63,136,240-243,342,351-355,357,591-683
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1d53c868e5b8209b63c5bdbdb5cbcadb521323f4",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
