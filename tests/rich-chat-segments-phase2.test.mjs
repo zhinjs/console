@@ -19,9 +19,11 @@ import {
   formatFileSize,
   formatRecordingDuration,
   isAttachmentTooLarge,
+  resolveMentionName,
   resolveReplyReference,
   safeExternalUrl,
 } from '../console-ui/src/pages/endpoint-detail/rich-segments-model.mjs'
+import * as qqImageUrl from '../console-ui/src/pages/endpoint-detail/qq-image-url.mjs'
 
 const require = createRequire(import.meta.url)
 const read = (path) => readFile(new URL(`../console-ui/src/${path}`, import.meta.url), 'utf8')
@@ -83,9 +85,11 @@ test('messageContentSummary formats mention, at, @all, share, and card segments 
     },
     './rich-segments-model.mjs': {
       extractCardMeta,
+      resolveMentionName,
       resolveReplyReference,
       safeExternalUrl,
     },
+    './qq-image-url.mjs': qqImageUrl,
     '../../utils/console-rpc': { requestConsole: async () => ({}) },
   })
 
@@ -343,9 +347,11 @@ test('FileSegment renders download link for canonical data.media url and legacy 
     },
     './rich-segments-model.mjs': {
       extractCardMeta,
+      resolveMentionName,
       resolveReplyReference,
       safeExternalUrl,
     },
+    './qq-image-url.mjs': qqImageUrl,
     '../../utils/console-rpc': { requestConsole: async () => ({}) },
   })
 

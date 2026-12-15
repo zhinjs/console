@@ -26,11 +26,98 @@ import { historyMediaKind, isUnsavedHistoryMedia, pickMessageMediaRaw, unsavedHi
 import { extractForwardMeta, normalizeForwardResponse, type ForwardEntry } from './forward-history-model.mjs'
 import {
   extractCardMeta,
+  resolveMentionName,
   resolveReplyReference,
   safeExternalUrl,
   type ResolvedReplyReference,
 } from './rich-segments-model.mjs'
+import {
+  createMediaProxyCache,
+  getQqImageOriginalUrl,
+  getQqImageThumbnailUrl,
+  isMixedContentUrl,
+  type MediaProxyCache,
+} from './qq-image-url.mjs'
 import { requestConsole } from '../../utils/console-rpc'
+
+export type ProxyMediaKind = 'image' | 'video' | 'audio' | 'file'
+
+export interface MediaProxyContextValue {
+  proxyMedia: (url: string, kind?: ProxyMediaKind) => Promise<string | null>
+}
+
+const MediaProxyContext = createContext<MediaProxyContextValue | null>(null)
+
+function extractProxiedDataUrl(response: unknown): string | null {
+  if (!response || typeof response !== 'object') return null
+  const record = response as Record<string, unknown>
+  const nested = record.data && typeof record.data === 'object' ? (record.data as Record<string, unknown>) : null
+  const candidate = record.dataUrl ?? nested?.dataUrl ?? record.url ?? nested?.url
+  if (typeof candidate !== 'string') return null
+  const trimmed = candidate.trim()
+  if (!trimmed) return null
+  return /^(?:data:|https?:\/\/)/i.test(trimmed) ? trimmed : null
+}
+
+export function MediaProxyProvider({
+  adapter,
+  endpointId,
+  children,
+}: {
+  adapter: string
+  endpointId: string
+  children: ReactNode
+}) {
+  const cacheRef = useRef<MediaProxyCache | null>(null)
+  if (!cacheRef.current) cacheRef.current = createMediaProxyCache(100)
+  const inFlightRef = useRef<Map<string, Promise<string | null>>>(new Map())
+
+  const value = useMemo<MediaProxyContextValue>(() => ({
+    proxyMedia: async (url, kind = 'image') => {
+      const cleanUrl = url.trim()
+      if (!cleanUrl || !/^https?:\/\//i.test(cleanUrl)) return null
+      const cacheKey = `${adapter}:${endpointId}:${kind}:${cleanUrl}`
+      const cached = cacheRef.current?.get(cacheKey)
+      if (cached) return cached
+      const existing = inFlightRef.current.get(cacheKey)
+      if (existing) return existing
+
+      const pending = requestConsole<unknown>({
+        type: 'endpoint.proxy_media',
+        url: cleanUrl,
+        adapter,
+        endpoint: endpointId,
+        kind,
+      })
+        .then((response) => {
+          const resolved = extractProxiedDataUrl(response)
+          if (resolved) cacheRef.current?.set(cacheKey, resolved)
+          return resolved
+        })
+        .catch(() => null)
+        .finally(() => {
+          inFlightRef.current.delete(cacheKey)
+        })
+
+      inFlightRef.current.set(cacheKey, pending)
+      return pending
+    },
+  }), [adapter, endpointId])
+
+  return <MediaProxyContext.Provider value={value}>{children}</MediaProxyContext.Provider>
+}
+
+const MemberNameContext = createContext<ReadonlyMap<string, string> | null>(null)
+
+export function MemberNameProvider({
+  memberNameMap,
+  children,
+}: {
+  memberNameMap: ReadonlyMap<string, string>
+  children: ReactNode
+}) {
+  return <MemberNameContext.Provider value={memberNameMap}>{children}</MemberNameContext.Provider>
+}
 
 export interface ReplyContextValue {
   resolveReply: (data: Record<string, unknown>, locale: 'zh-CN' | 'en') => ResolvedReplyReference
@@ -180,23 +267,96 @@ function MediaFallback({ label, detail }: { label: string; detail?: string }) {
   )
 }
 
+type ImageLoadPhase = 'direct-thumb' | 'direct-original' | 'proxy-loading' | 'proxy-ready' | 'failed'
+
 function ImageSegment({ seg }: { seg: MessageSegment }) {
   const i18n = useI18n()
+  const mediaProxy = useContext(MediaProxyContext)
   const d = segmentData(seg)
   const raw = pickMessageMediaRaw(d, pickMediaRawUrl)
   const src = resolveMediaSrc(raw, 'image')
   const label = stringifyValue(d.name ?? d.filename ?? (d.media as { file_name?: unknown } | undefined)?.file_name) || i18n.t("图片")
-  const [failed, setFailed] = useState(false)
+
+  const thumbSrc = useMemo(() => (src ? getQqImageThumbnailUrl(src) : ''), [src])
+  const originalSrc = useMemo(() => (src ? getQqImageOriginalUrl(src) : ''), [src])
+  const shouldPreferProxy = Boolean(src && mediaProxy && isMixedContentUrl(src))
+
+  const [phase, setPhase] = useState<ImageLoadPhase>(() => {
+    if (shouldPreferProxy) return 'proxy-loading'
+    return thumbSrc && thumbSrc !== originalSrc ? 'direct-thumb' : 'direct-original'
+  })
+  const [proxiedSrc, setProxiedSrc] = useState<string | null>(null)
+  const [loaded, setLoaded] = useState(false)
   const [retryKey, setRetryKey] = useState(0)
   const [lightboxOpen, setLightboxOpen] = useState(false)
+  const [lightboxSrc, setLightboxSrc] = useState<string | null>(null)
 
   useEffect(() => {
-    setFailed(false)
-  }, [src])
+    setProxiedSrc(null)
+    setLoaded(false)
+    setLightboxSrc(null)
+    if (shouldPreferProxy) {
+      setPhase('proxy-loading')
+    } else {
+      setPhase(thumbSrc && thumbSrc !== originalSrc ? 'direct-thumb' : 'direct-original')
+    }
+  }, [src, thumbSrc, originalSrc, shouldPreferProxy, retryKey])
+
+  useEffect(() => {
+    if (phase !== 'proxy-loading' || !mediaProxy || !originalSrc) return
+    let cancelled = false
+    void mediaProxy.proxyMedia(originalSrc, 'image').then((dataUrl) => {
+      if (cancelled) return
+      if (dataUrl) {
+        setProxiedSrc(dataUrl)
+        setPhase('proxy-ready')
+      } else {
+        setPhase('failed')
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [phase, mediaProxy, originalSrc, retryKey])
 
   if (!src) return <MediaFallback label={i18n.t("[图片]")} />
 
-  if (failed) {
+  const displaySrc =
+    phase === 'proxy-ready'
+      ? proxiedSrc
+      : phase === 'direct-thumb'
+        ? thumbSrc
+        : phase === 'direct-original'
+          ? originalSrc
+          : null
+
+  const handleImageError = () => {
+    setLoaded(false)
+    if (phase === 'direct-thumb' && originalSrc && originalSrc !== thumbSrc) {
+      setPhase('direct-original')
+      return
+    }
+    if (mediaProxy && phase !== 'proxy-loading' && phase !== 'proxy-ready') {
+      setPhase('proxy-loading')
+      return
+    }
+    setPhase('failed')
+  }
+
+  const handleRetry = () => {
+    setRetryKey((k) => k + 1)
+  }
+
+  const effectiveLightboxSrc = lightboxSrc || proxiedSrc || originalSrc
+
+  const handleLightboxError = () => {
+    if (!mediaProxy || !originalSrc || effectiveLightboxSrc === proxiedSrc || lightboxSrc) return
+    void mediaProxy.proxyMedia(originalSrc, 'image').then((dataUrl) => {
+      if (dataUrl) setLightboxSrc(dataUrl)
+    })
+  }
+
+  if (phase === 'failed') {
     return (
       <div className="im-image-fallback" role="group" aria-label={label}>
         <ImageOff className="h-4 w-4 shrink-0" aria-hidden />
@@ -204,16 +364,13 @@ function ImageSegment({ seg }: { seg: MessageSegment }) {
         <button
           type="button"
           className="im-image-fallback-action"
-          onClick={() => {
-            setFailed(false)
-            setRetryKey((k) => k + 1)
-          }}
+          onClick={handleRetry}
         >
           <RefreshCw className="h-3 w-3" aria-hidden />
           {i18n.t("重试")}
         </button>
-        {/^https?:\/\//i.test(src) ? (
-          <a href={src} target="_blank" rel="noreferrer" className="im-image-fallback-action">
+        {/^https?:\/\//i.test(originalSrc) ? (
+          <a href={originalSrc} target="_blank" rel="noreferrer" className="im-image-fallback-action">
             <ExternalLink className="h-3 w-3" aria-hidden />
             {i18n.t("打开原图")}
           </a>
@@ -224,22 +381,29 @@ function ImageSegment({ seg }: { seg: MessageSegment }) {
 
   return (
     <>
-      <figure className="im-media-card im-image-card">
+      <figure className={loaded ? 'im-media-card im-image-card is-loaded' : 'im-media-card im-image-card is-loading'}>
         <button
           type="button"
           className="im-image-trigger"
-          onClick={() => setLightboxOpen(true)}
+          onClick={() => {
+            if (loaded) setLightboxOpen(true)
+          }}
+          disabled={!loaded}
           aria-label={i18n.t("放大查看图片：{0}", [label])}
           title={i18n.t("点击查看大图")}
         >
-          <img
-            key={retryKey}
-            src={src}
-            alt={label}
-            className="im-image-thumb"
-            referrerPolicy="no-referrer"
-            onError={() => setFailed(true)}
-          />
+          {!loaded ? <span className="im-image-skeleton" aria-hidden /> : null}
+          {displaySrc ? (
+            <img
+              key={`${retryKey}-${phase}`}
+              src={displaySrc}
+              alt={label}
+              className="im-image-thumb"
+              referrerPolicy="no-referrer"
+              onLoad={() => setLoaded(true)}
+              onError={handleImageError}
+            />
+          ) : null}
         </button>
       </figure>
       <Dialog open={lightboxOpen} onOpenChange={setLightboxOpen}>
@@ -249,14 +413,22 @@ function ImageSegment({ seg }: { seg: MessageSegment }) {
             <DialogDescription className="sr-only">{i18n.t("图片大图预览")}</DialogDescription>
           </DialogHeader>
           <div className="im-lightbox-stage">
-            <img src={src} alt={label} className="im-lightbox-image" referrerPolicy="no-referrer" />
+            <img
+              src={effectiveLightboxSrc}
+              alt={label}
+              className="im-lightbox-image"
+              referrerPolicy="no-referrer"
+              onError={handleLightboxError}
+            />
           </div>
           <div className="im-lightbox-footer">
             <span className="truncate">{label}</span>
-            <a href={src} target="_blank" rel="noreferrer">
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-              {i18n.t("打开原图")}
-            </a>
+            {/^https?:\/\//i.test(originalSrc) ? (
+              <a href={originalSrc} target="_blank" rel="noreferrer">
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+                {i18n.t("打开原图")}
+              </a>
+            ) : null}
           </div>
         </DialogContent>
       </Dialog>
@@ -664,6 +836,60 @@ function CardSegment({ seg }: { seg: MessageSegment }) {
   return <div className="im-share-card">{inner}</div>
 }
 
+function QuoteThumbnail({ url, alt }: { url: string; alt: string }) {
+  const mediaProxy = useContext(MediaProxyContext)
+  const preferProxy = Boolean(mediaProxy && isMixedContentUrl(url))
+  const [src, setSrc] = useState<string | null>(preferProxy ? null : url)
+  const [triedProxy, setTriedProxy] = useState(false)
+  const [hidden, setHidden] = useState(false)
+
+  useEffect(() => {
+    setHidden(false)
+    setTriedProxy(false)
+    if (preferProxy && mediaProxy) {
+      setSrc(null)
+      let cancelled = false
+      void mediaProxy.proxyMedia(url, 'image').then((dataUrl) => {
+        if (cancelled) return
+        if (dataUrl) {
+          setSrc(dataUrl)
+          setTriedProxy(true)
+        } else {
+          setHidden(true)
+        }
+      })
+      return () => {
+        cancelled = true
+      }
+    }
+    setSrc(url)
+  }, [url, preferProxy, mediaProxy])
+
+  if (hidden || !src) return null
+
+  return (
+    <span className="im-reference-thumb-wrap" aria-hidden>
+      <img
+        src={src}
+        alt={alt}
+        className="im-reference-thumb"
+        referrerPolicy="no-referrer"
+        onError={() => {
+          if (!triedProxy && mediaProxy) {
+            setTriedProxy(true)
+            void mediaProxy.proxyMedia(url, 'image').then((dataUrl) => {
+              if (dataUrl) setSrc(dataUrl)
+              else setHidden(true)
+            })
+            return
+          }
+          setHidden(true)
+        }}
+      />
+    </span>
+  )
+}
+
 function ReferenceSegment({ seg, kind }: { seg: MessageSegment; kind: 'quote' | 'forward' }) {
   const i18n = useI18n()
   const replyCtx = useContext(ReplyContext)
@@ -673,7 +899,27 @@ function ReferenceSegment({ seg, kind }: { seg: MessageSegment; kind: 'quote' | 
     ? replyCtx.resolveReply(d, i18n.locale)
     : resolveReplyReference(d, undefined, i18n.locale, (content) => messageContentSummary(content, 80, i18n.locale))
 
-  const canJump = Boolean(resolved.messageId && replyCtx?.onJumpToMessage)
+  const canJump = Boolean(resolved.found && resolved.messageId && replyCtx?.onJumpToMessage)
+  const unloaded = Boolean(!resolved.found && resolved.messageId)
+
+  const inner = (
+    <>
+      <span className="im-reference-main">
+        <span className="im-reference-head">
+          <Quote className="im-reference-icon" aria-hidden />
+          <span className="im-reference-title">{resolved.senderName}</span>
+          {unloaded ? (
+            <span className="im-reference-unloaded-hint">{i18n.t("原消息在更早记录中")}</span>
+          ) : null}
+        </span>
+        <span className="im-reference-summary">{resolved.summary}</span>
+      </span>
+      {resolved.thumbnailUrl ? (
+        <QuoteThumbnail url={resolved.thumbnailUrl} alt={resolved.senderName} />
+      ) : null}
+    </>
+  )
+
   if (canJump) {
     return (
       <button
@@ -683,22 +929,17 @@ function ReferenceSegment({ seg, kind }: { seg: MessageSegment; kind: 'quote' | 
         title={i18n.t("跳转到原消息")}
         aria-label={i18n.t("跳转到引用消息：{0}", [resolved.senderName])}
       >
-        <Quote className="h-3.5 w-3.5 shrink-0" aria-hidden />
-        <span className="im-reference-main">
-          <span className="im-reference-title">{resolved.senderName}</span>
-          <span className="im-reference-summary">{resolved.summary}</span>
-        </span>
+        {inner}
       </button>
     )
   }
 
   return (
-    <div className="im-reference-card">
-      <Quote className="h-3.5 w-3.5 shrink-0" aria-hidden />
-      <span className="im-reference-main">
-        <span className="im-reference-title">{resolved.senderName}</span>
-        <span className="im-reference-summary">{resolved.summary}</span>
-      </span>
+    <div
+      className={unloaded ? 'im-reference-card im-reference-card--unloaded' : 'im-reference-card'}
+      title={unloaded ? i18n.t("原消息在更早记录中") : undefined}
+    >
+      {inner}
     </div>
   )
 }
@@ -758,6 +999,7 @@ function FaceSegment({ seg }: { seg: MessageSegment }) {
 
 function MessageSegmentView({ seg, index }: { seg: MessageSegment; index: number }) {
   const i18n = useI18n()
+  const memberNameMap = useContext(MemberNameContext)
   const d = segmentData(seg)
 
   if (seg.type === 'text' && d.text != null) {
@@ -771,9 +1013,15 @@ function MessageSegmentView({ seg, index }: { seg: MessageSegment; index: number
   if (seg.type === 'mention' || seg.type === 'at') {
     const target = stringifyValue(d.target ?? d.qq ?? d.id)
     const isAll = target === 'all' || d.all === true
-    const display = isAll ? i18n.t("全体成员") : (stringifyValue(d.name ?? d.nickname ?? d.label) || target)
+    const explicitName = stringifyValue(d.name ?? d.nickname ?? d.label)
+    const display = isAll
+      ? i18n.t("全体成员")
+      : resolveMentionName(target, explicitName, memberNameMap)
     return (
-      <span className={isAll ? 'im-at im-at--all font-medium' : 'im-at font-medium'}>
+      <span
+        className={isAll ? 'im-at im-at--all font-medium' : 'im-at font-medium'}
+        title={isAll ? undefined : (target || undefined)}
+      >
         @{display}
       </span>
     )
@@ -848,12 +1096,38 @@ export function messageContentSummary(content: ReceivedMessage['content'], maxLe
   return text.length > maxLength ? `${text.slice(0, maxLength - 1)}…` : text
 }
 
+function isInlineSegment(seg: MessageSegment): boolean {
+  const d = segmentData(seg)
+  if (seg.type === 'text') return d.text != null
+  return seg.type === 'mention' || seg.type === 'at' || seg.type === 'face' || seg.type === 'emoji'
+}
+
 export function MessageBody({ content }: { content: ReceivedMessage['content'] }) {
-  return (
-    <div className="im-segment-list">
-      {content.map((seg, i) => (
-        <MessageSegmentView key={`${seg.type}-${i}`} seg={seg} index={i} />
-      ))}
-    </div>
-  )
+  const nodes: ReactElement[] = []
+  let inlineBuffer: Array<{ seg: MessageSegment; index: number }> = []
+
+  const flushInline = () => {
+    if (inlineBuffer.length === 0) return
+    const firstIndex = inlineBuffer[0].index
+    nodes.push(
+      <div key={`inline-${firstIndex}`} className="im-inline-run">
+        {inlineBuffer.map(({ seg, index }) => (
+          <MessageSegmentView key={`${seg.type}-${index}`} seg={seg} index={index} />
+        ))}
+      </div>,
+    )
+    inlineBuffer = []
+  }
+
+  content.forEach((seg, index) => {
+    if (isInlineSegment(seg)) {
+      inlineBuffer.push({ seg, index })
+    } else {
+      flushInline()
+      nodes.push(<MessageSegmentView key={`${seg.type}-${index}`} seg={seg} index={index} />)
+    }
+  })
+  flushInline()
+
+  return <div className="im-segment-list">{nodes}</div>
 }

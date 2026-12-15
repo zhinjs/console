@@ -81,6 +81,8 @@ function renderRow({ toasts, onQuote = () => {}, onForward = () => {}, message: 
     '../../components/toast': { useToast: () => ({ success: record('success'), error: record('error'), toast() {}, warning() {}, info() {} }) },
     './message-reference-model.mjs': referenceModel,
     './chat-workspace-model.mjs': chatModel,
+    './conversation-avatar': { conversationInitials: name => (name ? name.slice(0, 1) : '?') },
+    './rich-segments-model.mjs': { isImageOnlyContent: () => false },
   }
   new Function('require', 'module', 'exports', compiled)(name => Object.hasOwn(mocks, name) ? mocks[name] : require(name), module, module.exports)
   const message = { id: 'row-1', messageId: 'platform-1', channelId: 'g', channelType: 'group', sender: { id: 'u1', name: '甲' }, content: [{ type: 'text', data: { text: '你好' } }], timestamp: 0 }

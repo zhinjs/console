@@ -12,6 +12,7 @@ import { createInboxCacheAuthority } from '../console-ui/src/utils/inbox-cache-s
 import * as mediaSource from '../console-ui/src/pages/endpoint-detail/media-source.mjs'
 import * as forwardHistoryModel from '../console-ui/src/pages/endpoint-detail/forward-history-model.mjs'
 import * as richSegmentsModel from '../console-ui/src/pages/endpoint-detail/rich-segments-model.mjs'
+import * as qqImageUrl from '../console-ui/src/pages/endpoint-detail/qq-image-url.mjs'
 
 const require = createRequire(import.meta.url)
 const source = await readFile(new URL('../console-ui/src/pages/ConversationHistory.tsx', import.meta.url), 'utf8')
@@ -27,6 +28,7 @@ new Function('require', 'exports', 'module', bodyCode)(name => {
   if (name === './media-source.mjs') return mediaSource
   if (name === './forward-history-model.mjs') return forwardHistoryModel
   if (name === './rich-segments-model.mjs') return richSegmentsModel
+  if (name === './qq-image-url.mjs') return qqImageUrl
   if (name === '../../utils/console-rpc') return { requestConsole: async () => ({ entries: [] }) }
   if (name === '@zhin.js/client') return { ...sdkMedia, MarkdownContent: 'markdown-content' }
   if (name === '@zhin.js/console-ui') return {
