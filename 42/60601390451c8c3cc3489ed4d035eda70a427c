@@ -1,0 +1,34 @@
+console-ui/src/i18n/messages.en.mjs
+  h_b680f75345178a 3740
+console-ui/src/pages/ai-hub.tsx
+  h_b680f75345178a 18,283,285,288,292,305,319,321-322,337,355-357,359
+console-ui/src/pages/ambient-engagement.tsx
+  h_b680f75345178a 105,108-113,116,133-167
+console-ui/src/pages/config.tsx
+  h_b680f75345178a 13-25,56-66,172,177,184,187,192,197,206,283,285,289,319,321,325,391
+console-ui/src/pages/dashboard.tsx
+  h_b680f75345178a 31,44-60,133,551,557,563,569,637,644,648-651,653-654,657-659,670,710-741,748-761,777,779,781,790,817,819-822,825,830,873,890,892,894,904-910,916-917,926,1022,1065,1239,1280,1301,1324,1327,1329
+console-ui/src/pages/personal-models.tsx
+  h_b680f75345178a 6,9-10,14
+console-ui/src/pages/plugins.tsx
+  h_b680f75345178a 250-254,373,415,500,506,510
+console-ui/src/pages/skills-assistant.tsx
+  h_b680f75345178a 31,34-39,42,47-70
+console-ui/src/pages/token-usage.tsx
+  h_b680f75345178a 52,170-194,196-199,201-214,216-230,232-248,250
+tests/console-pages-soft-card-and-flow-polish.test.mjs
+  h_b680f75345178a 1-54
+tests/console-ui-1-1.test.mjs
+  h_b680f75345178a 80-81
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4260601390451c8c3cc3489ed4d035eda70a427c",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
