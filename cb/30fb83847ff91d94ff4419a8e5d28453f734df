@@ -1,0 +1,38 @@
+console-ui/src/i18n/messages.en.chat.mjs
+  h_b680f75345178a 123-126
+console-ui/src/im-workspace.css
+  h_b680f75345178a 103-105,116-118,123-131,137-140,200-202,204-205,208,211-212,214-237
+console-ui/src/pages/endpoint-detail/MessageBody.tsx
+  h_b680f75345178a 7,29,31,35-37,42-43,46,186-202,228-250,253-254,259-261,265,271-272,279-281,318-319,815-877,886,925-1011,1221-1224,1268,1286,1301-1311,1313-1325,1333
+console-ui/src/pages/endpoint-detail/media-thumbnail-url.d.mts
+  h_b680f75345178a 1-31
+console-ui/src/pages/endpoint-detail/media-thumbnail-url.mjs
+  h_b680f75345178a 1-227
+console-ui/src/pages/endpoint-detail/qq-image-url.d.mts
+  h_b680f75345178a 1-12
+console-ui/src/pages/endpoint-detail/qq-image-url.mjs
+  h_b680f75345178a 2-13
+console-ui/src/pages/endpoint-detail/rich-segments-model.d.mts
+  h_b680f75345178a 97-126
+console-ui/src/pages/endpoint-detail/rich-segments-model.mjs
+  h_b680f75345178a 2,176,361-605
+tests/conversation-history.test.mjs
+  h_b680f75345178a 15,32
+tests/im-chat-rendering-polish.test.mjs
+  h_b680f75345178a 11,13,222-223
+tests/rich-chat-segments-phase2.test.mjs
+  h_b680f75345178a 11,27,88-89,346-347
+tests/rich-segments-buttons-linkify.test.mjs
+  h_b680f75345178a 1-327
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "cb30fb83847ff91d94ff4419a8e5d28453f734df",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
