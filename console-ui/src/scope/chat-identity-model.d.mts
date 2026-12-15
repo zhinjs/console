@@ -58,6 +58,7 @@ export declare function readIdentityMe(payload: unknown): ChatIdentityMe
 export declare function readBindCode(payload: unknown): ConsoleChatBindCodeResult
 export declare function bindInstruction(code: string, locale?: 'zh-CN' | 'en'): string
 export declare function bindCountdown(expiresAt: number, now?: number): string
+export declare function startBindCodePolling(options: { expiresAt: number; tick: (now: number) => void; refresh: () => void; intervalMs?: number; now?: () => number; env?: typeof globalThis }): () => void
 export declare function principalName(principal: ChatPrincipalView): string
 export declare function lastSeen(principal: ChatPrincipalView): number | undefined
 export declare function holdsGlobalRole(principal: ChatPrincipalView): boolean

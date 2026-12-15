@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {
   CHAT_PRINCIPALS_RPC, LINK_METHOD_LABELS, adapterAliases, bindCountdown, bindInstruction, filterPrincipals, grantCandidates, grantorLabel,
   isMissingIdentityRpc, principalActions, principalName, principalsListRequest, promoteGlobalOwnerRequest, readBindCode, readIdentityMe,
-  readPrincipals, readRecentIdentities, recentIdentitiesRequest,
+  readPrincipals, readRecentIdentities, recentIdentitiesRequest, startBindCodePolling,
 } from '../console-ui/src/scope/chat-identity-model.mjs'
 import { readChatRoles } from '../console-ui/src/scope/chat-roles-model.mjs'
 import { englishMessages } from '../console-ui/src/i18n/messages.en.mjs'
@@ -86,4 +86,42 @@ test('an older Host without these RPCs is told apart from a refusal (entries hid
   assert.equal(isMissingIdentityRpc(new Error('Unknown RPC type: chat-principals.list')), true)
   assert.equal(isMissingIdentityRpc(new Error('没有 iam.manage 权限')), false)
   assert.equal(isMissingIdentityRpc(new Error('Failed to fetch')), false)
+})
+
+test('an open bind code is polled only while the tab is visible and stops once it expired', () => {
+  const listeners = new Set(), timers = new Map(); let nextId = 0, clock = 1000
+  const env = {
+    document: { visibilityState: 'visible', addEventListener: (_type, fn) => listeners.add(fn), removeEventListener: (_type, fn) => listeners.delete(fn) },
+    setInterval: (fn, delay) => { assert.equal(delay, 4000); timers.set(++nextId, fn); return nextId }, clearInterval: id => timers.delete(id),
+  }
+  const ticks = [], tickAll = () => { for (const fn of [...timers.values()]) fn() }, showTab = state => { env.document.visibilityState = state; for (const fn of [...listeners]) fn() }
+  let refreshes = 0
+  const stop = startBindCodePolling({ expiresAt: 10_000, tick: now => ticks.push(now), refresh: () => { refreshes++ }, now: () => clock, env })
+  clock = 5000; tickAll()
+  assert.equal(refreshes, 1); assert.deepEqual(ticks, [5000])
+  showTab('hidden'); clock = 6000; tickAll(); tickAll()
+  assert.equal(refreshes, 1, 'a hidden tab reads nothing')
+  showTab('visible')
+  assert.equal(refreshes, 2, 'returning to the tab reads at once'); assert.deepEqual(ticks, [5000, 6000])
+  clock = 10_000; tickAll()
+  assert.equal(refreshes, 3, 'one last read catches a code used in the final interval'); assert.deepEqual(ticks, [5000, 6000, 10_000], 'the countdown still reaches 0:00')
+  assert.equal(timers.size, 0, 'the timer is cleared'); assert.equal(listeners.size, 0, 'the visibility listener is removed')
+  clock = 20_000; tickAll(); showTab('hidden'); showTab('visible')
+  assert.equal(refreshes, 3, 'an expired code is not read again'); stop()
+
+  // Replaced or bound before expiry: the effect cleanup stops everything.
+  clock = 1000; refreshes = 0
+  startBindCodePolling({ expiresAt: 10_000, tick: () => {}, refresh: () => { refreshes++ }, now: () => clock, env })()
+  assert.equal(timers.size, 0); assert.equal(listeners.size, 0); tickAll(); assert.equal(refreshes, 0)
+
+  // Hidden across expiry: coming back looks once more and stops.
+  clock = 1000; ticks.length = 0
+  startBindCodePolling({ expiresAt: 10_000, tick: now => ticks.push(now), refresh: () => { refreshes++ }, now: () => clock, env })
+  showTab('hidden'); clock = 30_000; tickAll(); assert.equal(refreshes, 0)
+  showTab('visible')
+  assert.equal(refreshes, 1); assert.deepEqual(ticks, [30_000]); assert.equal(timers.size, 0); assert.equal(listeners.size, 0)
+
+  let started = 0
+  const expired = startBindCodePolling({ expiresAt: 10_000, tick: () => {}, refresh: () => { started++ }, now: () => 10_000, env: { ...env, setInterval: () => { started++; return 0 } } })
+  expired(); assert.equal(started, 0, 'an already expired code starts no timer')
 })
