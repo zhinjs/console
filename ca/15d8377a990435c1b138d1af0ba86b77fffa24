@@ -1,0 +1,52 @@
+console-ui/src/i18n/messages.en.chat.mjs
+  h_b680f75345178a 88-107
+console-ui/src/im-workspace.css
+  h_b680f75345178a 6,70,117-129,150-163,188-190,196-203,205-210,234-235,237-238,240-241,244-245,247-248,251-256,258-261,276
+console-ui/src/layouts/dashboard.tsx
+  h_b680f75345178a 232-235,240-241
+console-ui/src/pages/endpoint-detail/ComposerEmojiPicker.tsx
+  h_b680f75345178a 1-122
+console-ui/src/pages/endpoint-detail/MessageBody.tsx
+  h_b680f75345178a 3,6,12-13,18,21,25-57,155-162,165-175,177-228,347-499,502,506,509,512-513
+console-ui/src/pages/endpoint-detail/forward-history-model.d.mts
+  h_b680f75345178a 1-21
+console-ui/src/pages/endpoint-detail/forward-history-model.mjs
+  h_b680f75345178a 1-150
+console-ui/src/pages/endpoint-detail/inbox-history-model.d.mts
+  h_b680f75345178a 5
+console-ui/src/pages/endpoint-detail/inbox-history-model.mjs
+  h_b680f75345178a 25-30,44
+console-ui/src/pages/endpoint-detail/index.tsx
+  h_b680f75345178a 10-13,26-27,32-33,38,280-283,372-385,389-408,410-412,418,431,438-447,450-485,630,643,650-662,666-696,782-794,834-839,888,894-906,955,990,997-1025,1027-1038,1043,1052,1292-1296
+console-ui/src/pages/endpoint-detail/media-source.d.mts
+  h_b680f75345178a 6
+console-ui/src/pages/endpoint-detail/media-source.mjs
+  h_b680f75345178a 48-63
+console-ui/src/pages/endpoint-detail/types.ts
+  h_b680f75345178a 64
+console-ui/src/pages/endpoint-detail/useMessageHistory.ts
+  h_b680f75345178a 23,180,223,243
+console-ui/src/scope/ObjectPageLayout.tsx
+  h_b680f75345178a 92,94-97
+console-ui/src/scope/object-page.css
+  h_b680f75345178a 55-79,100-101,109
+tests/console-contract.test.mjs
+  h_b680f75345178a 412
+tests/conversation-history.test.mjs
+  h_b680f75345178a 13,27-28,30-38
+tests/group-members-drawer.test.mjs
+  h_b680f75345178a 169,174-175
+tests/unified-adapter-chat.test.mjs
+  h_b680f75345178a 1-231
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ca15d8377a990435c1b138d1af0ba86b77fffa24",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
