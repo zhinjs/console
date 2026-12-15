@@ -94,3 +94,33 @@ export interface CardMeta {
 }
 
 export function extractCardMeta(data: Record<string, unknown> | undefined): CardMeta
+
+export type TextLinkToken =
+  | { type: 'text'; value: string }
+  | { type: 'link'; href: string; label: string }
+
+export function tokenizeTextLinks(text: string): TextLinkToken[]
+
+export const BUTTON_GROUP_SEGMENT_TYPES: ReadonlySet<string>
+
+export function isButtonSegmentType(type: string): boolean
+
+export type NormalizedButtonVariant = 'primary' | 'secondary' | 'danger' | 'link'
+
+export interface NormalizedButton {
+  id: string
+  label: string
+  variant: NormalizedButtonVariant
+  url: string | null
+  callbackData: string | null
+  disabled: boolean
+}
+
+export function normalizeButtonItem(raw: unknown): NormalizedButton | null
+
+export function extractButtonRows(seg: { type: string; data?: Record<string, unknown> } | null | undefined): NormalizedButton[][]
+
+export function summarizeButtonSegment(
+  seg: { type: string; data?: Record<string, unknown> } | null | undefined,
+  locale?: 'zh-CN' | 'en',
+): string

@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 import {
   AlertCircle,
   Braces,
+  Check,
   ChevronRight,
   Download,
   ExternalLink,
@@ -25,19 +26,24 @@ import type { ReceivedMessage } from './types'
 import { historyMediaKind, isUnsavedHistoryMedia, pickMessageMediaRaw, unsavedHistoryMediaLabel } from './media-source.mjs'
 import { extractForwardMeta, normalizeForwardResponse, type ForwardEntry } from './forward-history-model.mjs'
 import {
+  extractButtonRows,
   extractCardMeta,
+  isButtonSegmentType,
   resolveMentionName,
   resolveReplyReference,
   safeExternalUrl,
+  summarizeButtonSegment,
+  tokenizeTextLinks,
+  type NormalizedButton,
   type ResolvedReplyReference,
 } from './rich-segments-model.mjs'
 import {
   createMediaProxyCache,
-  getQqImageOriginalUrl,
-  getQqImageThumbnailUrl,
+  getMediaOriginalUrl,
+  getMediaThumbnailUrl,
   isMixedContentUrl,
   type MediaProxyCache,
-} from './qq-image-url.mjs'
+} from './media-thumbnail-url.mjs'
 import { requestConsole } from '../../utils/console-rpc'
 
 export type ProxyMediaKind = 'image' | 'video' | 'audio' | 'file'
@@ -177,6 +183,23 @@ export function ForwardViewerProvider({
   return <ForwardViewerContext.Provider value={value}>{children}</ForwardViewerContext.Provider>
 }
 
+export interface ButtonActionContextValue {
+  onButtonClick?: (button: NormalizedButton) => void | Promise<void>
+}
+
+const ButtonActionContext = createContext<ButtonActionContextValue | null>(null)
+
+export function ButtonActionProvider({
+  onButtonClick,
+  children,
+}: {
+  onButtonClick?: (button: NormalizedButton) => void | Promise<void>
+  children: ReactNode
+}) {
+  const value = useMemo<ButtonActionContextValue>(() => ({ onButtonClick }), [onButtonClick])
+  return <ButtonActionContext.Provider value={value}>{children}</ButtonActionContext.Provider>
+}
+
 type MessageSegment = ReceivedMessage['content'][number]
 
 function segmentData(seg: MessageSegment): Record<string, unknown> {
@@ -202,45 +225,60 @@ function formatDuration(seconds: number): string {
   return `${mins}:${String(rest).padStart(2, '0')}`
 }
 
+function renderLinkifiedText(text: string, keyPrefix: string, counter: { index: number }): Array<string | ReactElement> {
+  const tokens = tokenizeTextLinks(text)
+  const out: Array<string | ReactElement> = []
+  for (const token of tokens) {
+    if (token.type === 'link') {
+      out.push(
+        <a
+          key={`${keyPrefix}-link-${counter.index++}`}
+          href={token.href}
+          target="_blank"
+          rel="noreferrer"
+          className="im-inline-link im-message-link"
+        >
+          {token.label}
+        </a>,
+      )
+    } else {
+      out.push(token.value)
+    }
+  }
+  return out
+}
+
 function renderInlineText(text: string, keyPrefix: string) {
   const parts: Array<string | ReactElement> = []
-  const regex = /(`[^`]+`)|(https?:\/\/[^\s<>()]+)|(\*\*([^*]+)\*\*)/g
+  const regex = /(`[^`]+`)|(\*\*([^*]+)\*\*)/g
+  const counter = { index: 0 }
   let last = 0
-  let index = 0
   let match: RegExpExecArray | null
 
   while ((match = regex.exec(text)) !== null) {
-    if (match.index > last) parts.push(text.slice(last, match.index))
+    if (match.index > last) {
+      parts.push(...renderLinkifiedText(text.slice(last, match.index), keyPrefix, counter))
+    }
     const raw = match[0]
     if (match[1]) {
       parts.push(
-        <code key={`${keyPrefix}-code-${index++}`} className="im-inline-code">
+        <code key={`${keyPrefix}-code-${counter.index++}`} className="im-inline-code">
           {raw.slice(1, -1)}
         </code>,
       )
     } else if (match[2]) {
       parts.push(
-        <a
-          key={`${keyPrefix}-link-${index++}`}
-          href={raw}
-          target="_blank"
-          rel="noreferrer"
-          className="im-message-link"
-        >
-          {raw}
-        </a>,
-      )
-    } else if (match[3]) {
-      parts.push(
-        <strong key={`${keyPrefix}-strong-${index++}`} className="font-semibold">
-          {match[4]}
+        <strong key={`${keyPrefix}-strong-${counter.index++}`} className="font-semibold">
+          {renderLinkifiedText(match[3], `${keyPrefix}-strong`, counter)}
         </strong>,
       )
     }
     last = regex.lastIndex
   }
 
-  if (last < text.length) parts.push(text.slice(last))
+  if (last < text.length) {
+    parts.push(...renderLinkifiedText(text.slice(last), keyPrefix, counter))
+  }
   return parts
 }
 
@@ -277,8 +315,8 @@ function ImageSegment({ seg }: { seg: MessageSegment }) {
   const src = resolveMediaSrc(raw, 'image')
   const label = stringifyValue(d.name ?? d.filename ?? (d.media as { file_name?: unknown } | undefined)?.file_name) || i18n.t("图片")
 
-  const thumbSrc = useMemo(() => (src ? getQqImageThumbnailUrl(src) : ''), [src])
-  const originalSrc = useMemo(() => (src ? getQqImageOriginalUrl(src) : ''), [src])
+  const thumbSrc = useMemo(() => (src ? getMediaThumbnailUrl(src) : ''), [src])
+  const originalSrc = useMemo(() => (src ? getMediaOriginalUrl(src) : ''), [src])
   const shouldPreferProxy = Boolean(src && mediaProxy && isMixedContentUrl(src))
 
   const [phase, setPhase] = useState<ImageLoadPhase>(() => {
@@ -774,30 +812,78 @@ function ForwardSegment({ seg }: { seg: MessageSegment }) {
   )
 }
 
+function CardCoverImage({ url, alt }: { url: string; alt: string }) {
+  const mediaProxy = useContext(MediaProxyContext)
+  const thumbUrl = useMemo(() => getMediaThumbnailUrl(url), [url])
+  const originalUrl = useMemo(() => getMediaOriginalUrl(url), [url])
+  const preferProxy = Boolean(mediaProxy && isMixedContentUrl(url))
+  const [src, setSrc] = useState<string | null>(preferProxy ? null : thumbUrl || originalUrl)
+  const [triedOriginal, setTriedOriginal] = useState(thumbUrl === originalUrl)
+  const [triedProxy, setTriedProxy] = useState(false)
+  const [hidden, setHidden] = useState(false)
+
+  useEffect(() => {
+    setHidden(false)
+    setTriedProxy(false)
+    setTriedOriginal(thumbUrl === originalUrl)
+    if (preferProxy && mediaProxy) {
+      setSrc(null)
+      let cancelled = false
+      void mediaProxy.proxyMedia(originalUrl, 'image').then((dataUrl) => {
+        if (cancelled) return
+        if (dataUrl) {
+          setSrc(dataUrl)
+          setTriedProxy(true)
+        } else {
+          setHidden(true)
+        }
+      })
+      return () => {
+        cancelled = true
+      }
+    }
+    setSrc(thumbUrl || originalUrl)
+  }, [url, thumbUrl, originalUrl, preferProxy, mediaProxy])
+
+  if (hidden || !src) return null
+
+  return (
+    <div className="im-share-card-cover">
+      <img
+        src={src}
+        alt={alt}
+        className="im-share-card-thumb"
+        referrerPolicy="no-referrer"
+        onError={() => {
+          if (!triedOriginal && originalUrl && originalUrl !== src) {
+            setTriedOriginal(true)
+            setSrc(originalUrl)
+            return
+          }
+          if (!triedProxy && mediaProxy) {
+            setTriedProxy(true)
+            void mediaProxy.proxyMedia(originalUrl, 'image').then((dataUrl) => {
+              if (dataUrl) setSrc(dataUrl)
+              else setHidden(true)
+            })
+            return
+          }
+          setHidden(true)
+        }}
+      />
+    </div>
+  )
+}
+
 function CardSegment({ seg }: { seg: MessageSegment }) {
   const i18n = useI18n()
   const d = segmentData(seg)
   const meta = useMemo(() => extractCardMeta(d), [d])
-  const [coverFailed, setCoverFailed] = useState(false)
-
-  useEffect(() => {
-    setCoverFailed(false)
-  }, [meta.image])
 
   const displayTitle = meta.title || i18n.t("卡片消息")
   const inner = (
     <>
-      {meta.image && !coverFailed ? (
-        <div className="im-share-card-cover">
-          <img
-            src={meta.image}
-            alt={displayTitle}
-            className="im-share-card-thumb"
-            referrerPolicy="no-referrer"
-            onError={() => setCoverFailed(true)}
-          />
-        </div>
-      ) : null}
+      {meta.image ? <CardCoverImage url={meta.image} alt={displayTitle} /> : null}
       <div className="im-share-card-body">
         <div className="im-share-card-head">
           <span className="im-share-card-title">{displayTitle}</span>
@@ -834,6 +920,93 @@ function CardSegment({ seg }: { seg: MessageSegment }) {
   }
 
   return <div className="im-share-card">{inner}</div>
+}
+
+function ButtonGroupSegment({ rows }: { rows: NormalizedButton[][] }) {
+  const i18n = useI18n()
+  const actionCtx = useContext(ButtonActionContext)
+  const [triggeredKey, setTriggeredKey] = useState<string | null>(null)
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current)
+    }
+  }, [])
+
+  if (!rows.length) return null
+
+  const handleActionClick = (btn: NormalizedButton, key: string) => {
+    if (btn.disabled) return
+    setTriggeredKey(key)
+    if (timerRef.current) clearTimeout(timerRef.current)
+    timerRef.current = setTimeout(() => {
+      setTriggeredKey((prev) => (prev === key ? null : prev))
+    }, 1600)
+    if (actionCtx?.onButtonClick) {
+      try {
+        void Promise.resolve(actionCtx.onButtonClick(btn)).catch(() => {})
+      } catch {
+        // Never allow an interactive button callback to crash the message view.
+      }
+    }
+  }
+
+  return (
+    <div className="im-button-group" role="group" aria-label={i18n.t("交互按钮")}>
+      {rows.map((row, rowIdx) => (
+        <div key={rowIdx} className="im-button-row">
+          {row.map((btn, colIdx) => {
+            const btnKey = `${rowIdx}-${colIdx}-${btn.id}`
+            const variantClass = `im-action-btn im-action-btn--${btn.variant}`
+            if (btn.url && !btn.disabled) {
+              return (
+                <a
+                  key={btnKey}
+                  href={btn.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={variantClass}
+                  data-variant={btn.variant}
+                >
+                  <span className="im-action-btn-label">{btn.label}</span>
+                  <ExternalLink className="im-action-btn-icon" aria-hidden />
+                </a>
+              )
+            }
+            const isTriggered = triggeredKey === btnKey
+            return (
+              <button
+                key={btnKey}
+                type="button"
+                disabled={btn.disabled}
+                className={isTriggered ? `${variantClass} is-triggered` : variantClass}
+                data-variant={btn.variant}
+                data-triggered={isTriggered ? 'true' : undefined}
+                title={
+                  isTriggered
+                    ? i18n.t("已点击")
+                    : btn.callbackData && btn.callbackData !== btn.label
+                      ? btn.callbackData
+                      : undefined
+                }
+                onClick={() => handleActionClick(btn, btnKey)}
+              >
+                <span className="im-action-btn-label">{btn.label}</span>
+                {isTriggered ? (
+                  <Check className="im-action-btn-icon im-action-btn-icon--done" aria-hidden />
+                ) : btn.url ? (
+                  <ExternalLink className="im-action-btn-icon" aria-hidden />
+                ) : btn.callbackData ? (
+                  <span className="im-action-btn-dot" aria-hidden />
+                ) : null}
+              </button>
+            )
+          })}
+        </div>
+      ))}
+    </div>
+  )
 }
 
 function QuoteThumbnail({ url, alt }: { url: string; alt: string }) {
@@ -1045,6 +1218,10 @@ function MessageSegmentView({ seg, index }: { seg: MessageSegment; index: number
   if (seg.type === 'quote' || seg.type === 'reply') return <ReferenceSegment seg={seg} kind="quote" />
   if (seg.type === 'forward' || seg.type === 'node') return <ReferenceSegment seg={seg} kind="forward" />
   if (seg.type === 'share' || seg.type === 'card') return <CardSegment seg={seg} />
+  if (isButtonSegmentType(seg.type)) {
+    const rows = extractButtonRows(seg)
+    return rows.length > 0 ? <ButtonGroupSegment rows={rows} /> : null
+  }
   if (seg.type === 'link') {
     const url = safeExternalUrl(d.url ?? d.href)
     const title = stringifyValue(d.title ?? d.text ?? d.url ?? d.href)
@@ -1088,6 +1265,7 @@ export function messageContentSummary(content: ReceivedMessage['content'], maxLe
       const title = stringifyValue(d.title ?? d.name ?? d.heading)
       return title ? translate(locale, "[卡片] {0}", [title]) : translate(locale, "[卡片]")
     }
+    if (isButtonSegmentType(seg.type)) return summarizeButtonSegment(seg, locale)
     if (seg.type === 'quote' || seg.type === 'reply') return translate(locale, "[引用] {0}", [stringifyValue(d.summary ?? d.text)])
     if (seg.type === 'forward' || seg.type === 'node') return translate(locale, "[转发消息]")
     return `[${seg.type}]`
@@ -1105,6 +1283,7 @@ function isInlineSegment(seg: MessageSegment): boolean {
 export function MessageBody({ content }: { content: ReceivedMessage['content'] }) {
   const nodes: ReactElement[] = []
   let inlineBuffer: Array<{ seg: MessageSegment; index: number }> = []
+  let buttonBuffer: { firstIndex: number; buttons: NormalizedButton[] } | null = null
 
   const flushInline = () => {
     if (inlineBuffer.length === 0) return
@@ -1119,7 +1298,31 @@ export function MessageBody({ content }: { content: ReceivedMessage['content'] }
     inlineBuffer = []
   }
 
+  const flushButtons = () => {
+    if (!buttonBuffer || buttonBuffer.buttons.length === 0) {
+      buttonBuffer = null
+      return
+    }
+    nodes.push(
+      <ButtonGroupSegment key={`buttons-${buttonBuffer.firstIndex}`} rows={[buttonBuffer.buttons]} />,
+    )
+    buttonBuffer = null
+  }
+
   content.forEach((seg, index) => {
+    if (seg.type === 'button') {
+      flushInline()
+      const extracted = extractButtonRows(seg).flat()
+      if (extracted.length > 0) {
+        if (!buttonBuffer) {
+          buttonBuffer = { firstIndex: index, buttons: [...extracted] }
+        } else {
+          buttonBuffer.buttons.push(...extracted)
+        }
+      }
+      return
+    }
+    flushButtons()
     if (isInlineSegment(seg)) {
       inlineBuffer.push({ seg, index })
     } else {
@@ -1127,6 +1330,7 @@ export function MessageBody({ content }: { content: ReceivedMessage['content'] }
       nodes.push(<MessageSegmentView key={`${seg.type}-${index}`} seg={seg} index={index} />)
     }
   })
+  flushButtons()
   flushInline()
 
   return <div className="im-segment-list">{nodes}</div>

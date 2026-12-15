@@ -8,6 +8,7 @@ import ts from 'typescript'
 import { translate } from '../console-ui/src/i18n/locale.mjs'
 import * as mediaSource from '../console-ui/src/pages/endpoint-detail/media-source.mjs'
 import { extractForwardMeta, normalizeForwardEntry } from '../console-ui/src/pages/endpoint-detail/forward-history-model.mjs'
+import * as richSegmentsModel from '../console-ui/src/pages/endpoint-detail/rich-segments-model.mjs'
 import {
   MAX_LOCAL_ATTACHMENT_BYTES,
   buildTextAndMentionSegments,
@@ -23,6 +24,7 @@ import {
   resolveReplyReference,
   safeExternalUrl,
 } from '../console-ui/src/pages/endpoint-detail/rich-segments-model.mjs'
+import * as mediaThumbnailUrl from '../console-ui/src/pages/endpoint-detail/media-thumbnail-url.mjs'
 import * as qqImageUrl from '../console-ui/src/pages/endpoint-detail/qq-image-url.mjs'
 
 const require = createRequire(import.meta.url)
@@ -83,12 +85,8 @@ test('messageContentSummary formats mention, at, @all, share, and card segments 
       extractForwardMeta: () => ({ title: '', inlineEntries: [], previewLines: [] }),
       normalizeForwardResponse: () => [],
     },
-    './rich-segments-model.mjs': {
-      extractCardMeta,
-      resolveMentionName,
-      resolveReplyReference,
-      safeExternalUrl,
-    },
+    './rich-segments-model.mjs': richSegmentsModel,
+    './media-thumbnail-url.mjs': mediaThumbnailUrl,
     './qq-image-url.mjs': qqImageUrl,
     '../../utils/console-rpc': { requestConsole: async () => ({}) },
   })
@@ -345,12 +343,8 @@ test('FileSegment renders download link for canonical data.media url and legacy 
       extractForwardMeta,
       normalizeForwardResponse: () => [],
     },
-    './rich-segments-model.mjs': {
-      extractCardMeta,
-      resolveMentionName,
-      resolveReplyReference,
-      safeExternalUrl,
-    },
+    './rich-segments-model.mjs': richSegmentsModel,
+    './media-thumbnail-url.mjs': mediaThumbnailUrl,
     './qq-image-url.mjs': qqImageUrl,
     '../../utils/console-rpc': { requestConsole: async () => ({}) },
   })
