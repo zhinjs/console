@@ -14,14 +14,14 @@ const targetHasReference = item => [item?.endpoint?.adapter, item?.endpoint?.id,
   item?.parent?.kind, item?.parent?.id, item?.threadId].some(envReference)
 export function readWelcomeUseCase(payload, locale = 'zh-CN') {
   const value = readTaskUseCases(payload, locale).find(item => item.id === WELCOME_USE_CASE && item.mode === 'plugin-configuration')
-  if (!value) throw Error(translate(locale, "当前 Host 未提供群欢迎用途，请更新 Host，或到「插件」页打开对应插件配置。"))
+  if (!value) throw Error(translate(locale, "当前服务未提供群欢迎功能，请更新后重试，或到「插件」页直接配置。"))
   return value
 }
 export function readWelcomeInstances(payload, packageName, locale = 'zh-CN') {
   const rows = validatePluginList(payload, locale).filter(item => item.packageName === packageName && item.manageable === true)
   const seen = new Set()
   return rows.map(item => {
-    if (!text(item.instanceKey) || seen.has(item.instanceKey)) throw Error(translate(locale, "实例目录身份不完整或重复，请刷新 Host 目录。"))
+    if (!text(item.instanceKey) || seen.has(item.instanceKey)) throw Error(translate(locale, "插件实例信息不完整或重复，请刷新后重试。"))
     seen.add(item.instanceKey)
     return { instanceKey: item.instanceKey, packageName: item.packageName, status: item.status }
   })
@@ -40,18 +40,18 @@ export function readWelcomeEvidence(state, plan, instanceKey, packageName, sourc
   const inspected = validateManagementState(state, instanceKey, locale)
   if (inspected.packageName !== packageName || !plan || plan.instanceKey !== instanceKey || plan.packageName !== packageName
     || plan.generation !== inspected.generation || plan.projectRevision !== inspected.projectRevision || !text(plan.checkRevision)
-    || !Array.isArray(plan.checks)) throw Error(translate(locale, "实例或运行代证据已变化，请重新读取；未执行业务检查。"))
+    || !Array.isArray(plan.checks)) throw Error(translate(locale, "实例状态证据已变化，请重新读取。"))
   if (!source || source.revision !== inspected.revision || !['yaml', 'json'].includes(source.format) || typeof source.source !== 'string'
-    || !Array.isArray(source.configPaths?.[instanceKey])) throw Error(translate(locale, "配置文件版本或实例路径与应用证据不一致，请重新读取。"))
+    || !Array.isArray(source.configPaths?.[instanceKey])) throw Error(translate(locale, "配置文件版本与当前生效状态不一致，请重新读取。"))
   let config
   try { config = configAtPath(parseConfigDocument(source.source, source.format, locale), source.configPaths[instanceKey], locale) }
-  catch { throw Error(translate(locale, "配置源码无法安全读取，请在原配置页核对格式与实例路径。")) }
+  catch { throw Error(translate(locale, "无法读取配置文件，请在插件配置页检查格式。")) }
   const scopeUnknown = envReference(config?.welcomeConversations) || Array.isArray(config?.welcomeConversations) && config.welcomeConversations.some(targetHasReference)
   if (!config || typeof config !== 'object' || Array.isArray(config)
     || config.welcomeMessage !== undefined && typeof config.welcomeMessage !== 'string'
     || config.welcomeConversations !== undefined && !scopeUnknown && (!Array.isArray(config.welcomeConversations) || config.welcomeConversations.length > 100
       || config.welcomeConversations.some(target => !welcomeTargetKey(target)))
-    || Array.isArray(config.welcomeConversations) && config.welcomeConversations.length > 100) throw Error(translate(locale, "群欢迎字段不是可识别的配置，请到原配置页核对。"))
+    || Array.isArray(config.welcomeConversations) && config.welcomeConversations.length > 100) throw Error(translate(locale, "群欢迎配置格式有误，请在插件配置页核对。"))
   // Project only the relevant public scope and a content-present flag; discard the raw document and text.
   const welcome = { messagePresent: envReference(config.welcomeMessage) ? null : !!config.welcomeMessage, mode: scopeUnknown ? 'unknown' : config.welcomeConversations === undefined ? 'all'
     : config.welcomeConversations.length ? 'selected' : 'none', targets: (scopeUnknown ? [] : config.welcomeConversations ?? []).map(item => ({

@@ -1,24 +1,59 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Bot, Cable, CheckCircle2, Circle, Flag, MinusCircle } from 'lucide-react'
+import { ArrowRight, CheckCircle2, MessageSquare, Radio, Sparkles } from 'lucide-react'
 import { useI18n } from '../../i18n'
-import { Button, Card, CardContent, CardHeader, CardTitle, PageHeader, PageShell } from '@zhin.js/console-ui'
+import { Button, Card, CardContent, CardHeader, CardTitle, PageHeader, PageShell, StatusBadge, Tile } from '@zhin.js/console-ui'
 import { StatusState } from '../../components/StatusState'
 import { useConsoleSession } from '../../hooks/use-console-session'
 import { useConsoleAccess } from '../../hooks/use-console-access'
 import { hasConsolePermission } from '../../utils/console-access.mjs'
 import { currentOnboarding } from '../../utils/console-session.mjs'
-import { nextOnboardingStep, onboardingComplete, type OnboardingFlowStep } from '../../utils/console-auth-model.mjs'
 import { markOnboarding } from '../../utils/onboarding-store'
-import { CONSOLE_PATHS as P } from '../../console-routes.mjs'
+import { apiFetch } from '../../utils/auth'
+import { requestConsole } from '../../utils/console-rpc'
+import { CONSOLE_REST, ENDPOINT_RPC } from '../../contracts/zhin-console'
+import { adapterHref, CONSOLE_PATHS as P } from '../../console-routes.mjs'
+import type { OnboardingFlowStep } from '../../utils/console-auth-model.mjs'
 import type { OnboardingStepStatus } from '../../contracts/console-auth'
 import { AdapterInstallSection } from './adapter-install'
+import {
+  POPULAR_CHANNELS,
+  SANDBOX_VISITED_STORAGE_KEY,
+  buildOnboardingSteps,
+  hasConfiguredAiModel,
+  summarizeLiveChannels,
+  type OnboardingStepItem,
+} from './onboarding-model.mjs'
 import './onboarding.css'
 import '../admin-pages.css'
 
+function readSandboxVisited(): boolean {
+  try {
+    return typeof window !== 'undefined' && window.localStorage.getItem(SANDBOX_VISITED_STORAGE_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function writeSandboxVisited(): void {
+  try {
+    if (typeof window !== 'undefined') window.localStorage.setItem(SANDBOX_VISITED_STORAGE_KEY, '1')
+  } catch {
+    // Ignore restricted storage in private browsing.
+  }
+}
+
+const STEP_ICONS = {
+  sandbox: MessageSquare,
+  ai: Sparkles,
+  channel: Radio,
+} as const
+
 /**
- * Onboarding after the owner exists (zhinjs/zhin ADR 0053 §2 steps 3–5): adapters, optional AI, finish.
- * Each step links to the pages that do the work; any step can be skipped and revisited.
+ * Streamlined 2-minute first-run onboarding (ADR 0063 soft-card progress card):
+ * 1. Try a message in Sandbox
+ * 2. Connect an AI model in AI Center (/ai)
+ * 3. Connect a chat channel (popular channel picker + inline install)
  */
 export default function OnboardingPage() {
   const i18n = useI18n()
@@ -26,15 +61,68 @@ export default function OnboardingPage() {
   const session = useConsoleSession()
   const access = useConsoleAccess()
   const state = currentOnboarding(session)
-  const [active, setActive] = useState<OnboardingFlowStep>(() => nextOnboardingStep(state))
-  const [saving, setSaving] = useState(false)
-  const [adapterReady, setAdapterReady] = useState(false)
-  const [saveError, setSaveError] = useState<unknown>(null)
-  const [savedTo, setSavedTo] = useState<'host' | 'local' | null>(null)
 
   const canInstall = hasConsolePermission('plugin.manage', access)
-  const statusOf = (step: OnboardingFlowStep): OnboardingStepStatus | 'complete' =>
-    step === 'finish' ? (onboardingComplete(state) ? 'complete' : 'pending') : state?.steps?.[step] ?? 'pending'
+  const canReadAi = hasConsolePermission('agent.view', access)
+  const canReadChannels = hasConsolePermission('endpoint.view', access)
+
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState<unknown>(null)
+  const [sandboxVisited, setSandboxVisited] = useState<boolean>(() => readSandboxVisited())
+  const [aiConfigured, setAiConfigured] = useState(false)
+  const [onlineChannelCount, setOnlineChannelCount] = useState(0)
+  const [installedAdapters, setInstalledAdapters] = useState<readonly string[]>([])
+  const [selectedPackage, setSelectedPackage] = useState<string>('')
+  const [adapterReady, setAdapterReady] = useState(false)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    let active = true
+
+    if (canReadAi) {
+      Promise.all([
+        apiFetch('/api/agent/inference', { cache: 'no-store', signal: controller.signal })
+          .then(res => (res.ok ? res.json() : null))
+          .catch(() => null),
+        apiFetch(`${CONSOLE_REST.INTROSPECTION}/bindings?page=1&pageSize=1`, { cache: 'no-store', signal: controller.signal })
+          .then(res => (res.ok ? res.json() : null))
+          .catch(() => null),
+      ]).then(([inferenceBody, bindingsBody]) => {
+        if (!active) return
+        if (hasConfiguredAiModel(inferenceBody, bindingsBody)) setAiConfigured(true)
+      })
+    }
+
+    if (canReadChannels) {
+      requestConsole<unknown>({ type: ENDPOINT_RPC.LIST })
+        .then(payload => {
+          if (!active) return
+          const rows = Array.isArray(payload)
+            ? payload
+            : payload && typeof payload === 'object' && Array.isArray((payload as { endpoints?: unknown[] }).endpoints)
+              ? (payload as { endpoints: unknown[] }).endpoints
+              : []
+          const summary = summarizeLiveChannels(rows)
+          setOnlineChannelCount(summary.onlineChannelCount)
+          setInstalledAdapters(summary.installedAdapters)
+        })
+        .catch(() => {
+          // Older or restricted Host: fall back gracefully to saved progress.
+        })
+    }
+
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [canReadAi, canReadChannels])
+
+  const progress = buildOnboardingSteps(state, {
+    sandboxVisited,
+    aiConfigured,
+    onlineChannelCount: adapterReady ? Math.max(1, onlineChannelCount) : onlineChannelCount,
+    installedAdapters,
+  })
 
   const mark = async (step: OnboardingFlowStep, status: OnboardingStepStatus) => {
     setSaving(true)
@@ -45,117 +133,260 @@ export default function OnboardingPage() {
       setSaveError(result.error)
       return false
     }
-    setSavedTo(result.saved)
     if (step === 'finish') {
       navigate(P.dashboard)
-      return true
     }
-    setActive(step === 'adapters' ? 'ai' : 'finish')
     return true
   }
 
-  const steps: Array<{ id: OnboardingFlowStep; label: string; optional?: boolean; icon: typeof Bot }> = [
-    { id: 'adapters', label: i18n.t('聊天平台'), icon: Cable },
-    { id: 'ai', label: i18n.t('AI 助手'), optional: true, icon: Bot },
-    { id: 'finish', label: i18n.t('完成'), icon: Flag },
-  ]
-  const statusLabel = (status: ReturnType<typeof statusOf>) =>
-    status === 'done' || status === 'complete' ? i18n.t('已完成') : status === 'skipped' ? i18n.t('已跳过') : i18n.t('待处理')
-  const StatusIcon = ({ status }: { status: ReturnType<typeof statusOf> }) =>
-    status === 'done' || status === 'complete' ? <CheckCircle2 aria-hidden="true" /> : status === 'skipped' ? <MinusCircle aria-hidden="true" /> : <Circle aria-hidden="true" />
+  const handleSkipToDashboard = () => {
+    if (canInstall) {
+      void markOnboarding('finish', 'done')
+    }
+    navigate(P.dashboard)
+  }
 
-  return <PageShell>
-    <PageHeader title={i18n.t('开始使用')} description={i18n.t('接入聊天平台并按需配置 AI，均可跳过稍后设置。')}
-      actions={<Button variant="ghost" onClick={() => navigate(P.dashboard)}>{i18n.t('以后再说')}</Button>} />
+  const handleSandboxLaunch = () => {
+    writeSandboxVisited()
+    setSandboxVisited(true)
+  }
 
-    {!state && <p className="console-admin-note" role="note">{i18n.t('此 Host 没有记录引导进度。下面的步骤仍然可以按需完成。')}</p>}
-    {!canInstall && <StatusState kind="forbidden" compact permissions={['plugin.manage']}
-      description={i18n.t('当前身份没有安装插件的权限，只能查看这些步骤。请让所有者完成安装，或给你绑定有 plugin.manage 的角色。')} />}
-    {saveError ? <StatusState compact error={saveError} title={i18n.t('引导进度没有保存')}
-      description={i18n.t('这一步没有记下来，下次打开还会停在这里。检查权限（需要 plugin.manage）与网关连接后重试。')}
-      onRetry={() => setSaveError(null)} /> : null}
-    {savedTo ? <p className="console-admin-note" role="status">{savedTo === 'host'
-      ? i18n.t('进度已保存到 Host，换设备登录也会从这里继续。')
-      : i18n.t('此 Host 不记录引导进度，进度只保存在这个浏览器。')}</p> : null}
+  const renderStepBadge = (step: OnboardingStepItem) => {
+    if (step.done) {
+      if (step.id === 'channel' && (step.onlineChannelCount ?? 0) > 0) {
+        return <StatusBadge status="ok">{i18n.t('{0} 个渠道在线', [step.onlineChannelCount])}</StatusBadge>
+      }
+      return <StatusBadge status="ok">{i18n.t('已完成')}</StatusBadge>
+    }
+    if (step.skipped) {
+      return <StatusBadge status="neutral">{i18n.t('已跳过')}</StatusBadge>
+    }
+    if (progress.nextStepId === step.id) {
+      return <StatusBadge status="progress">{i18n.t('下一步')}</StatusBadge>
+    }
+    return <StatusBadge status="neutral">{step.optional ? i18n.t('可选') : i18n.t('待完成')}</StatusBadge>
+  }
 
-    <ol className="console-onboarding-steps" aria-label={i18n.t('引导步骤')}>
-      {steps.map((step, index) => {
-        const status = statusOf(step.id)
-        return <li key={step.id}>
-          <button type="button" className="console-onboarding-step" aria-current={active === step.id ? 'step' : undefined}
-            data-status={status} onClick={() => setActive(step.id)}>
-            <StatusIcon status={status} />
-            <span className="console-onboarding-step-title">
-              <span>{i18n.t('第 {0} 步', [index + 1])} · {step.label}</span>
-              {step.optional ? <span className="console-onboarding-optional">{i18n.t('可选')}</span> : null}
-            </span>
-            <small>{statusLabel(status)}</small>
-          </button>
-        </li>
-      })}
-    </ol>
+  return (
+    <PageShell className="console-onboarding-shell">
+      <PageHeader
+        title={i18n.t('开始使用')}
+        description={i18n.t('3 步跑通你的机器人，随时可以跳过稍后配置。')}
+        actions={
+          <Button variant="ghost" onClick={handleSkipToDashboard}>
+            {i18n.t('跳过，直接进入总览')}
+          </Button>
+        }
+      />
 
-    {active === 'adapters' && <Card>
-      <CardHeader><CardTitle className="text-base">{i18n.t('接入聊天平台')}</CardTitle></CardHeader>
-      <CardContent className="space-y-4 text-sm">
-        <p>{i18n.t('在插件市场安装平台适配器，再添加账号上线。')}</p>
-        <p className="text-muted-foreground">{i18n.t('仅在 Console 试聊可跳过此步。')}</p>
-        {canInstall && <AdapterInstallSection onAdapterReady={() => setAdapterReady(true)} />}
-        {adapterReady && <p role="status" className="text-sm">{i18n.t('适配器已启用。可以到「查看聊天账号」确认账号上线，或继续安装其他平台。')}</p>}
-        <div className="console-onboarding-links">
-          <Button asChild variant="secondary"><Link to={P.marketplace}>{i18n.t('打开插件市场')}</Link></Button>
-          <Button asChild variant="secondary"><Link to={P.scope}>{i18n.t('查看聊天账号')}</Link></Button>
-        </div>
-        <StepActions saving={saving} onDone={() => void mark('adapters', 'done')} onSkip={() => void mark('adapters', 'skipped')} />
-      </CardContent>
-    </Card>}
+      {saveError ? (
+        <StatusState
+          compact
+          error={saveError}
+          title={i18n.t('引导进度未保存')}
+          description={i18n.t('请检查网络连接或管理员权限后重试。')}
+          onRetry={() => setSaveError(null)}
+        />
+      ) : null}
 
-    {active === 'ai' && <Card>
-      <CardHeader><CardTitle className="text-base">{i18n.t('接入 AI 助手（可选）')}</CardTitle></CardHeader>
-      <CardContent className="space-y-4 text-sm">
-        <p>
-          {i18n.t('如果要让机器人用大模型对话：先在插件市场安装 @zhin.js/agent（或运行 ')}
-          <code className="whitespace-nowrap font-mono">npx zhin setup --ai</code>
-          {i18n.t('），再到「AI 中心」通过快速接入 30 秒完成默认聊天模型配置。')}
-        </p>
-        <p className="text-muted-foreground">{i18n.t('仅用命令、插件与定时任务无需 AI，以后随时可开启。')}</p>
-        <div className="console-onboarding-links">
-          <Button asChild variant="secondary"><Link to={P.marketplace}>{i18n.t('打开插件市场')}</Link></Button>
-          <Button asChild variant="secondary"><Link to={P.ai}>{i18n.t('前往 AI 快速接入')}</Link></Button>
-        </div>
-        <StepActions saving={saving} onDone={() => void mark('ai', 'done')} onSkip={() => void mark('ai', 'skipped')} skipLabel={i18n.t('不接入 AI，只用聊天功能')} />
-      </CardContent>
-    </Card>}
+      <Card data-onboarding-progress-card="">
+        <CardHeader className="console-onboarding-card-header">
+          <div className="console-onboarding-header-row">
+            <CardTitle className="text-base">{i18n.t('2 分钟快速上手')}</CardTitle>
+            <StatusBadge status={progress.allDone ? 'ok' : 'progress'}>
+              {i18n.t('已完成 {0}/{1}', [progress.completedCount, progress.totalCount])}
+            </StatusBadge>
+          </div>
+          <div
+            role="progressbar"
+            aria-valuenow={progress.completedCount}
+            aria-valuemin={0}
+            aria-valuemax={progress.totalCount}
+            aria-label={i18n.t('上手进度')}
+            className="console-onboarding-progress-track"
+          >
+            <div
+              className="console-onboarding-progress-fill"
+              style={{ width: `${progress.progressPercent}%` }}
+            />
+          </div>
+        </CardHeader>
 
-    {active === 'finish' && <Card>
-      <CardHeader><CardTitle className="text-base">{i18n.t('完成引导')}</CardTitle></CardHeader>
-      <CardContent className="space-y-4 text-sm">
-        <ul className="console-onboarding-summary">
-          {steps.filter(step => step.id !== 'finish').map(step => <li key={step.id}>
-            <StatusIcon status={statusOf(step.id)} /><span>{step.label}</span><small>{statusLabel(statusOf(step.id))}</small>
-          </li>)}
-        </ul>
-        <p className="text-muted-foreground">{finishHint(state?.steps?.ai, state?.steps?.adapters, i18n.t)}</p>
-        <div className="console-onboarding-actions">
-          <Button variant="primary" disabled={saving} onClick={() => void mark('finish', 'done')}>{i18n.t('完成，进入首页')}</Button>
-        </div>
-      </CardContent>
-    </Card>}
-  </PageShell>
-}
+        <CardContent className="space-y-4">
+          <ol className="console-onboarding-list" aria-label={i18n.t('引导步骤')}>
+            {progress.steps.map(step => {
+              const Icon = STEP_ICONS[step.id]
+              const isNext = progress.nextStepId === step.id
 
-/** What to do next after finishing, by what was skipped (IM-only setups finish without AI). */
-function finishHint(ai: OnboardingStepStatus | undefined, adapters: OnboardingStepStatus | undefined, t: (message: string) => string): string {
-  if (adapters !== 'done' && ai !== 'done') return t('暂未接入平台与 AI，可先用沙盒试聊，稍后在插件市场安装适配器。')
-  if (adapters !== 'done') return t('暂未接入聊天平台，稍后在插件市场安装适配器并添加账号。')
-  if (ai !== 'done') return t('当前仅启用基础聊天能力，需要 AI 时前往「AI 与模型」配置。')
-  return t('AI 和聊天平台都已接入。到「账号与会话」确认账号在线。')
-}
+              return (
+                <li
+                  key={step.id}
+                  className="console-onboarding-item"
+                  data-onboarding-step={step.id}
+                  data-done={step.done ? 'true' : 'false'}
+                  data-current={isNext ? 'true' : 'false'}
+                >
+                  <div className="console-onboarding-item-main">
+                    <Tile tone={step.done ? 'neutral' : step.tone} size="md" className="shrink-0">
+                      {step.done ? (
+                        <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+                      ) : (
+                        <Icon className="h-5 w-5" aria-hidden="true" />
+                      )}
+                    </Tile>
 
-function StepActions({ saving, onDone, onSkip, skipLabel }: { saving: boolean; onDone: () => void; onSkip: () => void; skipLabel?: string }) {
-  const i18n = useI18n()
-  return <div className="console-onboarding-actions">
-    <Button variant="ghost" disabled={saving} onClick={onSkip}>{skipLabel ?? i18n.t('跳过')}</Button>
-    <Button variant="primary" disabled={saving} onClick={onDone}>{i18n.t('已完成，下一步')}</Button>
-  </div>
+                    <div className="console-onboarding-item-body">
+                      <div className="console-onboarding-item-heading">
+                        <span className="console-onboarding-step-index">
+                          {i18n.t('第 {0} 步', [step.stepNumber])}
+                        </span>
+                        <h3 className="console-onboarding-item-title">{i18n.t(step.title)}</h3>
+                        {renderStepBadge(step)}
+                      </div>
+                      <p className="console-onboarding-item-desc">{i18n.t(step.description)}</p>
+
+                      {step.id === 'channel' ? (
+                        <div className="console-onboarding-channel-section">
+                          <div className="console-onboarding-channels" role="group" aria-label={i18n.t('常用聊天渠道')}>
+                            {POPULAR_CHANNELS.map(channel => {
+                              const installed = installedAdapters.includes(channel.id)
+                              if (installed) {
+                                return (
+                                  <Button
+                                    key={channel.id}
+                                    asChild
+                                    variant="secondary"
+                                    size="sm"
+                                    className="console-onboarding-channel-pill"
+                                  >
+                                    <Link to={adapterHref(channel.id)}>
+                                      <span>{i18n.t(channel.label)}</span>
+                                      <span className="console-onboarding-channel-hint">{i18n.t('去配置')}</span>
+                                    </Link>
+                                  </Button>
+                                )
+                              }
+                              return canInstall ? (
+                                <Button
+                                  key={channel.id}
+                                  type="button"
+                                  variant={selectedPackage === channel.packageName ? 'primary' : 'secondary'}
+                                  size="sm"
+                                  className="console-onboarding-channel-pill"
+                                  onClick={() => setSelectedPackage(channel.packageName)}
+                                >
+                                  <span>{i18n.t(channel.label)}</span>
+                                  <span className="console-onboarding-channel-hint">{i18n.t(channel.hint)}</span>
+                                </Button>
+                              ) : (
+                                <Button
+                                  key={channel.id}
+                                  asChild
+                                  variant="secondary"
+                                  size="sm"
+                                  className="console-onboarding-channel-pill"
+                                >
+                                  <Link to={P.marketplace}>
+                                    <span>{i18n.t(channel.label)}</span>
+                                    <span className="console-onboarding-channel-hint">{i18n.t(channel.hint)}</span>
+                                  </Link>
+                                </Button>
+                              )
+                            })}
+                          </div>
+
+                          {canInstall ? (
+                            <div className="console-onboarding-installer">
+                              <AdapterInstallSection
+                                selectedPackage={selectedPackage}
+                                onAdapterReady={() => {
+                                  setAdapterReady(true)
+                                  void mark('adapters', 'done')
+                                }}
+                              />
+                            </div>
+                          ) : null}
+
+                          {adapterReady ? (
+                            <p role="status" className="console-onboarding-status-note">
+                              {i18n.t('渠道插件已启用，点击对应平台即可登录账号。')}
+                            </p>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </div>
+
+                    <div className="console-onboarding-item-actions">
+                      {step.id === 'sandbox' ? (
+                        <Button asChild variant={isNext ? 'primary' : 'secondary'} size="sm">
+                          <Link to={P.sandbox} onClick={handleSandboxLaunch}>
+                            {i18n.t(step.cta)}
+                            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                          </Link>
+                        </Button>
+                      ) : null}
+
+                      {step.id === 'ai' ? (
+                        <>
+                          <Button asChild variant={isNext ? 'primary' : 'secondary'} size="sm">
+                            <Link to="/ai">
+                              {i18n.t(step.cta)}
+                              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                            </Link>
+                          </Button>
+                          {!step.done && !step.skipped && canInstall ? (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={saving}
+                              onClick={() => void mark('ai', 'skipped')}
+                            >
+                              {i18n.t('暂不需要')}
+                            </Button>
+                          ) : null}
+                        </>
+                      ) : null}
+
+                      {step.id === 'channel' ? (
+                        <>
+                          <Button asChild variant={isNext && !selectedPackage ? 'primary' : 'secondary'} size="sm">
+                            <Link to={P.marketplace}>
+                              {i18n.t(step.cta)}
+                              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                            </Link>
+                          </Button>
+                          {onlineChannelCount > 0 ? (
+                            <Button asChild variant="ghost" size="sm">
+                              <Link to={P.scope}>{i18n.t('管理已连渠道')}</Link>
+                            </Button>
+                          ) : null}
+                        </>
+                      ) : null}
+                    </div>
+                  </div>
+                </li>
+              )
+            })}
+          </ol>
+
+          <div className="console-onboarding-footer">
+            <p className="text-xs text-muted-foreground">
+              {progress.allDone
+                ? i18n.t('基础步骤已全部就绪，现在可以进入总览开始使用。')
+                : i18n.t('任何步骤都可以稍后在左侧菜单中继续配置。')}
+            </p>
+            <Button
+              variant={progress.allDone ? 'primary' : 'secondary'}
+              size="sm"
+              disabled={saving}
+              onClick={() => (canInstall ? void mark('finish', 'done') : navigate(P.dashboard))}
+            >
+              {progress.allDone ? i18n.t('完成，进入总览') : i18n.t('进入总览')}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    </PageShell>
+  )
 }

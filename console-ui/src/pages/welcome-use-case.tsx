@@ -17,7 +17,7 @@ import { useWelcomeInspection } from './useWelcomeInspection'
 export default function WelcomeUseCasePage() {
   const i18n = useI18n()
   const scope = useInboxCacheScope()
-  if (!scope || !isInboxCacheScopeActive(scope) || !hasConsolePermission('feature.configure')) return <Alert><AlertDescription>{i18n.t("请连接具有管理权限的 Host 后配置群欢迎。只读身份不读取或修改此配置。")}</AlertDescription></Alert>
+  if (!scope || !isInboxCacheScopeActive(scope) || !hasConsolePermission('feature.configure')) return <Alert><AlertDescription>{i18n.t("需要管理权限才能配置群欢迎。")}</AlertDescription></Alert>
   return <WelcomeUseCaseSession key={scope} scope={scope} />
 }
 
@@ -38,7 +38,7 @@ export function WelcomeUseCaseSession({ scope }: { scope: string }) {
     setLoading(true); setCatalog(null); setCatalogError(null)
     try {
       const [useCasesResponse, instancesResponse] = await Promise.all([apiFetch(CONSOLE_REST.TASK_USE_CASES, { signal: read.signal, cache: 'no-store' }), apiFetch('/api/plugins', { signal: read.signal, cache: 'no-store' })])
-      if (!useCasesResponse.ok || !instancesResponse.ok) throw Error(i18n.t("无法读取 Host 用途与实例目录，请核对连接和管理权限后刷新。"))
+      if (!useCasesResponse.ok || !instancesResponse.ok) throw Error(i18n.t("无法读取插件目录，请检查连接和管理权限后重试。"))
       const useCase = readWelcomeUseCase(await useCasesResponse.json(), i18n.locale)
       const instances = readWelcomeInstances(await instancesResponse.json(), useCase.packageName, i18n.locale)
       if (read.current() && isInboxCacheScopeActive(scope)) setCatalog({ useCase, instances })
@@ -51,31 +51,31 @@ export function WelcomeUseCaseSession({ scope }: { scope: string }) {
   const active = isInboxCacheScopeActive(scope), applied = welcomeApplied(inspection.evidence)
   const ready = active && selected && welcomeReady(inspection.evidence, target)
   return <PageShell className="mx-auto max-w-3xl">
-    <PageHeader title={i18n.t("配置新成员欢迎")} description={i18n.t("选择实例、限定范围、核对应用，再到真实群完成人工验证。")}
-      actions={<Button asChild variant="secondary" size="sm"><Link to="/ops/schedules">{i18n.t("返回用途目录")}</Link></Button>} />
+    <PageHeader title={i18n.t("配置新成员欢迎")} description={i18n.t("选择欢迎插件、设置欢迎文案与生效群，再在测试群确认效果。")}
+      actions={<Button asChild variant="secondary" size="sm"><Link to="/ops/schedules">{i18n.t("返回任务中心")}</Link></Button>} />
     {catalogError && <Alert variant="destructive"><AlertDescription>{catalogError}</AlertDescription></Alert>}
-    <Card><CardHeader><CardTitle>{i18n.t("1 · 选择明确实例")}</CardTitle></CardHeader><CardContent className="space-y-3">
-      <Button variant="secondary" disabled={loading || !active} onClick={() => void load()}>{loading ? i18n.t("读取中…") : i18n.t("刷新用途与实例")}</Button>
-      {catalog && <><p className="break-all text-sm">{i18n.t("Host 用途指定的插件包：")}<code>{catalog.useCase.packageName}</code></p>
-        <label className="block text-sm">{i18n.t("群欢迎实例")}<SelectField aria-label={i18n.t("群欢迎实例")} className="mt-2 w-full min-w-0" value={selected ? instanceKey : ''} onValueChange={value => { setObserved(false); setTarget({ kind: 'group' }); setParams(value ? { instance: value } : {}) }} options={[{ value: '', label: i18n.t("请选择实例（不会默认选择同包实例）") }, ...catalog.instances.map(item => ({ value: item.instanceKey, label: <>{item.instanceKey} · {item.status === 'active' ? i18n.t("已加载") : i18n.t("未加载")}</> }))]} /></label>
-        {!catalog.instances.length && <p className="text-sm">{i18n.t("尚无该包的可管理实例，请先审阅安装计划。")}</p>}
-        {instanceKey && !selected && <p role="alert" className="text-sm text-destructive">{i18n.t("返回的实例不在当前 Host 的可管理目录中，请刷新或重新选择，不按包名猜测。")}</p>}
-        <Button asChild variant="secondary"><Link to="/marketplace?useCase=group-welcome">{i18n.t("查看此用途的插件与安装计划")}</Link></Button></>}
+    <Card><CardHeader><CardTitle>{i18n.t("1 · 选择欢迎插件")}</CardTitle></CardHeader><CardContent className="space-y-3">
+      <Button variant="secondary" disabled={loading || !active} onClick={() => void load()}>{loading ? i18n.t("读取中…") : i18n.t("刷新列表")}</Button>
+      {catalog && <><p className="break-all text-sm">{i18n.t("对应插件包：")}<code>{catalog.useCase.packageName}</code></p>
+        <label className="block text-sm">{i18n.t("群欢迎实例")}<SelectField aria-label={i18n.t("群欢迎实例")} className="mt-2 w-full min-w-0" value={selected ? instanceKey : ''} onValueChange={value => { setObserved(false); setTarget({ kind: 'group' }); setParams(value ? { instance: value } : {}) }} options={[{ value: '', label: i18n.t("请选择要配置的插件") }, ...catalog.instances.map(item => ({ value: item.instanceKey, label: <>{item.instanceKey} · {item.status === 'active' ? i18n.t("已启用") : i18n.t("未启用")}</> }))]} /></label>
+        {!catalog.instances.length && <p className="text-sm">{i18n.t("还没有安装该欢迎插件，请先前往插件市场安装。")}</p>}
+        {instanceKey && !selected && <p role="alert" className="text-sm text-destructive">{i18n.t("当前选择的插件不在列表中，请刷新后重新选择。")}</p>}
+        <Button asChild variant="secondary"><Link to="/marketplace?useCase=group-welcome">{i18n.t("去插件市场安装或查看")}</Link></Button></>}
     </CardContent></Card>
-    {selected && <><Card><CardHeader><CardTitle>{i18n.t("2 · 在原配置表单选择范围")}</CardTitle></CardHeader><CardContent className="space-y-3 text-sm"><p>{i18n.t("当前实例：")}<strong className="break-all">{selected.instanceKey}</strong>{i18n.t("。填写 welcomeMessage；建议先明确设为空范围，再添加希望欢迎的群。这里只提供引导，不自动修改任何值。")}</p><p>{i18n.t("省略 welcomeConversations 表示所有符合条件的群；空列表表示全部关闭。账号、父容器和话题都参与精确匹配，其他实例不受本次配置限制。")}</p><Button asChild><Link to={welcomeConfigUrl(selected.instanceKey)}>{i18n.t("打开此实例原配置表单")}</Link></Button></CardContent></Card>
-      <Card><CardHeader><CardTitle>{i18n.t("3 · 核对保存与当前运行代")}</CardTitle></CardHeader><CardContent className="space-y-3 text-sm"><p>{i18n.t("保存只确认文件版本。应用继续使用插件详情的原有确认与状态核对；本页不会申请重启或重复保存。")}</p><div className="flex flex-wrap gap-2"><Button asChild variant="secondary"><Link to={welcomeDetailUrl(selected.instanceKey)}>{i18n.t("打开详情并核对应用")}</Link></Button><Button variant="secondary" disabled={inspection.loading || !active} onClick={() => void inspection.refresh()}>{i18n.t("重新读取应用证据")}</Button></div>
-        {inspection.error && <Alert variant="destructive"><AlertDescription>{i18n.t("证据读取失败，不能沿用旧确认。")}{inspection.error}</AlertDescription></Alert>}
-        {inspection.loading ? <p role="status">{i18n.t("正在只读核对当前实例与运行代…")}</p> : inspection.evidence ? <><p>{applied ? i18n.t("当前代配置语义已匹配；业务尚未由机器验证。") : i18n.t("当前实例尚未满足已应用条件，请在详情处理后重新核对。")}</p><p>{i18n.t("欢迎文案：")}{inspection.evidence.welcome.messagePresent === null ? i18n.t("含环境引用，当前证据无法确认展开后是否非空") : inspection.evidence.welcome.messagePresent ? i18n.t("已填写（不在此页展示正文）") : i18n.t("空文案，欢迎已关闭")}{i18n.t("。范围：")}{inspection.evidence.welcome.mode === 'unknown' ? i18n.t("含环境引用，展开范围未读取，不能由文件判断实际会话") : inspection.evidence.welcome.mode === 'all' ? i18n.t("全部符合事件条件的群") : inspection.evidence.welcome.mode === 'none' ? i18n.t("空列表，不欢迎任何群") : i18n.t("仅 {0} 个精确会话", [inspection.evidence.welcome.targets.length])}。</p>{inspection.evidence.welcome.targets.length > 0 && <details><summary className="cursor-pointer">{i18n.t("查看当前文件的精确范围（非草稿）")}</summary><div className="mt-2 space-y-2">{inspection.evidence.welcome.targets.map((item, index) => <ConversationTargetSummary key={index} value={item} />)}</div></details>}<dl className="space-y-1 break-all text-xs text-muted-foreground"><div>{i18n.t("文件 revision：")}{inspection.evidence.state.revision ?? i18n.t("未知")}</div><div>{i18n.t("项目 revision：")}{inspection.evidence.state.projectRevision}</div><div>{i18n.t("运行代：")}{inspection.evidence.state.generation ?? i18n.t("尚未发布")}</div></dl></> : null}
+    {selected && <><Card><CardHeader><CardTitle>{i18n.t("2 · 填写欢迎文案与生效群")}</CardTitle></CardHeader><CardContent className="space-y-3 text-sm"><p>{i18n.t("当前插件：")}<strong className="break-all">{selected.instanceKey}</strong>{i18n.t("。前往配置表单填写欢迎文案，并指定要生效的群聊。")}</p><p className="text-muted-foreground">{i18n.t("未限制群聊时对所有群生效；留空列表则暂停欢迎。")}</p><Button asChild><Link to={welcomeConfigUrl(selected.instanceKey)}>{i18n.t("打开配置表单")}</Link></Button></CardContent></Card>
+      <Card><CardHeader><CardTitle>{i18n.t("3 · 确认配置已生效")}</CardTitle></CardHeader><CardContent className="space-y-3 text-sm"><p>{i18n.t("保存配置后，在插件详情页确认变更已生效，再回来刷新检查。")}</p><div className="flex flex-wrap gap-2"><Button asChild variant="secondary"><Link to={welcomeDetailUrl(selected.instanceKey)}>{i18n.t("查看插件详情")}</Link></Button><Button variant="secondary" disabled={inspection.loading || !active} onClick={() => void inspection.refresh()}>{i18n.t("重新检查状态")}</Button></div>
+        {inspection.error && <Alert variant="destructive"><AlertDescription>{i18n.t("状态读取失败：")}{inspection.error}</AlertDescription></Alert>}
+        {inspection.loading ? <p role="status">{i18n.t("正在检查生效状态…")}</p> : inspection.evidence ? <><p>{applied ? i18n.t("配置已生效，等待在群内实测。") : i18n.t("配置尚未生效，请前往插件详情页处理后重新检查。")}</p><p>{i18n.t("欢迎文案：")}{inspection.evidence.welcome.messagePresent === null ? i18n.t("使用环境变量，暂无法预览内容") : inspection.evidence.welcome.messagePresent ? i18n.t("已填写") : i18n.t("未填写（欢迎已关闭）")}{i18n.t(" · 生效范围：")}{inspection.evidence.welcome.mode === 'unknown' ? i18n.t("使用环境变量，暂无法展开群列表") : inspection.evidence.welcome.mode === 'all' ? i18n.t("全部群聊") : inspection.evidence.welcome.mode === 'none' ? i18n.t("空列表（暂不生效）") : i18n.t("仅 {0} 个指定群聊", [inspection.evidence.welcome.targets.length])}。</p>{inspection.evidence.welcome.targets.length > 0 && <details><summary className="cursor-pointer">{i18n.t("查看已配置的群聊范围")}</summary><div className="mt-2 space-y-2">{inspection.evidence.welcome.targets.map((item, index) => <ConversationTargetSummary key={index} value={item} />)}</div></details>}</> : null}
       </CardContent></Card>
-      <Card><CardHeader><CardTitle>{i18n.t("4 · 在测试群人工核对")}</CardTitle></CardHeader><CardContent className="space-y-4 text-sm"><p>{i18n.t("选择实际测试群，由成员真实加入后核对该实例的欢迎。此操作可能向群发消息，请先与群成员约定。普通测试发送不能代替成员加入链路。")}</p>
+      <Card><CardHeader><CardTitle>{i18n.t("4 · 在测试群验证效果")}</CardTitle></CardHeader><CardContent className="space-y-4 text-sm"><p>{i18n.t("选一个测试群，让成员实际加入并确认收到欢迎消息。")}</p>
         <ConversationTargetEditor value={target} onChange={next => { setObserved(false); setConfirmError(null); setTarget(next) }} allowedKinds={['group']} disabled={!active} idPrefix="welcome-test" />
-        {!ready && inspection.evidence && <p className="text-muted-foreground">{i18n.t("尚不能记录：请核对已应用状态、非空欢迎文案、非空范围，以及测试群完整身份是否在精确范围中。")}</p>}
-        <label className="flex items-start gap-2"><Checkbox className="mt-1" checked={observed} onCheckedChange={checked => setObserved(checked === true)} disabled={!ready || !welcomeTargetKey(target)} /><span>{i18n.t("我已在上述完整会话观察真实成员加入，并核对该实例按预期欢迎。此为人工观察与归因，系统未自动识别发出欢迎的实例。")}</span></label>
-        <Button disabled={!active || !ready || !observed || !welcomeTargetKey(target) || inspection.loading} onClick={async () => { if (!observed || !isInboxCacheScopeActive(scope)) return; const confirmed = await inspection.confirmObserved(); if (isInboxCacheScopeActive(scope)) { setObserved(false); setConfirmError(confirmed ? null : i18n.t("证据或目标已变化，未记录确认；请重新核对当前状态与实际群结果。")) } }}>{i18n.t("只读核对后记录人工确认")}</Button>
+        {!ready && inspection.evidence && <p className="text-muted-foreground">{i18n.t("请先确保配置已生效、欢迎文案非空，且所选测试群在生效范围内。")}</p>}
+        <label className="flex items-start gap-2"><Checkbox className="mt-1" checked={observed} onCheckedChange={checked => setObserved(checked === true)} disabled={!ready || !welcomeTargetKey(target)} /><span>{i18n.t("我已在测试群中确认新成员加入时收到欢迎消息。")}</span></label>
+        <Button disabled={!active || !ready || !observed || !welcomeTargetKey(target) || inspection.loading} onClick={async () => { if (!observed || !isInboxCacheScopeActive(scope)) return; const confirmed = await inspection.confirmObserved(); if (isInboxCacheScopeActive(scope)) { setObserved(false); setConfirmError(confirmed ? null : i18n.t("配置或测试群已变化，请重新核对后再确认。")) } }}>{i18n.t("记录验证结果")}</Button>
         {confirmError && <p role="alert" className="text-destructive">{confirmError}</p>}
-        {inspection.manualRecord && <Alert><AlertDescription>{i18n.t("人工确认 · ")}{new Date(inspection.manualRecord.at).toLocaleString(i18n.locale)}{i18n.t("。这是当时的人工观察记录，不是平台自动验收，也不保证持续可用。配置、实例、运行代、完整测试目标或连接身份变化后失效；重读失败不保留确认。")}</AlertDescription></Alert>}
-        <p className="text-xs text-muted-foreground">{i18n.t("记录仅保留在本页内存，离开或刷新页面后丢失。后台每 10 秒只读核对；核对存在间隔，不承诺实时有效。投递结果不确定时先看原群与日志，不自动重发。")}</p>
-        <div className="flex flex-wrap gap-3"><Link className="underline" to="/scope">{i18n.t("到账号与会话核对")}</Link>{logPanel.available ? <button type="button" className="underline" onClick={() => logPanel.open({ q: selected.instanceKey })}>{i18n.t("查看相关日志")}</button> : <Link className="underline" to={`/logs?q=${encodeURIComponent(selected.instanceKey)}`}>{i18n.t("查看相关日志")}</Link>}<Link className="underline" to={welcomeReturnUrl()}>{i18n.t("重新开始本用途")}</Link></div>
+        {inspection.manualRecord && <Alert><AlertDescription>{i18n.t("已于 {0} 记录人工验证结果。配置或测试群变更后需重新验证。", [new Date(inspection.manualRecord.at).toLocaleString(i18n.locale)])}</AlertDescription></Alert>}
+        <p className="text-xs text-muted-foreground">{i18n.t("验证记录仅保留在当前页面，刷新后会清空。")}</p>
+        <div className="flex flex-wrap gap-3"><Link className="underline" to="/scope">{i18n.t("前往渠道管理")}</Link>{logPanel.available ? <button type="button" className="underline" onClick={() => logPanel.open({ q: selected.instanceKey })}>{i18n.t("查看相关日志")}</button> : <Link className="underline" to={`/logs?q=${encodeURIComponent(selected.instanceKey)}`}>{i18n.t("查看相关日志")}</Link>}<Link className="underline" to={welcomeReturnUrl()}>{i18n.t("重新选择")}</Link></div>
       </CardContent></Card></>}
   </PageShell>
 }
