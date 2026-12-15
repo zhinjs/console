@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Bot, Pencil, Play, RotateCw, Square } from 'lucide-react'
 import { useI18n } from '../../i18n'
-import { Badge, Button } from '@zhin.js/console-ui'
+import { Badge, Button, StatusBadge } from '@zhin.js/console-ui'
 import { adapterHref } from '../../console-routes.mjs'
 import { useConsoleAccess } from '../../hooks/use-console-access'
 import { hasConsolePermission } from '../../utils/console-access.mjs'
@@ -95,7 +95,11 @@ function EndpointObjectPageContent({ scope, onBumpRefresh }: { scope: Scope & { 
   const connected = listed.kind === 'listed' ? listed.endpoint.connected : info?.connected
   const status = <>
     {listed.kind === 'unlisted' ? <Badge variant="outline">{i18n.t('未运行')}</Badge>
-      : connected !== undefined ? <Badge variant={connected ? 'outline' : 'warning'}>{connected ? i18n.t('在线') : i18n.t('离线')}</Badge>
+      : connected !== undefined ? (
+        connected
+          ? <StatusBadge status="ok">{i18n.t('在线')}</StatusBadge>
+          : <Badge variant="warning">{i18n.t('离线')}</Badge>
+      )
         : loaded && error ? <Badge variant="outline">{i18n.t('状态未知')}</Badge> : null}
     {waiting || (listed.kind === 'listed' && listed.endpoint.loginStep) ? <WaitingLoginBadge endpoint={listed.kind === 'listed' ? listed.endpoint : undefined} /> : null}
   </>
@@ -124,7 +128,7 @@ function EndpointObjectPageContent({ scope, onBumpRefresh }: { scope: Scope & { 
         )
       ) : null}
       <Button asChild variant="ghost" size="sm">
-        <Link to={adapterHref(adapter)}>
+        <Link to={`${adapterHref(adapter)}?edit=${encodeURIComponent(endpoint)}`}>
           <Pencil aria-hidden="true" />
           {i18n.t('编辑账号')}
         </Link>
@@ -139,7 +143,6 @@ function EndpointObjectPageContent({ scope, onBumpRefresh }: { scope: Scope & { 
     <ObjectPageLayout
       scope={scope}
       title={endpoint}
-      description={i18n.t('账号的接入、会话、功能与聊天角色。')}
       icon={Bot}
       platform={i18n.t(platformLabel(adapter))}
       status={status}

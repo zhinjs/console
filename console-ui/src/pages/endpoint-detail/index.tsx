@@ -25,10 +25,12 @@ import {
   Image,
   Loader2,
   MessageSquare,
+  MoreVertical,
   Music,
   PanelRightClose,
   PanelRightOpen,
   Quote,
+  RefreshCw,
   Search,
   Send,
   Shield,
@@ -43,7 +45,24 @@ import {
   SquareArrowOutUpRight,
 } from 'lucide-react'
 import { agentSessionsPath, buildSessionKey } from '../../utils/agent-session'
-import { Alert, AlertDescription, Badge, Button, cn, Input, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, useConfirm } from '@zhin.js/console-ui'
+import {
+  Alert,
+  AlertDescription,
+  Badge,
+  Button,
+  cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  Input,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  Textarea,
+  useConfirm,
+} from '@zhin.js/console-ui'
 import { ConversationSidebar } from './ConversationSidebar'
 import { GroupMembersDrawer } from './GroupMembersDrawer'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
@@ -738,26 +757,28 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
   const renderMemberPanel = (Title: ElementType, Description: ElementType) => (
     <>
       <div className="im-right-header p-3 border-b border-border/60">
-        <div className="im-member-panel-title">
-          <div>
+        <div className="im-member-panel-title items-center">
+          <div className="min-w-0 flex items-center gap-2">
             <Title className="text-sm font-semibold">{i18n.t("群成员")}</Title>
-            <Description className="text-xs text-muted-foreground mt-1">{i18n.t("当前群聊成员")}</Description>
+            <Description className="sr-only">{i18n.t("群成员")}</Description>
+            <Badge variant="secondary" className="im-member-total">
+              {memberCounts.total}
+            </Badge>
           </div>
-          <Badge variant="secondary" className="im-member-total">
-            {memberCounts.total}
-          </Badge>
+          <Button
+            size="icon"
+            variant="ghost"
+            className="im-header-icon-button h-7 w-7 shrink-0"
+            onClick={() => void loadMembers()}
+            disabled={membersLoading}
+            aria-label={i18n.t("刷新成员列表")}
+            title={i18n.t("刷新成员列表")}
+          >
+            <RefreshCw className={cn('h-3.5 w-3.5', membersLoading && 'animate-spin')} aria-hidden />
+          </Button>
         </div>
       </div>
       <div className="im-right-actions p-2 border-b border-border/60">
-        <Button
-          size="sm"
-          variant="secondary"
-          className="im-secondary-action w-full"
-          onClick={() => void loadMembers()}
-          disabled={membersLoading}
-        >
-          {membersLoading ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
-          {i18n.t("加载成员")}</Button>
         <div className="im-member-search">
           <Search className="h-3.5 w-3.5" />
           <Input
@@ -791,6 +812,18 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
           <div className="im-member-empty">
             <User className="h-8 w-8 opacity-30" />
             <span>{membersLoading ? i18n.t("正在加载成员") : membersFailed ? i18n.t("成员加载失败，请点击「加载成员」重试") : i18n.t("暂无匹配成员")}</span>
+            {members.length === 0 ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                className="im-secondary-action mt-2"
+                onClick={() => void loadMembers()}
+                disabled={membersLoading}
+              >
+                {membersLoading ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
+                {i18n.t("加载成员")}
+              </Button>
+            ) : null}
           </div>
         )}
         {filteredMembers.map((item) => {
@@ -898,6 +931,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
       {mode === 'account' ? (
         <ConversationSidebar
           adapter={adapter}
+          endpointId={endpointId}
           backHref={endpointHref(adapter, endpointId)}
           loadErr={loadErr}
           onRetryInfo={() => void reloadInfo()}
@@ -961,6 +995,14 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                         : i18n.t("频道")}</span>
                     {selection.channelType === 'channel' && selection.parent?.name ? <span>{selection.parent.name}</span> : null}
                     <code title={selection.id}>{selection.id}</code>
+                    {isMobile ? (
+                      <span
+                        className="inline-flex max-w-[10rem] items-center truncate rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground"
+                        title={`${adapter} · ${endpointId}`}
+                      >
+                        <span className="truncate">{adapter} · {endpointId}</span>
+                      </span>
+                    ) : null}
                   </p>
                 </div>
                 <div className="im-chat-header-actions">
@@ -1012,16 +1054,28 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                     </Button>
                   ) : null}
                   {!readOnly && selection.channelType === 'private' && capabilities.deleteFriend && (
-                    <Button
-                      variant="destructive"
-                      size="icon"
-                      className="im-header-icon-button is-destructive h-8 w-8"
-                      title={i18n.t("删除好友")}
-                      aria-label={i18n.t("删除好友")}
-                      onClick={() => void handleDeleteFriend()}
-                    >
-                      <UserMinus className="h-4 w-4" />
-                    </Button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="im-header-icon-button h-8 w-8"
+                          title={i18n.t("更多操作")}
+                          aria-label={i18n.t("更多操作")}
+                        >
+                          <MoreVertical className="h-4 w-4" aria-hidden />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem
+                          variant="danger"
+                          onSelect={() => void handleDeleteFriend()}
+                        >
+                          <UserMinus className="h-4 w-4" aria-hidden />
+                          {i18n.t("删除好友")}
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   )}
                 </div>
               </header>
@@ -1041,7 +1095,9 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                 hasMore={inboxMessagesEnabled && inboxMessagesHasMore}
                 loadingOlder={inboxMessagesLoading}
                 onLoadOlder={() => {
+                  if (inboxMessages.length === 0) return
                   const oldest = Math.min(...inboxMessages.map((m) => m.timestamp))
+                  if (!Number.isFinite(oldest)) return
                   void loadInboxMessages(oldest)
                 }}
               >
