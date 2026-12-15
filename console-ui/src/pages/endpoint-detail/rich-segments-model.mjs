@@ -1,5 +1,5 @@
 import { translate } from '../../i18n/locale.mjs'
-import { getQqImageThumbnailUrl } from './qq-image-url.mjs'
+import { getMediaThumbnailUrl } from './media-thumbnail-url.mjs'
 import { isUnsavedHistoryMedia } from './media-source.mjs'
 
 /** 25 MiB local file attachment guard. */
@@ -173,7 +173,7 @@ function safeImageThumbnailUrl(raw) {
   const value = readNonEmptyString(raw)
   if (!value) return null
   if (/^data:image\/[A-Za-z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/i.test(value)) return value
-  if (/^https?:\/\/\S+$/i.test(value)) return getQqImageThumbnailUrl(value)
+  if (/^https?:\/\/\S+$/i.test(value)) return getMediaThumbnailUrl(value)
   return null
 }
 
@@ -357,4 +357,249 @@ export function extractCardMeta(data) {
   }
 
   return { title, subtitle, description, image, url, source, fields }
+}
+
+const URL_CANDIDATE_RE = /https?:\/\/[^\s<>，。！？；：（）【】《》「」『』、“”‘’…]+/gi
+const FORBIDDEN_PRECEDING_SCHEME_RE = /(?:^|[\s([{"'])(?:javascript|data|vbscript|file):[^\s]*$/i
+const TRAILING_PUNCT_CHARS = new Set(['.', ',', '!', '?', ';', ':', '"', "'", '`', '>', '}', '）', '】', '》', '，', '。', '！', '？', '；', '：'])
+
+function countChar(str, ch) {
+  let count = 0
+  for (let i = 0; i < str.length; i += 1) {
+    if (str[i] === ch) count += 1
+  }
+  return count
+}
+
+function trimTrailingUrlPunctuation(raw) {
+  let candidate = raw
+  while (candidate.length > 0) {
+    const last = candidate[candidate.length - 1]
+    if (last === ')') {
+      if (countChar(candidate, ')') > countChar(candidate, '(')) {
+        candidate = candidate.slice(0, -1)
+        continue
+      }
+      break
+    }
+    if (last === ']') {
+      if (countChar(candidate, ']') > countChar(candidate, '[')) {
+        candidate = candidate.slice(0, -1)
+        continue
+      }
+      break
+    }
+    if (TRAILING_PUNCT_CHARS.has(last)) {
+      candidate = candidate.slice(0, -1)
+      continue
+    }
+    break
+  }
+  return candidate
+}
+
+function isValidHttpUrl(raw) {
+  if (!/^https?:\/\//i.test(raw)) return false
+  try {
+    const parsed = new URL(raw)
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false
+    return Boolean(parsed.hostname)
+  } catch {
+    return false
+  }
+}
+
+function pushTextToken(tokens, value) {
+  if (!value) return
+  const prev = tokens[tokens.length - 1]
+  if (prev && prev.type === 'text') {
+    prev.value += value
+  } else {
+    tokens.push({ type: 'text', value })
+  }
+}
+
+/**
+ * Split plain text into `{ type: 'text', value } | { type: 'link', href, label }` tokens.
+ * Recognizes `http://` and `https://` URLs, strips trailing sentence punctuation with balanced
+ * parentheses/brackets handling, and never linkifies `javascript:`, `data:`, or malformed schemes.
+ */
+export function tokenizeTextLinks(text) {
+  if (typeof text !== 'string' || !text) return []
+  const tokens = []
+  URL_CANDIDATE_RE.lastIndex = 0
+  let lastIndex = 0
+  let match
+
+  while ((match = URL_CANDIDATE_RE.exec(text)) !== null) {
+    const start = match.index
+    const rawMatch = match[0]
+    const before = text.slice(0, start)
+
+    // Reject URLs embedded inside an identifier (e.g. `foohttp://...`) or dangerous scheme payload.
+    const prevChar = start > 0 ? text[start - 1] : ''
+    if (/[A-Za-z0-9_]/.test(prevChar) || FORBIDDEN_PRECEDING_SCHEME_RE.test(before)) {
+      continue
+    }
+
+    const cleaned = trimTrailingUrlPunctuation(rawMatch)
+    if (!isValidHttpUrl(cleaned)) {
+      continue
+    }
+
+    if (start > lastIndex) {
+      pushTextToken(tokens, text.slice(lastIndex, start))
+    }
+    tokens.push({ type: 'link', href: cleaned, label: cleaned })
+    lastIndex = start + cleaned.length
+  }
+
+  if (lastIndex < text.length) {
+    pushTextToken(tokens, text.slice(lastIndex))
+  }
+  return tokens
+}
+
+export const BUTTON_GROUP_SEGMENT_TYPES = new Set(['button', 'buttons', 'button_group', 'action_row', 'keyboard'])
+
+export function isButtonSegmentType(type) {
+  return typeof type === 'string' && BUTTON_GROUP_SEGMENT_TYPES.has(type)
+}
+
+function normalizeButtonVariant(rawStyle, hasUrl) {
+  if (typeof rawStyle === 'number') {
+    if (rawStyle === 1) return 'primary'
+    if (rawStyle === 4) return 'danger'
+    if (rawStyle === 5) return 'link'
+    return hasUrl ? 'link' : 'secondary'
+  }
+  const style = readNonEmptyString(rawStyle).toLowerCase()
+  if (style === 'primary' || style === 'accent' || style === 'brand' || style === 'blue') return 'primary'
+  if (style === 'danger' || style === 'destructive' || style === 'error' || style === 'red') return 'danger'
+  if (style === 'link' || style === 'url') return 'link'
+  if (style === 'secondary' || style === 'default' || style === 'outline' || style === 'subtle' || style === 'gray' || style === 'grey') {
+    return 'secondary'
+  }
+  return hasUrl ? 'link' : 'secondary'
+}
+
+/**
+ * Normalize a single interactive button payload from any Zhin adapter shape
+ * (QQ official, Telegram inline keyboard, Discord action row, Slack actions, Lark/WeCom, Sandbox).
+ */
+export function normalizeButtonItem(raw) {
+  if (!raw || typeof raw !== 'object') return null
+  const renderData = raw.render_data && typeof raw.render_data === 'object' ? raw.render_data : null
+  const actionObj = raw.action && typeof raw.action === 'object' ? raw.action : null
+
+  const url = safeExternalUrl(
+    raw.url ??
+      raw.href ??
+      raw.link ??
+      (actionObj && actionObj.type === 0 ? actionObj.data : undefined),
+  )
+
+  const callbackData =
+    readNonEmptyString(
+      raw.callbackData ??
+        raw.callback_data ??
+        raw.data ??
+        raw.custom_id ??
+        raw.customId ??
+        raw.value ??
+        (typeof raw.action === 'string' ? raw.action : undefined) ??
+        (actionObj && actionObj.type !== 0 ? actionObj.data : undefined) ??
+        raw.id,
+    ) || null
+
+  const label = readNonEmptyString(
+    raw.label ??
+      raw.text ??
+      raw.title ??
+      raw.name ??
+      renderData?.label ??
+      callbackData ??
+      url,
+  )
+  if (!label) return null
+
+  const id = readNonEmptyString(raw.id ?? raw.custom_id ?? raw.customId ?? callbackData ?? url ?? label)
+  const rawStyle = raw.style ?? raw.variant ?? renderData?.style ?? (typeof raw.type === 'string' ? raw.type : undefined)
+  const variant = normalizeButtonVariant(rawStyle, Boolean(url))
+  const disabled = Boolean(raw.disabled)
+
+  return {
+    id,
+    label,
+    variant,
+    url,
+    callbackData,
+    disabled,
+  }
+}
+
+function normalizeButtonRowList(items) {
+  if (!Array.isArray(items)) return []
+  const row = []
+  for (const item of items) {
+    const normalized = normalizeButtonItem(item)
+    if (normalized) row.push(normalized)
+  }
+  return row
+}
+
+/**
+ * Extract 2D rows of normalized buttons from `button`, `buttons`, `button_group`, `action_row`, or `keyboard`.
+ */
+export function extractButtonRows(seg) {
+  if (!seg || typeof seg !== 'object' || !isButtonSegmentType(seg.type)) return []
+  const d = seg.data && typeof seg.data === 'object' ? seg.data : {}
+
+  if (seg.type === 'button') {
+    const item = normalizeButtonItem(d)
+    return item ? [[item]] : []
+  }
+
+  const rows = []
+  const rawRows = d.rows ?? d.inline_keyboard ?? d.keyboard
+  if (Array.isArray(rawRows)) {
+    for (const rowEntry of rawRows) {
+      if (Array.isArray(rowEntry)) {
+        const normalizedRow = normalizeButtonRowList(rowEntry)
+        if (normalizedRow.length > 0) rows.push(normalizedRow)
+      } else if (rowEntry && typeof rowEntry === 'object') {
+        const nested = rowEntry.buttons ?? rowEntry.items ?? rowEntry.components ?? rowEntry.actions
+        if (Array.isArray(nested)) {
+          const normalizedRow = normalizeButtonRowList(nested)
+          if (normalizedRow.length > 0) rows.push(normalizedRow)
+        } else {
+          const single = normalizeButtonItem(rowEntry)
+          if (single) rows.push([single])
+        }
+      }
+    }
+    if (rows.length > 0) return rows
+  }
+
+  const flat = d.buttons ?? d.items ?? d.components ?? d.actions
+  if (Array.isArray(flat)) {
+    const normalizedRow = normalizeButtonRowList(flat)
+    if (normalizedRow.length > 0) return [normalizedRow]
+  }
+
+  const fallbackSingle = normalizeButtonItem(d)
+  return fallbackSingle ? [[fallbackSingle]] : []
+}
+
+/**
+ * Produce a concise human-readable summary for any button/keyboard segment.
+ */
+export function summarizeButtonSegment(seg, locale = 'zh-CN') {
+  const rows = extractButtonRows(seg)
+  const labels = rows.flat().map((btn) => btn.label).filter(Boolean)
+  if (labels.length === 0) return translate(locale, '[按钮]')
+  if (labels.length === 1) return translate(locale, '[按钮] {0}', [labels[0]])
+  const shown = labels.slice(0, 3).join(' / ')
+  const suffix = labels.length > 3 ? ` +${labels.length - 3}` : ''
+  return translate(locale, '[按钮] {0}', [`${shown}${suffix}`])
 }
