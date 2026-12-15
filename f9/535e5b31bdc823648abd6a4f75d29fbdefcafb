@@ -1,0 +1,16 @@
+console-ui/src/pages/endpoint-detail/MessageBody.tsx
+  h_b680f75345178a 714-753,778
+tests/rich-chat-segments-phase2.test.mjs
+  h_b680f75345178a 135-141
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f9535e5b31bdc823648abd6a4f75d29fbdefcafb",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
