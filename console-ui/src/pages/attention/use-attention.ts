@@ -16,6 +16,7 @@ import { readErrorSummary } from '../../utils/read-error.mjs'
 import { summarizeOptional } from '../dashboard-health'
 import { logPayloadAvailability } from '../logs/read-state.mjs'
 import {
+  ATTENTION_FOCUS_RECENT_MS,
   ATTENTION_NOT_READY_REFRESH_MS,
   ATTENTION_PUSH_DEBOUNCE_MS,
   ATTENTION_REFRESH_MS,
@@ -62,6 +63,8 @@ const PUSH_EVENTS = [
 let state: AttentionState = { status: 'idle', data: null, error: null, refreshing: false }
 let locale: Locale = 'zh-CN'
 let sequence = 0
+/** When the last read started (Date.now()); a focus right after it reads nothing. */
+let lastReadAt = Number.NEGATIVE_INFINITY
 let subscribers = 0
 let stop: (() => void) | null = null
 /** One-shot sooner re-read while the instance is still starting. */
@@ -140,6 +143,7 @@ export function refreshAttention(): Promise<void> {
     return Promise.resolve()
   }
   clearNotReadyTimer()
+  lastReadAt = Date.now()
   const ticket = ++sequence
   const currentLocale = locale
   const apiBase = getApiBase() ?? ''
@@ -160,6 +164,8 @@ export function refreshAttention(): Promise<void> {
     },
     error => {
       if (ticket !== sequence) return
+      // A failed read does not count as recent: a focus right after it tries again.
+      lastReadAt = Number.NEGATIVE_INFINITY
       // A failed refresh keeps the last list but reports the failure.
       setState({ status: state.data ? 'ready' : 'error', data: state.data, error, refreshing: false })
     },
@@ -167,19 +173,29 @@ export function refreshAttention(): Promise<void> {
 }
 
 function start(): () => void {
-  const debounced = createDebouncer(() => { void refreshAttention() }, ATTENTION_PUSH_DEBOUNCE_MS)
+  // Push events always read; a burst made only of focus events reads nothing when a read
+  // started moments ago (returning to the tab fires visibilitychange, which reads at once, and
+  // then focus). Checked when the debounce fires, so either event order reads once.
+  let changed = false
+  const debounced = createDebouncer(() => {
+    const force = changed
+    changed = false
+    if (!force && Date.now() - lastReadAt < ATTENTION_FOCUS_RECENT_MS) return
+    void refreshAttention()
+  }, ATTENTION_PUSH_DEBOUNCE_MS)
+  const onChange = () => { changed = true; debounced.trigger() }
   void refreshAttention()
   // Every 30 s while visible, and once when the tab becomes visible again.
   const stopPolling = startVisiblePolling(() => { void refreshAttention() }, ATTENTION_REFRESH_MS)
   const onFocus = () => debounced.trigger()
   window.addEventListener('focus', onFocus)
   const transport = getConsoleTransport()
-  const offPush = PUSH_EVENTS.map(type => transport.onConsoleEvent(type, () => debounced.trigger()))
-  const offGap = transport.onConsoleEventRecoveryGap(() => debounced.trigger())
+  const offPush = PUSH_EVENTS.map(type => transport.onConsoleEvent(type, onChange))
+  const offGap = transport.onConsoleEventRecoveryGap(onChange)
   const offRecovered = onInstanceRecovered(() => {
     // A restarted instance may be a newer Host: ask `attention.list` again.
     support = nextAttentionSupport(support, { apiBase: getApiBase() ?? '', reset: true })
-    debounced.trigger()
+    onChange()
   })
   return () => {
     debounced.cancel()

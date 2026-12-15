@@ -183,6 +183,7 @@ test('one shared read: refresh every 30 s while visible, on focus and on push ev
   }
   const timers = []
   const realSetTimeout = globalThis.setTimeout
+  const realClearTimeout = globalThis.clearTimeout
   globalThis.setTimeout = (fn, ms) => { timers.push({ fn, ms }); return timers.length }
   globalThis.clearTimeout = id => { if (timers[id - 1]) timers[id - 1].fn = () => {} }
   try {
@@ -239,9 +240,115 @@ test('one shared read: refresh every 30 s while visible, on focus and on push ev
   } finally {
     delete globalThis.window
     globalThis.setTimeout = realSetTimeout
-    globalThis.clearTimeout = clearTimeout
+    globalThis.clearTimeout = realClearTimeout
   }
   assert.equal(typeof visiblePolling.startVisiblePolling, 'function')
+})
+
+test('returning to the tab reads once: the focus right after the visibility read is skipped, a lone focus or a push still reads', async () => {
+  const requests = []
+  const handlers = new Map()
+  const polls = []
+  const windowListeners = new Map()
+  globalThis.window = {
+    addEventListener: (name, fn) => windowListeners.set(name, fn),
+    removeEventListener: name => windowListeners.delete(name),
+    localStorage: { getItem: () => null, setItem: () => {} },
+  }
+  const timers = []
+  const realSetTimeout = globalThis.setTimeout
+  const realClearTimeout = globalThis.clearTimeout
+  const realNow = Date.now
+  let now = 1_000_000
+  let failReads = false
+  Date.now = () => now
+  globalThis.setTimeout = (fn, ms) => { timers.push({ fn, ms }); return timers.length }
+  globalThis.clearTimeout = id => { if (timers[id - 1]) timers[id - 1].fn = () => {} }
+  const settle = () => new Promise(resolve => realSetTimeout(resolve, 0))
+  const fireDebounce = () => {
+    for (const timer of timers.filter(entry => entry.ms === model.ATTENTION_PUSH_DEBOUNCE_MS)) { const fn = timer.fn; timer.fn = () => {}; fn() }
+  }
+  try {
+    const store = compile(await source('pages/attention/use-attention.ts'), {
+      react: environment().common.react,
+      '@zhin.js/client': { SIDE_EVENT_PUSH: { ENDPOINT_LIFECYCLE: 'endpoint.lifecycle', LOGIN_PENDING: 'endpoint.login.pending', LOGIN_EXPIRED: 'endpoint.login.expired', REQUEST_RECEIVE: 'request.receive' } },
+      '../../i18n': { useI18n: () => ({ locale: 'zh-CN' }) },
+      '../../i18n/locale.mjs': { translate },
+      '../../contracts/zhin-console': { CONSOLE_REST: { STATS: '/api/stats', LOGS_STATS: '/api/logs/stats', INTROSPECTION: '/api/introspection' } },
+      '../../hooks/visible-polling.mjs': { startVisiblePolling: fn => { polls.push(fn); return () => {} } },
+      '../../hooks/use-console-access': { useConsoleAccess: () => ({}) },
+      '../../hooks/use-console-session': { useConsoleSession: () => ({ me: null }) },
+      '../../utils/auth': { apiFetch: async () => { throw new Error('unused') }, getApiBase: () => '', probeHealth: async () => ({ ok: true, instance: { state: 'running', ready: true } }) },
+      '../../utils/console-client': { getConsoleTransport: () => ({
+        onConsoleEvent: (type, fn) => { handlers.set(type, fn); return () => handlers.delete(type) },
+        onConsoleEventRecoveryGap: () => () => {},
+      }) },
+      '../../utils/console-access.mjs': { hasConsolePermission: () => true },
+      '../introspection/mcp-status-model.mjs': mcpStatus,
+      '../../utils/console-rpc': { requestConsole: async request => { requests.push(request); if (failReads) throw new Error('offline'); return { items: [], generatedAt: new Date(realNow()).toISOString() } } },
+      '../../utils/instance-availability.mjs': { onInstanceRecovered: () => () => {} },
+      '../../utils/read-error.mjs': { readErrorSummary: () => '' },
+      '../dashboard-health': { summarizeOptional: () => ({}) },
+      '../logs/read-state.mjs': { logPayloadAvailability: () => ({ available: true }) },
+      './attention-model.mjs': model,
+    })
+    const off = store.subscribeAttention(() => {})
+    await settle()
+    assert.equal(requests.length, 1)
+
+    // Tab return: visibilitychange reads at once, then focus arrives.
+    now += 60_000
+    polls[0]()
+    windowListeners.get('focus')()
+    now += model.ATTENTION_PUSH_DEBOUNCE_MS
+    fireDebounce()
+    await settle()
+    assert.equal(requests.length, 2, 'visibility + focus is one read')
+
+    // The other order: focus first, visibility read while the focus debounce waits.
+    now += 60_000
+    windowListeners.get('focus')()
+    polls[0]()
+    now += model.ATTENTION_PUSH_DEBOUNCE_MS
+    fireDebounce()
+    await settle()
+    assert.equal(requests.length, 3, 'focus + visibility is one read')
+
+    // Switching back from another app to an already-visible window: focus alone still reads.
+    now += 60_000
+    windowListeners.get('focus')()
+    now += model.ATTENTION_PUSH_DEBOUNCE_MS
+    fireDebounce()
+    await settle()
+    assert.equal(requests.length, 4, 'a lone focus reads')
+
+    // A push right after a read is new data and is never skipped, even with focus in the burst.
+    now += 1
+    windowListeners.get('focus')()
+    handlers.get('endpoint.lifecycle')()
+    now += model.ATTENTION_PUSH_DEBOUNCE_MS
+    fireDebounce()
+    await settle()
+    assert.equal(requests.length, 5, 'a push reads')
+
+    // A failed read is not recent: the focus right after it tries again.
+    failReads = true
+    now += 60_000
+    polls[0]()
+    await settle()
+    assert.equal(requests.length, 6)
+    windowListeners.get('focus')()
+    now += model.ATTENTION_PUSH_DEBOUNCE_MS
+    fireDebounce()
+    await settle()
+    assert.equal(requests.length, 7, 'focus retries after a failed read')
+    off()
+  } finally {
+    delete globalThis.window
+    Date.now = realNow
+    globalThis.setTimeout = realSetTimeout
+    globalThis.clearTimeout = realClearTimeout
+  }
 })
 
 test('while the instance starts the shared read asks /pub/health and reads again sooner, until it is ready', async () => {

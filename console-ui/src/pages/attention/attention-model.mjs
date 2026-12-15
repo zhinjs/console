@@ -28,6 +28,8 @@ export const ATTENTION_REFRESH_MS = 30_000
 /** Re-read sooner while the instance is still starting (or restarting). */
 export const ATTENTION_NOT_READY_REFRESH_MS = 5_000
 export const ATTENTION_PUSH_DEBOUNCE_MS = 1_000
+/** A window focus within this long of the last read (e.g. the visibility read on tab return) reads nothing. */
+export const ATTENTION_FOCUS_RECENT_MS = 5_000
 export const DASHBOARD_ATTENTION_LIMIT = 4
 export const ATTENTION_STORAGE_PREFIX = 'zhin.console.attention:'
 /** Bound on remembered choices, so storage never grows without limit. */
