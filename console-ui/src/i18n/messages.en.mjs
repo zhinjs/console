@@ -3696,7 +3696,6 @@ export const englishMessages = Object.freeze({
   "恢复默认外观": "Reset appearance",
   "开发者模式": "Developer Mode",
   "Bot 工作台": "Bot workspace",
-  "更多 (+{0})": "More (+{0})",
   "开发者工具": "Developer Tools",
   "设置与开发者模式": "Settings & Developer Mode",
   "收起侧边栏": "Collapse sidebar",
@@ -3748,4 +3747,9 @@ export const englishMessages = Object.freeze({
   "功能商店": "Feature store",
   "场景向导": "Scenario Guides",
   "消息试验台": "Scenario Lab",
+  "nav\u0004应用": "Apps",
+  "置顶到侧栏": "Pin to sidebar",
+  "取消置顶": "Unpin",
+  "置顶 {0}": "Pin {0}",
+  "取消置顶 {0}": "Unpin {0}",
 })

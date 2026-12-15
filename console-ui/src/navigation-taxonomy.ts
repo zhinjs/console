@@ -30,6 +30,7 @@ export const NAV_GROUPS = {
   ACCOUNTS: '渠道',
   AI: 'AI 中心',
   PLUGINS: '插件',
+  APPS: '应用',
   SETTINGS: '设置',
   OPERATIONS: '运行维护',
   DEVELOPER: '开发者工具',
@@ -47,6 +48,7 @@ export const PRIMARY_NAV_GROUP_ORDER = [
   NAV_GROUPS.ACCOUNTS,
   NAV_GROUPS.AI,
   NAV_GROUPS.PLUGINS,
+  NAV_GROUPS.APPS,
   NAV_GROUPS.ACCESS,
 ] as const
 
@@ -156,13 +158,13 @@ export interface PluginRoutePlan<T> {
 
 /**
  * Where a page registered from `/entries` goes (bridging ADR 0063 tab routes with
- * Standard Mode `/chat` + expandable `更多 (+N)` plugin sidebar):
+ * Standard Mode `/chat` + collapsible `应用` plugin submenu):
  * - `/sandbox` and `/chat` normalize to `/chat` in 会话 (`order: 0`), with `/sandbox`
  *   registered as a redirect only when the sandbox/chat plugin itself loads (preserving
  *   `default-entry.mjs` fallback to `/dashboard` on hosts without sandbox);
  * - an adapter's connection page redirects to `/scope/<adapter>`;
- * - every other plugin page becomes `/plugins/<plugin>/<page>`, also surfaced under 插件
- *   in the sidebar behind `更多 (+N)` / pinned via `usePinnedPluginPages()`.
+ * - every other plugin page becomes `/plugins/<plugin>/<page>`, surfaced in the sidebar
+ *   under the collapsible `应用` submenu (default collapsed, star-pinnable to top level).
  */
 export function planPluginRoute<T extends PluginRouteInput>(
   route: T,

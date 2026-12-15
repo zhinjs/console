@@ -2,7 +2,7 @@ import { routeLabel } from '../i18n/navigation'
 import { useI18n } from '../i18n'
 import { useMemo, useRef, useState, useEffect, useLayoutEffect, useSyncExternalStore } from "react"
 import { Outlet, Link, useLocation, matchPath } from "react-router-dom"
-import { Menu, X, ChevronRight, ChevronDown, PanelLeftClose, PanelLeftOpen, Code2, Pin, PinOff, SlidersHorizontal, Radio } from "lucide-react"
+import { Menu, X, ChevronRight, PanelLeftClose, PanelLeftOpen, Code2, Pin, PinOff, SlidersHorizontal, Radio, LayoutGrid, Star } from "lucide-react"
 import {
   Button,
   cn,
@@ -44,13 +44,14 @@ import { resolveNavigationLocation } from "../navigation-location.mjs"
 import { useIsMobile } from '../hooks/useIsMobile'
 import { useDeveloperMode } from '../hooks/useDeveloperMode'
 import { getAdapterWorkbenchRevision, listAdapterWorkbenches, subscribeAdapterWorkbenches } from '../plugin-pages.mjs'
-import { getPluginOwnerForPath, usePinnedPluginPages } from '../utils/plugin-pages'
-
-const DEFAULT_VISIBLE_UNPINNED_PLUGIN_PAGES = 0
+import { getPluginOwnerForPath } from '../utils/plugin-pages'
 
 const EXPANDED_GROUPS_KEY = "zhin.console.nav.expanded-groups"
 const SIDEBAR_COLLAPSED_KEY = "zhin.console.nav.collapsed"
 const CHANNELS_SUBMENU_COLLAPSED_KEY = "zhin.console.nav.channels-collapsed"
+const APPS_SUBMENU_COLLAPSED_KEY = "zhin.console.nav.apps-collapsed"
+const PINNED_APPS_KEY = "zhin.console.nav.pinned-apps"
+const LEGACY_PINNED_PLUGIN_PAGES_KEY = "zhin.console.pinned-plugin-pages"
 
 function readChannelsSubmenuOpen(): boolean {
   try {
@@ -65,6 +66,43 @@ function writeChannelsSubmenuOpen(open: boolean): void {
     window.localStorage.setItem(CHANNELS_SUBMENU_COLLAPSED_KEY, open ? "0" : "1")
   } catch {
     // Storage may be unavailable (private mode); folding still works for this session.
+  }
+}
+
+function readAppsSubmenuOpen(): boolean {
+  try {
+    return window.localStorage.getItem(APPS_SUBMENU_COLLAPSED_KEY) === "0"
+  } catch {
+    return false
+  }
+}
+
+function writeAppsSubmenuOpen(open: boolean): void {
+  try {
+    window.localStorage.setItem(APPS_SUBMENU_COLLAPSED_KEY, open ? "0" : "1")
+  } catch {
+    // Storage may be unavailable (private mode); folding still works for this session.
+  }
+}
+
+function readPinnedApps(): string[] {
+  try {
+    const raw = window.localStorage.getItem(PINNED_APPS_KEY)
+      ?? window.localStorage.getItem(LEGACY_PINNED_PLUGIN_PAGES_KEY)
+    if (!raw) return []
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter((item): item is string => typeof item === "string" && item.length > 0)
+  } catch {
+    return []
+  }
+}
+
+function writePinnedApps(paths: readonly string[]): void {
+  try {
+    window.localStorage.setItem(PINNED_APPS_KEY, JSON.stringify(paths))
+  } catch {
+    // Storage may be unavailable (private mode); pinning still works for this session.
   }
 }
 
@@ -133,13 +171,31 @@ export default function DashboardLayout() {
   const showLabels = isMobile || desktopSidebarOpen
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(readExpandedGroups)
   const [channelsSubmenuOpen, setChannelsSubmenuOpen] = useState<boolean>(readChannelsSubmenuOpen)
-  const [pluginPagesExpanded, setPluginPagesExpanded] = useState(false)
-  const { configured: pinsConfigured, isPinned, togglePin } = usePinnedPluginPages()
+  const [appsSubmenuOpen, setAppsSubmenuOpen] = useState<boolean>(readAppsSubmenuOpen)
+  const [pinnedApps, setPinnedApps] = useState<string[]>(readPinnedApps)
+
+  const isPinned = (path: string) => pinnedApps.includes(path)
+
+  const togglePin = (path: string) => {
+    setPinnedApps((prev) => {
+      const next = prev.includes(path) ? prev.filter((item) => item !== path) : [...prev, path]
+      writePinnedApps(next)
+      return next
+    })
+  }
 
   const toggleChannelsSubmenu = () => {
     setChannelsSubmenuOpen((prev) => {
       const next = !prev
       writeChannelsSubmenuOpen(next)
+      return next
+    })
+  }
+
+  const toggleAppsSubmenu = () => {
+    setAppsSubmenuOpen((prev) => {
+      const next = !prev
+      writeAppsSubmenuOpen(next)
       return next
     })
   }
@@ -226,18 +282,28 @@ export default function DashboardLayout() {
 
   const menuByGroup = useMemo(() => {
     const map = new Map<string, ConsoleRouteRecord[]>()
+    const knownGroups = new Set<string>(NAV_GROUP_ORDER)
+    const pluginsOverviewPath = (CONSOLE_PATHS as { plugins?: string }).plugins ?? '/plugins'
+    const addToGroup = (group: string, route: ConsoleRouteRecord) => {
+      const list = map.get(group) ?? []
+      if (!list.some((existing) => existing.path === route.path)) {
+        list.push(route)
+        map.set(group, list)
+      }
+    }
     for (const r of menuRoutes) {
       if (isDeveloperRoute(r)) continue
       const g = r.meta?.group ?? NAV_GROUPS.PLUGINS
-      if (!map.has(g)) map.set(g, [])
-      map.get(g)!.push(r)
+      // Non-adapter plugin custom pages (non-/plugins routes in 插件 or scattered plugin groups)
+      // are collected into the collapsible 应用 submenu.
+      if ((g === NAV_GROUPS.PLUGINS && r.path !== pluginsOverviewPath) || !knownGroups.has(g)) {
+        addToGroup(NAV_GROUPS.APPS, r)
+        continue
+      }
+      addToGroup(g, r)
     }
     for (const r of pluginTabRoutes) {
-      const list = map.get(NAV_GROUPS.PLUGINS) ?? []
-      if (!list.some((existing) => existing.path === r.path)) {
-        list.push(r)
-        map.set(NAV_GROUPS.PLUGINS, list)
-      }
+      addToGroup(NAV_GROUPS.APPS, r)
     }
     for (const r of adapterWorkbenchRoutes) {
       const list = map.get(NAV_GROUPS.ACCOUNTS) ?? []
@@ -366,7 +432,14 @@ export default function DashboardLayout() {
     }) || /^\/scope\/[^/]+/.test(location.pathname)
   }, [adapterWorkbenchRoutes, location.pathname])
 
-  const renderNavLink = (route: ConsoleRouteRecord, itemKey: string, options?: { isSubitem?: boolean }) => {
+  const renderNavLink = (
+    route: ConsoleRouteRecord,
+    itemKey: string,
+    options?: {
+      isSubitem?: boolean
+      pinControl?: { pinned: boolean; onToggle: () => void }
+    },
+  ) => {
     const tabMeta = (route.meta as { pluginTab?: { kind?: string; workbench?: boolean; href?: string } } | undefined)?.pluginTab
     const targetPath = tabMeta?.kind === 'adapter' && tabMeta.href ? tabMeta.href : route.path
     const onPluginTab = pluginTabRoutes.some((tabRoute) => tabRoute.path === navigation.current?.path)
@@ -382,16 +455,22 @@ export default function DashboardLayout() {
     )
     const label = routeLabel(route, i18n.locale)
     const icon = route.icon ?? (options?.isSubitem ? 'Bot' : undefined)
+    const hasPin = Boolean(options?.pinControl && showLabels)
     const link = (
       <Link
-        key={itemKey}
+        key={hasPin ? undefined : itemKey}
         to={targetPath}
         aria-current={isActive ? "page" : undefined}
         aria-label={showLabels ? undefined : label}
         onClick={() => {
           if (isMobile) setMobileNavOpen(false)
         }}
-        className={cn("console-nav-item", options?.isSubitem && "console-nav-subitem", isActive && "is-active")}
+        className={cn(
+          "console-nav-item",
+          options?.isSubitem && "console-nav-subitem",
+          hasPin && "console-nav-pinnable-link",
+          isActive && "is-active",
+        )}
       >
         <span className="console-nav-icon">
           <SidebarMenuIcon icon={icon} />
@@ -399,6 +478,24 @@ export default function DashboardLayout() {
         {showLabels && <span className="truncate">{label}</span>}
       </Link>
     )
+    if (hasPin && options?.pinControl) {
+      const { pinned, onToggle } = options.pinControl
+      return (
+        <div key={itemKey} className="console-nav-pinnable">
+          {link}
+          <button
+            type="button"
+            className={cn("console-nav-pin-btn", pinned && "is-pinned")}
+            aria-pressed={pinned}
+            aria-label={pinned ? i18n.t("取消置顶 {0}", [label]) : i18n.t("置顶 {0}", [label])}
+            title={pinned ? i18n.t("取消置顶") : i18n.t("置顶到侧栏")}
+            onClick={onToggle}
+          >
+            <Star className={cn("h-3.5 w-3.5", pinned && "fill-current")} aria-hidden="true" />
+          </button>
+        </div>
+      )
+    }
     if (showLabels) return link
     return (
       <Tooltip key={itemKey} delayDuration={120}>
@@ -543,41 +640,93 @@ export default function DashboardLayout() {
                   )
                 }
 
+                if (groupName === NAV_GROUPS.APPS) {
+                  const appsLabel = i18n.t(groupName, undefined, "nav")
+                  const pinnedItems = items.filter((route) => isPinned(route.path))
+                  const unpinnedItems = items.filter((route) => !isPinned(route.path))
+                  const isOnUnpinnedAppRoute = unpinnedItems.some((route) =>
+                    navigation.current?.path === route.path
+                    || navigation.visible?.path === route.path
+                    || location.pathname === route.path
+                    || location.pathname.startsWith(`${route.path}/`),
+                  )
+                  const appsOpen = appsSubmenuOpen || isOnUnpinnedAppRoute
+                  return (
+                    <div key={appsLabel} className="console-nav-group console-nav-submenu">
+                      {!showLabels ? <div className="console-nav-group-rule" aria-hidden="true" /> : null}
+                      {pinnedItems.map((route, index) =>
+                        renderNavLink(route, route.path || `pinned-app-${index}`, {
+                          pinControl: { pinned: true, onToggle: () => togglePin(route.path) },
+                        }),
+                      )}
+                      {unpinnedItems.length > 0 ? (
+                        <>
+                          {showLabels ? (
+                            <button
+                              type="button"
+                              aria-expanded={appsOpen}
+                              onClick={toggleAppsSubmenu}
+                              className={cn(
+                                "console-nav-item console-nav-submenu-trigger",
+                                isOnUnpinnedAppRoute && !appsOpen && "is-active",
+                              )}
+                            >
+                              <span className="console-nav-icon">
+                                <LayoutGrid aria-hidden="true" />
+                              </span>
+                              <span className="min-w-0 flex-1 truncate text-left">{appsLabel}</span>
+                              {!appsOpen ? (
+                                <span className="console-nav-submenu-count" aria-hidden="true">
+                                  {unpinnedItems.length}
+                                </span>
+                              ) : null}
+                              <ChevronRight
+                                className={cn("console-nav-submenu-chevron", appsOpen && "is-open")}
+                                aria-hidden="true"
+                              />
+                            </button>
+                          ) : (
+                            <Tooltip delayDuration={120}>
+                              <TooltipTrigger asChild>
+                                <button
+                                  type="button"
+                                  aria-expanded={appsOpen}
+                                  aria-label={appsLabel}
+                                  onClick={toggleAppsSubmenu}
+                                  className={cn(
+                                    "console-nav-item console-nav-submenu-trigger",
+                                    isOnUnpinnedAppRoute && !appsOpen && "is-active",
+                                  )}
+                                >
+                                  <span className="console-nav-icon">
+                                    <LayoutGrid aria-hidden="true" />
+                                  </span>
+                                </button>
+                              </TooltipTrigger>
+                              <TooltipContent side="right" sideOffset={10}>{appsLabel}</TooltipContent>
+                            </Tooltip>
+                          )}
+                          {appsOpen ? (
+                            <div className={cn(showLabels && "console-nav-submenu-list")} role="group" aria-label={appsLabel}>
+                              {unpinnedItems.map((route, index) =>
+                                renderNavLink(route, route.path || `app-item-${index}`, {
+                                  isSubitem: showLabels,
+                                  pinControl: { pinned: false, onToggle: () => togglePin(route.path) },
+                                }),
+                              )}
+                            </div>
+                          ) : null}
+                        </>
+                      ) : null}
+                    </div>
+                  )
+                }
+
                 const collapsible = COLLAPSED_BY_DEFAULT_NAV_GROUPS.includes(groupName)
                 const open = !collapsible || !showLabels || expandedGroups.has(groupName) || navigation.group === groupName
                 const showGroupLabel = groupName !== NAV_GROUPS.PLUGINS
                   && items.length > 1
                   && !items.some((route) => routeLabel(route, i18n.locale) === i18n.t(groupName))
-
-                let visibleItems = items
-                let extraPluginItems: ConsoleRouteRecord[] = []
-                let hiddenPluginPageCount = 0
-                if (groupName === NAV_GROUPS.PLUGINS) {
-                  const coreItems = items.filter((route) => route.path === '/plugins')
-                  const customItems = items.filter((route) => route.path !== '/plugins')
-                  let unpinnedShown = 0
-                  const collapsedCustomSet = new Set<ConsoleRouteRecord>()
-                  const collapsedCustomItems = customItems.filter((route) => {
-                    const isRouteSelected = navigation.current?.path === route.path || navigation.visible?.path === route.path
-                    if (isPinned(route.path) || isRouteSelected) {
-                      collapsedCustomSet.add(route)
-                      return true
-                    }
-                    if (!pinsConfigured && unpinnedShown < DEFAULT_VISIBLE_UNPINNED_PLUGIN_PAGES) {
-                      unpinnedShown += 1
-                      collapsedCustomSet.add(route)
-                      return true
-                    }
-                    return false
-                  })
-                  extraPluginItems = customItems.filter((route) => !collapsedCustomSet.has(route))
-                  hiddenPluginPageCount = extraPluginItems.length
-                  visibleItems = [...coreItems, ...collapsedCustomItems]
-                }
-
-                const togglePluginPagesLabel = pluginPagesExpanded
-                  ? i18n.t("收起")
-                  : i18n.t("更多 (+{0})", [hiddenPluginPageCount])
 
                 return (
                   <div key={i18n.t(groupName)} className="console-nav-group">
@@ -596,50 +745,7 @@ export default function DashboardLayout() {
                     ) : null : (collapsible || items.length > 1) ? (
                       <div className="console-nav-group-rule" aria-hidden="true" />
                     ) : null}
-                    {open && visibleItems.map((route, index) => renderNavLink(route, route.path || `menu-item-${i18n.t(groupName)}-${index}`))}
-                    {open && pluginPagesExpanded && extraPluginItems.length > 0 ? (
-                      <div className="console-nav-collapse-panel">
-                        {extraPluginItems.map((route, index) => renderNavLink(route, route.path || `menu-extra-${i18n.t(groupName)}-${index}`))}
-                      </div>
-                    ) : null}
-                    {open && hiddenPluginPageCount > 0 ? (
-                      showLabels ? (
-                        <button
-                          type="button"
-                          aria-expanded={pluginPagesExpanded}
-                          onClick={() => setPluginPagesExpanded((prev) => !prev)}
-                          className="console-nav-item console-secondary-trigger text-xs text-muted-foreground hover:text-foreground"
-                        >
-                          <span className="console-nav-icon">
-                            <ChevronDown
-                              className={cn("console-nav-more-chevron", pluginPagesExpanded && "is-open")}
-                              aria-hidden="true"
-                            />
-                          </span>
-                          <span className="truncate">{togglePluginPagesLabel}</span>
-                        </button>
-                      ) : (
-                        <Tooltip delayDuration={120}>
-                          <TooltipTrigger asChild>
-                            <button
-                              type="button"
-                              aria-expanded={pluginPagesExpanded}
-                              aria-label={togglePluginPagesLabel}
-                              onClick={() => setPluginPagesExpanded((prev) => !prev)}
-                              className="console-nav-item console-secondary-trigger text-muted-foreground hover:text-foreground"
-                            >
-                              <span className="console-nav-icon">
-                                <ChevronDown
-                                  className={cn("console-nav-more-chevron", pluginPagesExpanded && "is-open")}
-                                  aria-hidden="true"
-                                />
-                              </span>
-                            </button>
-                          </TooltipTrigger>
-                          <TooltipContent side="right" sideOffset={10}>{togglePluginPagesLabel}</TooltipContent>
-                        </Tooltip>
-                      )
-                    ) : null}
+                    {open && items.map((route, index) => renderNavLink(route, route.path || `menu-item-${i18n.t(groupName)}-${index}`))}
                   </div>
                 )
               })}
