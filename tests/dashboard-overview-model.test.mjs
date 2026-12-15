@@ -97,3 +97,35 @@ test('the open-Host banner and the unreachable-Host hero keep their full explana
   assert.ok(hero.includes("i18n.t('控制面仍可继续使用')") && hero.includes(`i18n.t('${note}')`), 'the short state and the longer note, as secondary text')
   assert.notEqual(translate('en', note), note)
 })
+
+test('dashboard overview renders all configured bot accounts by default without 6-card truncation', async () => {
+  const { translate } = await import('../console-ui/src/i18n/locale.mjs')
+  const { readEndpointList } = await import('../console-ui/src/pages/endpoint-list-model.mjs')
+  const page = readFileSync(new URL('../console-ui/src/pages/dashboard.tsx', import.meta.url), 'utf8')
+
+  // All 7+ accounts (online, offline, stopped/failed, including 7th Slack account) are preserved by readEndpointList.
+  const endpoints = readEndpointList({
+    endpoints: [
+      { name: 'sandbox-1', adapter: 'sandbox', connected: true, status: 'online' },
+      { name: 'qq-1', adapter: 'qq', connected: true, status: 'online' },
+      { name: 'icqq-1', adapter: 'icqq', connected: true, status: 'online' },
+      { name: 'icqq-2', adapter: 'icqq', connected: false, status: 'offline', pendingLogin: true },
+      { name: 'github-1', adapter: 'github', connected: true, status: 'online' },
+      { name: 'telegram-1', adapter: 'telegram', connected: false, status: 'offline', startFailure: { code: 'auth', at: 1700000000000 } },
+      { name: 'slack-workspace', adapter: 'slack', connected: false, status: 'offline' },
+    ],
+  })
+  assert.equal(endpoints.length, 7)
+  assert.equal(endpoints[6].adapter, 'slack')
+  assert.equal(endpoints[6].name, 'slack-workspace')
+
+  // Dashboard Overview passes all accounts directly to the responsive 2-column grid with no 6-card cap.
+  assert.match(page, /const accountRows = accounts\.endpoints\b/)
+  assert.doesNotMatch(page, /showAllEndpoints|accounts\.endpoints\.slice\(|accounts\.endpoints\.length > 6/)
+
+  const section = page.slice(page.indexOf('aria-labelledby="accounts-title"'), page.indexOf('aria-labelledby="recent-activity-title"'))
+  assert.match(section, /i18n\.t\('Bot 账号'\)/)
+  assert.equal(translate('en', 'Bot 账号'), 'Bot accounts')
+  assert.match(section, /grid-cols-1 gap-4 sm:grid-cols-2/)
+  assert.match(section, /accountRows\.map\(\(endpoint\)/)
+})
