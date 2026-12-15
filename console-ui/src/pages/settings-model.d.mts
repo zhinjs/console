@@ -40,3 +40,46 @@ export interface UnresolvedSettingsLocation {
 export function settingsLocationFromParams(params: URLSearchParams, config?: Record<string, unknown>): SettingsLocation
 export function settingsLocationParams(current: URLSearchParams, selection: string, query?: string): URLSearchParams
 export function unresolvedSettingsLocation(location: SettingsLocation, catalog: readonly SettingsGroup[], config?: Record<string, unknown>): UnresolvedSettingsLocation | null
+
+export type SettingsTreeBranchId = 'general' | 'ai' | 'connection' | 'account' | 'plugins'
+export type SettingsTreeLeaf =
+  | {
+      readonly kind: 'entry'
+      readonly id: string
+      readonly title: string
+      readonly description: string
+      readonly entry: SettingsEntry
+      readonly developerOnly?: boolean
+    }
+  | {
+      readonly kind: 'env'
+      readonly id: 'env'
+      readonly title: string
+      readonly description: string
+    }
+  | {
+      readonly kind: 'link'
+      readonly id: string
+      readonly title: string
+      readonly description: string
+      readonly to: string
+    }
+
+export interface SettingsTreeBranch {
+  readonly id: SettingsTreeBranchId
+  readonly title: string
+  readonly defaultExpanded: boolean
+  readonly developerOnly?: boolean
+  readonly leaves: readonly SettingsTreeLeaf[]
+}
+
+export interface BuildSettingsTreeOptions {
+  readonly developerMode?: boolean
+  readonly activeEntryId?: string
+  readonly activePluginKey?: string
+  readonly includeEnv?: boolean
+}
+
+export function buildSettingsTree(catalog: readonly SettingsGroup[], options?: BuildSettingsTreeOptions): SettingsTreeBranch[]
+export function filterSettingsTree(branches: readonly SettingsTreeBranch[], query: string, translate?: (message: string) => string): SettingsTreeBranch[]
+export function defaultSettingsEntry(branches: readonly SettingsTreeBranch[]): SettingsEntry | undefined

@@ -20,9 +20,11 @@ import { softCardMessages } from './messages.en.soft-cards.mjs'
 import { harnessProfileMessages } from './messages.en.harness-profile.mjs'
 import { progressiveOnboardingMessages } from './messages.en.progressive-onboarding.mjs'
 import { aiCenterMessages } from './messages.en.ai-center.mjs'
+import { settingsTreeMessages } from './messages.en.settings-tree.mjs'
 
 /** Authored Console UI copy. Interpolated content is never translated. */
 export const englishMessages = Object.freeze({
+  ...settingsTreeMessages,
   ...aiCenterMessages,
   ...progressiveOnboardingMessages,
   ...harnessProfileMessages,
@@ -509,15 +511,12 @@ export const englishMessages = Object.freeze({
   "查看当前 Host 提供的其他 AI 配置字段。": "View other AI configuration fields provided by this Host.",
   "恢复默认": "Restore default",
   "已自定义": "Customized",
-  "设置分类": "Settings categories",
   "搜索设置": "Search settings",
-  "搜索名称或用途…": "Search names or purposes…",
   "内置能力": "Built-in capabilities",
   "已安装与自定义": "Installed and custom",
   "未识别配置": "Unrecognized configuration",
   "没有匹配的设置": "No matching settings",
   "当前没有可配置项目": "No configuration available",
-  "换一个名称或用途重新搜索。": "Try another name or purpose.",
   "清除搜索": "Clear search",
   "返回 {0}": "Back to {0}",
   "界面与语言": "Language",
@@ -3022,8 +3021,6 @@ export const englishMessages = Object.freeze({
   "当前 Host 没有名为「{0}」的插件配置，已显示{1}。": "This Host has no plugin settings named \"{0}\". Showing {1} instead.",
   "链接中的设置位置「{0}」不存在，已显示{1}。": "The settings location \"{0}\" in the link does not exist. Showing {1} instead.",
   "查看插件详情": "View plugin details",
-  "{0}中的搜索结果": "Search results in {0}",
-  "在所有分类中找到 {0} 项。": { one: "{0} match across all categories.", other: "{0} matches across all categories." },
   "请输入整数。": "Enter an integer.",
   "此列暂不支持查找。": "This column cannot be searched.",
   "请选择要查找的列。": "Choose a column to search.",

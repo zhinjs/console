@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  buildSettingsCatalog, filterSettingsCatalog, resolveSettingsSelection, settingsLocationFromParams, settingsLocationParams, unresolvedSettingsLocation,
+  buildSettingsCatalog,
+  buildSettingsTree,
+  defaultSettingsEntry,
+  filterSettingsCatalog,
+  filterSettingsTree,
+  resolveSettingsSelection,
+  settingsLocationFromParams,
+  settingsLocationParams,
+  unresolvedSettingsLocation,
 } from '../console-ui/src/pages/settings-model.mjs'
 
 const group = (catalog, id) => catalog.find(item => item.id === id)
@@ -144,4 +152,103 @@ test('a package-name link selects its only instance; unresolved links are report
   assert.deepEqual(unresolved('plugin=bare'), { kind: 'plugin-without-settings', value: 'bare' })
   assert.deepEqual(unresolved('plugin=nope'), { kind: 'unknown-plugin', value: 'nope' })
   assert.deepEqual(unresolved('section=yaml'), { kind: 'unknown-section', value: 'yaml' })
+})
+
+test('directory tree builds 2-level branches and gates developer-only AI and plugin settings by developerMode', () => {
+  const fullCatalog = buildSettingsCatalog(
+    {
+      configVersion: 2,
+      plugins: { qq: '@zhin.js/adapter-icqq' },
+      ai: { providers: { private: { apiKey: 'SYNTHETIC-SECRET' } }, agents: { zhin: { model: 'private-model' } } },
+      locale: 'zh-CN',
+      menuKeyword: 'menu',
+      menuStyle: 'text',
+      log_level: 'info',
+      http: { port: 8068 },
+      database: {},
+      speech: {},
+      htmlRenderer: {},
+      mcp: {},
+      a2a: {},
+      qq: {},
+      legacy: { untouched: true },
+    },
+    ['locale', 'menuKeyword', 'menuStyle', 'log_level', 'http', 'database', 'ai', 'speech', 'htmlRenderer', 'mcp', 'a2a', 'qq'],
+    {
+      locale: ['locale'],
+      menuKeyword: ['menuKeyword'],
+      menuStyle: ['menuStyle'],
+      log_level: ['log_level'],
+      http: ['http'],
+      database: ['database'],
+      ai: ['ai'],
+      speech: ['speech'],
+      htmlRenderer: ['htmlRenderer'],
+      mcp: ['mcp'],
+      a2a: ['a2a'],
+      qq: ['qq'],
+    },
+  )
+
+  const normalTree = buildSettingsTree(fullCatalog, { developerMode: false })
+  assert.deepEqual(normalTree.map(branch => branch.id), ['general', 'ai', 'connection', 'account'])
+  assert.equal(normalTree.find(branch => branch.id === 'general').defaultExpanded, true)
+  assert.deepEqual(
+    normalTree.find(branch => branch.id === 'general').leaves.map(leaf => leaf.title),
+    ['界面与语言', '菜单入口', '菜单样式', '运行日志'],
+  )
+  assert.deepEqual(
+    normalTree.find(branch => branch.id === 'ai').leaves.map(leaf => leaf.id),
+    ['ai:responses', 'ai:memory', 'ai:images', 'config:speech', 'config:htmlRenderer'],
+  )
+  assert.deepEqual(
+    normalTree.find(branch => branch.id === 'connection').leaves.map(leaf => leaf.title),
+    ['Console 与 HTTP', '数据存储', '环境变量'],
+  )
+  assert.deepEqual(
+    normalTree.find(branch => branch.id === 'account').leaves.map(leaf => leaf.to),
+    ['/account', '/access/tokens', '/access/users', '/access/roles', '/access/audit'],
+  )
+  assert.equal(defaultSettingsEntry(normalTree)?.configKey, 'locale')
+
+  // Developer mode unlocks advanced AI leaves and the collapsed plugins branch.
+  const devTree = buildSettingsTree(fullCatalog, { developerMode: true })
+  assert.deepEqual(devTree.map(branch => branch.id), ['general', 'ai', 'connection', 'account', 'plugins'])
+  assert.equal(devTree.find(branch => branch.id === 'plugins').defaultExpanded, false)
+  const devAiIds = devTree.find(branch => branch.id === 'ai').leaves.map(leaf => leaf.id)
+  for (const id of ['config:ai', 'ai:sessions', 'ai:services', 'config:mcp', 'config:a2a', 'ai:collaboration', 'ai:usage']) {
+    assert.ok(devAiIds.includes(id), `${id} is unlocked in developer mode`)
+  }
+  assert.deepEqual(
+    devTree.find(branch => branch.id === 'plugins').leaves.map(leaf => leaf.entry.configKey),
+    ['qq', 'legacy'],
+  )
+
+  // Normal mode still reveals the plugins branch when a ?plugin=<name> deep link is active.
+  const deepLinkedTree = buildSettingsTree(fullCatalog, { developerMode: false, activePluginKey: 'qq' })
+  assert.ok(deepLinkedTree.some(branch => branch.id === 'plugins'))
+})
+
+test('directory tree search filters branches and leaves by metadata and localized labels without inspecting saved values', () => {
+  const tree = buildSettingsTree(catalog(), { developerMode: true })
+  assert.strictEqual(filterSettingsTree(tree, '   '), tree)
+
+  const bySpeech = filterSettingsTree(tree, '语音')
+  assert.deepEqual(bySpeech.map(branch => branch.id), ['ai'])
+  assert.deepEqual(bySpeech[0].leaves.map(leaf => leaf.id), ['config:speech'])
+
+  const byEnglish = filterSettingsTree(tree, 'speech', message => (message === '语音' ? 'Speech' : message))
+  assert.deepEqual(byEnglish.map(branch => branch.id), ['ai'])
+  assert.deepEqual(byEnglish[0].leaves.map(leaf => leaf.id), ['config:speech'])
+
+  const byHttp = filterSettingsTree(tree, 'HTTP')
+  assert.deepEqual(byHttp.map(branch => branch.id), ['connection'])
+  assert.deepEqual(byHttp[0].leaves.map(leaf => leaf.id), ['config:http'])
+
+  const byAccount = filterSettingsTree(tree, '令牌')
+  assert.deepEqual(byAccount.map(branch => branch.id), ['account'])
+  assert.deepEqual(byAccount[0].leaves.map(leaf => leaf.to), ['/access/tokens'])
+
+  assert.deepEqual(filterSettingsTree(tree, 'SYNTHETIC-SECRET'), [])
+  assert.deepEqual(filterSettingsTree(tree, 'private-model'), [])
 })
