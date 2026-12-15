@@ -1,0 +1,42 @@
+console-ui/src/i18n/messages.en.chat.mjs
+  h_b680f75345178a 108-132
+console-ui/src/im-workspace.css
+  h_b680f75345178a 91-92,98-99,123-125,152-173,195,251-269
+console-ui/src/pages/endpoint-detail/ChatMessageRow.tsx
+  h_b680f75345178a 3,35-38,88,114-124,143-152
+console-ui/src/pages/endpoint-detail/ComposerAttachmentMenu.tsx
+  h_b680f75345178a 5-11,18-19
+console-ui/src/pages/endpoint-detail/ComposerMentionPopover.tsx
+  h_b680f75345178a 1-80
+console-ui/src/pages/endpoint-detail/ComposerVoiceRecorder.tsx
+  h_b680f75345178a 1-207
+console-ui/src/pages/endpoint-detail/MessageBody.tsx
+  h_b680f75345178a 5,27-32,35-61,272-277,280-298,303,305-312,332-338,342-360,365-368,410-413,599-659,662,665-686,690,692-693,724-727,729-730,764,766-775,793-798,804-807
+console-ui/src/pages/endpoint-detail/index.tsx
+  h_b680f75345178a 11-13,18,74-84,99,113,184,312-313,315-332,426-509,520-521,554-567,572,632-635,641-642,650,678-679,699-706,814-815,820-825,827,829-859,1005,1025,1036,1040,1056,1083-1096,1142-1143,1147-1162,1231-1239,1250-1263,1274-1284,1287-1314,1335
+console-ui/src/pages/endpoint-detail/rich-segments-model.d.mts
+  h_b680f75345178a 1-78
+console-ui/src/pages/endpoint-detail/rich-segments-model.mjs
+  h_b680f75345178a 1-239
+tests/conversation-history.test.mjs
+  h_b680f75345178a 14,29
+tests/endpoint-chat-safety.test.mjs
+  h_b680f75345178a 16,136,295
+tests/group-members-drawer.test.mjs
+  h_b680f75345178a 132-133
+tests/rich-chat-segments-phase2.test.mjs
+  h_b680f75345178a 1-299
+tests/workspace-chat-controls.test.mjs
+  h_b680f75345178a 21,26-33,37-38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "68ab6388c69da6f8b66d772fb73adb04cc53911f",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
