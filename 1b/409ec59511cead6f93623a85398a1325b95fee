@@ -1,0 +1,26 @@
+console-ui/src/layouts/dashboard.tsx
+  h_b680f75345178a 5,53-69,135,139-146,174-175,178,180,208,211-212,220,362-369,373,377,379,381,384,394,397,508-545
+console-ui/src/layouts/workspace-navigation.css
+  h_b680f75345178a 3-38,123-124,128-133
+console-ui/src/navigation-taxonomy.ts
+  h_b680f75345178a 30,232,237
+console-ui/src/registerBuiltinShell.tsx
+  h_b680f75345178a 289,297,305,313
+tests/adapter-workbench.test.mjs
+  h_b680f75345178a 140,153-154,202,214-215,218-220,222-223
+tests/navigation-taxonomy.test.mjs
+  h_b680f75345178a 25,100,117
+tests/workspace-navigation.test.mjs
+  h_b680f75345178a 136,171-175,179-180,189,199,222,347-348,513-586
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1b409ec59511cead6f93623a85398a1325b95fee",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
