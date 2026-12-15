@@ -106,3 +106,54 @@
 @media (width >= 64rem) {
   .console-feature-fields.is-global .console-feature-field { grid-template-columns: minmax(8rem, 1fr) minmax(0, 2fr) 6rem; }
 }
+
+/* Simplified scoped field group (ScopedFieldGroup.tsx): ADR 0063 soft-card tokens only. */
+.console-scoped-group { display: flex; flex-direction: column; gap: var(--console-space-3); }
+.console-scoped-fields {
+  display: flex; flex-direction: column; overflow: hidden;
+  border: var(--console-border-hairline, 1px) solid var(--console-border-default);
+  border-radius: var(--console-radius-2); background: hsl(var(--card));
+}
+.console-scoped-field { display: flex; flex-direction: column; gap: var(--console-space-2); padding: var(--console-space-3) var(--console-space-4); }
+.console-scoped-field + .console-scoped-field { border-top: var(--console-border-hairline, 1px) solid var(--console-border-subtle); }
+.console-scoped-field.is-customized { background: hsl(var(--info) / 0.05); }
+.console-scoped-reset-btn { height: auto; padding: var(--console-space-1) var(--console-space-2); color: hsl(var(--muted-foreground)); font-size: var(--console-text-label); }
+.console-scoped-reset-btn:hover { color: hsl(var(--foreground)); }
+.console-scoped-field-bar { display: flex; justify-content: flex-end; gap: var(--console-space-2); padding-top: var(--console-space-1); }
+
+/* Collapsible 「更多设置 (N)」 section */
+.console-scoped-more {
+  border: var(--console-border-hairline, 1px) solid var(--console-border-default);
+  border-radius: var(--console-radius-2); background: hsl(var(--card));
+}
+.console-scoped-more-trigger {
+  display: flex; cursor: pointer; list-style: none; align-items: center; gap: var(--console-space-2);
+  padding: var(--console-space-2) var(--console-space-3); color: hsl(var(--muted-foreground));
+  font-size: var(--console-text-label); font-weight: var(--console-weight-medium); user-select: none;
+}
+.console-scoped-more-trigger::-webkit-details-marker { display: none; }
+.console-scoped-more-trigger:hover { color: hsl(var(--foreground)); }
+.console-scoped-more-trigger:focus-visible { outline: var(--console-border-focus) solid hsl(var(--ring)); outline-offset: 1px; border-radius: var(--console-radius-2); }
+.console-scoped-more-chevron { width: 0.875rem; height: 0.875rem; flex-shrink: 0; transition: transform var(--console-motion-fast) var(--console-ease-out); }
+.console-scoped-more[open] .console-scoped-more-chevron { transform: rotate(90deg); }
+.console-scoped-more-body { border: 0; border-top: var(--console-border-hairline, 1px) solid var(--console-border-subtle); border-radius: 0; background: transparent; }
+
+/* Compact read-only key → current value list */
+.console-scoped-readonly {
+  display: flex; flex-direction: column; gap: var(--console-space-2);
+  border: var(--console-border-hairline, 1px) solid var(--console-border-subtle);
+  border-radius: var(--console-radius-2); background: hsl(var(--muted) / 0.35);
+  padding: var(--console-space-3) var(--console-space-4);
+}
+.console-scoped-readonly-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--console-space-2); }
+.console-scoped-readonly-title { color: hsl(var(--muted-foreground)); font-size: var(--console-text-label); font-weight: var(--console-weight-medium); }
+.console-scoped-readonly-link { color: hsl(var(--muted-foreground)); font-size: var(--console-text-label); text-decoration: underline; text-underline-offset: 2px; }
+.console-scoped-readonly-link:hover { color: hsl(var(--foreground)); }
+.console-scoped-readonly-list { display: flex; flex-direction: column; gap: var(--console-space-1); margin: 0; }
+.console-scoped-readonly-row {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--console-space-1) var(--console-space-3);
+  font-size: var(--console-text-label);
+}
+.console-scoped-readonly-key { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: var(--console-space-1); color: hsl(var(--muted-foreground)); }
+.console-scoped-readonly-key code { font-family: var(--console-font-mono); font-size: var(--console-text-label); opacity: 0.8; }
+.console-scoped-readonly-val { margin: 0; color: hsl(var(--foreground)); font-family: var(--console-font-mono); overflow-wrap: anywhere; }
