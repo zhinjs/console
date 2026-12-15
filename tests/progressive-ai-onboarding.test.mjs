@@ -7,7 +7,7 @@ import { localeModule } from './locale-fixture.mjs'
 import * as model from '../console-ui/src/pages/inference/model.mjs'
 import * as entry from '../console-ui/src/pages/inference/models-entry.mjs'
 import * as ambientJudgeModel from '../console-ui/src/pages/inference/ambient-judge-model.mjs'
-import { classifyAgentAvailability, probeAgentAvailability } from '../console-ui/src/pages/ai-hub-model.mjs'
+import { aiHubViewParams, classifyAgentAvailability, probeAgentAvailability, resolveAiHubView } from '../console-ui/src/pages/ai-hub-model.mjs'
 import { ONBOARDING_FLOW_STEPS, nextOnboardingStep, freshOnboarding, markOnboardingStep } from '../console-ui/src/utils/console-auth-model.mjs'
 import { CONSOLE_PATHS } from '../console-ui/src/console-routes.mjs'
 
@@ -429,11 +429,13 @@ async function mountAiHub(probeResponse) {
     },
     'lucide-react': new Proxy({}, { get: () => 'icon' }),
     '@zhin.js/console-ui': {
-      Alert: 'alert',
-      AlertDescription: 'alert-description',
       Button: 'button',
       Card: 'card',
-      cn: (...parts) => parts.filter(Boolean).join(' '),
+      DropdownMenu: 'dropdown-menu',
+      DropdownMenuContent: 'dropdown-menu-content',
+      DropdownMenuItem: 'dropdown-menu-item',
+      DropdownMenuSeparator: 'dropdown-menu-separator',
+      DropdownMenuTrigger: 'dropdown-menu-trigger',
       PageHeader: 'page-header',
       PageShell: 'page-shell',
     },
@@ -441,16 +443,15 @@ async function mountAiHub(probeResponse) {
     '../hooks/useDeveloperMode': { useDeveloperMode: () => [false, () => {}] },
     '../utils/useInboxCacheScope': { useInboxCacheScope: () => 'scope-1' },
     '../utils/inbox-cache': { isInboxCacheScopeActive: () => true },
-    '../utils/console-access.mjs': { hasConsolePermission: () => true },
-    '../hooks/use-console-access': { useConsoleAccess: () => null },
     '../utils/auth': { apiFetch: async () => probeResponse() },
     './clipboard-copy.mjs': { copyText: async () => true },
     '../console-routes.mjs': { CONSOLE_PATHS },
     '../components/StatusState': { StatusState: 'status-state' },
-    './ai-hub-model.mjs': { probeAgentAvailability },
+    '../components/UnderlineTabs': { UnderlineTabs: 'underline-tabs' },
+    './ai-hub-model.mjs': { aiHubViewParams, probeAgentAvailability, resolveAiHubView },
+    './inference/OneScreenConfig': { OneScreenConfig: 'one-screen-config' },
     './ModelPolicySettings': { ModelPolicySettings: 'model-policy-settings' },
     './personal-models': { default: 'personal-models' },
-    './ambient-engagement': { default: 'ambient-engagement' },
     './skills-assistant': { default: 'skills-assistant' },
     './agent-workbench': { default: 'agent-workbench' },
     './token-usage': { default: 'token-usage' },
@@ -492,9 +493,12 @@ test('ai-hub.tsx hides the 6-item sidebar rail and renders calm activation card 
   const installed = await mountAiHub(() => Response.json({ success: true, data: [{ id: 'host', label: 'Host', kind: 'host' }] }))
   try {
     const all = nodes(installed.value)
-    assert.equal(all.some(n => n.type === 'aside'), true, 'inner sidebar rail renders when agent is installed')
+    assert.equal(all.some(n => n.type === 'aside'), false, 'no secondary sidebar rail in 2-tab layout')
+    const tabsNode = all.find(n => n.type === 'underline-tabs')
+    assert.ok(tabsNode, 'UnderlineTabs renders when agent is installed')
+    assert.deepEqual(tabsNode.props.items.map(t => t.id), ['config', 'usage'])
     assert.equal(all.some(n => n.props?.['data-ai-hub-activation'] === 'agent-not-installed'), false)
-    assert.equal(all.some(n => n.type === 'model-policy-settings'), true)
+    assert.equal(all.some(n => n.type === 'one-screen-config'), true)
   } finally {
     installed.unmount()
   }

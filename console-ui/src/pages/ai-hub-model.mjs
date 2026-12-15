@@ -41,3 +41,66 @@ export async function probeAgentAvailability(fetchFn, signal, locale = 'zh-CN') 
   }
   return classifyAgentAvailability({ status: response.status, body }, locale)
 }
+
+const LEGACY_INFERENCE_TABS = new Set(['profiles', 'accounts', 'services', 'purposes', 'sessions'])
+
+/**
+ * Resolve the active AI Center view from URL search params while preserving deep links.
+ * Normal users see strictly 2 top tabs (`config` | `usage`); advanced / developer / legacy
+ * deep links route cleanly without 404s.
+ */
+export function resolveAiHubView(params) {
+  const section = params.get('section')
+  const tab = params.get('tab')
+  const view = params.get('view')
+
+  if (section === 'usage' || tab === 'usage' || (tab === 'status' && view === 'usage')) return 'usage'
+  if (section === 'replay' || (tab === 'status' && view === 'replay')) return 'replay'
+  if (section === 'workrooms' || (tab === 'status' && view === 'workrooms')) return 'workrooms'
+  if (section === 'advanced') return 'advanced'
+  if (section === 'personal' || view === 'personal') return 'personal'
+  if (section === 'skills' || tab === 'skills') return 'skills'
+  if (section === 'workbench' || tab === 'status') return 'workbench'
+  if (section === 'ambient' || tab === 'ambient') return 'config'
+  if (section === 'config' || section === 'policy') {
+    if ((tab && LEGACY_INFERENCE_TABS.has(tab)) || params.get('account') || params.get('purpose')) {
+      return 'advanced'
+    }
+    return 'config'
+  }
+  if ((tab && LEGACY_INFERENCE_TABS.has(tab)) || params.get('account') || params.get('purpose')) {
+    return 'advanced'
+  }
+  return 'config'
+}
+
+/**
+ * Build URL search params for switching AI Center views.
+ * Default `config` keeps the clean path; leaving `advanced` clears inference sub-params.
+ */
+export function aiHubViewParams(current, nextView, extra = {}) {
+  const next = new URLSearchParams(current)
+  next.delete('view')
+  if (nextView === 'config') {
+    next.delete('section')
+    next.delete('tab')
+    next.delete('account')
+    next.delete('purpose')
+    return next
+  }
+  if (nextView === 'advanced') {
+    next.set('section', 'advanced')
+    if (extra.tab) next.set('tab', extra.tab)
+    else next.delete('tab')
+    if (extra.account) next.set('account', extra.account)
+    else next.delete('account')
+    if (extra.purpose) next.set('purpose', extra.purpose)
+    else next.delete('purpose')
+    return next
+  }
+  next.set('section', nextView)
+  next.delete('tab')
+  next.delete('account')
+  next.delete('purpose')
+  return next
+}

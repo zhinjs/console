@@ -63,6 +63,7 @@ export interface AmbientStatusView {
   updatedAt: number | null
 }
 export type AmbientBehavior = 'off' | 'watch' | 'join'
+export type AmbientEagerness = 'conservative' | 'balanced' | 'proactive'
 export interface AmbientSettings { behavior: AmbientBehavior; groupScope: 'all' | 'some'; groups: string[]; maxPerHour: number }
 export type AmbientPatch = { op: 'set'; path: string[]; value: unknown }
 export interface SaveFeedback { kind: 'saved' | 'conflict' | 'invalid' | 'error'; text: string; restartRequired?: boolean; applicationKind?: import('../components/PluginConfigForm/config-live-status.mjs').ConfigurationRuntimeStatus['kind'] }
@@ -71,6 +72,9 @@ export const AMBIENT_CONFIG_PATH: readonly string[]
 export const DEFAULT_MAX_PER_HOUR: number
 export const MAX_PER_HOUR_LIMIT: number
 export const BEHAVIOR_CHOICES: ReadonlyArray<{ value: AmbientBehavior; label: string; hint: string }>
+export const AMBIENT_EAGERNESS_PRESETS: ReadonlyArray<{ value: AmbientEagerness; label: string; minConfidence: number }>
+export function eagernessFromConfidence(minConfidence: number | undefined | null): AmbientEagerness
+export function confidenceFromEagerness(level: AmbientEagerness): number
 export function validateAmbientStatus(data: unknown, locale?: 'zh-CN' | 'en'): AmbientStatus
 export function describeAmbientStatus(status: AmbientStatus, locale?: 'zh-CN' | 'en'): AmbientStatusView
 export function readAmbientSettings(configDocument: unknown, options?: { judgeMode?: 'active' | 'shadow' }): AmbientSettings

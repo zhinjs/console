@@ -13,7 +13,7 @@ import { ENDPOINT_RPC } from '../contracts/zhin-console'
 import { normalizeGroupRecord } from './endpoint-detail/conversation-labels'
 import { pluginRpc } from '../utils/plugin-rpc'
 import { useConsoleRead } from '../hooks/use-console-read'
-import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, PageHeader, PageShell, RadioGroup, RadioGroupItem, Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@zhin.js/console-ui'
+import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, PageHeader, PageShell, RadioGroup, RadioGroupItem, SelectField, Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@zhin.js/console-ui'
 import { AmbientGroupPicker } from './AmbientGroupPicker'
 import { StatusState } from '../components/StatusState'
 import { ScopeFilterBar, useScopeFilter } from './insights/ScopeFilterBar'
@@ -23,13 +23,16 @@ import { configurationReceiptForRead, type ConfigurationApplicationStatus } from
 import { apiFetch } from '../utils/auth'
 import { CONSOLE_PATHS } from '../console-routes.mjs'
 import { InferenceRequestError, inferenceError, inferenceRequest, type AmbientJudgePolicy } from './inference/model.mjs'
-import { ambientAgreement, ambientJudgeChainRows, isMissingRoute, planWarningText, readAmbientJudgeMode, readAmbientJudgeView, writeAmbientJudgeMode } from './inference/ambient-judge-model.mjs'
+import { ambientAgreement, ambientJudgeChainRows, isMissingRoute, planWarningText, readAmbientJudgeMode, readAmbientJudgeView, writeAmbientJudgeMode, writeAmbientJudgePatch } from './inference/ambient-judge-model.mjs'
 import { useConsoleAccess } from '../hooks/use-console-access'
 import { hasConsolePermission } from '../utils/console-access.mjs'
 import {
+  AMBIENT_EAGERNESS_PRESETS,
   BEHAVIOR_CHOICES,
   ambientJudgeState,
   ambientModePlan,
+  confidenceFromEagerness,
+  eagernessFromConfidence,
   hasMergedJudge,
   ambientGroupLabel,
   buildAmbientPatches,
@@ -47,6 +50,7 @@ import {
   validateAmbientSettings,
   validateAmbientStatus,
   type AmbientBehavior,
+  type AmbientEagerness,
   type AmbientJudgeState,
   type AmbientSettings,
   type AmbientStatus,
@@ -102,7 +106,13 @@ function formatTime(timestamp: number, locale: 'zh-CN' | 'en' = 'zh-CN'): string
   return new Date(timestamp).toLocaleString(locale)
 }
 
-export default function AmbientEngagementPage({ embedded = false }: { embedded?: boolean } = {}) {
+export interface AmbientEngagementPageProps {
+  embedded?: boolean
+  compact?: boolean
+  compareChoices?: ReadonlyArray<{ value: string; label: string }>
+}
+
+export default function AmbientEngagementPage({ embedded = false, compact = false, compareChoices }: AmbientEngagementPageProps = {}) {
   const i18n = useI18n()
   const scope = useInboxCacheScope()
   if (!scope || !isInboxCacheScopeActive(scope)) {
@@ -110,10 +120,10 @@ export default function AmbientEngagementPage({ embedded = false }: { embedded?:
       ? <StatusState kind="disconnected" description={i18n.t("连接已断开或登录状态已失效，请重新登录后继续。")} />
       : <ConnectionRequiredState title={i18n.t("群聊插话")} />
   }
-  return <AmbientEngagementSession key={scope} embedded={embedded} />
+  return <AmbientEngagementSession key={scope} embedded={embedded} compact={compact} compareChoices={compareChoices} />
 }
 
-function AmbientEngagementSession({ embedded = false }: { embedded?: boolean } = {}) {
+function AmbientEngagementSession({ embedded = false, compact = false, compareChoices }: AmbientEngagementPageProps = {}) {
   const i18n = useI18n()
   // Labels are rendered into the view at read time: read in the current interface language.
   const statusRead = useConsoleRead<StatusRead | null>(() => readAmbientStatus(i18n.locale), null)
@@ -127,6 +137,18 @@ function AmbientEngagementSession({ embedded = false }: { embedded?: boolean } =
     void settingsRead.refresh().catch(() => {})
   }
   const loading = statusRead.loading || settingsRead.loading
+  if (compact) {
+    return (
+      <AmbientCompactCard
+        statusRead={statusRead}
+        settingsRead={settingsRead}
+        loading={loading}
+        onRefresh={refreshAll}
+        onReload={() => settingsRead.refresh()}
+        compareChoices={compareChoices}
+      />
+    )
+  }
   // 从会话对象页进入时带 adapter / endpoint / conversation：设置区预选这个群。
   const scopeFilter = useScopeFilter()
   const focusGroup = ambientGroupKey(scopeFilter.scope)
@@ -557,5 +579,407 @@ function AmbientSettingsForm({ initial, onReload, currentReadEpoch, focusGroup =
       <ConfigurationLiveStatus result={currentReceipt ?? initial.application} revision={currentReceipt?.revision ?? initial.revision} />
     </CardContent>
   </Card>
+}
+
+const COMPACT_MODE_OPTIONS: ReadonlyArray<{ value: AmbientBehavior; label: string }> = [
+  { value: 'off', label: '关闭' },
+  { value: 'watch', label: '仅观察' },
+  { value: 'join', label: '主动插话' },
+]
+
+const COMPARE_NONE_VALUE = '__none__'
+
+function AmbientCompactCard({
+  statusRead,
+  settingsRead,
+  loading,
+  onRefresh,
+  onReload,
+  compareChoices,
+}: {
+  statusRead: StatusReadState
+  settingsRead: SettingsReadState
+  loading: boolean
+  onRefresh: () => void
+  onReload: () => Promise<SettingsRead | null>
+  compareChoices?: ReadonlyArray<{ value: string; label: string }>
+}) {
+  const i18n = useI18n()
+  const [lastSave, setLastSave] = useState<AmbientSaveFeedback | null>(null)
+  const statusView = statusRead.data && !statusRead.data.denied ? statusRead.data.view : null
+
+  return (
+    <Card id="ai-hub-ambient" data-ambient-compact-card="">
+      <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <CardTitle className="text-base">{i18n.t("群聊插话")}</CardTitle>
+            {statusView ? (
+              <Badge variant={statusView.behavior === i18n.t('主动参与') ? 'outline' : 'secondary'}>
+                {statusView.behavior}
+              </Badge>
+            ) : null}
+          </div>
+          <CardDescription>{i18n.t("群聊中未被 @ 时是否主动接话")}</CardDescription>
+        </div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={i18n.t("刷新")}
+          onClick={onRefresh}
+          disabled={loading}
+        >
+          <RefreshCw className={loading ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} aria-hidden="true" />
+        </Button>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {settingsRead.loading && !settingsRead.loaded ? (
+          <Skeleton className="h-28 w-full" />
+        ) : settingsRead.error && !settingsRead.loaded ? (
+          describeReadFailure(settingsRead.error, i18n.t("群聊插话设置"), i18n.locale).denied ? (
+            <p className="text-sm text-muted-foreground">{settingsDeniedText(i18n.t)}</p>
+          ) : (
+            <StatusState compact error={settingsRead.error} onRetry={() => { void onReload().catch(() => {}) }} />
+          )
+        ) : settingsRead.data ? (
+          <AmbientCompactForm
+            key={settingsRead.data.revision}
+            initial={settingsRead.data}
+            recent={statusView?.recent ?? []}
+            onReload={onReload}
+            lastSave={lastSave}
+            onSaved={setLastSave}
+            compareChoices={compareChoices}
+          />
+        ) : null}
+      </CardContent>
+    </Card>
+  )
+}
+
+function AmbientCompactForm({
+  initial,
+  recent,
+  onReload,
+  lastSave,
+  onSaved,
+  compareChoices,
+}: {
+  initial: SettingsRead
+  recent: AmbientStatusView['recent']
+  onReload: () => Promise<SettingsRead | null>
+  lastSave: AmbientSaveFeedback | null
+  onSaved: (feedback: AmbientSaveFeedback | null) => void
+  compareChoices?: ReadonlyArray<{ value: string; label: string }>
+}) {
+  const scope = useInboxCacheScope()
+  const i18n = useI18n()
+  const access = useConsoleAccess()
+  const has = (permission: string) => hasConsolePermission(permission, access)
+  const writeAccess = ambientSettingsWriteAccess(has)
+  const canWrite = writeAccess.allowed
+
+  const judge: JudgeSettings = initial.judge ?? { state: 'legacy' }
+  const canEditJudge = judge.state === 'merged' && ambientSettingsWriteAccess(has, { judgeMode: true }).allowed
+  const initialEagerness = eagernessFromConfidence(judge.policy?.minConfidence)
+  const initialCompare = judge.policy?.compare ?? ''
+  const initialTimeout = typeof judge.policy?.timeoutMs === 'number' ? String(judge.policy.timeoutMs) : ''
+
+  const [behavior, setBehavior] = useState<AmbientBehavior>(initial.settings.behavior)
+  const [eagerness, setEagerness] = useState<AmbientEagerness>(initialEagerness)
+  const [groupScope, setGroupScope] = useState(initial.settings.groupScope)
+  const [groups, setGroups] = useState<string[]>(initial.settings.groups)
+  const [maxPerHourText, setMaxPerHourText] = useState(String(initial.settings.maxPerHour))
+  const [compare, setCompare] = useState(initialCompare)
+  const [timeoutText, setTimeoutText] = useState(initialTimeout)
+  const [saving, setSaving] = useState(false)
+  const [localFeedback, setLocalFeedback] = useState<AmbientSaveFeedback | null>(null)
+  const [serverProblems, setServerProblems] = useState<string[]>([])
+  const feedback = lastSave ?? localFeedback
+  const setFeedback = (next: AmbientSaveFeedback | null) => {
+    setLocalFeedback(next)
+    onSaved(next)
+  }
+
+  useEffect(() => {
+    setServerProblems([])
+  }, [behavior, eagerness, groupScope, groups, maxPerHourText, compare, timeoutText])
+
+  const draft: AmbientSettings = {
+    behavior,
+    groupScope,
+    groups,
+    maxPerHour: Number(maxPerHourText),
+  }
+  const modePlan = ambientModePlan(draft, initial.settings, judge)
+  const choiceSelectable = (value: AmbientBehavior) =>
+    value === 'off' || ambientModePlan({ ...draft, behavior: value }, initial.settings, judge).blocked === null
+
+  const eagernessChanged = judge.state === 'merged' && eagerness !== initialEagerness
+  const compareChanged = judge.state === 'merged' && compare !== initialCompare
+  const timeoutChanged = judge.state === 'merged' && timeoutText.trim() !== initialTimeout
+  const needsJudgeWrite = Boolean(modePlan.judgeMode || eagernessChanged || compareChanged || timeoutChanged)
+
+  const parsedTimeout = timeoutText.trim() ? Number(timeoutText.trim()) : null
+  const timeoutInvalid = timeoutText.trim() !== '' && (!Number.isFinite(parsedTimeout) || (parsedTimeout ?? 0) <= 0)
+
+  const blockedText = modePlan.blocked === 'unknown'
+    ? i18n.t("无法确认实例版本或读取插话判断，暂不能修改只观察。")
+    : modePlan.blocked === 'unknown-expand'
+      ? i18n.t("读到实际模式之前，不能扩大插话范围（新增群、改成所有群或调高次数）。可以关闭插话，或缩小范围。")
+      : modePlan.blocked === 'no-policy-shadow'
+        ? i18n.t("没有读到插话判断的设置，暂不能切到「只观察」：只保存群列表的话，机器人会照常插话。只有 Host 管理员可以修改。")
+        : modePlan.blocked === 'no-policy'
+          ? i18n.t("没有读到插话判断的设置，暂不能修改「只观察 / 主动参与」。只有 Host 管理员可以修改。")
+          : null
+
+  const problems = [
+    ...validateAmbientSettings(draft, i18n.locale),
+    ...(timeoutInvalid ? [i18n.t("超时时间需要大于 0 毫秒。")] : []),
+    ...(blockedText ? [blockedText] : []),
+  ]
+
+  const recentFive = recent.slice(0, 5)
+  const { names } = useAmbientGroupNames(recentFive.map((entry) => entry.group))
+
+  const save = async () => {
+    if (!isInboxCacheScopeActive(scope) || !canWrite || problems.length > 0) return
+    setSaving(true)
+    setFeedback(null)
+    const reloadAfterFailure = async () => { await onReload().catch(() => null) }
+    try {
+      if (needsJudgeWrite && judge.state === 'merged') {
+        const patch: { mode?: 'active' | 'shadow'; minConfidence?: number; compare?: string | null; timeoutMs?: number | null } = {}
+        if (modePlan.judgeMode) patch.mode = modePlan.judgeMode
+        if (eagernessChanged) patch.minConfidence = confidenceFromEagerness(eagerness)
+        if (compareChanged) patch.compare = compare || null
+        if (timeoutChanged) patch.timeoutMs = parsedTimeout
+        const written = await writeAmbientJudgePatch(apiFetch, patch, { expected: judge.policy })
+        if (!isInboxCacheScopeActive(scope)) return
+        if (written.status !== 'committed') {
+          await reloadAfterFailure()
+          const code = written.code ?? (written.status === 'conflict' ? 'conflict' : 'unavailable')
+          setFeedback({
+            kind: 'failed',
+            text: written.status === 'stale'
+              ? i18n.t("插话判断刚在别处被修改过，这次没有保存任何设置。已重新读取，请确认后再保存。")
+              : i18n.t("插话设置保存失败：{0}", [inferenceError(new InferenceRequestError(code), i18n.locale)]),
+          })
+          return
+        }
+      }
+
+      const result = await requestConsole<PatchResult>({
+        type: 'config:patch',
+        expectedRevision: initial.revision,
+        patches: buildAmbientPatches(draft, { mergedJudge: !modePlan.writeYmlMode }),
+      })
+      if (!isInboxCacheScopeActive(scope)) return
+      const saveFeedback = describeSaveResult(result, i18n.locale)
+      if (saveFeedback.kind === 'invalid') {
+        setServerProblems((result.errors ?? []).map((error) => error.message))
+      }
+      const reread = await onReload().catch(() => null)
+      if (!isInboxCacheScopeActive(scope)) return
+      setFeedback(
+        saveFeedback.kind === 'saved'
+          ? { kind: 'saved', ...ambientSaveOutcome(result, draft, reread, { mergedJudge: !modePlan.writeYmlMode }) }
+          : { kind: 'failed', text: saveFeedback.text },
+      )
+    } catch (error) {
+      if (!isInboxCacheScopeActive(scope)) return
+      await reloadAfterFailure()
+      const message = error instanceof InferenceRequestError
+        ? inferenceError(error, i18n.locale)
+        : error instanceof Error ? error.message : String(error)
+      setFeedback({ kind: 'failed', text: i18n.t("保存失败：{0}", [message]) })
+    } finally {
+      if (isInboxCacheScopeActive(scope)) setSaving(false)
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      {!canWrite ? (
+        <p className="text-xs text-muted-foreground" role="note" data-ambient-read-only="">
+          {i18n.t("当前身份只能查看群聊插话设置。")}
+        </p>
+      ) : null}
+
+      <div className="console-aihub-ambient-grid">
+        <div className="space-y-1.5">
+          <span className="block text-xs font-medium text-muted-foreground">{i18n.t("模式")}</span>
+          <div className="console-aihub-segmented" role="radiogroup" aria-label={i18n.t("群聊插话模式")}>
+            {COMPACT_MODE_OPTIONS.map((option) => {
+              const selected = behavior === option.value
+              const disabled = !canWrite || !choiceSelectable(option.value)
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  disabled={disabled}
+                  className="console-aihub-segment"
+                  onClick={() => setBehavior(option.value)}
+                >
+                  {i18n.t(option.label)}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        {behavior !== 'off' && judge.state === 'merged' ? (
+          <div className="space-y-1.5">
+            <span className="block text-xs font-medium text-muted-foreground">{i18n.t("积极程度")}</span>
+            <div className="console-aihub-segmented" role="radiogroup" aria-label={i18n.t("积极程度")}>
+              {AMBIENT_EAGERNESS_PRESETS.map((preset) => {
+                const selected = eagerness === preset.value
+                return (
+                  <button
+                    key={preset.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    disabled={!canWrite || !canEditJudge}
+                    className="console-aihub-segment"
+                    onClick={() => setEagerness(preset.value)}
+                  >
+                    {i18n.t(preset.label)}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        ) : null}
+
+        {behavior !== 'off' ? (
+          <label className="space-y-1.5">
+            <span className="block text-xs font-medium text-muted-foreground">{i18n.t("每小时上限")}</span>
+            <Input
+              type="number"
+              min={1}
+              max={60}
+              step={1}
+              value={maxPerHourText}
+              disabled={!canWrite}
+              onChange={(event) => setMaxPerHourText(event.target.value)}
+              className="w-28"
+            />
+          </label>
+        ) : null}
+      </div>
+
+      <details className="console-aihub-disclosure" data-ambient-more-settings="">
+        <summary className="console-aihub-disclosure-summary">
+          <span>{i18n.t("更多设置")}</span>
+          <span className="text-xs text-muted-foreground">
+            {behavior === 'off'
+              ? i18n.t("最近记录")
+              : groupScope === 'all'
+                ? i18n.t("所有群")
+                : i18n.t("指定 {0} 个群", [groups.length])}
+          </span>
+        </summary>
+        <div className="console-aihub-disclosure-body space-y-4">
+          {behavior !== 'off' ? (
+            <div className="space-y-2">
+              <span className="block text-xs font-medium text-muted-foreground">{i18n.t("生效群范围")}</span>
+              <AmbientGroupPicker
+                groupScope={groupScope}
+                onScopeChange={setGroupScope}
+                groups={groups}
+                onChange={setGroups}
+                readOnly={!canWrite}
+              />
+            </div>
+          ) : null}
+
+          {behavior !== 'off' && judge.state === 'merged' ? (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {compareChoices && compareChoices.length > 0 ? (
+                <label className="space-y-1.5">
+                  <span className="block text-xs font-medium text-muted-foreground">{i18n.t("对照模型")}</span>
+                  <SelectField
+                    disabled={!canWrite || !canEditJudge}
+                    value={compare || COMPARE_NONE_VALUE}
+                    onValueChange={(value) => setCompare(value === COMPARE_NONE_VALUE ? '' : value)}
+                    options={[
+                      { value: COMPARE_NONE_VALUE, label: i18n.t("不使用对照模型") },
+                      ...compareChoices,
+                    ]}
+                  />
+                </label>
+              ) : null}
+              <label className="space-y-1.5">
+                <span className="block text-xs font-medium text-muted-foreground">{i18n.t("判断超时（毫秒）")}</span>
+                <Input
+                  type="number"
+                  min={500}
+                  step={500}
+                  placeholder={i18n.t("默认")}
+                  disabled={!canWrite || !canEditJudge}
+                  value={timeoutText}
+                  onChange={(event) => setTimeoutText(event.target.value)}
+                />
+              </label>
+            </div>
+          ) : null}
+
+          <div className="space-y-2">
+            <span className="block text-xs font-medium text-muted-foreground">
+              {i18n.t("最近记录（最多 5 条）")}
+            </span>
+            {recentFive.length > 0 ? (
+              <ul className="divide-y rounded-[var(--console-radius-2)] bg-[hsl(var(--console-sunken))] text-xs">
+                {recentFive.map((entry) => (
+                  <li key={`${entry.at}-${entry.group}-${entry.outcome}`} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="font-medium text-foreground truncate">{ambientGroupLabel(entry.group, names).name}</span>
+                      <span className="text-muted-foreground">{entry.text}</span>
+                    </div>
+                    <span className="shrink-0 text-muted-foreground">{formatTime(entry.at, i18n.locale)}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-xs text-muted-foreground">{i18n.t("最近 24 小时还没有记录。")}</p>
+            )}
+          </div>
+        </div>
+      </details>
+
+      {[...problems, ...serverProblems].length > 0 ? (
+        <ul className="list-disc space-y-1 pl-5 text-xs text-destructive">
+          {[...problems, ...serverProblems].map((problem) => <li key={problem}>{problem}</li>)}
+        </ul>
+      ) : null}
+
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
+          type="button"
+          size="sm"
+          onClick={() => { void save() }}
+          disabled={saving || !canWrite || problems.length > 0}
+        >
+          {saving ? i18n.t("正在保存…") : i18n.t("保存")}
+        </Button>
+        {feedback ? (
+          feedback.kind === 'saved' ? (
+            <ApplyFeedback
+              outcome={feedback.outcome}
+              mismatch={feedback.mismatch}
+              unverified={feedback.unverified}
+              onRestarted={async () => ambientRestartOutcome(await onReload().catch(() => null))}
+            />
+          ) : (
+            <ApplyFeedback failure={{ reason: feedback.text }} />
+          )
+        ) : null}
+      </div>
+    </div>
+  )
 }
 

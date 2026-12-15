@@ -1217,6 +1217,7 @@ export function buildQuickSetupPlan({
   apiKey,
   modelId,
   label,
+  setAsDefaultChat = true,
   createId = (prefix) => `${prefix}-${crypto.randomUUID()}`,
 }) {
   const drivers = quickSetupDrivers(view)
@@ -1306,9 +1307,13 @@ export function buildQuickSetupPlan({
         label: profileLabel,
       },
     },
-    purposes: {
-      chat: { profile: profileId },
-    },
+    ...(setAsDefaultChat
+      ? {
+          purposes: {
+            chat: { profile: profileId },
+          },
+        }
+      : {}),
   }
 
   return {

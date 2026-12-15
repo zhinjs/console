@@ -103,6 +103,16 @@ export interface AmbientJudgeDaily {
 }
 export function ambientJudgeDaily(status: unknown, locale?: Locale, now?: number): AmbientJudgeDaily | null
 export interface PlanWarning { path?: string; code?: string; message?: string }
+export function writeAmbientJudgePatch(
+  fetch: typeof globalThis.fetch,
+  patch: { mode?: 'active' | 'shadow'; minConfidence?: number; compare?: string | null; timeoutMs?: number | null },
+  options?: { expected?: AmbientJudgePolicy; mutationId?: string },
+): Promise<{
+  status: 'committed' | 'conflict' | 'not-committed' | 'commit-unknown' | 'stale'
+  code?: string
+  warnings: PlanWarning[]
+  policy?: AmbientJudgePolicy
+}>
 export function writeAmbientJudgeMode(fetch: typeof globalThis.fetch, mode: 'active' | 'shadow', options?: { expected?: AmbientJudgePolicy; mutationId?: string }): Promise<{
   status: 'committed' | 'conflict' | 'not-committed' | 'commit-unknown' | 'stale'
   code?: string
