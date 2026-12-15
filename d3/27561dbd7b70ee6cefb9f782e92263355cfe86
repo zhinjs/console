@@ -1,0 +1,52 @@
+console-ui/src/i18n/messages.en.ai-center.mjs
+  h_b680f75345178a 1-104
+console-ui/src/i18n/messages.en.mjs
+  h_b680f75345178a 22,26
+console-ui/src/pages/ai-hub-model.d.mts
+  h_b680f75345178a 3-12,23-30
+console-ui/src/pages/ai-hub-model.mjs
+  h_b680f75345178a 44-106
+console-ui/src/pages/ai-hub.css
+  h_b680f75345178a 60-251
+console-ui/src/pages/ai-hub.tsx
+  h_b680f75345178a 1,4,10,13,17-27,36-44,61,91-92,101,172-242,247-255,258-280,282-292,294,296,298-313
+console-ui/src/pages/ambient-engagement-model.d.mts
+  h_b680f75345178a 66,75-77
+console-ui/src/pages/ambient-engagement-model.mjs
+  h_b680f75345178a 27-48
+console-ui/src/pages/ambient-engagement.tsx
+  h_b680f75345178a 16,26,30,34-35,53,109-115,123,126,140-151,584-985
+console-ui/src/pages/inference/OneScreenConfig.tsx
+  h_b680f75345178a 1-834
+console-ui/src/pages/inference/QuickSetupCard.tsx
+  h_b680f75345178a 41-44,48-49,56-57,62-64,110-114,178,207-211,245-249,257-274,439-451,461,485-487,490-503
+console-ui/src/pages/inference/ambient-judge-model.d.mts
+  h_b680f75345178a 106-115
+console-ui/src/pages/inference/ambient-judge-model.mjs
+  h_b680f75345178a 454,462-478,486-490
+console-ui/src/pages/inference/model.d.mts
+  h_b680f75345178a 427
+console-ui/src/pages/inference/model.mjs
+  h_b680f75345178a 1220,1310-1316
+console-ui/src/pages/inference/one-screen-model.d.mts
+  h_b680f75345178a 1-35
+console-ui/src/pages/inference/one-screen-model.mjs
+  h_b680f75345178a 1-87
+tests/ai-center-two-tab-redesign.test.mjs
+  h_b680f75345178a 1-419
+tests/console-pages-soft-card-and-flow-polish.test.mjs
+  h_b680f75345178a 7,9,11-12,14
+tests/progressive-ai-onboarding.test.mjs
+  h_b680f75345178a 10,434-438,450-452,496-499,501
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d327561dbd7b70ee6cefb9f782e92263355cfe86",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
