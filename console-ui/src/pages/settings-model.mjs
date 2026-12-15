@@ -178,3 +178,163 @@ export function unresolvedSettingsLocation(location, catalog, config) {
   }
   return { kind: 'unknown-section', value: location.requested }
 }
+
+const TREE_GENERAL_KEYS = ['locale', 'menuKeyword', 'menuStyle', 'log_level']
+const TREE_AI_NORMAL_IDS = ['ai:responses', 'ai:memory', 'ai:images', 'config:speech', 'config:htmlRenderer']
+const TREE_AI_DEVELOPER_IDS = [
+  'config:ai',
+  'ai:sessions',
+  'ai:services',
+  'config:mcp',
+  'config:a2a',
+  'ai:collaboration',
+  'ai:usage',
+  'ai:agents',
+  'config:assistant',
+  'ai:other',
+]
+const TREE_CONNECTION_KEYS = ['http', 'database']
+const TREE_TITLE_OVERRIDES = {
+  'config:http': 'Console 与 HTTP',
+  'ai:services': '外部服务 MCP',
+  'ai:collaboration': '协作 Workroom',
+}
+const ACCOUNT_QUICK_LINKS = [
+  { kind: 'link', id: 'link:account', title: '个人账号与密码', description: '修改登录密码、个人资料与会话。', to: '/account' },
+  { kind: 'link', id: 'link:access-tokens', title: 'API 令牌', description: '管理自动化与外部调用的访问令牌。', to: '/access/tokens' },
+  { kind: 'link', id: 'link:access-users', title: '用户与权限', description: '管理 Console 用户账号与访问权限。', to: '/access/users' },
+  { kind: 'link', id: 'link:access-roles', title: 'Console 角色', description: '管理角色与权限范围。', to: '/access/roles' },
+  { kind: 'link', id: 'link:access-audit', title: '审计日志', description: '查看 Console 操作与安全审计记录。', to: '/access/audit' },
+]
+
+function entryLeaf(entry, developerOnly = false) {
+  return {
+    kind: 'entry',
+    id: entry.id,
+    title: Object.hasOwn(TREE_TITLE_OVERRIDES, entry.id) ? TREE_TITLE_OVERRIDES[entry.id] : entry.title,
+    description: entry.description,
+    entry,
+    ...(developerOnly ? { developerOnly: true } : {}),
+  }
+}
+
+/**
+ * Build the 2-level searchable configuration directory tree from the authoritative catalog.
+ * Normal mode keeps the tree focused on everyday settings; developer mode unlocks advanced AI
+ * internals and plugin/low-level configuration branches. Active deep links remain visible.
+ */
+export function buildSettingsTree(catalog, options = {}) {
+  const { developerMode = false, activeEntryId = '', activePluginKey = '', includeEnv = true } = options
+  const allEntries = catalog.flatMap(group => group.entries)
+  const byId = new Map(allEntries.map(entry => [entry.id, entry]))
+  const byHostKey = new Map(
+    allEntries
+      .filter(entry => entry.builtin && entry.id === `config:${encodeURIComponent(entry.configKey)}`)
+      .map(entry => [entry.configKey, entry]),
+  )
+
+  const branches = []
+
+  const generalLeaves = TREE_GENERAL_KEYS
+    .map(key => byHostKey.get(key))
+    .filter(Boolean)
+    .map(entry => entryLeaf(entry))
+  if (generalLeaves.length) {
+    branches.push({ id: 'general', title: '常规', defaultExpanded: true, leaves: generalLeaves })
+  }
+
+  const aiNormalLeaves = TREE_AI_NORMAL_IDS
+    .map(id => byId.get(id))
+    .filter(Boolean)
+    .map(entry => entryLeaf(entry, false))
+  const aiDeveloperLeaves = TREE_AI_DEVELOPER_IDS
+    .map(id => byId.get(id))
+    .filter(Boolean)
+    .filter(entry => developerMode || entry.id === activeEntryId || (activePluginKey && entry.configKey === activePluginKey))
+    .map(entry => entryLeaf(entry, true))
+  const aiLeaves = [...aiNormalLeaves, ...aiDeveloperLeaves]
+  if (aiLeaves.length) {
+    branches.push({ id: 'ai', title: 'AI 行为与能力', defaultExpanded: true, leaves: aiLeaves })
+  }
+
+  const connectionLeaves = TREE_CONNECTION_KEYS
+    .map(key => byHostKey.get(key))
+    .filter(Boolean)
+    .map(entry => entryLeaf(entry))
+  if (includeEnv) {
+    connectionLeaves.push({
+      kind: 'env',
+      id: 'env',
+      title: '环境变量',
+      description: '管理机器人运行时引用的环境变量。',
+    })
+  }
+  if (connectionLeaves.length) {
+    branches.push({ id: 'connection', title: '连接与存储', defaultExpanded: true, leaves: connectionLeaves })
+  }
+
+  branches.push({
+    id: 'account',
+    title: '账号与安全',
+    defaultExpanded: false,
+    leaves: ACCOUNT_QUICK_LINKS.map(link => ({ ...link })),
+  })
+
+  const pluginEntries = allEntries.filter(entry => entry.section === 'extensions' || entry.section === 'unavailable')
+  const hasActivePluginDeepLink = Boolean(
+    pluginEntries.some(entry => entry.id === activeEntryId || (activePluginKey && entry.configKey === activePluginKey)),
+  )
+  if (pluginEntries.length && (developerMode || hasActivePluginDeepLink)) {
+    branches.push({
+      id: 'plugins',
+      title: '插件与底层配置',
+      defaultExpanded: false,
+      developerOnly: true,
+      leaves: pluginEntries.map(entry => entryLeaf(entry, true)),
+    })
+  }
+
+  return branches
+}
+
+/**
+ * Filter directory tree branches and leaves in real time by metadata and localized labels.
+ * Never inspects saved configuration values.
+ */
+export function filterSettingsTree(branches, query, translate) {
+  const search = query.trim().toLocaleLowerCase()
+  if (!search) return branches
+  const labels = value => (translate ? [value, translate(value)] : [value])
+  return branches
+    .map(branch => {
+      const branchLabels = labels(branch.title)
+      const leaves = branch.leaves.filter(leaf => {
+        const candidates = [
+          ...branchLabels,
+          ...labels(leaf.title),
+          ...labels(leaf.description),
+        ]
+        if (leaf.kind === 'entry') {
+          candidates.push(
+            ...labels(leaf.entry.title),
+            ...labels(leaf.entry.description),
+            ...labels(leaf.entry.sectionTitle),
+            leaf.entry.configKey,
+          )
+        }
+        return candidates.some(value => value.toLocaleLowerCase().includes(search))
+      })
+      return { ...branch, leaves }
+    })
+    .filter(branch => branch.leaves.length > 0)
+}
+
+/** Pick the first editable/viewable entry leaf in the directory tree for instant right-pane display. */
+export function defaultSettingsEntry(branches) {
+  for (const branch of branches) {
+    for (const leaf of branch.leaves) {
+      if (leaf.kind === 'entry') return leaf.entry
+    }
+  }
+  return undefined
+}

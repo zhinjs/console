@@ -1,14 +1,17 @@
+import './settings-tree.css'
 import { useI18n } from '../i18n'
 import { useState, useEffect, useMemo, useRef, useCallback, type ComponentType } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { useConfigSource } from '../hooks/useConfigSource'
+import { useDeveloperMode } from '../hooks/useDeveloperMode'
 import { PluginSettingsSection } from '../components/PluginSettingsSection'
 import { ConfigurationLiveStatus } from '../components/PluginConfigForm/ConfigurationLiveStatus'
 import { configurationSupportsApply } from '../components/PluginConfigForm/config-live-status.mjs'
 import { parse as parseYaml } from 'yaml'
 import {
-  Settings, AlertCircle, ChevronRight, ArrowLeft, ArrowUpRight, SlidersHorizontal, Bot, Blocks,
-  Globe, LayoutGrid, FileText, Shield, Database, Brain, Package, Search, KeyRound
+  Settings, AlertCircle, ChevronRight, ArrowUpRight, SlidersHorizontal, Bot,
+  Globe, LayoutGrid, FileText, Shield, Database, Brain, Package, Search, KeyRound,
+  UserCog, Users, Activity, Mic, Image as ImageIcon, ChevronDown,
 } from 'lucide-react'
 import {
   Alert,
@@ -16,18 +19,24 @@ import {
   Button,
   Card,
   Input,
-  ListItemButton,
   PageHeader,
   PageShell,
   Skeleton,
-  Tile,
-  type CategoryTone,
 } from '@zhin.js/console-ui'
 import { StatusState } from '../components/StatusState'
 import { readErrorSummary } from '../utils/read-error.mjs'
 import {
-  buildSettingsCatalog, filterSettingsCatalog, resolveSettingsSelection, settingsLocationFromParams, settingsLocationParams,
-  unresolvedSettingsLocation, type SettingsEntry,
+  buildSettingsCatalog,
+  buildSettingsTree,
+  defaultSettingsEntry,
+  filterSettingsTree,
+  resolveSettingsSelection,
+  settingsLocationFromParams,
+  settingsLocationParams,
+  unresolvedSettingsLocation,
+  type SettingsEntry,
+  type SettingsTreeBranchId,
+  type SettingsTreeLeaf,
 } from './settings-model.mjs'
 import { useInboxCacheScope } from '../utils/useInboxCacheScope'
 import { isInboxCacheScopeActive } from '../utils/inbox-cache'
@@ -39,44 +48,57 @@ import { setOwnerDirty } from '../utils/unsaved-changes-guard.mjs'
 /** `config:get-source` needs `ops.config.read` (`CONSOLE_RPC_PERMISSIONS`). */
 const CONFIG_READ_PERMISSIONS = ['ops.config.read']
 
-function getSettingsEntryIcon(entry: SettingsEntry, groupId: string) {
-  const id = entry.id.toLowerCase()
-  const key = entry.configKey.toLowerCase()
-  if (key.includes('locale') || key.includes('lang') || key.includes('i18n') || id.includes('locale')) return Globe
+function getLeafIcon(leaf: SettingsTreeLeaf) {
+  if (leaf.kind === 'env') return KeyRound
+  if (leaf.kind === 'link') {
+    if (leaf.id === 'link:account') return UserCog
+    if (leaf.id === 'link:access-tokens') return KeyRound
+    if (leaf.id === 'link:access-users') return Users
+    if (leaf.id === 'link:access-roles') return Shield
+    return Activity
+  }
+  const id = leaf.entry.id.toLowerCase()
+  const key = leaf.entry.configKey.toLowerCase()
+  if (key.includes('locale') || key.includes('lang') || id.includes('locale')) return Globe
   if (key.includes('menu') || id.includes('menu')) return LayoutGrid
   if (key.includes('log') || id.includes('log')) return FileText
-  if (key.includes('http') || key.includes('network') || key.includes('access') || id.includes('http') || id.includes('responses')) return Shield
+  if (key.includes('http') || key.includes('network') || id.includes('http') || id.includes('responses')) return Shield
   if (key.includes('database') || key.includes('db') || id.includes('database')) return Database
-  if (groupId === 'presets' || id.includes('agent') || key.includes('agent') || key === 'a2a' || key === 'assistant') return Bot
-  if (groupId === 'models' || id.startsWith('ai:') || key === 'ai' || key.includes('model')) return Brain
-  if (groupId === 'plugins' || key.includes('plugin') || entry.section === 'extensions') return Package
+  if (key === 'speech') return Mic
+  if (key === 'htmlrenderer' || id === 'ai:images') return ImageIcon
+  if (id.includes('agent') || key === 'a2a' || key === 'assistant') return Bot
+  if (id.startsWith('ai:') || key === 'ai' || key === 'mcp') return Brain
+  if (leaf.entry.section === 'extensions' || leaf.entry.section === 'unavailable') return Package
   return SlidersHorizontal
-}
-
-function getSettingsEntryTone(entry: SettingsEntry, groupId: string): Exclude<CategoryTone, 'neutral'> {
-  const id = entry.id.toLowerCase()
-  const key = entry.configKey.toLowerCase()
-  if (key.includes('http') || key.includes('network') || key.includes('access') || id.includes('http') || id.includes('responses')) return 2
-  if (key.includes('database') || key.includes('db') || id.includes('database')) return 2
-  if (groupId === 'presets' || id.includes('agent') || key.includes('agent') || key === 'a2a' || key === 'assistant') return 4
-  if (groupId === 'models' || id.startsWith('ai:') || key === 'ai' || key.includes('model')) return 5
-  if (groupId === 'plugins' || key.includes('plugin') || entry.section === 'extensions') return 3
-  return 1
 }
 
 function EditableConfigPage() {
   const i18n = useI18n()
   const scope = useInboxCacheScope()
-  if (!scope || !isInboxCacheScopeActive(scope)) return <Card className="p-4" role="status">{i18n.t("连接身份已变化，请登录当前 Host 后重新读取配置。")}</Card>
+  if (!scope || !isInboxCacheScopeActive(scope)) {
+    return <Card className="p-4" role="status">{i18n.t("连接身份已变化，请登录当前 Host 后重新读取配置。")}</Card>
+  }
   return <EditableConfigSession key={scope} connectionScope={scope} />
 }
 
 function EditableConfigSession({ connectionScope }: { connectionScope: string }) {
   const i18n = useI18n()
+  const [developerMode] = useDeveloperMode()
   const [searchParams, setSearchParams] = useSearchParams()
   const pluginFromUrl = searchParams.get('plugin')?.trim() ?? ''
-  const { source, format, configKeys: pluginKeys, loading, loaded, error, readDenied, load, snapshot, applyConfiguration, applyLoading, applyError, applyBlocked } = useConfigSource()
+  const {
+    source, format, configKeys: pluginKeys, loading, loaded, error, readDenied, load, snapshot,
+    applyConfiguration, applyLoading, applyError, applyBlocked,
+  } = useConfigSource()
   const [visitedEntries, setVisitedEntries] = useState<Map<string, SettingsEntry>>(() => new Map())
+  const [mobileTreeOpen, setMobileTreeOpen] = useState(false)
+  const [expandedBranches, setExpandedBranches] = useState<Record<string, boolean>>({
+    general: true,
+    ai: true,
+    connection: true,
+    account: false,
+    plugins: false,
+  })
   const contentRef = useRef<HTMLDivElement>(null)
   // The search box owns its text (router updates run as transitions, which would fight a
   // controlled input); the URL mirrors it so refresh and shared links restore the search.
@@ -87,6 +109,7 @@ function EditableConfigSession({ connectionScope }: { connectionScope: string })
   const [dirtyOwners, setDirtyOwners] = useState<ReadonlySet<string>>(() => new Set())
   const reportDirty = useCallback((key: string, dirty: boolean) => setDirtyOwners(previous => setOwnerDirty(previous, key, dirty)), [])
   const leaveConfirmation = useUnsavedChangesGuard(dirtyOwners.size > 0)
+
   const parsedConfig = useMemo(() => {
     try {
       return (format === 'json' ? JSON.parse(source) : parseYaml(source)) || {}
@@ -95,44 +118,107 @@ function EditableConfigSession({ connectionScope }: { connectionScope: string })
     }
   }, [source, format])
 
-  const catalog = useMemo(() => buildSettingsCatalog(parsedConfig, pluginKeys, snapshot?.configPaths), [parsedConfig, pluginKeys, snapshot?.configPaths])
-  // The URL is the only record of where the user is, so refresh, shared links and links from
-  // other pages (`?plugin=<instance>`) all land on the same place. Writes replace the current
-  // history entry: Back leaves the settings page instead of stepping through every category,
-  // and the page itself stays mounted so hidden forms keep their drafts.
+  const catalog = useMemo(
+    () => buildSettingsCatalog(parsedConfig, pluginKeys, snapshot?.configPaths),
+    [parsedConfig, pluginKeys, snapshot?.configPaths],
+  )
   const settingsLocation = settingsLocationFromParams(searchParams, parsedConfig)
   const activeSection = settingsLocation.selection
   const isEnvSection = activeSection === 'env'
   const [envVisited, setEnvVisited] = useState(() => isEnvSection)
   const [EnvPage, setEnvPage] = useState<ComponentType | null>(null)
-  const showLocation = useCallback((selection: string, query = '') => {
+
+  const rawSelection = isEnvSection
+    ? { group: 'general' as const, entry: undefined }
+    : resolveSettingsSelection(activeSection, catalog)
+
+  const tree = useMemo(
+    () => buildSettingsTree(catalog, {
+      developerMode,
+      activeEntryId: rawSelection.entry?.id ?? '',
+      activePluginKey: pluginFromUrl,
+    }),
+    [catalog, developerMode, rawSelection.entry?.id, pluginFromUrl],
+  )
+
+  const activeEntry = useMemo(() => {
+    if (isEnvSection) return undefined
+    if (rawSelection.entry) return rawSelection.entry
+    if (activeSection === 'plugins') {
+      const pluginsBranch = tree.find(branch => branch.id === 'plugins')
+      const firstPlugin = pluginsBranch?.leaves.find(leaf => leaf.kind === 'entry')
+      if (firstPlugin?.kind === 'entry') return firstPlugin.entry
+    }
+    return defaultSettingsEntry(tree)
+  }, [isEnvSection, rawSelection.entry, activeSection, tree])
+
+  const activeLeafId = isEnvSection ? 'env' : activeEntry?.id ?? ''
+  const activeBranchId = useMemo<SettingsTreeBranchId | undefined>(() => {
+    for (const branch of tree) {
+      if (branch.leaves.some(leaf => leaf.id === activeLeafId)) return branch.id
+    }
+    return undefined
+  }, [tree, activeLeafId])
+
+  const activeLeafTitle = useMemo(() => {
+    for (const branch of tree) {
+      const leaf = branch.leaves.find(item => item.id === activeLeafId)
+      if (leaf) return leaf.title
+    }
+    return activeEntry?.title ?? '设置'
+  }, [tree, activeLeafId, activeEntry?.title])
+
+  const unresolved = loaded && !isEnvSection ? unresolvedSettingsLocation(settingsLocation, catalog, parsedConfig) : null
+
+  const showLocation = useCallback((selection: string, query?: string) => {
+    const nextQuery = query === undefined ? writtenQuery.current : query
+    if (query !== undefined) {
+      setFilterText(query)
+      writtenQuery.current = query.trim() ? query : ''
+    }
+    setSearchParams(current => settingsLocationParams(current, selection, nextQuery), { replace: true })
+  }, [setSearchParams])
+
+  const selectLeaf = useCallback((selection: string) => {
+    setMobileTreeOpen(false)
+    showLocation(selection)
+  }, [showLocation])
+
+  const handleSearchChange = useCallback((query: string) => {
     setFilterText(query)
     writtenQuery.current = query.trim() ? query : ''
-    setSearchParams(current => settingsLocationParams(current, selection, query), { replace: true })
-  }, [setSearchParams])
-  const setActiveSection = (selection: string) => showLocation(selection)
-  const setSectionFilter = (query: string) => showLocation(isEnvSection ? 'general' : activeGroup.id, query)
-  const selection = isEnvSection ? { group: 'general' as const, entry: undefined } : resolveSettingsSelection(activeSection, catalog)
-  const unresolved = loaded && !isEnvSection ? unresolvedSettingsLocation(settingsLocation, catalog, parsedConfig) : null
-  const activeEntry = selection.entry
-  const activeGroup = catalog.find(group => group.id === selection.group) ?? catalog[0]
+    const currentSelection = isEnvSection ? 'env' : activeEntry?.id ?? activeSection
+    setSearchParams(current => settingsLocationParams(current, currentSelection, query), { replace: true })
+  }, [isEnvSection, activeEntry?.id, activeSection, setSearchParams])
+
+  const toggleBranch = useCallback((branchId: string) => {
+    setExpandedBranches(previous => ({ ...previous, [branchId]: !(previous[branchId] ?? false) }))
+  }, [])
+
   const normalizedFilter = sectionFilter.trim().toLocaleLowerCase()
-  const hasAnyCatalogEntries = catalog.some(group => group.entries.length > 0)
-  // Search covers every group; results are listed under the group they belong to.
-  const searchResults = normalizedFilter
-    ? filterSettingsCatalog(catalog, sectionFilter, message => i18n.t(message)).filter(group => group.entries.length) : []
-  const searchMatches = useMemo(() => searchResults.flatMap(group => group.entries.map(entry => ({ entry, group }))), [searchResults])
-  const listEntries = activeGroup.entries
-  const sections = [...new Set(listEntries.map(entry => entry.section ?? 'general'))]
-  const ownerKeys = [...new Set(catalog.flatMap(group => group.entries.map(entry => entry.configKey)))]
+  const filteredTree = useMemo(
+    () => (normalizedFilter ? filterSettingsTree(tree, sectionFilter, message => i18n.t(message)) : tree),
+    [tree, sectionFilter, normalizedFilter, i18n],
+  )
+
+  const ownerKeys = useMemo(
+    () => [...new Set(catalog.flatMap(group => group.entries.map(entry => entry.configKey)))],
+    [catalog],
+  )
   const configuredAgents = parsedConfig && typeof parsedConfig === 'object' && !Array.isArray(parsedConfig)
     && (parsedConfig as Record<string, unknown>).ai && typeof (parsedConfig as Record<string, unknown>).ai === 'object'
     ? ((parsedConfig as Record<string, Record<string, unknown>>).ai.agents)
     : undefined
   const hasConfiguredAgents = Boolean(
-    configuredAgents && typeof configuredAgents === 'object' && !Array.isArray(configuredAgents) && Object.keys(configuredAgents).length > 0
+    configuredAgents && typeof configuredAgents === 'object' && !Array.isArray(configuredAgents) && Object.keys(configuredAgents).length > 0,
   )
   const showEmptyAgentsPreset = !isEnvSection && activeEntry?.id === 'ai:agents' && !hasConfiguredAgents
+
+  useEffect(() => {
+    if (!activeBranchId) return
+    setExpandedBranches(previous => (previous[activeBranchId] ? previous : { ...previous, [activeBranchId]: true }))
+  }, [activeBranchId])
+
   useEffect(() => {
     if (!isEnvSection) return
     setEnvVisited(true)
@@ -158,8 +244,7 @@ function EditableConfigSession({ connectionScope }: { connectionScope: string })
     setFilterText(urlQuery)
   }, [urlQuery])
 
-  // Query-only navigation keeps the scroll position; bring an opened entry into view when the
-  // list that led to it was scrolled past the top of the settings content.
+  // Query-only navigation keeps the scroll position; bring an opened entry into view when scrolled past top.
   const activeEntryId = activeEntry?.id
   useEffect(() => {
     const content = contentRef.current
@@ -188,26 +273,13 @@ function EditableConfigSession({ connectionScope }: { connectionScope: string })
     )
   }
 
+  const fallbackLabel = i18n.t(activeLeafTitle)
+
   return (
     <PageShell>
       <PageHeader
         title={i18n.t("设置")}
-        description={isEnvSection ? i18n.t("环境变量") : normalizedFilter ? i18n.t("搜索结果") : !activeEntry ? i18n.t(activeGroup.description) : undefined}
-        actions={
-          !isEnvSection && loaded && hasAnyCatalogEntries ? (
-            <div className="console-settings-search relative w-full shrink-0 sm:w-64">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <Input
-                type="search"
-                aria-label={i18n.t("搜索设置")}
-                placeholder={i18n.t("搜索名称或用途…")}
-                value={sectionFilter}
-                onChange={event => setSectionFilter(event.target.value)}
-                className="h-9 pl-9 pr-3.5 text-sm"
-              />
-            </div>
-          ) : undefined
-        }
+        description={i18n.t("按目录快速查找并即时编辑系统配置。")}
       />
 
       {error && (
@@ -224,169 +296,223 @@ function EditableConfigSession({ connectionScope }: { connectionScope: string })
       {searchParams.get('useCase') === 'group-welcome' && pluginFromUrl && activeEntry?.configKey === pluginFromUrl && loaded
         ? <WelcomeFlowContext instanceKey={pluginFromUrl} kind="config" /> : null}
 
-      {loaded ? <div className="console-settings-layout">
-        <aside className="console-settings-nav">
-          <nav className="console-settings-nav-primary" aria-label={i18n.t("设置分类")}>
-            {catalog.map(group => {
-              const Icon = group.id === 'general' ? SlidersHorizontal : group.id === 'presets' ? Bot : Blocks
-              const count = group.entries.length
-              return <ListItemButton key={group.id} type="button" className="console-settings-nav-item"
-                aria-current={!isEnvSection && activeGroup.id === group.id ? 'page' : undefined}
-                onClick={() => showLocation(group.id)}>
-                <Icon aria-hidden="true" /><span className="min-w-0 flex-1 truncate">{i18n.t(group.title)}</span>
-                {count > 0 ? <span className="console-settings-nav-count">{count}</span> : null}
-                {group.entries.some(entry => dirtyOwners.has(entry.configKey)) ? <small className="console-dirty-pill">{i18n.t("未保存")}</small> : null}
-              </ListItemButton>
-            })}
-          </nav>
-          <ListItemButton
-            key="env"
+      {loaded ? (
+        <div className="console-settings-tree-layout">
+          <button
             type="button"
-            className="console-settings-nav-item console-settings-env-entry"
-            aria-current={isEnvSection ? 'page' : undefined}
-            onClick={() => showLocation('env')}
+            className="console-settings-tree-mobile-bar"
+            aria-expanded={mobileTreeOpen}
+            aria-controls="settings-directory-tree"
+            onClick={() => setMobileTreeOpen(open => !open)}
           >
-            <KeyRound aria-hidden="true" />
-            <span className="min-w-0 flex-1 truncate">{i18n.t("环境变量")}</span>
-          </ListItemButton>
-        </aside>
+            <span className="console-settings-tree-mobile-copy">
+              <span className="console-settings-tree-mobile-label">{i18n.t("配置目录树")}</span>
+              <span className="console-settings-tree-mobile-value">{i18n.t(activeLeafTitle)}</span>
+            </span>
+            <ChevronDown
+              className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${mobileTreeOpen ? 'rotate-180' : ''}`}
+              aria-hidden="true"
+            />
+          </button>
 
-        <div className="console-settings-content" ref={contentRef}>
-          {unresolved ? <Alert role="status">
-            <AlertCircle className="h-4 w-4" />
-            <AlertDescription className="space-y-2">
-              <p>{unresolved.kind === 'plugin-without-settings'
-                ? i18n.t("插件「{0}」没有可在此编辑的配置项，已显示{1}。", [unresolved.value, i18n.t(activeGroup.title)])
-                : unresolved.kind === 'unknown-plugin'
-                  ? i18n.t("当前 Host 没有名为「{0}」的插件配置，已显示{1}。", [unresolved.value, i18n.t(activeGroup.title)])
-                  : i18n.t("链接中的设置位置「{0}」不存在，已显示{1}。", [unresolved.value, i18n.t(activeGroup.title)])}</p>
-              {unresolved.kind !== 'unknown-section' ? <Button asChild variant="secondary" size="sm">
-                <Link to={`/plugins/${encodeURIComponent(unresolved.value)}`}>{i18n.t("查看插件详情")}</Link>
-              </Button> : null}
-            </AlertDescription>
-          </Alert> : null}
-          {!isEnvSection && !activeEntry ? <ConfigurationLiveStatus result={snapshot} revision={snapshot?.revision}
-            onRefresh={() => void load().catch(() => {})}
-            onApply={configurationSupportsApply(snapshot) ? () => void applyConfiguration() : undefined}
-            disabled={loading || applyBlocked} applying={applyLoading} actionError={applyError} /> : null}
-          {!isEnvSection && !activeEntry ? <section aria-labelledby="settings-category-title" className="console-settings-category">
-            <h2 id="settings-category-title" className="sr-only">{normalizedFilter ? i18n.t("搜索结果") : i18n.t(activeGroup.title)}</h2>
-            {normalizedFilter ? (
-              <>
-                <p className="text-xs text-muted-foreground tabular-nums" role="status">
-                  {i18n.t("在所有分类中找到 {0} 项。", [searchMatches.length])}
-                </p>
-                {searchResults.map(group => <section className="console-settings-section" key={group.id}
-                  aria-label={i18n.t("{0}中的搜索结果", [i18n.t(group.title)])}>
-                  <h3>{i18n.t(group.title)}</h3>
-                  <div className="console-settings-list">
-                    {group.entries.map((entry) => {
-                      const EntryIcon = getSettingsEntryIcon(entry, group.id)
-                      const tone = getSettingsEntryTone(entry, group.id)
-                      return <ListItemButton key={entry.id} type="button"
-                        className="console-settings-entry" onClick={() => setActiveSection(entry.id)}>
-                        <div className="console-settings-entry-head">
-                          <Tile tone={tone} size="md"><EntryIcon className="h-[18px] w-[18px]" /></Tile>
-                          <div className="flex items-center gap-1.5">
-                            <span className="inline-flex items-center rounded-full border border-foreground/[0.08] bg-foreground/[0.03] px-2 py-0.5 text-[11px] font-medium text-muted-foreground dark:border-white/[0.08] dark:bg-white/[0.04]">
-                              {i18n.t(group.title)}
-                            </span>
-                            <ChevronRight className="console-settings-entry-arrow" aria-hidden="true" />
-                          </div>
-                        </div>
-                        <span className="console-settings-entry-copy"><strong>{i18n.t(entry.title)}</strong><span>{i18n.t(entry.description)}</span>
-                          <small>{entry.section === 'general' ? i18n.t(group.title) : i18n.t("{0} · {1}", [i18n.t(group.title), i18n.t(entry.sectionTitle)])}</small>
-                          {!entry.writable ? <small>{i18n.t("只读")}</small> : null}
-                          {dirtyOwners.has(entry.configKey) ? <small className="console-dirty-pill">{i18n.t("未保存")}</small> : null}</span>
-                      </ListItemButton>
-                    })}
-                  </div>
-                </section>)}
-              </>
-            ) : (
-              <>
-                {activeGroup.id === 'plugins' ? (
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/80 bg-muted/35 px-4 py-3 text-xs text-muted-foreground">
-                    <span>{i18n.t("已安装插件与状态，范围开关在功能矩阵设置。")}</span>
-                    <Button asChild variant="outline" size="sm" className="h-7 shrink-0 text-xs">
-                      <Link to="/plugins">{i18n.t("打开{0}", [i18n.t("插件")])}<ArrowUpRight className="ml-1 h-3.5 w-3.5" aria-hidden="true" /></Link>
-                    </Button>
-                  </div>
-                ) : null}
-                {sections.map(section => <section className="console-settings-section" key={section}>
-                  {section !== 'general' ? <h3>{i18n.t(section === 'builtin' ? '内置能力' : section === 'extensions' ? '已安装与自定义' : '未识别配置')}</h3> : null}
-                  <div className="console-settings-list">
-                    {listEntries.filter(entry => (entry.section ?? 'general') === section).map((entry) => {
-                      const EntryIcon = getSettingsEntryIcon(entry, activeGroup.id)
-                      const tone = getSettingsEntryTone(entry, activeGroup.id)
-                      return <ListItemButton key={entry.id} type="button"
-                        className="console-settings-entry" onClick={() => setActiveSection(entry.id)}>
-                        <div className="console-settings-entry-head">
-                          <Tile tone={tone} size="md"><EntryIcon className="h-[18px] w-[18px]" /></Tile>
-                          <ChevronRight className="console-settings-entry-arrow" aria-hidden="true" />
-                        </div>
-                        <span className="console-settings-entry-copy"><strong>{i18n.t(entry.title)}</strong><span>{i18n.t(entry.description)}</span>
-                          {!entry.writable ? <small>{i18n.t("只读")}</small> : null}
-                          {dirtyOwners.has(entry.configKey) ? <small className="console-dirty-pill">{i18n.t("未保存")}</small> : null}</span>
-                      </ListItemButton>
-                    })}
-                  </div>
-                </section>)}
-              </>
-            )}
-            {(normalizedFilter ? !searchMatches.length : !listEntries.length) ? <div className="console-settings-empty" role="status">
-              <Settings aria-hidden="true" /><h3>{i18n.t(normalizedFilter ? '没有匹配的设置' : '当前没有可配置项目')}</h3>
-              {normalizedFilter ? <p>{i18n.t("换一个名称或用途重新搜索。")}</p> : null}
-              {normalizedFilter ? <Button variant="secondary" onClick={() => setSectionFilter('')}>{i18n.t("清除搜索")}</Button> : null}
-            </div> : null}
-          </section> : null}
-
-          {showEmptyAgentsPreset ? <section aria-labelledby="settings-category-title" className="console-settings-category">
-            <h2 id="settings-category-title" className="sr-only">{i18n.t(activeGroup.title)}</h2>
-            <div className="console-settings-empty" role="status">
-              <Bot aria-hidden="true" />
-              <h3>{i18n.t("当前没有可配置项目")}</h3>
-              <p>{i18n.t("配置字段定义不可用，请在文件管理中查看配置。")}</p>
-              <Button asChild variant="outline" size="sm"><Link to="/ops/files">{i18n.t("打开文件管理")}</Link></Button>
+          <aside
+            id="settings-directory-tree"
+            className={`console-settings-tree-sidebar${mobileTreeOpen ? '' : ' is-mobile-collapsed'}`}
+          >
+            <div className="console-settings-tree-search">
+              <Search className="pointer-events-none absolute left-6 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <Input
+                type="search"
+                aria-label={i18n.t("搜索设置")}
+                placeholder={i18n.t("搜索设置项…")}
+                value={sectionFilter}
+                onChange={event => handleSearchChange(event.target.value)}
+                className="h-9 pl-9 pr-3 text-sm"
+              />
             </div>
-          </section> : null}
 
-          {!isEnvSection && activeEntry && (activeGroup.id === 'general' || activeGroup.id === 'plugins') ? <div className="console-settings-detail-heading">
-            <Button type="button" variant="ghost" size="sm" onClick={() => setActiveSection(activeGroup.id)}>
-              <ArrowLeft aria-hidden="true" />{i18n.t("返回 {0}", [i18n.t(activeGroup.title)])}
-            </Button>
-          </div> : null}
+            <nav className="console-settings-tree-body" aria-label={i18n.t("配置目录树")}>
+              {filteredTree.length ? filteredTree.map(branch => {
+                const isExpanded = normalizedFilter ? true : (expandedBranches[branch.id] ?? branch.defaultExpanded)
+                const branchDirty = branch.leaves.some(leaf => leaf.kind === 'entry' && dirtyOwners.has(leaf.entry.configKey))
+                return (
+                  <div key={branch.id} className="console-settings-tree-branch">
+                    <button
+                      type="button"
+                      className="console-settings-tree-branch-btn"
+                      aria-expanded={isExpanded}
+                      onClick={() => toggleBranch(branch.id)}
+                    >
+                      <ChevronRight
+                        className={`console-settings-tree-chevron${isExpanded ? ' is-expanded' : ''}`}
+                        aria-hidden="true"
+                      />
+                      <span className="min-w-0 flex-1 truncate">{i18n.t(branch.title)}</span>
+                      {branchDirty && !isExpanded ? (
+                        <span className="console-settings-tree-dirty-dot" aria-label={i18n.t("未保存")} />
+                      ) : null}
+                    </button>
 
-          {envVisited ? (
-            <section
-              hidden={!isEnvSection}
-              aria-label={i18n.t("环境变量")}
-              className="min-w-0 w-full [&_header.console-page-header]:hidden"
-            >
-              {EnvPage ? <EnvPage /> : <Skeleton className="h-48 w-full" />}
-            </section>
-          ) : null}
+                    {isExpanded ? (
+                      <div className="console-settings-tree-leaves" role="group" aria-label={i18n.t(branch.title)}>
+                        {branch.leaves.map(leaf => {
+                          const LeafIcon = getLeafIcon(leaf)
+                          if (leaf.kind === 'link') {
+                            return (
+                              <Link
+                                key={leaf.id}
+                                to={leaf.to}
+                                className="console-settings-tree-leaf"
+                                onClick={() => setMobileTreeOpen(false)}
+                              >
+                                <LeafIcon aria-hidden="true" />
+                                <span className="console-settings-tree-leaf-title">{i18n.t(leaf.title)}</span>
+                                <ArrowUpRight className="ml-auto h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden="true" />
+                              </Link>
+                            )
+                          }
+                          const isCurrent = leaf.id === activeLeafId
+                          const isDirty = leaf.kind === 'entry' && dirtyOwners.has(leaf.entry.configKey)
+                          const isReadonly = leaf.kind === 'entry' && !leaf.entry.writable
+                          return (
+                            <button
+                              key={leaf.id}
+                              type="button"
+                              className="console-settings-tree-leaf"
+                              aria-current={isCurrent ? 'page' : undefined}
+                              onClick={() => selectLeaf(leaf.id)}
+                            >
+                              <LeafIcon aria-hidden="true" />
+                              <span className="console-settings-tree-leaf-title">{i18n.t(leaf.title)}</span>
+                              {isDirty ? (
+                                <small className="console-settings-tree-dirty">{i18n.t("未保存")}</small>
+                              ) : isReadonly ? (
+                                <small className="console-settings-tree-readonly">{i18n.t("只读")}</small>
+                              ) : null}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    ) : null}
+                  </div>
+                )
+              }) : (
+                <div className="console-settings-tree-empty" role="status">
+                  <p>{i18n.t("没有匹配的设置")}</p>
+                  <Button type="button" variant="secondary" size="sm" onClick={() => handleSearchChange('')}>
+                    {i18n.t("清除搜索")}
+                  </Button>
+                </div>
+              )}
+            </nav>
 
-          {ownerKeys.map(key => {
-            // A configuration owner has exactly one form and CAS-bound draft. In
-            // particular, switching AI views never creates independent ai drafts.
-            const entry = !isEnvSection && activeEntry?.configKey === key && !showEmptyAgentsPreset ? activeEntry : visitedEntries.get(key)
-            const visible = !isEnvSection && activeEntry?.configKey === key && !showEmptyAgentsPreset
-            return <section key={key} hidden={!visible} className="console-settings-form console-settings-detail" aria-label={entry ? i18n.t(entry.title) : key}>
-              {entry && !entry.writable ? <Card className="console-settings-empty">
-                <Settings aria-hidden="true" /><h3>{i18n.t(entry.title)}</h3>
-                <p>{i18n.t("此项暂不支持表单编辑。")}</p>
-                <Button asChild variant="secondary"><Link to="/ops/files">{i18n.t("打开文件管理")}</Link></Button>
-              </Card> : entry ? <PluginSettingsSection pluginName={key} sourceRevision={snapshot?.revision}
-                displayTitle={i18n.t(entry.title)}
-                fieldNames={entry.fieldNames} excludedFieldNames={entry.excludedFieldNames ?? []}
-                onDirtyChange={dirty => reportDirty(key, dirty)}
-                onSuccess={() => { if (isInboxCacheScopeActive(connectionScope)) void load().catch(() => {}) }} /> : null}
-            </section>
-          })}
+            {!developerMode ? (
+              <div className="console-settings-tree-footer">
+                <p>{i18n.t("插件与账号配置请前往插件中心或对应账号页")}</p>
+                <div className="console-settings-tree-footer-links">
+                  <Link to="/plugins" className="console-settings-tree-footer-link">
+                    {i18n.t("插件中心")}
+                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                  <Link to="/account" className="console-settings-tree-footer-link">
+                    {i18n.t("个人账号")}
+                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                </div>
+              </div>
+            ) : null}
+          </aside>
 
+          <div className="console-settings-tree-pane" ref={contentRef}>
+            {unresolved ? (
+              <Alert role="status">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription className="space-y-2">
+                  <p>{unresolved.kind === 'plugin-without-settings'
+                    ? i18n.t("插件「{0}」没有可在此编辑的配置项，已显示{1}。", [unresolved.value, fallbackLabel])
+                    : unresolved.kind === 'unknown-plugin'
+                      ? i18n.t("当前 Host 没有名为「{0}」的插件配置，已显示{1}。", [unresolved.value, fallbackLabel])
+                      : i18n.t("链接中的设置位置「{0}」不存在，已显示{1}。", [unresolved.value, fallbackLabel])}</p>
+                  {unresolved.kind !== 'unknown-section' ? (
+                    <Button asChild variant="secondary" size="sm">
+                      <Link to={`/plugins/${encodeURIComponent(unresolved.value)}`}>{i18n.t("查看插件详情")}</Link>
+                    </Button>
+                  ) : null}
+                </AlertDescription>
+              </Alert>
+            ) : null}
+
+            {!isEnvSection ? (
+              <ConfigurationLiveStatus
+                result={snapshot}
+                revision={snapshot?.revision}
+                onRefresh={() => void load().catch(() => {})}
+                onApply={configurationSupportsApply(snapshot) ? () => void applyConfiguration() : undefined}
+                disabled={loading || applyBlocked}
+                applying={applyLoading}
+                actionError={applyError}
+              />
+            ) : null}
+
+            {showEmptyAgentsPreset ? (
+              <section className="console-settings-category">
+                <div className="console-settings-empty" role="status">
+                  <Bot aria-hidden="true" />
+                  <h3>{i18n.t("当前没有可配置项目")}</h3>
+                  <p>{i18n.t("配置字段定义不可用，请在文件管理中查看配置。")}</p>
+                  <Button asChild variant="outline" size="sm"><Link to="/ops/files">{i18n.t("打开文件管理")}</Link></Button>
+                </div>
+              </section>
+            ) : null}
+
+            {!isEnvSection && !activeEntry ? (
+              <div className="console-settings-empty" role="status">
+                <Settings aria-hidden="true" />
+                <h3>{i18n.t("当前没有可配置项目")}</h3>
+              </div>
+            ) : null}
+
+            {envVisited ? (
+              <section
+                hidden={!isEnvSection}
+                aria-label={i18n.t("环境变量")}
+                className="min-w-0 w-full [&_header.console-page-header]:hidden"
+              >
+                {EnvPage ? <EnvPage /> : <Skeleton className="h-48 w-full" />}
+              </section>
+            ) : null}
+
+            {ownerKeys.map(key => {
+              // A configuration owner has exactly one form and CAS-bound draft. In
+              // particular, switching AI views never creates independent ai drafts.
+              const entry = !isEnvSection && activeEntry?.configKey === key && !showEmptyAgentsPreset ? activeEntry : visitedEntries.get(key)
+              const visible = !isEnvSection && activeEntry?.configKey === key && !showEmptyAgentsPreset
+              return (
+                <section key={key} hidden={!visible} className="console-settings-form console-settings-detail" aria-label={entry ? i18n.t(entry.title) : key}>
+                  {entry && !entry.writable ? (
+                    <Card className="console-settings-empty">
+                      <Settings aria-hidden="true" />
+                      <h3>{i18n.t(entry.title)}</h3>
+                      <p>{i18n.t("此项暂不支持表单编辑。")}</p>
+                      <Button asChild variant="secondary"><Link to="/ops/files">{i18n.t("打开文件管理")}</Link></Button>
+                    </Card>
+                  ) : entry ? (
+                    <PluginSettingsSection
+                      pluginName={key}
+                      sourceRevision={snapshot?.revision}
+                      displayTitle={i18n.t(activeEntry?.id === entry.id ? activeLeafTitle : entry.title)}
+                      fieldNames={entry.fieldNames}
+                      excludedFieldNames={entry.excludedFieldNames ?? []}
+                      onDirtyChange={dirty => reportDirty(key, dirty)}
+                      onSuccess={() => { if (isInboxCacheScopeActive(connectionScope)) void load().catch(() => {}) }}
+                    />
+                  ) : null}
+                </section>
+              )
+            })}
+          </div>
         </div>
-      </div> : null}
+      ) : null}
       {leaveConfirmation}
     </PageShell>
   )

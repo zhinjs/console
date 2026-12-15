@@ -45,11 +45,12 @@ test('P1-8 & P2-4: Plugins Center switches inline to marketplace tab and uses bo
   assert.doesNotMatch(plugins, /border border-dashed border-border bg-card\/50/, 'drawer empty/loading config blocks use borderless sunken surface')
 })
 
-test('P1-9: System Settings uses PageShell, keeps search visible on activeEntry, and uses Tile category tones', () => {
+test('P1-9: System Settings uses PageShell and Left Directory Tree + Right Instant Form with persistent search', () => {
   const config = read('console-ui/src/pages/config.tsx')
   assert.doesNotMatch(config, /max-w-\[1280px\]/, 'config.tsx uses PageShell instead of hardcoded max-w-[1280px]')
   assert.match(config, /<PageShell>/, 'config.tsx wraps in PageShell')
-  assert.match(config, /!isEnvSection && loaded && hasAnyCatalogEntries/, 'search stays visible while viewing an active setting entry')
+  assert.match(config, /console-settings-tree-search/, 'search stays visible at the top of the directory tree while viewing any active setting entry')
+  assert.match(config, /buildSettingsTree\(/, 'config.tsx builds the 2-level searchable configuration directory tree')
+  assert.match(config, /useDeveloperMode\(/, 'config.tsx gates developer-only branches with useDeveloperMode')
   assert.doesNotMatch(config, /\['cyan',\s*'sky',\s*'emerald'/, 'forbidden cyan/sky/emerald rotation is removed')
-  assert.match(config, /<Tile tone=\{tone\} size="md">/, 'settings entries use soft-card Tile with semantic category tone')
 })
