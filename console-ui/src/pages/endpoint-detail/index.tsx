@@ -49,6 +49,7 @@ import { GroupMembersDrawer } from './GroupMembersDrawer'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { useIsMobile } from '../../hooks/useIsMobile'
 import { scopeHref } from '../../scope/scope-tree.mjs'
+import { endpointHref } from '../../console-routes.mjs'
 import {
   COMPOSER_NOTICE_COPY,
   chatPane,
@@ -165,6 +166,9 @@ export interface EndpointWorkspaceProps {
   readonly onSelectionChange?: (selection: SidebarSelection | null) => void
   /** Phone only: back from the chat pane to the list pane. */
   readonly onBack?: () => void
+  /** Optional quick-start handler shown when the account is offline in the composer notice. */
+  readonly onStartAccount?: () => void
+  readonly startingAccount?: boolean
 }
 
 /**
@@ -172,14 +176,14 @@ export interface EndpointWorkspaceProps {
  * between its conversations (drafts, scroll and history caches stay); a conversation page mounts
  * one per conversation.
  */
-export function EndpointWorkspaceView({ target, mode = 'account', onSelectionChange, onBack }: EndpointWorkspaceProps & { target: EndpointWorkspaceTarget }) {
+export function EndpointWorkspaceView({ target, mode = 'account', onSelectionChange, onBack, onStartAccount, startingAccount }: EndpointWorkspaceProps & { target: EndpointWorkspaceTarget }) {
   const key = mode === 'conversation'
     ? `${target.adapter}\u0000${target.endpointId}\u0000${target.channelType ?? ''}\u0000${target.channelId ?? ''}`
     : `${target.adapter}\u0000${target.endpointId}`
-  return <EndpointWorkspace key={key} target={target} mode={mode} onSelectionChange={onSelectionChange} onBack={onBack} />
+  return <EndpointWorkspace key={key} target={target} mode={mode} onSelectionChange={onSelectionChange} onBack={onBack} onStartAccount={onStartAccount} startingAccount={startingAccount} />
 }
 
-function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack }: EndpointWorkspaceProps = {}) {
+function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack, onStartAccount, startingAccount }: EndpointWorkspaceProps = {}) {
   const i18n = useI18n()
   const toast = useToast()
   const ctx = useEndpointConsole(target)
@@ -270,6 +274,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
     refreshNotices,
     getChannelIcon,
     showRightPanel,
+    capabilities,
   } = ctx
 
   const [composerMode, setComposerMode] = useState<ComposerMode>('plain')
@@ -730,8 +735,8 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
       <div className="im-right-header p-3 border-b border-border/60">
         <div className="im-member-panel-title">
           <div>
-            <Title className="text-sm font-semibold">{i18n.t("群成员与管理")}</Title>
-            <Description className="text-xs text-muted-foreground mt-1">{i18n.t("仅 ICQQ 群聊")}</Description>
+            <Title className="text-sm font-semibold">{i18n.t("群成员")}</Title>
+            <Description className="text-xs text-muted-foreground mt-1">{i18n.t("当前群聊成员")}</Description>
           </div>
           <Badge variant="secondary" className="im-member-total">
             {memberCounts.total}
@@ -828,33 +833,39 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                   </button>
                   {roleKind !== 'owner' ? (
                     <>
-                      <button
-                        type="button"
-                        className="im-member-action-btn"
-                        title={i18n.t("禁言")}
-                        aria-label={i18n.t("禁言")}
-                        onClick={() => void handleGroupAction(ENDPOINT_RPC.GROUP_MUTE, uid, item.name)}
-                      >
-                        <VolumeX className="h-3.5 w-3.5" aria-hidden />
-                      </button>
-                      <button
-                        type="button"
-                        className="im-member-action-btn"
-                        title={roleKind === 'admin' ? i18n.t("取消管理") : i18n.t("设为管理")}
-                        aria-label={roleKind === 'admin' ? i18n.t("取消管理") : i18n.t("设为管理")}
-                        onClick={() => void handleGroupAction(ENDPOINT_RPC.GROUP_ADMIN, uid, item.name, { enable: roleKind !== 'admin' })}
-                      >
-                        {roleKind === 'admin' ? <ShieldOff className="h-3.5 w-3.5" aria-hidden /> : <Shield className="h-3.5 w-3.5" aria-hidden />}
-                      </button>
-                      <button
-                        type="button"
-                        className="im-member-action-btn im-member-danger"
-                        title={i18n.t("踢出群成员")}
-                        aria-label={i18n.t("踢")}
-                        onClick={() => void handleGroupAction(ENDPOINT_RPC.GROUP_KICK, uid, item.name)}
-                      >
-                        <UserMinus className="h-3.5 w-3.5" aria-hidden />
-                      </button>
+                      {capabilities.muteGroupMember ? (
+                        <button
+                          type="button"
+                          className="im-member-action-btn"
+                          title={i18n.t("禁言")}
+                          aria-label={i18n.t("禁言")}
+                          onClick={() => void handleGroupAction(ENDPOINT_RPC.GROUP_MUTE, uid, item.name)}
+                        >
+                          <VolumeX className="h-3.5 w-3.5" aria-hidden />
+                        </button>
+                      ) : null}
+                      {capabilities.setGroupAdmin ? (
+                        <button
+                          type="button"
+                          className="im-member-action-btn"
+                          title={roleKind === 'admin' ? i18n.t("取消管理") : i18n.t("设为管理")}
+                          aria-label={roleKind === 'admin' ? i18n.t("取消管理") : i18n.t("设为管理")}
+                          onClick={() => void handleGroupAction(ENDPOINT_RPC.GROUP_ADMIN, uid, item.name, { enable: roleKind !== 'admin' })}
+                        >
+                          {roleKind === 'admin' ? <ShieldOff className="h-3.5 w-3.5" aria-hidden /> : <Shield className="h-3.5 w-3.5" aria-hidden />}
+                        </button>
+                      ) : null}
+                      {capabilities.kickGroupMember ? (
+                        <button
+                          type="button"
+                          className="im-member-action-btn im-member-danger"
+                          title={i18n.t("踢出群成员")}
+                          aria-label={i18n.t("踢")}
+                          onClick={() => void handleGroupAction(ENDPOINT_RPC.GROUP_KICK, uid, item.name)}
+                        >
+                          <UserMinus className="h-3.5 w-3.5" aria-hidden />
+                        </button>
+                      ) : null}
                     </>
                   ) : null}
                 </div>
@@ -981,7 +992,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                       </Link>
                     </Button>
                   ) : null}
-                  {!readOnly && selection.channelType === 'private' && (
+                  {!readOnly && selection.channelType === 'private' && capabilities.deleteFriend && (
                     <Button
                       variant="destructive"
                       size="icon"
@@ -1057,8 +1068,23 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
               </ForwardViewerProvider>
 
               {availability.mode === 'notice' ? (
-                <div className="im-composer im-composer--notice" role="note">
-                  {i18n.t(COMPOSER_NOTICE_COPY[availability.reason])}</div>
+                <div className="im-composer im-composer--notice flex flex-wrap items-center justify-between gap-2" role="note">
+                  <span>{i18n.t(COMPOSER_NOTICE_COPY[availability.reason])}</span>
+                  {availability.reason === 'offline' ? (
+                    <span className="inline-flex flex-wrap items-center gap-2">
+                      {onStartAccount ? (
+                        <Button size="sm" variant="secondary" disabled={startingAccount} aria-busy={startingAccount || undefined} onClick={onStartAccount}>
+                          {startingAccount ? i18n.t('正在启动…') : i18n.t('启动账号')}
+                        </Button>
+                      ) : null}
+                      <Button asChild size="sm" variant="ghost">
+                        <Link to={endpointHref(adapter, endpointId, 'access')}>
+                          {i18n.t('前往接入')}
+                        </Link>
+                      </Button>
+                    </span>
+                  ) : null}
+                </div>
               ) : (
               <div
                 className={cn('im-composer p-3 shrink-0 space-y-2', dragActive && 'is-drag-over')}

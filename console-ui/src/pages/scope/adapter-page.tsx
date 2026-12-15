@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { Suspense, useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react'
+import { Link } from 'react-router-dom'
 import { BookOpen, Cable, Plus, RefreshCw, Settings2, X } from 'lucide-react'
 import { AdapterConsolePage, type AdapterConsoleToolbarControls } from '@zhin.js/client'
 import { useI18n } from '../../i18n'
@@ -51,7 +52,17 @@ export function AdapterObjectPage({ scope }: { scope: Scope & { level: 'adapter'
       icon={Cable}
       platform={platform !== scope.adapter ? i18n.t(platform) : undefined}
       status={data.loaded ? <Badge variant={online < accounts.length ? 'warning' : 'outline'}>{i18n.t('{0} / {1} 在线', [online, accounts.length])}</Badge> : null}
-      actions={<Button variant="secondary" size="sm" onClick={refresh} disabled={data.loading}><RefreshCw className={data.loading ? 'animate-spin' : ''} />{i18n.t('刷新')}</Button>}
+      actions={
+        <>
+          <Button asChild variant="secondary" size="sm">
+            <Link to={`/ops/config?plugin=${encodeURIComponent(scope.adapter!)}`}>
+              <Settings2 aria-hidden="true" />
+              {i18n.t('适配器设置')}
+            </Link>
+          </Button>
+          <Button variant="secondary" size="sm" onClick={refresh} disabled={data.loading}><RefreshCw className={data.loading ? 'animate-spin' : ''} />{i18n.t('刷新')}</Button>
+        </>
+      }
       panels={{
         // One account state for the table rows (status, switch, 编辑 / 删除) and 「连接与平台管理」 (add form,
         // editor); adapters exporting their own TSX workbench own this surface directly without generic fallback chrome.

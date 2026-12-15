@@ -29,7 +29,11 @@ const FROM_LIST = 'zhinChatFromList'
  * (`?tab=chat&conversation=<kind>:<id>`, `&inbox=requests|notices`), so refresh, links and the back
  * button restore it; on a phone the list and the chat are two panes of the same URL history.
  */
-export function AccountChatPanel({ scope }: { scope: Scope & { level: 'endpoint' } }) {
+export function AccountChatPanel({ scope, onStartAccount, startingAccount }: {
+  scope: Scope & { level: 'endpoint' }
+  onStartAccount?: () => void
+  startingAccount?: boolean
+}) {
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const location = useLocation()
@@ -55,6 +59,8 @@ export function AccountChatPanel({ scope }: { scope: Scope & { level: 'endpoint'
         }}
         onSelectionChange={onSelectionChange}
         onBack={onBack}
+        onStartAccount={onStartAccount}
+        startingAccount={startingAccount}
       />
     </div>
   )
