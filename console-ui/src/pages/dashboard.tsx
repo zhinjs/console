@@ -15,7 +15,6 @@ import {
   ArrowRight,
   ArrowUpRight,
   AtSign,
-  Bell,
   Blocks,
   Brain,
   CheckCircle2,
@@ -29,6 +28,7 @@ import {
   Loader2,
   MemoryStick,
   MessageSquare,
+  MoreVertical,
   Package,
   Radio,
   RefreshCw,
@@ -41,7 +41,23 @@ import {
   VolumeX,
   Wrench,
 } from 'lucide-react'
-import { Alert, AlertDescription, Button, Card, cn, PageShell, Skeleton, useConfirm } from '@zhin.js/console-ui'
+import {
+  Alert,
+  AlertDescription,
+  Banner,
+  Button,
+  Card,
+  cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  PageShell,
+  Skeleton,
+  Tile,
+  useConfirm,
+  type CategoryTone,
+} from '@zhin.js/console-ui'
 import { adapterHref } from '../console-routes.mjs'
 import { getAdapterWorkbenchRevision, hasCustomAdapterWorkbench, subscribeAdapterWorkbenches } from '../plugin-pages.mjs'
 import { app } from '../utils/console-client'
@@ -114,7 +130,7 @@ interface QuickLaunchItem {
   title: string
   path: string
   icon: typeof MessageSquare
-  accentClass: string
+  tone: Exclude<CategoryTone, 'neutral'>
 }
 
 interface RecentLogEntry {
@@ -532,25 +548,25 @@ export default function HomePage() {
         title: i18n.t('开始会话'),
         path: '/chat',
         icon: MessageSquare,
-        accentClass: 'bg-[#ECFEFF] text-[#0891B2] dark:bg-[#0891B2]/20 dark:text-cyan-300',
+        tone: 1,
       },
       {
         title: i18n.t('配置 AI'),
         path: '/ai',
         icon: Sparkles,
-        accentClass: 'bg-[#ECFDF5] text-[#059669] dark:bg-emerald-500/20 dark:text-emerald-300',
+        tone: 4,
       },
       {
         title: i18n.t('插件中心'),
         path: '/plugins',
         icon: Package,
-        accentClass: 'bg-[#F0FDFA] text-[#0D9488] dark:bg-teal-500/20 dark:text-teal-300',
+        tone: 3,
       },
       {
         title: i18n.t('定时任务'),
         path: '/schedules',
         icon: Clock,
-        accentClass: 'bg-[#FFFBEB] text-[#D97706] dark:bg-amber-500/20 dark:text-amber-300',
+        tone: 5,
       },
     ],
     [i18n],
@@ -618,29 +634,29 @@ export default function HomePage() {
 
   if (loading) {
     return (
-      <PageShell className="console-dashboard console-overview-page mx-auto w-full max-w-[1260px] space-y-6">
+      <PageShell className="console-dashboard console-overview-page">
         <StatusState
           kind="loading"
           title={i18n.t('正在加载工作台')}
           onRetry={refreshAll}
           placeholder={
             <div className="space-y-6">
-              <Skeleton className="h-12 rounded-2xl" />
+              <Skeleton className="h-12 rounded-[var(--console-card-radius)]" />
               <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(420px,1fr)]">
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <Skeleton className="h-36 rounded-2xl" />
-                    <Skeleton className="h-36 rounded-2xl" />
-                    <Skeleton className="h-36 rounded-2xl" />
-                    <Skeleton className="h-36 rounded-2xl" />
+                    <Skeleton className="h-36 rounded-[var(--console-card-radius)]" />
+                    <Skeleton className="h-36 rounded-[var(--console-card-radius)]" />
+                    <Skeleton className="h-36 rounded-[var(--console-card-radius)]" />
+                    <Skeleton className="h-36 rounded-[var(--console-card-radius)]" />
                   </div>
-                  <Skeleton className="h-20 rounded-2xl" />
-                  <Skeleton className="h-44 rounded-2xl" />
+                  <Skeleton className="h-20 rounded-[var(--console-card-radius)]" />
+                  <Skeleton className="h-44 rounded-[var(--console-card-radius)]" />
                 </div>
                 <div className="space-y-4">
-                  <Skeleton className="h-44 rounded-2xl" />
-                  <Skeleton className="h-44 rounded-2xl" />
-                  <Skeleton className="h-32 rounded-2xl" />
+                  <Skeleton className="h-44 rounded-[var(--console-card-radius)]" />
+                  <Skeleton className="h-44 rounded-[var(--console-card-radius)]" />
+                  <Skeleton className="h-32 rounded-[var(--console-card-radius)]" />
                 </div>
               </div>
             </div>
@@ -651,7 +667,7 @@ export default function HomePage() {
   }
 
   return (
-    <PageShell className="console-dashboard console-overview-page mx-auto w-full max-w-[1260px] space-y-6">
+    <PageShell className="console-dashboard console-overview-page">
       {/* Crisp Airy Header Bar */}
       <header
         className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
@@ -680,35 +696,6 @@ export default function HomePage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setAttentionDrawerOpen(true)}
-            aria-label={i18n.t('打开待处理事项')}
-            className={cn(
-              'inline-flex h-9 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-medium transition-all hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60',
-              pendingCount > 0
-                ? 'border-[#FDE68A] bg-[#FFFBEB] text-[#B45309] dark:border-amber-400/25 dark:bg-amber-500/15 dark:text-amber-300'
-                : 'border-[#E2EBF0] bg-white text-[#047857] dark:border-white/[0.08] dark:bg-[#111922] dark:text-emerald-300',
-            )}
-          >
-            {pendingCount > 0 ? (
-              <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            ) : (
-              <Bell className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            )}
-            <span>{i18n.t('待处理')}</span>
-            <span
-              className={cn(
-                'inline-flex min-w-[18px] items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none tabular-nums',
-                pendingCount > 0
-                  ? 'bg-[#F59E0B]/20 text-[#B45309] dark:bg-amber-400/25 dark:text-amber-200'
-                  : 'bg-[#ECFDF5] text-[#047857] dark:bg-emerald-500/20 dark:text-emerald-300',
-              )}
-            >
-              {attention.allowed ? pendingCount : '—'}
-            </span>
-          </button>
-
           <Button
             variant="outline"
             size="sm"
@@ -720,23 +707,57 @@ export default function HomePage() {
             {hostAvailable ? i18n.t('刷新') : i18n.t('重新连接')}
           </Button>
 
-          {canRestart ? (
-            <Button variant="white" size="sm" disabled={restarting} onClick={() => { void confirmRestart() }}>
-              <RotateCw className={restarting ? 'animate-spin' : undefined} aria-hidden="true" />
-              {i18n.t('重启')}
-            </Button>
-          ) : null}
-          {canReinstall ? (
-            <Button variant="white" size="sm" disabled={restarting} onClick={() => { void confirmReinstall() }}
-              title={i18n.t('按当前 package.json 重新安装依赖，然后重启')}>
-              <PackageOpen aria-hidden="true" />
-              {i18n.t('重载依赖')}
-            </Button>
+          {(canRestart || canReinstall) ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={restarting}
+                  aria-label={i18n.t('运维操作')}
+                >
+                  <MoreVertical className="h-4 w-4" aria-hidden="true" />
+                  <span className="hidden sm:inline">{i18n.t('运维操作')}</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {canRestart ? (
+                  <DropdownMenuItem disabled={restarting} onSelect={() => { void confirmRestart() }}>
+                    <RotateCw className={cn('h-4 w-4', restarting && 'animate-spin')} aria-hidden="true" />
+                    <span>{i18n.t('重启')}</span>
+                  </DropdownMenuItem>
+                ) : null}
+                {canReinstall ? (
+                  <DropdownMenuItem
+                    disabled={restarting}
+                    onSelect={() => { void confirmReinstall() }}
+                    title={i18n.t('按当前 package.json 重新安装依赖，然后重启')}
+                  >
+                    <PackageOpen className="h-4 w-4" aria-hidden="true" />
+                    <span>{i18n.t('重载依赖')}</span>
+                  </DropdownMenuItem>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
           ) : null}
         </div>
       </header>
 
       <RestartProgress onRestarted={refreshAll} />
+
+      {pendingCount > 0 ? (
+        <Banner
+          tone="warn"
+          icon={<AlertTriangle aria-hidden="true" />}
+          action={
+            <Button variant="white" size="sm" onClick={() => setAttentionDrawerOpen(true)}>
+              {i18n.t('去处理')}
+            </Button>
+          }
+        >
+          {i18n.t('有 {0} 项需要处理', [pendingCount])}
+        </Banner>
+      ) : null}
 
       {error ? (
         <Alert variant="destructive">
@@ -753,17 +774,11 @@ export default function HomePage() {
       ) : null}
 
       {!hostAvailable ? (
-        <div
-          role="status"
-          className="rounded-2xl border border-[#E2EBF0] bg-white px-5 py-4 dark:border-white/[0.08] dark:bg-[#111922]"
-        >
+        <Card role="status" className="px-5 py-4">
           <div className="flex items-start gap-3">
-            <span
-              className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-rose-500/12 text-rose-600 dark:text-rose-300"
-              aria-hidden="true"
-            >
+            <Tile tone="danger" size="sm" className="mt-0.5 shrink-0">
               <ServerOff className="h-4 w-4" />
-            </span>
+            </Tile>
             <div className="min-w-0 space-y-1">
               <p className="text-sm font-semibold text-foreground">{i18n.t('Host 暂时不可达')}</p>
               <p className="text-xs text-muted-foreground">{i18n.t('控制面仍可继续使用')}</p>
@@ -772,7 +787,7 @@ export default function HomePage() {
               </p>
             </div>
           </div>
-        </div>
+        </Card>
       ) : null}
 
       {/* Dismissible First-Run Onboarding Checklist */}
@@ -799,22 +814,20 @@ export default function HomePage() {
                 <Link
                   key={item.path}
                   to={item.path}
-                  className="group flex min-w-0 items-center gap-2.5 rounded-2xl border border-[#E2EBF0] bg-white px-3.5 py-2.5 text-foreground no-underline transition-all hover:border-[#0891B2]/40 hover:bg-[#F7FCFD] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 dark:border-white/[0.08] dark:bg-[#111922] dark:hover:border-cyan-400/30 dark:hover:bg-[#15202B]"
+                  className="group flex min-w-0 items-center gap-2.5 rounded-[var(--console-card-radius)] bg-[hsl(var(--console-surface))] px-3.5 py-2.5 text-foreground no-underline shadow-sm transition-all hover:bg-[hsl(var(--console-sunken))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <span
-                    className={cn(
-                      'flex h-7 w-7 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105',
-                      item.accentClass,
-                    )}
-                    aria-hidden="true"
+                  <Tile
+                    tone={item.tone}
+                    size="sm"
+                    className="shrink-0 transition-transform duration-200 group-hover:scale-105"
                   >
                     <Icon className="h-3.5 w-3.5" />
-                  </span>
+                  </Tile>
                   <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
                     {item.title}
                   </span>
                   <ArrowRight
-                    className="h-3 w-3 shrink-0 text-muted-foreground/60 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-[#0891B2]"
+                    className="h-3 w-3 shrink-0 text-muted-foreground/60 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-foreground"
                     aria-hidden="true"
                   />
                 </Link>
@@ -857,7 +870,7 @@ export default function HomePage() {
                         endpoint={cardEndpoint}
                         hasPendingLoginTask={hasTask}
                         verifyHref={verifyHref}
-                        editHref={adapterHref(endpoint.adapter)}
+                        editHref={`${adapterHref(endpoint.adapter)}?edit=${encodeURIComponent(endpoint.name)}`}
                         statusLabelOverride={
                           tone === 'ok' || tone === 'warn' || tone === 'progress' || cardEndpoint.lastError || cardEndpoint.startFailure
                             ? undefined
@@ -874,14 +887,11 @@ export default function HomePage() {
                   <StatusState compact error={accounts.error} onRetry={accounts.refresh} />
                 </Card>
               ) : accounts.loaded ? (
-                <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-[#E2EBF0] bg-white p-6 sm:flex-row sm:items-center dark:border-white/[0.08] dark:bg-[#111922]">
+                <Card className="flex flex-col items-start justify-between gap-4 p-6 sm:flex-row sm:items-center">
                   <div className="flex items-start gap-3">
-                    <span
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#ECFEFF] text-[#0891B2] dark:bg-[#0891B2]/20 dark:text-cyan-300"
-                      aria-hidden="true"
-                    >
+                    <Tile tone={1} size="md" className="shrink-0">
                       <Radio className="h-5 w-5" />
-                    </span>
+                    </Tile>
                     <div className="min-w-0">
                       <div className="text-sm font-semibold text-foreground">
                         {i18n.t('还没有连接渠道')}
@@ -891,21 +901,20 @@ export default function HomePage() {
                       </p>
                     </div>
                   </div>
-                  <Link
-                    to="/plugins"
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#0891B2]/25 bg-[#ECFEFF] px-3.5 py-1.5 text-xs font-medium text-[#0E7490] no-underline transition-colors hover:bg-[#CFFAFE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 dark:border-cyan-400/25 dark:bg-[#0891B2]/20 dark:text-cyan-200 dark:hover:bg-[#0891B2]/30"
-                  >
-                    {i18n.t('安装适配器')}
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Link>
-                </div>
+                  <Button asChild variant="secondary" size="sm" className="shrink-0">
+                    <Link to="/plugins">
+                      {i18n.t('安装适配器')}
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  </Button>
+                </Card>
               ) : (
                 <div
                   className="grid grid-cols-1 gap-4 sm:grid-cols-2"
                   aria-label={i18n.t('正在读取聊天账号')}
                 >
-                  <Skeleton className="h-28 rounded-2xl" />
-                  <Skeleton className="h-28 rounded-2xl" />
+                  <Skeleton className="h-28 rounded-[var(--console-card-radius)]" />
+                  <Skeleton className="h-28 rounded-[var(--console-card-radius)]" />
                 </div>
               )}
             </section>
@@ -914,7 +923,7 @@ export default function HomePage() {
           {/* Compact 5-row Live Recent Activity Card */}
           <section
             aria-labelledby="recent-activity-title"
-            className="rounded-2xl border border-[#E2EBF0] bg-white p-5 dark:border-white/[0.08] dark:bg-[#111922]"
+            className="rounded-[var(--console-card-radius)] bg-[hsl(var(--console-surface))] p-5 shadow-sm"
           >
             <div className="flex items-center justify-between gap-2">
               <h2
@@ -1010,7 +1019,7 @@ export default function HomePage() {
       {hostAvailable && !readOnly && controlState?.available ? (
         <section
           aria-label={i18n.t('AI 运行控制开关')}
-          className="console-glass-card console-dashboard-control-strip rounded-2xl"
+          className="console-glass-card console-dashboard-control-strip rounded-[var(--console-card-radius)]"
         >
           <div className="console-dashboard-control-head">
             <span className="text-xs font-semibold text-foreground">
@@ -1053,7 +1062,7 @@ export default function HomePage() {
 
       {/* Collapsible Frosted Glass System Metrics & Runtime Environment Drawer */}
       <section
-        className="console-glass-card overflow-hidden rounded-2xl"
+        className="console-glass-card overflow-hidden rounded-[var(--console-card-radius)]"
         aria-labelledby="resource-title"
       >
         <button
@@ -1227,7 +1236,7 @@ export default function HomePage() {
             const Icon = notice.starting ? Loader2 : ServerOff
             return (
               <div
-                className="flex flex-col items-center justify-center rounded-2xl border border-[#E2EBF0] bg-white px-6 py-8 text-center dark:border-white/[0.08] dark:bg-[#111922]"
+                className="flex flex-col items-center justify-center rounded-[var(--console-card-radius)] bg-[hsl(var(--console-sunken))] px-6 py-8 text-center"
                 role="status"
                 aria-live="polite"
               >
@@ -1268,7 +1277,7 @@ export default function HomePage() {
                     key={`${endpoint.adapter}/${endpoint.name}`}
                     to={accountLoginHref(endpoint.adapter, endpoint.name)}
                     onClick={() => setAttentionDrawerOpen(false)}
-                    className="flex items-center justify-between gap-3 rounded-2xl border border-amber-200/80 bg-[#FFFBEB]/70 px-4 py-3 text-foreground no-underline transition-colors hover:border-amber-300 dark:border-amber-400/20 dark:bg-amber-500/[0.07]"
+                    className="flex items-center justify-between gap-3 rounded-[var(--console-card-radius)] bg-[hsl(var(--console-tint-5))] px-4 py-3 text-foreground no-underline transition-opacity hover:opacity-90"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
@@ -1289,7 +1298,7 @@ export default function HomePage() {
                     key={task.id}
                     to={accountLoginHref(task.adapter, task.endpointKey)}
                     onClick={() => setAttentionDrawerOpen(false)}
-                    className="flex items-center justify-between gap-3 rounded-2xl border border-amber-200/80 bg-[#FFFBEB]/70 px-4 py-3 text-foreground no-underline transition-colors hover:border-amber-300 dark:border-amber-400/20 dark:bg-amber-500/[0.07]"
+                    className="flex items-center justify-between gap-3 rounded-[var(--console-card-radius)] bg-[hsl(var(--console-tint-5))] px-4 py-3 text-foreground no-underline transition-opacity hover:opacity-90"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
@@ -1312,15 +1321,12 @@ export default function HomePage() {
               <AttentionSummaryList items={attention.active.slice(0, DASHBOARD_ATTENTION_LIMIT)} />
             ) : !hasDrawerItems ? (
               <div
-                className="flex flex-col items-center justify-center rounded-2xl border border-[#E2EBF0] bg-[#F7FCFA] px-6 py-10 text-center dark:border-white/[0.08] dark:bg-emerald-500/[0.06]"
+                className="flex flex-col items-center justify-center rounded-[var(--console-card-radius)] bg-[hsl(var(--console-sunken))] px-6 py-10 text-center"
                 role="status"
               >
-                <span
-                  className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#ECFDF5] text-[#059669] dark:bg-emerald-500/20 dark:text-emerald-300"
-                  aria-hidden="true"
-                >
+                <Tile tone={4} size="md">
                   <CheckCircle2 className="h-5 w-5" />
-                </span>
+                </Tile>
                 <p className="mt-3 text-sm font-semibold text-foreground">
                   {i18n.t('一切运行正常')}
                 </p>

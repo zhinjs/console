@@ -10,7 +10,19 @@ import {
   Settings, AlertCircle, ChevronRight, ArrowLeft, ArrowUpRight, SlidersHorizontal, Bot, Blocks,
   Globe, LayoutGrid, FileText, Shield, Database, Brain, Package, Search, KeyRound
 } from 'lucide-react'
-import { Alert, AlertDescription, Button, Card, Input, ListItemButton, PageHeader, Skeleton } from '@zhin.js/console-ui'
+import {
+  Alert,
+  AlertDescription,
+  Button,
+  Card,
+  Input,
+  ListItemButton,
+  PageHeader,
+  PageShell,
+  Skeleton,
+  Tile,
+  type CategoryTone,
+} from '@zhin.js/console-ui'
 import { StatusState } from '../components/StatusState'
 import { readErrorSummary } from '../utils/read-error.mjs'
 import {
@@ -39,6 +51,17 @@ function getSettingsEntryIcon(entry: SettingsEntry, groupId: string) {
   if (groupId === 'models' || id.startsWith('ai:') || key === 'ai' || key.includes('model')) return Brain
   if (groupId === 'plugins' || key.includes('plugin') || entry.section === 'extensions') return Package
   return SlidersHorizontal
+}
+
+function getSettingsEntryTone(entry: SettingsEntry, groupId: string): Exclude<CategoryTone, 'neutral'> {
+  const id = entry.id.toLowerCase()
+  const key = entry.configKey.toLowerCase()
+  if (key.includes('http') || key.includes('network') || key.includes('access') || id.includes('http') || id.includes('responses')) return 2
+  if (key.includes('database') || key.includes('db') || id.includes('database')) return 2
+  if (groupId === 'presets' || id.includes('agent') || key.includes('agent') || key === 'a2a' || key === 'assistant') return 4
+  if (groupId === 'models' || id.startsWith('ai:') || key === 'ai' || key.includes('model')) return 5
+  if (groupId === 'plugins' || key.includes('plugin') || entry.section === 'extensions') return 3
+  return 1
 }
 
 function EditableConfigPage() {
@@ -146,32 +169,32 @@ function EditableConfigSession({ connectionScope }: { connectionScope: string })
 
   if (loading && !source) {
     return (
-      <div className="mx-auto w-full max-w-[1280px] space-y-6">
+      <PageShell>
         <PageHeader title={i18n.t("设置")} description={i18n.t("加载配置中...")} />
         <StatusState kind="loading" onRetry={() => void load().catch(() => {})} placeholder={<div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {[...Array(3)].map((_, i) => <Skeleton key={i} className="h-24" />)}
         </div>} />
-      </div>
+      </PageShell>
     )
   }
 
   // 无权限 is the standard panel (Console 重构规范 §空态与错误态): which permission is missing, no 重试读取.
   if (readDenied && !loaded) {
     return (
-      <div className="mx-auto w-full max-w-[1280px] space-y-6">
+      <PageShell>
         <PageHeader title={i18n.t("设置")} />
         <StatusState kind="forbidden" permissions={CONFIG_READ_PERMISSIONS} />
-      </div>
+      </PageShell>
     )
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1280px] space-y-6">
+    <PageShell>
       <PageHeader
         title={i18n.t("设置")}
         description={isEnvSection ? i18n.t("环境变量") : normalizedFilter ? i18n.t("搜索结果") : !activeEntry ? i18n.t(activeGroup.description) : undefined}
         actions={
-          !isEnvSection && !activeEntry && loaded && hasAnyCatalogEntries ? (
+          !isEnvSection && loaded && hasAnyCatalogEntries ? (
             <div className="console-settings-search relative w-full shrink-0 sm:w-64">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <Input
@@ -180,7 +203,7 @@ function EditableConfigSession({ connectionScope }: { connectionScope: string })
                 placeholder={i18n.t("搜索名称或用途…")}
                 value={sectionFilter}
                 onChange={event => setSectionFilter(event.target.value)}
-                className="h-9 rounded-lg border-border/80 bg-card pl-9 pr-3.5 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring"
+                className="h-9 pl-9 pr-3.5 text-sm"
               />
             </div>
           ) : undefined
@@ -257,13 +280,13 @@ function EditableConfigSession({ connectionScope }: { connectionScope: string })
                   aria-label={i18n.t("{0}中的搜索结果", [i18n.t(group.title)])}>
                   <h3>{i18n.t(group.title)}</h3>
                   <div className="console-settings-list">
-                    {group.entries.map((entry, idx) => {
+                    {group.entries.map((entry) => {
                       const EntryIcon = getSettingsEntryIcon(entry, group.id)
-                      const tone = ['cyan', 'sky', 'emerald', 'cyan', 'sky', 'emerald'][idx % 6]
+                      const tone = getSettingsEntryTone(entry, group.id)
                       return <ListItemButton key={entry.id} type="button"
                         className="console-settings-entry" onClick={() => setActiveSection(entry.id)}>
                         <div className="console-settings-entry-head">
-                          <span className={`console-settings-entry-icon is-${tone}`} aria-hidden="true"><EntryIcon /></span>
+                          <Tile tone={tone} size="md"><EntryIcon className="h-[18px] w-[18px]" /></Tile>
                           <div className="flex items-center gap-1.5">
                             <span className="inline-flex items-center rounded-full border border-foreground/[0.08] bg-foreground/[0.03] px-2 py-0.5 text-[11px] font-medium text-muted-foreground dark:border-white/[0.08] dark:bg-white/[0.04]">
                               {i18n.t(group.title)}
@@ -293,13 +316,13 @@ function EditableConfigSession({ connectionScope }: { connectionScope: string })
                 {sections.map(section => <section className="console-settings-section" key={section}>
                   {section !== 'general' ? <h3>{i18n.t(section === 'builtin' ? '内置能力' : section === 'extensions' ? '已安装与自定义' : '未识别配置')}</h3> : null}
                   <div className="console-settings-list">
-                    {listEntries.filter(entry => (entry.section ?? 'general') === section).map((entry, idx) => {
+                    {listEntries.filter(entry => (entry.section ?? 'general') === section).map((entry) => {
                       const EntryIcon = getSettingsEntryIcon(entry, activeGroup.id)
-                      const tone = ['cyan', 'sky', 'emerald', 'cyan', 'sky', 'emerald'][idx % 6]
+                      const tone = getSettingsEntryTone(entry, activeGroup.id)
                       return <ListItemButton key={entry.id} type="button"
                         className="console-settings-entry" onClick={() => setActiveSection(entry.id)}>
                         <div className="console-settings-entry-head">
-                          <span className={`console-settings-entry-icon is-${tone}`} aria-hidden="true"><EntryIcon /></span>
+                          <Tile tone={tone} size="md"><EntryIcon className="h-[18px] w-[18px]" /></Tile>
                           <ChevronRight className="console-settings-entry-arrow" aria-hidden="true" />
                         </div>
                         <span className="console-settings-entry-copy"><strong>{i18n.t(entry.title)}</strong><span>{i18n.t(entry.description)}</span>
@@ -365,7 +388,7 @@ function EditableConfigSession({ connectionScope }: { connectionScope: string })
         </div>
       </div> : null}
       {leaveConfirmation}
-    </div>
+    </PageShell>
   )
 }
 

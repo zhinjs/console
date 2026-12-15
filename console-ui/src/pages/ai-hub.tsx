@@ -15,7 +15,7 @@ import {
   Terminal,
   UserCog,
 } from 'lucide-react'
-import { Alert, AlertDescription, Button, Card, cn, PageHeader, PageShell } from '@zhin.js/console-ui'
+import { Alert, AlertDescription, Button, Card, Chip, cn, PageHeader, PageShell } from '@zhin.js/console-ui'
 import { useI18n } from '../i18n'
 import { useDeveloperMode } from '../hooks/useDeveloperMode'
 import { useInboxCacheScope } from '../utils/useInboxCacheScope'
@@ -280,21 +280,16 @@ export default function AiHubPage(): ReactElement {
           const Icon = item.icon
           const selected = item.id === activeSection
           return (
-            <button
+            <Chip
               key={item.id}
-              type="button"
+              pressed={selected}
               aria-current={selected ? 'page' : undefined}
               onClick={() => selectSection(item.id)}
-              className={cn(
-                'inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap',
-                selected
-                  ? 'border-primary/35 bg-primary/10 text-primary'
-                  : 'border-border bg-card text-muted-foreground hover:text-foreground',
-              )}
+              className="shrink-0 gap-1.5 whitespace-nowrap"
             >
               <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>{item.label}</span>
-            </button>
+            </Chip>
           )
         })}
       </nav>
@@ -307,7 +302,7 @@ export default function AiHubPage(): ReactElement {
         >
           {visibleGroups.map((group) => (
             <div key={group.id} className="space-y-1">
-              <div className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">
+              <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">
                 {group.label}
               </div>
               <div className="flex flex-col gap-0.5">
@@ -321,10 +316,10 @@ export default function AiHubPage(): ReactElement {
                       aria-current={selected ? 'page' : undefined}
                       onClick={() => selectSection(item.id)}
                       className={cn(
-                        'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13.5px] font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                        'relative flex w-full items-center gap-2.5 rounded-[var(--console-radius-3)] px-3 py-2 text-left text-[13.5px] font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                         selected
-                          ? 'bg-primary/10 text-primary ring-1 ring-primary/20'
-                          : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground',
+                          ? 'bg-[hsl(var(--console-primary-soft))] text-foreground font-semibold before:absolute before:left-1 before:top-2 before:bottom-2 before:w-[3px] before:rounded-full before:bg-[hsl(var(--console-primary))]'
+                          : 'text-muted-foreground hover:bg-[hsl(var(--console-sunken))] hover:text-foreground',
                       )}
                     >
                       <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -339,7 +334,7 @@ export default function AiHubPage(): ReactElement {
 
         <section
           aria-label={allVisibleItems.find((i) => i.id === activeSection)?.label ?? i18n.t('AI 中心')}
-          className="min-w-0 w-full max-w-full overflow-x-clip [&_.console-page]:min-w-0 [&_.console-page]:max-w-full [&_.console-page]:gap-5 [&_header.console-page-header]:items-center [&_header.console-page-header]:gap-3 [&_header.console-page-header_h1]:hidden [&_.console-page-description]:mt-0 [&_.console-page-description]:text-xs"
+          className="min-w-0 w-full max-w-full overflow-x-clip"
         >
           {activeSection === 'policy' ? (
             !scopeActive ? (
@@ -357,11 +352,11 @@ export default function AiHubPage(): ReactElement {
               </>
             )
           ) : null}
-          {activeSection === 'personal' ? <PersonalModelsPage /> : null}
-          {activeSection === 'ambient' ? <AmbientEngagementPage /> : null}
-          {activeSection === 'skills' ? <SkillsAssistantPage /> : null}
+          {activeSection === 'personal' ? <PersonalModelsPage embedded /> : null}
+          {activeSection === 'ambient' ? <AmbientEngagementPage embedded /> : null}
+          {activeSection === 'skills' ? <SkillsAssistantPage embedded /> : null}
           {activeSection === 'workbench' ? <AgentWorkbenchPage embedded /> : null}
-          {activeSection === 'usage' ? <TokenUsagePage /> : null}
+          {activeSection === 'usage' ? <TokenUsagePage embedded /> : null}
           {activeSection === 'replay' ? <BotReplayPage embedded /> : null}
           {activeSection === 'workrooms' ? <WorkroomsPage embedded /> : null}
         </section>
