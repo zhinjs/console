@@ -424,7 +424,12 @@ function FileSegment({ seg }: { seg: MessageSegment }) {
   const d = segmentData(seg)
   const name = stringifyValue(d.name ?? d.filename ?? d.file ?? i18n.t("文件"))
   const size = stringifyValue(d.size ?? d.fileSize)
-  const rawUrl = stringifyValue(d.url ?? d.src ?? d.path)
+  const rawUrl = stringifyValue(
+    pickMessageMediaRaw(d, (data) => stringifyValue(data?.url ?? data?.src ?? data?.path) || undefined) ??
+      d.url ??
+      d.src ??
+      d.path,
+  )
 
   return (
     <div className="im-file-card">

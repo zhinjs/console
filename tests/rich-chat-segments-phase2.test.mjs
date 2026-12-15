@@ -2,8 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import ts from 'typescript'
 import { translate } from '../console-ui/src/i18n/locale.mjs'
+import * as mediaSource from '../console-ui/src/pages/endpoint-detail/media-source.mjs'
+import { extractForwardMeta, normalizeForwardEntry } from '../console-ui/src/pages/endpoint-detail/forward-history-model.mjs'
 import {
   MAX_LOCAL_ATTACHMENT_BYTES,
   buildTextAndMentionSegments,
@@ -310,4 +314,118 @@ test('endpoint-detail wires local video/audio pickers, voice recorder, mention p
   assert.match(rowSrc, /data-message-id=/)
   assert.match(rowSrc, /is-jump-highlight/)
   assert.match(rowSrc, /onMention/)
+})
+
+// --- 6. FileSegment canonical media URL & inline forward actor ---
+test('FileSegment renders download link for canonical data.media url and legacy url', async () => {
+  const source = await read('pages/endpoint-detail/MessageBody.tsx')
+  const { MessageBody } = compileTsx(source, {
+    'lucide-react': new Proxy({}, { get: (_t, key) => (props) => createElement('span', { ...props, 'data-icon': String(key) }) }),
+    '../../i18n': { useI18n: () => ({ locale: 'zh-CN', t: (m, v) => translate('zh-CN', m, v) }) },
+    '../../i18n/locale.mjs': { translate },
+    '@zhin.js/console-ui': {
+      Button: 'button',
+      Dialog: ({ open, children }) => (open ? children : null),
+      DialogContent: 'div',
+      DialogDescription: 'div',
+      DialogHeader: 'div',
+      DialogTitle: 'div',
+    },
+    '@zhin.js/client': {
+      MarkdownContent: 'div',
+      pickMediaRawUrl: () => undefined,
+      resolveMediaSrc: () => undefined,
+    },
+    './media-source.mjs': mediaSource,
+    './forward-history-model.mjs': {
+      extractForwardMeta,
+      normalizeForwardResponse: () => [],
+    },
+    './rich-segments-model.mjs': {
+      extractCardMeta,
+      resolveReplyReference,
+      safeExternalUrl,
+    },
+    '../../utils/console-rpc': { requestConsole: async () => ({}) },
+  })
+
+  const canonicalHtml = renderToStaticMarkup(
+    createElement(MessageBody, {
+      content: [
+        {
+          type: 'file',
+          data: {
+            name: 'report.pdf',
+            media: { kind: 'url', value: 'https://example.com/report.pdf' },
+          },
+        },
+      ],
+    }),
+  )
+  assert.match(canonicalHtml, /report\.pdf/)
+  assert.match(canonicalHtml, /<a[^>]+href="https:\/\/example\.com\/report\.pdf"[^>]*class="im-file-action"/)
+
+  const legacyHtml = renderToStaticMarkup(
+    createElement(MessageBody, {
+      content: [
+        {
+          type: 'file',
+          data: {
+            name: 'notes.txt',
+            url: 'https://example.com/notes.txt',
+          },
+        },
+      ],
+    }),
+  )
+  assert.match(legacyHtml, /<a[^>]+href="https:\/\/example\.com\/notes\.txt"[^>]*class="im-file-action"/)
+
+  const localPathHtml = renderToStaticMarkup(
+    createElement(MessageBody, {
+      content: [
+        {
+          type: 'file',
+          data: {
+            name: 'secret.txt',
+            media: { kind: 'path', value: '/tmp/secret.txt' },
+          },
+        },
+      ],
+    }),
+  )
+  assert.match(localPathHtml, /secret\.txt/)
+  assert.doesNotMatch(localPathHtml, /class="im-file-action"/)
+})
+
+test('normalizeForwardEntry preserves sender name and ID from inline actor field', () => {
+  const entry = normalizeForwardEntry({
+    id: 'fwd-1',
+    actor: { id: 'u1', displayName: '小智' },
+    segments: [{ type: 'text', data: { text: '你好' } }],
+  })
+  assert.equal(entry.senderId, 'u1')
+  assert.equal(entry.senderName, '小智')
+  assert.deepEqual(entry.content, [{ type: 'text', data: { text: '你好' } }])
+
+  const nameFallback = normalizeForwardEntry({
+    actor: { id: 'u2', name: 'Alice' },
+    segments: [{ type: 'text', data: { text: 'hi' } }],
+  })
+  assert.equal(nameFallback.senderId, 'u2')
+  assert.equal(nameFallback.senderName, 'Alice')
+
+  const idFallback = normalizeForwardEntry({
+    actor: { id: 'u3' },
+    segments: [{ type: 'text', data: { text: 'hey' } }],
+  })
+  assert.equal(idFallback.senderId, 'u3')
+  assert.equal(idFallback.senderName, 'u3')
+
+  const meta = extractForwardMeta({
+    title: '转发记录',
+    entries: [
+      { actor: { id: 'u1', displayName: '小智' }, segments: [{ type: 'text', data: { text: '收到' } }] },
+    ],
+  })
+  assert.deepEqual(meta.previewLines, ['小智: 收到'])
 })
