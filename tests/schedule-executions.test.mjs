@@ -45,7 +45,7 @@ test('queries retain exact opaque IDs/cursors, bounded pagination and truthful d
 
 const source = await readFile(new URL('../console-ui/src/pages/ScheduleExecutions.tsx', import.meta.url), 'utf8')
 const require = createRequire(import.meta.url)
-function fixture({ component = 'ScheduleExecutions', props = { jobId: run.jobId }, readOnly = false } = {}) {
+function fixture({ component = 'ScheduleExecutions', props = { jobId: run.jobId }, readOnly = false, developerMode = false } = {}) {
   let connection = { host: 'https://host-a', credential: 'a' }, count = 0
   const authority = createInboxCacheAuthority(() => connection, () => `scope-${++count}`)
   const scope = authority.current()
@@ -59,6 +59,7 @@ function fixture({ component = 'ScheduleExecutions', props = { jobId: run.jobId 
   }
   const mocks = {
     react: hooks, 'lucide-react': new Proxy({}, { get: () => 'icon' }), '../utils/auth': { apiFetch: (path, init) => new Promise((resolve, reject) => requests.push({ path, init, resolve, reject })) },
+    '../hooks/useDeveloperMode': { useDeveloperMode: () => [developerMode, () => {}] },
     '../utils/inbox-cache': { isInboxCacheScopeActive: value => authority.active(value) }, '../utils/console-access.mjs': { hasConsolePermission: () => !readOnly },
     '@zhin.js/console-ui': { Button: 'button', Badge: 'badge', Alert: 'alert', AlertDescription: 'p', ...(Object.fromEntries(['Dialog', 'DialogContent', 'DialogHeader', 'DialogTitle', 'DialogDescription', 'DialogFooter', 'DialogClose'].map(name => [name, name]))), ...(Object.fromEntries(['Tabs', 'TabsContent', 'TabsList', 'TabsTrigger'].map(name => [name, name]))) }, '../components/StatusState': { StatusState: 'status-state' }, './conversation-trace-model.mjs': trace, './schedule-executions-model.mjs': model, './schedule-executions.css': {},
   }
@@ -181,10 +182,20 @@ test('a hung cleanup leaves dismissal available without cancelling it or admitti
   f.close()
 })
 
-test('detail presents generated result separately from unknown delivery and actual stop decision; trace is on demand', async () => {
-  const f = fixture({ component: 'ExecutionRecordContent', props: { record } })
+test('detail gates internal IDs and diagnostic trace behind developer mode while keeping human-readable results', async () => {
+  const defaultView = fixture({ component: 'ExecutionRecordContent', props: { record }, developerMode: false })
+  assert.equal(defaultView.requests.length, 0)
+  assert.match(text(defaultView.tree), /操作已提交，避免重复执行/)
+  assert.match(text(defaultView.tree), /投递结果未知/)
+  assert.match(text(defaultView.tree), /已生成结果/)
+  assert.doesNotMatch(text(defaultView.tree), /任务 ID|运行 ID|查看诊断轨迹/)
+  assert.equal(button(defaultView.tree, '查看诊断轨迹'), undefined)
+  defaultView.close()
+
+  const f = fixture({ component: 'ExecutionRecordContent', props: { record }, developerMode: true })
   assert.equal(f.requests.length, 0); assert.match(text(f.tree), /操作已提交，避免重复执行/); assert.match(text(f.tree), /投递结果未知/)
   assert.match(text(f.tree), /最终尝试：输入 4 \/ 输出 3 tokens/)
+  assert.match(text(f.tree), /任务 ID/); assert.match(text(f.tree), /运行 ID/)
   assert.equal(elements(f.tree).some(node => node.type === f.module.AttemptTrace), false)
   button(f.tree, '查看诊断轨迹').props.onClick(); f.render()
   const traceNode = elements(f.tree).find(node => node.type === f.module.AttemptTrace); assert.equal(traceNode.props.attempt.attemptId, attempt.attemptId)
@@ -196,7 +207,7 @@ test('detail presents generated result separately from unknown delivery and actu
   const path = new URL(diagnostic.requests[0].path, 'https://host')
   assert.equal(path.pathname, '/api/agent/trace-archive/turn'); assert.equal(path.searchParams.get('sessionKey'), `schedule:${run.jobId}`); assert.equal(path.searchParams.get('turnId'), attempt.attemptId)
   diagnostic.respond(0, {}, 404); await diagnostic.settle(); assert.match(text(diagnostic.tree), /无 AI 诊断轨迹/); diagnostic.close()
-  const deterministic = fixture({ component: 'ExecutionRecordContent', props: { record, actionKind: 'template' } })
+  const deterministic = fixture({ component: 'ExecutionRecordContent', props: { record, actionKind: 'template' }, developerMode: true })
   assert.equal(elements(deterministic.tree).some(node => node.type === 'Button' && text(node).includes('查看诊断轨迹')), false)
   assert.match(text(deterministic.tree), /不经过 AI 推理/)
   deterministic.close()
