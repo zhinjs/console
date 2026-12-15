@@ -1,0 +1,18 @@
+console-ui/src/pages/endpoint-detail/MessageBody.tsx
+  h_b680f75345178a 427-432
+console-ui/src/pages/endpoint-detail/forward-history-model.mjs
+  h_b680f75345178a 54-55,57-61
+tests/rich-chat-segments-phase2.test.mjs
+  h_b680f75345178a 5-6,9-10,318-431
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "21462f51c0568138206a9ab93c55da340d1ea600",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
