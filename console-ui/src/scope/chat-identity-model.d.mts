@@ -77,3 +77,4 @@ export declare function renameRequest(principalId: string, displayName: string):
 export declare function promoteGlobalOwnerRequest(principal: ChatPrincipalView | undefined): { type: 'chat-roles.grant'; level: 'global'; adapter: string; userId: string; role: 'owner' }
 export declare function adapterAliases(rows: unknown): string[]
 export declare const LINK_METHOD_LABELS: Readonly<Record<ChatIdentityLinkMethod, string>>
+export declare function bindLinkStep(input: { previous: string | null; status: string; linkedId: string | null; codeOpen: boolean; pendingCodeExpiresAt?: number | null }): { linked: boolean; previous: string | null }

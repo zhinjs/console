@@ -300,3 +300,14 @@ export function adapterAliases(rows) {
 
 /** Authored labels (through i18n). */
 export const LINK_METHOD_LABELS = Object.freeze({ implicit: '自动', code: '绑定码', manual: '运营者归并', import: '配置导入', console: 'Console 本人' })
+
+/**
+ * One step of 「已绑定」 detection while a bind code is open. `previous` is the person id from the last
+ * successful read of `chat-identities.me`; only a `ready` read moves it, so a refresh that failed in
+ * between (no `me`, so no id) does not make the same person look newly linked on the next good read.
+ * Returns whether the code was just used (`linked`) and the id to remember (`previous`).
+ */
+export function bindLinkStep({ previous, status, linkedId, codeOpen, pendingCodeExpiresAt }) {
+  if (status !== 'ready') return { linked: false, previous }
+  return { linked: !!(codeOpen && linkedId && previous !== linkedId && !pendingCodeExpiresAt), previous: linkedId ?? null }
+}
