@@ -18,7 +18,7 @@ test('levels follow the fields a scope has, and each level has its own tabs in a
   assert.equal(scopeLevel({ adapter: 'qq', endpoint: 'b', kind: 'group' }), 'endpoint', 'a kind without an id is not a conversation')
   assert.equal(scopeLevel(conversation('9')), 'conversation')
   assert.deepEqual(SCOPE_TABS.global, ['overview', 'features', 'roles', 'records'])
-  assert.deepEqual(SCOPE_TABS.adapter, ['overview', 'features', 'roles', 'records'])
+  assert.deepEqual(SCOPE_TABS.adapter, ['overview', 'features', 'roles', 'settings', 'records'])
   assert.deepEqual(SCOPE_TABS.endpoint, ['overview', 'chat', 'access', 'features', 'roles', 'records'])
   assert.deepEqual(SCOPE_TABS.conversation, ['overview', 'chat', 'features', 'roles', 'records'])
   for (const tabs of Object.values(SCOPE_TABS)) {
@@ -29,9 +29,13 @@ test('levels follow the fields a scope has, and each level has its own tabs in a
     }
   }
   assert.deepEqual(SCOPE_TAB_PERMISSIONS.roles, ['iam.manage'], 'chat-roles.* need iam.manage (ADR 0056)')
+  assert.deepEqual(SCOPE_TAB_PERMISSIONS.settings, ['ops.config.read'], 'adapter settings tab mirrors /ops/config read permission')
+  assert.equal(SCOPE_TAB_LABELS.settings, '设置')
 })
 
 test('the tab comes from ?tab= only when the level has it', () => {
+  assert.equal(resolveScopeTab('adapter', 'settings'), 'settings')
+  assert.equal(resolveScopeTab('endpoint', 'settings'), 'overview', 'only adapters have a settings tab')
   assert.equal(resolveScopeTab('endpoint', 'chat'), 'chat')
   assert.equal(resolveScopeTab('endpoint', 'access'), 'access')
   assert.equal(resolveScopeTab('conversation', 'access'), 'overview', 'conversations have no 接入')

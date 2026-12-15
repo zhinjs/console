@@ -1,10 +1,10 @@
 import * as React from 'react'
 import { Suspense, useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react'
-import { Link } from 'react-router-dom'
 import { BookOpen, Cable, Plus, RefreshCw, Settings2, X } from 'lucide-react'
 import { AdapterConsolePage, type AdapterConsoleToolbarControls } from '@zhin.js/client'
 import { useI18n } from '../../i18n'
 import { Badge, Button, PageChromeActions, PageChromeProvider, Skeleton, createPageChromeStore, usePageChromeState } from '@zhin.js/console-ui'
+import { PluginSettingsSection } from '../../components/PluginSettingsSection'
 import { StatusState } from '../../components/StatusState'
 import { CONSOLE_PATHS } from '../../console-routes.mjs'
 import { useConsoleAccess } from '../../hooks/use-console-access'
@@ -12,6 +12,7 @@ import { canSeeRoute } from '../../navigation-sections.mjs'
 import { findAdapterWorkbench, getAdapterWorkbenchRevision, subscribeAdapterWorkbenches, type AdapterWorkbenchDescriptor } from '../../plugin-pages.mjs'
 import { app } from '../../utils/console-client'
 import { hasConsolePermission } from '../../utils/console-access.mjs'
+import { useUnsavedChangesGuard } from '../../utils/useUnsavedChangesGuard'
 import { ObjectPageLayout } from '../../scope/ObjectPageLayout'
 import { ChatRolesPanel } from '../../scope/ChatRolesPanel'
 import type { Scope } from '../../scope/scope-tree.mjs'
@@ -36,6 +37,8 @@ export function AdapterObjectPage({ scope }: { scope: Scope & { level: 'adapter'
   const platform = platformLabel(scope.adapter!)
   // One 刷新 for the whole page: the header re-reads accounts and the embedded connection management too.
   const [managementRefresh, setManagementRefresh] = useState(0)
+  const [settingsDirty, setSettingsDirty] = useState(false)
+  const leaveConfirmation = useUnsavedChangesGuard(settingsDirty)
   const refresh = () => { data.refresh(); setManagementRefresh(value => value + 1) }
   const overview = workbench ? (
     <CustomAdapterWorkbenchPanel workbench={workbench} refreshKey={managementRefresh} />
@@ -45,33 +48,38 @@ export function AdapterObjectPage({ scope }: { scope: Scope & { level: 'adapter'
     </ManagedAccountsProvider>
   )
   return (
-    <ObjectPageLayout
-      scope={scope}
-      title={scope.adapter!}
-      description={workbench?.description ?? i18n.t('该适配器下的账号、连接与功能覆盖。')}
-      icon={Cable}
-      platform={platform !== scope.adapter ? i18n.t(platform) : undefined}
-      status={data.loaded ? <Badge variant={online < accounts.length ? 'warning' : 'outline'}>{i18n.t('{0} / {1} 在线', [online, accounts.length])}</Badge> : null}
-      actions={
-        <>
-          <Button asChild variant="secondary" size="sm">
-            <Link to={`/ops/config?plugin=${encodeURIComponent(scope.adapter!)}`}>
-              <Settings2 aria-hidden="true" />
-              {i18n.t('适配器设置')}
-            </Link>
-          </Button>
+    <>
+      <ObjectPageLayout
+        scope={scope}
+        title={scope.adapter!}
+        description={workbench?.description ?? i18n.t('该适配器下的账号、连接与功能覆盖。')}
+        icon={Cable}
+        platform={platform !== scope.adapter ? i18n.t(platform) : undefined}
+        status={data.loaded ? <Badge variant={online < accounts.length ? 'warning' : 'outline'}>{i18n.t('{0} / {1} 在线', [online, accounts.length])}</Badge> : null}
+        actions={
           <Button variant="secondary" size="sm" onClick={refresh} disabled={data.loading}><RefreshCw className={data.loading ? 'animate-spin' : ''} />{i18n.t('刷新')}</Button>
-        </>
-      }
-      panels={{
-        // One account state for the table rows (status, switch, 编辑 / 删除) and 「连接与平台管理」 (add form,
-        // editor); adapters exporting their own TSX workbench own this surface directly without generic fallback chrome.
-        overview,
-        features: <ScopeFeaturesPanel scope={scope} />,
-        roles: <ChatRolesPanel scope={scope} />,
-        records: <ScopeRecordsPanel scope={scope} />,
-      }}
-    />
+        }
+        panels={{
+          // One account state for the table rows (status, switch, 编辑 / 删除) and 「连接与平台管理」 (add form,
+          // editor); adapters exporting their own TSX workbench own this surface directly without generic fallback chrome.
+          overview,
+          features: <ScopeFeaturesPanel scope={scope} />,
+          roles: <ChatRolesPanel scope={scope} />,
+          settings: (
+            <PluginSettingsSection
+              pluginName={scope.adapter!}
+              displayTitle={i18n.t('{0} 全局默认设置', [scope.adapter!])}
+              excludeFields={['endpoints']}
+              adapterContext="scope-tab"
+              autoApply
+              onDirtyChange={setSettingsDirty}
+            />
+          ),
+          records: <ScopeRecordsPanel scope={scope} />,
+        }}
+      />
+      {leaveConfirmation}
+    </>
   )
 }
 

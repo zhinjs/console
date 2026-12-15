@@ -9,7 +9,7 @@ test('the adapter page has one 刷新: the header re-reads accounts and the embe
   assert.match(page, /const refresh = \(\) => \{ data\.refresh\(\); setManagementRefresh\(value => value \+ 1\) \}/)
   // console-ui 1.3.0: secondary (sunken) is the everyday button; outline is kept only for pressed toggles.
   assert.match(page, /<Button variant="secondary" size="sm" onClick=\{refresh\}/)
-  assert.match(page, /\/ops\/config\?plugin=\$\{encodeURIComponent\(scope\.adapter!\)\}/)
+  assert.match(page, /settings:\s*\(\s*<PluginSettingsSection/)
   assert.match(page, /<AdapterConsolePage adapterKey=\{adapter\} embedded refreshKey=\{refreshKey\} toolbar=\{toolbar\} hostAccounts=\{view\.hostAccounts\} \/>/)
   // The same refresh key re-reads the shared account state of the table rows.
   assert.match(page, /<ManagedAccountsProvider adapter=\{scope\.adapter!\} refreshKey=\{managementRefresh\} enabled=\{canManage\}>/)

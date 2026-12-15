@@ -20,7 +20,7 @@ export const SCOPE_ROOT = '/scope'
  */
 export const SCOPE_TABS = Object.freeze({
   global: Object.freeze(['overview', 'features', 'roles', 'records']),
-  adapter: Object.freeze(['overview', 'features', 'roles', 'records']),
+  adapter: Object.freeze(['overview', 'features', 'roles', 'settings', 'records']),
   endpoint: Object.freeze(['overview', 'chat', 'access', 'features', 'roles', 'records']),
   conversation: Object.freeze(['overview', 'chat', 'features', 'roles', 'records']),
 })
@@ -37,6 +37,7 @@ export const SCOPE_TAB_LABELS = Object.freeze({
   access: '接入',
   features: '功能',
   roles: '聊天角色',
+  settings: '设置',
   records: '记录',
 })
 
@@ -59,6 +60,7 @@ export const SCOPE_TAB_PERMISSIONS = Object.freeze({
   features: Object.freeze(['feature.view']),
   // chat-roles.* (ADR 0056) need iam.manage; `feature.admins.*` (ADR 0055) is retired.
   roles: Object.freeze(['iam.manage']),
+  settings: Object.freeze(['ops.config.read']),
   records: Object.freeze(['status.view']),
 })
 
