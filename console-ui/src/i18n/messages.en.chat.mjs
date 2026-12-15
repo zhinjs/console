@@ -114,6 +114,7 @@ export const chatMessages = Object.freeze({
   "提及 {0}": "Mention {0}",
   "跳转到原消息": "Jump to original message",
   "跳转到引用消息：{0}": "Jump to quoted message from {0}",
+  "原消息在更早记录中": "Original message is in earlier history",
   "未在当前已加载的消息中找到该引用消息": "Quoted message was not found in loaded messages",
   "卡片消息": "Card message",
   "外部链接": "External link",

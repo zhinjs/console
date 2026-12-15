@@ -4,13 +4,13 @@ import { useI18n } from '../../i18n'
 import type * as React from 'react'
 import type { SetStateAction } from 'react'
 import type { ElementType, ReactNode } from 'react'
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ComposerAttachmentMenu } from './ComposerAttachmentMenu'
 import { ComposerEmojiPicker } from './ComposerEmojiPicker'
 import { ComposerMentionPopover } from './ComposerMentionPopover'
 import { ComposerVoiceRecorder } from './ComposerVoiceRecorder'
-import { ForwardViewerProvider, ReplyProvider } from './MessageBody'
+import { ForwardViewerProvider, MediaProxyProvider, MemberNameProvider, ReplyProvider } from './MessageBody'
 import { normalizeMediaUrlInput } from './media-source.mjs'
 import { resolveMediaSrc } from '@zhin.js/client'
 import {
@@ -74,6 +74,8 @@ import { NoticeReadAction, PendingRequestActions } from './side-event-actions'
 import { useEndpointConsole, type EndpointWorkspaceTarget } from './useEndpointConsole'
 import { useToast } from '../../components/toast'
 import {
+  buildMemberNameMap,
+  buildMemberRoleMap,
   buildTextAndMentionSegments,
   classifyFileAttachmentType,
   filterMentionCandidates,
@@ -469,15 +471,18 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
   }
 
   const handleJumpToMessage = (targetMessageId: string) => {
-    const matched = channelMessages.find((m) => m.id === targetMessageId || m.messageId === targetMessageId)
+    const matched = channelMessages.find(
+      (m) => m.id === targetMessageId || m.messageId === targetMessageId || m.platformMessageId === targetMessageId,
+    )
     const container = messageStackRef.current
     let targetEl: HTMLElement | null = null
     if (container) {
-      const rows = container.querySelectorAll<HTMLElement>('[data-row-id], [data-message-id]')
+      const rows = container.querySelectorAll<HTMLElement>('[data-row-id], [data-message-id], [data-platform-message-id]')
       for (const row of rows) {
         if (
           (matched && row.dataset.rowId === matched.id) ||
           row.dataset.messageId === targetMessageId ||
+          row.dataset.platformMessageId === targetMessageId ||
           row.dataset.rowId === targetMessageId
         ) {
           targetEl = row
@@ -495,7 +500,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
     highlightTimerRef.current = window.setTimeout(() => {
       setHighlightedRowId(null)
       highlightTimerRef.current = null
-    }, 1800)
+    }, 1600)
   }
 
   const readFileAsAttachment = (file: File, kind?: ComposerAttachment['type']) => {
@@ -877,6 +882,9 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
     </>
   )
 
+  const memberNameMap = useMemo(() => buildMemberNameMap(members, channelMessages), [members, channelMessages])
+  const memberRoleMap = useMemo(() => buildMemberRoleMap(members), [members])
+
   let lastDay = ''
   const continued = continuationFlags(channelMessages)
   const availability = composerAvailability({ canOperate: !readOnly, connected: info?.connected })
@@ -1018,6 +1026,8 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                 </div>
               </header>
 
+              <MediaProxyProvider adapter={adapter} endpointId={endpointId}>
+              <MemberNameProvider memberNameMap={memberNameMap}>
               <ForwardViewerProvider
                 adapter={adapter}
                 endpointId={endpointId}
@@ -1049,13 +1059,22 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                       const dk = dayKey(m.timestamp)
                       const showDate = dk !== lastDay
                       if (showDate) lastDay = dk
+                      const senderRole = !m.outgoing && selection.channelType === 'group' && m.sender?.id
+                        ? memberRoleMap.get(String(m.sender.id))
+                        : undefined
                       return (
                         <Fragment key={m.id}>
                           {showDate && <div className="im-date-pill">{dayLabel(m.timestamp, i18n.locale)}</div>}
                           <ChatMessageRow
                             message={m}
                             continued={continued[index] && !showDate}
-                            highlighted={highlightedRowId != null && (m.id === highlightedRowId || m.messageId === highlightedRowId)}
+                            highlighted={
+                              highlightedRowId != null &&
+                              (m.id === highlightedRowId ||
+                                m.messageId === highlightedRowId ||
+                                m.platformMessageId === highlightedRowId)
+                            }
+                            senderRole={senderRole}
                             onDismiss={dismissLocal}
                             onRestore={restoreLocal}
                             nativeQuote={nativeQuote}
@@ -1077,6 +1096,8 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
               </ChatScrollArea>
               </ReplyProvider>
               </ForwardViewerProvider>
+              </MemberNameProvider>
+              </MediaProxyProvider>
 
               {availability.mode === 'notice' ? (
                 <div className="im-composer im-composer--notice flex flex-wrap items-center justify-between gap-2" role="note">

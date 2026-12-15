@@ -73,8 +73,8 @@ export const COMPOSER_NOTICE_COPY = Object.freeze({
   offline: '账号离线，暂时不能发送消息。账号恢复在线后输入框会出现。',
 })
 
-/** Messages closer than this, from the same sender and direction, share one header. */
-export const CONTINUATION_WINDOW_MS = 5 * 60 * 1000
+/** Messages closer than this (3 minutes), from the same sender and direction, share one header & avatar. */
+export const CONTINUATION_WINDOW_MS = 3 * 60 * 1000
 
 const senderOf = row => (row.outgoing ? 'self' : String(row.sender?.id ?? row.sender?.name ?? ''))
 

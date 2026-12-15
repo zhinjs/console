@@ -49,6 +49,7 @@ export interface ResolvedReplyReference {
   found: boolean
   senderName: string
   summary: string
+  thumbnailUrl: string | null
 }
 
 export function resolveReplyReference(
@@ -57,6 +58,23 @@ export function resolveReplyReference(
   locale?: 'zh-CN' | 'en',
   summarize?: (content: ReceivedMessage['content']) => string,
 ): ResolvedReplyReference
+
+export function buildMemberNameMap(
+  members: ReadonlyArray<{ uid?: string; user_id?: number | string; id?: string; name?: string; nickname?: string; card?: string }> | undefined,
+  messages: ReadonlyArray<ReceivedMessage> | undefined,
+): Map<string, string>
+
+export function buildMemberRoleMap(
+  members: ReadonlyArray<{ uid?: string; user_id?: number | string; id?: string; role?: string }> | undefined,
+): Map<string, 'owner' | 'admin'>
+
+export function resolveMentionName(
+  target: string,
+  explicitName: string | undefined,
+  memberNameMap: ReadonlyMap<string, string> | null | undefined,
+): string
+
+export function isImageOnlyContent(content: ReceivedMessage['content'] | undefined): boolean
 
 export function safeExternalUrl(raw: unknown): string | null
 

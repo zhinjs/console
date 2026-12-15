@@ -18,7 +18,7 @@ export interface ReqItem {
   id?: number
   platformRequestId: string
   type: string
-  sender: { id: string; name?: string }
+  sender: { id: string; name?: string; avatar?: string }
   comment: string
   channel: { id: string; type: string }
   timestamp: number
@@ -38,6 +38,7 @@ export interface ReceivedMessage {
   conversation?: DiagnosticConversation
   endpoint?: { id: string; adapter: string }
   messageId?: string
+  platformMessageId?: string
   outgoing?: boolean
   directionUnknown?: boolean
   local?: boolean
@@ -53,7 +54,7 @@ export interface ReceivedMessage {
   id: string
   channelId: string
   channelType: string
-  sender: { id: string; name?: string }
+  sender: { id: string; name?: string; avatar?: string }
   content: Array<{ type: string; data?: Record<string, unknown> }>
   timestamp: number
 }
@@ -65,7 +66,7 @@ export type ChatRow = ReceivedMessage & { outgoing?: boolean }
 export interface InboxMessageRow {
   id: number
   platformMessageId: string
-  sender: { id: string; name?: string }
+  sender: { id: string; name?: string; avatar?: string }
   content: unknown
   segments?: Array<{ type: string; data?: Record<string, unknown> }>
   raw: unknown

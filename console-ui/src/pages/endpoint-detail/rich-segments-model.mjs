@@ -1,4 +1,6 @@
 import { translate } from '../../i18n/locale.mjs'
+import { getQqImageThumbnailUrl } from './qq-image-url.mjs'
+import { isUnsavedHistoryMedia } from './media-source.mjs'
 
 /** 25 MiB local file attachment guard. */
 export const MAX_LOCAL_ATTACHMENT_BYTES = 25 * 1024 * 1024
@@ -167,24 +169,55 @@ export function extractReplyMessageId(data) {
   return raw || null
 }
 
+function safeImageThumbnailUrl(raw) {
+  const value = readNonEmptyString(raw)
+  if (!value) return null
+  if (/^data:image\/[A-Za-z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/i.test(value)) return value
+  if (/^https?:\/\/\S+$/i.test(value)) return getQqImageThumbnailUrl(value)
+  return null
+}
+
+function extractSegmentImageUrl(seg) {
+  if (!seg || typeof seg !== 'object' || seg.type !== 'image') return null
+  const d = seg.data && typeof seg.data === 'object' ? seg.data : {}
+  const media = d.media
+  if (media && typeof media === 'object' && typeof media.value === 'string' && media.value.trim()) {
+    if (media.kind === 'url') return safeImageThumbnailUrl(media.value)
+    if (media.kind === 'base64' && typeof media.mime_type === 'string' && media.mime_type.trim()) {
+      return safeImageThumbnailUrl(`data:${media.mime_type.trim()};base64,${media.value.trim()}`)
+    }
+  }
+  return safeImageThumbnailUrl(d.url ?? d.src ?? d.file ?? d.href)
+}
+
+function extractFirstImageThumbnail(content) {
+  if (!Array.isArray(content)) return null
+  for (const seg of content) {
+    const url = extractSegmentImageUrl(seg)
+    if (url) return url
+  }
+  return null
+}
+
 /**
  * Resolve a `reply` / `quote` segment against already-loaded `channelMessages`.
- * Uses `senderName` / `summary` from `data` when present, falling back to the matched local row.
+ * Uses `senderName` / `summary` / `thumbnailUrl` from `data` when present, falling back to the matched local row.
  */
 export function resolveReplyReference(data, messages, locale = 'zh-CN', summarize = () => '') {
   const d = data && typeof data === 'object' ? data : {}
   const messageId = extractReplyMessageId(d)
   const explicitSender = readNonEmptyString(d.senderName ?? d.sender_name ?? d.sender ?? d.from ?? d.source)
   const explicitSummary = readNonEmptyString(d.summary ?? d.text ?? d.preview ?? d.content ?? d.message)
+  const explicitThumb = safeImageThumbnailUrl(d.thumbnailUrl ?? d.thumbnail ?? d.thumb ?? d.image)
 
   let matched = null
   if (messageId && Array.isArray(messages)) {
     matched = messages.find((m) => {
       if (!m || typeof m !== 'object') return false
       return (
-        m.id === messageId ||
-        m.messageId === messageId ||
-        m.platformMessageId === messageId
+        readNonEmptyString(m.id) === messageId ||
+        readNonEmptyString(m.messageId) === messageId ||
+        readNonEmptyString(m.platformMessageId) === messageId
       )
     }) ?? null
   }
@@ -201,13 +234,101 @@ export function resolveReplyReference(data, messages, locale = 'zh-CN', summariz
     summary = readNonEmptyString(summarize(matched.content))
   }
 
+  const thumbnailUrl = explicitThumb ?? (matched ? extractFirstImageThumbnail(matched.content) : null)
+
   return {
     messageId,
     rowId: matched?.id ?? null,
     found: Boolean(matched),
     senderName: senderName || translate(locale, '引用消息'),
     summary: summary || translate(locale, '原消息摘要不可用'),
+    thumbnailUrl,
   }
+}
+
+/**
+ * Build a `userId -> displayName` lookup map from loaded group members and senders seen in messages.
+ * Group member card/nickname takes precedence over message sender names.
+ */
+export function buildMemberNameMap(members, messages) {
+  const map = new Map()
+  if (Array.isArray(messages)) {
+    for (const m of messages) {
+      if (!m || typeof m !== 'object' || m.outgoing) continue
+      const uid = readNonEmptyString(m.sender?.id)
+      const name = readNonEmptyString(m.sender?.name)
+      if (uid && name && name !== uid) {
+        map.set(uid, name)
+      }
+    }
+  }
+  if (Array.isArray(members)) {
+    for (const m of members) {
+      if (!m || typeof m !== 'object') continue
+      const uid = readNonEmptyString(m.uid ?? m.user_id ?? m.id)
+      const name = readNonEmptyString(m.card || m.nickname || m.name)
+      if (uid && name && name !== uid) {
+        map.set(uid, name)
+      }
+    }
+  }
+  return map
+}
+
+/**
+ * Build a `userId -> 'owner' | 'admin'` lookup map from loaded group members.
+ */
+export function buildMemberRoleMap(members) {
+  const map = new Map()
+  if (!Array.isArray(members)) return map
+  for (const m of members) {
+    if (!m || typeof m !== 'object') continue
+    const uid = readNonEmptyString(m.uid ?? m.user_id ?? m.id)
+    const role = readNonEmptyString(m.role).toLowerCase()
+    if (uid && (role === 'owner' || role === 'admin')) {
+      map.set(uid, role)
+    }
+  }
+  return map
+}
+
+/**
+ * Resolve a mention's display name: keep explicit name when it differs from the raw target ID,
+ * otherwise fall back to `memberNameMap.get(target)`, then to the raw target ID.
+ */
+export function resolveMentionName(target, explicitName, memberNameMap) {
+  const cleanTarget = readNonEmptyString(target)
+  const cleanExplicit = readNonEmptyString(explicitName)
+  if (cleanExplicit && cleanExplicit !== cleanTarget) return cleanExplicit
+  if (cleanTarget && memberNameMap && typeof memberNameMap.get === 'function') {
+    const resolved = readNonEmptyString(memberNameMap.get(cleanTarget))
+    if (resolved) return resolved
+  }
+  return cleanExplicit || cleanTarget
+}
+
+/**
+ * True when a message consists solely of one or more renderable image segments
+ * (ignoring empty whitespace text segments), so it can render without a double padded bubble frame.
+ */
+export function isImageOnlyContent(content) {
+  if (!Array.isArray(content) || content.length === 0) return false
+  let imageCount = 0
+  for (const seg of content) {
+    if (!seg || typeof seg !== 'object') return false
+    if (seg.type === 'image') {
+      const d = seg.data && typeof seg.data === 'object' ? seg.data : {}
+      if (isUnsavedHistoryMedia('image', d)) return false
+      imageCount += 1
+      continue
+    }
+    if (seg.type === 'text') {
+      const text = readNonEmptyString(seg.data?.text)
+      if (!text) continue
+    }
+    return false
+  }
+  return imageCount > 0
 }
 
 export function safeExternalUrl(raw) {

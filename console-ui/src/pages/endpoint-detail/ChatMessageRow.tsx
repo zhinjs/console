@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { translate } from '../../i18n/locale.mjs'
 import { useI18n } from '../../i18n'
 import { AlertTriangle, AtSign, Check, CircleHelp, Copy, Forward, Loader2, Quote, Undo2, X } from 'lucide-react'
@@ -9,6 +10,8 @@ import { MessageDiagnosticsAction } from './MessageDiagnostics'
 import { useToast } from '../../components/toast'
 import { TEXT_REFERENCE_SUMMARY_LIMIT, copyMessageSummary } from './message-reference-model.mjs'
 import { DELIVERY_COPY, type DeliveryState } from './chat-workspace-model.mjs'
+import { conversationInitials } from './conversation-avatar'
+import { isImageOnlyContent } from './rich-segments-model.mjs'
 
 export interface MessageDraftReference {
   id: string
@@ -36,6 +39,8 @@ interface ChatMessageRowProps {
   highlighted?: boolean
   /** Insert an @mention for this message's sender into the composer. */
   onMention?: (mention: { target: string; name: string }) => void
+  /** Optional group role badge ('owner' | 'admin') for incoming messages. */
+  senderRole?: 'owner' | 'admin'
 }
 
 const DELIVERY_ICONS: Record<DeliveryState, typeof Check> = { sending: Loader2, sent: Check, accepted: Check, unknown: CircleHelp, failed: AlertTriangle }
@@ -85,7 +90,27 @@ export function toDraftReference(message: ChatRow, locale: 'zh-CN' | 'en' = 'zh-
   }
 }
 
-export function ChatMessageRow({ message, onQuote, nativeQuote = false, onForward, continued = false, onDismiss, onRestore, highlighted = false, onMention }: ChatMessageRowProps) {
+function SenderAvatar({ name, avatar }: { name: string; avatar?: string }) {
+  const [imgFailed, setImgFailed] = useState(false)
+  const showImg = Boolean(avatar && /^https?:\/\//i.test(avatar) && !imgFailed)
+  return (
+    <div className="im-message-avatar" title={name} aria-hidden>
+      {showImg ? (
+        <img
+          src={avatar}
+          alt={name}
+          className="im-message-avatar-img"
+          referrerPolicy="no-referrer"
+          onError={() => setImgFailed(true)}
+        />
+      ) : (
+        <span>{conversationInitials(name)}</span>
+      )}
+    </div>
+  )
+}
+
+export function ChatMessageRow({ message, onQuote, nativeQuote = false, onForward, continued = false, onDismiss, onRestore, highlighted = false, onMention, senderRole }: ChatMessageRowProps) {
   const i18n = useI18n()
   const toast = useToast()
   const out = message.outgoing === true
@@ -97,6 +122,8 @@ export function ChatMessageRow({ message, onQuote, nativeQuote = false, onForwar
   const pending = message.delivery === 'sending' || message.delivery === 'failed' || message.delivery === 'unknown'
   const draftRef = toDraftReference(message, i18n.locale)
   const quoteReply = nativeQuote && !!draftRef.platformId && !pending
+  const mediaOnly = !pending && !(out && (message.rendering || message.renderingError)) && isImageOnlyContent(message.content)
+  const primaryMessageId = message.messageId || message.platformMessageId || message.id
 
   const copySummary = async () => {
     const result = await copyMessageSummary(
@@ -114,23 +141,47 @@ export function ChatMessageRow({ message, onQuote, nativeQuote = false, onForwar
     <article
       tabIndex={-1}
       data-row-id={message.id}
-      data-message-id={message.messageId || message.id}
+      data-message-id={primaryMessageId}
+      data-platform-message-id={message.platformMessageId || undefined}
       className={cn(
         'im-message-row',
         out && 'im-message-row--out',
         continued && 'im-message-row--continued',
-        highlighted && 'is-jump-highlight',
+        highlighted && 'is-jump-highlight im-message-row--highlighted',
       )}
     >
+      {!out ? (
+        <div className="im-message-avatar-col">
+          {continued ? (
+            <span className="im-message-avatar-spacer" aria-hidden />
+          ) : (
+            <SenderAvatar name={senderName} avatar={message.sender?.avatar} />
+          )}
+        </div>
+      ) : null}
       <div className="im-message-main">
         {continued ? null : (
           <div className="im-meta">
             <span className="im-meta-sender">{senderName}</span>
+            {!out && senderRole === 'owner' ? (
+              <span className="im-meta-role im-meta-role--owner">{i18n.t("群主")}</span>
+            ) : null}
+            {!out && senderRole === 'admin' ? (
+              <span className="im-meta-role im-meta-role--admin">{i18n.t("管理")}</span>
+            ) : null}
             <time className="im-meta-time" dateTime={Number.isFinite(message.timestamp) ? new Date(message.timestamp).toISOString() : undefined}>{timeLabel}</time>
             {message.directionUnknown && <span className="im-direction-note">{i18n.t("历史方向未记录")}</span>}
           </div>
         )}
-        <div className={cn('im-bubble', out ? 'im-bubble-out' : 'im-bubble-in', pending && 'im-bubble--pending')} title={continued ? `${senderName} · ${timeLabel}` : undefined}>
+        <div
+          className={cn(
+            'im-bubble',
+            out ? 'im-bubble-out' : 'im-bubble-in',
+            pending && 'im-bubble--pending',
+            mediaOnly && 'im-bubble--media-only',
+          )}
+          title={continued ? `${senderName} · ${timeLabel}` : undefined}
+        >
           <div className="im-message-text break-words">
             <MessageBody content={message.content} />
             {out && <RenderingDiagnostics rendering={message.rendering} messageId={message.messageId} error={message.renderingError} />}
