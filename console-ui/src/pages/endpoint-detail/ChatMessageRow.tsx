@@ -6,7 +6,7 @@ import { cn } from '@zhin.js/console-ui'
 import type { ChatRow } from './types'
 import { RenderingDiagnostics } from './RenderingDiagnostics'
 import { MessageBody, messageContentSummary } from './MessageBody'
-import { MessageDiagnosticsAction } from './MessageDiagnostics'
+import { MessageDiagnosticsAction, RawMessageDataAction } from './MessageDiagnostics'
 import { useToast } from '../../components/toast'
 import { TEXT_REFERENCE_SUMMARY_LIMIT, copyMessageSummary } from './message-reference-model.mjs'
 import { DELIVERY_COPY, type DeliveryState } from './chat-workspace-model.mjs'
@@ -41,6 +41,8 @@ interface ChatMessageRowProps {
   onMention?: (mention: { target: string; name: string }) => void
   /** Optional group role badge ('owner' | 'admin') for incoming messages. */
   senderRole?: 'owner' | 'admin'
+  /** Developer mode reveals delivery diagnostics inside outgoing bubbles and raw segment JSON inspector. */
+  developerMode?: boolean
 }
 
 const DELIVERY_ICONS: Record<DeliveryState, typeof Check> = { sending: Loader2, sent: Check, accepted: Check, unknown: CircleHelp, failed: AlertTriangle }
@@ -110,7 +112,7 @@ function SenderAvatar({ name, avatar }: { name: string; avatar?: string }) {
   )
 }
 
-export function ChatMessageRow({ message, onQuote, nativeQuote = false, onForward, continued = false, onDismiss, onRestore, highlighted = false, onMention, senderRole }: ChatMessageRowProps) {
+export function ChatMessageRow({ message, onQuote, nativeQuote = false, onForward, continued = false, onDismiss, onRestore, highlighted = false, onMention, senderRole, developerMode = false }: ChatMessageRowProps) {
   const i18n = useI18n()
   const toast = useToast()
   const out = message.outgoing === true
@@ -122,7 +124,8 @@ export function ChatMessageRow({ message, onQuote, nativeQuote = false, onForwar
   const pending = message.delivery === 'sending' || message.delivery === 'failed' || message.delivery === 'unknown'
   const draftRef = toDraftReference(message, i18n.locale)
   const quoteReply = nativeQuote && !!draftRef.platformId && !pending
-  const mediaOnly = !pending && !(out && (message.rendering || message.renderingError)) && isImageOnlyContent(message.content)
+  const showBubbleDiagnostics = developerMode && out && Boolean(message.rendering || message.renderingError || message.messageId)
+  const mediaOnly = !pending && !showBubbleDiagnostics && isImageOnlyContent(message.content)
   const primaryMessageId = message.messageId || message.platformMessageId || message.id
 
   const copySummary = async () => {
@@ -184,13 +187,20 @@ export function ChatMessageRow({ message, onQuote, nativeQuote = false, onForwar
         >
           <div className="im-message-text break-words">
             <MessageBody content={message.content} />
-            {out && <RenderingDiagnostics rendering={message.rendering} messageId={message.messageId} error={message.renderingError} />}
+            {developerMode && out && (
+              <RenderingDiagnostics
+                rendering={message.rendering}
+                messageId={message.messageId}
+                error={message.renderingError}
+              />
+            )}
           </div>
         </div>
-        {message.local ? <DeliveryStatus message={message} onDismiss={onDismiss} onRestore={onRestore} /> : null}
+        {message.local || message.delivery === 'failed' ? <DeliveryStatus message={message} onDismiss={onDismiss} onRestore={onRestore} /> : null}
       </div>
       <div className="im-message-actions" aria-label={i18n.t("消息操作")}>
         {!out && !message.local && <MessageDiagnosticsAction message={message} />}
+        {developerMode && <RawMessageDataAction message={message} />}
         {!out && onMention && message.sender?.id ? (
           <button
             type="button"
