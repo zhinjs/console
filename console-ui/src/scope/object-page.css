@@ -52,8 +52,17 @@
 }
 .console-object-panel { margin-top: var(--console-space-4); display: flex; flex-direction: column; gap: var(--console-section-gap); }
 .console-object-panel.is-flush { gap: 0; }
+.console-page-frame:has(> .console-object-page.is-flush-tab) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
 .console-object-page.is-flush-tab {
   display: flex;
+  flex: 1;
   flex-direction: column;
   height: 100%;
   min-height: 0;

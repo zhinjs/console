@@ -721,7 +721,7 @@ export default function DashboardLayout() {
           ref={mainRef}
           className={cn(
             "console-main flex-1 min-h-0",
-            contentFlush ? "overflow-hidden" : "overflow-y-auto overflow-x-hidden",
+            contentFlush ? "flex flex-col overflow-hidden" : "overflow-y-auto overflow-x-hidden",
           )}
         >
           <div
