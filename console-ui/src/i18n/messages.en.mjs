@@ -19,9 +19,11 @@ import { sessionLabelMessages } from './messages.en.session-labels.mjs'
 import { softCardMessages } from './messages.en.soft-cards.mjs'
 import { harnessProfileMessages } from './messages.en.harness-profile.mjs'
 import { progressiveOnboardingMessages } from './messages.en.progressive-onboarding.mjs'
+import { aiCenterMessages } from './messages.en.ai-center.mjs'
 
 /** Authored Console UI copy. Interpolated content is never translated. */
 export const englishMessages = Object.freeze({
+  ...aiCenterMessages,
   ...progressiveOnboardingMessages,
   ...harnessProfileMessages,
   ...softCardMessages,
@@ -3587,14 +3589,7 @@ export const englishMessages = Object.freeze({
   "现在": "Now",
   "峰值 RSS {0} MB · 峰值 Heap {1} MB": "Peak RSS {0} MB · Peak Heap {1} MB",
   "当前 {0} / {1} MB": "Current {0} / {1} MB",
-  "模型与策略": "Models & policy",
-  "全局模型策略": "Global model policy",
-  "个人会话模型": "Personal session models",
-  "智能体能力": "Agent capabilities",
-  "运行与观测": "Runtime & observability",
-  "AI 状态": "AI Status",
   "AI 中心": "AI Hub",
-  "模型池、用途分配与运行观测": "Models, purposes, and runtime insights",
   "AI 中心导航": "AI Hub navigation",
   "快捷入口": "Quick launch",
   "暂无表结构信息": "No schema metadata available",

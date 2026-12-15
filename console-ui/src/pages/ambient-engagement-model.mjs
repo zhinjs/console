@@ -24,6 +24,28 @@ export const BEHAVIOR_CHOICES = Object.freeze([
   Object.freeze({ value: 'join', label: '主动参与', hint: '觉得合适时主动接话' }),
 ])
 
+/**
+ * Compact 3-tier eagerness presets for AI Center one-screen ambient card.
+ * Maps human-friendly labels (`保守` / `适中` / `积极`) to `purposes.ambient.minConfidence`.
+ */
+export const AMBIENT_EAGERNESS_PRESETS = Object.freeze([
+  Object.freeze({ value: 'conservative', label: '保守', minConfidence: 0.75 }),
+  Object.freeze({ value: 'balanced', label: '适中', minConfidence: 0.55 }),
+  Object.freeze({ value: 'proactive', label: '积极', minConfidence: 0.35 }),
+])
+
+export function eagernessFromConfidence(minConfidence) {
+  if (typeof minConfidence !== 'number' || !Number.isFinite(minConfidence)) return 'balanced'
+  if (minConfidence >= 0.65) return 'conservative'
+  if (minConfidence <= 0.45) return 'proactive'
+  return 'balanced'
+}
+
+export function confidenceFromEagerness(level) {
+  const preset = AMBIENT_EAGERNESS_PRESETS.find((item) => item.value === level)
+  return preset ? preset.minConfidence : 0.55
+}
+
 const OUTCOME_LABELS = Object.freeze({
   spoke: '接了话',
   watched: '想接话（只观察，没开口）',

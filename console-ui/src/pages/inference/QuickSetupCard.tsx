@@ -38,21 +38,30 @@ export interface QuickSetupCardProps {
   onEscapeHatch: () => void
   onPhaseChange?: (active: boolean) => void
   onComplete?: (profileLabel: string) => void
+  /** `'add'` lets users add another model without overwriting the existing default chat model. */
+  mode?: 'onboarding' | 'add'
+  /** Omit the outer `<Card>` shell when rendered inside a `<Dialog>`. */
+  embedded?: boolean
 }
 
 /**
- * 30-second progressive onboarding card for first-time AI setup:
- * Provider + API Key (or env://*_API_KEY) + Model → atomic Service + Account + Profile + default chat binding.
+ * 30-second progressive onboarding / add-model card:
+ * Provider + API Key (or env://*_API_KEY) + Model → atomic Service + Account + Profile (+ optional default chat binding).
  */
 export function QuickSetupCard({
   management: m,
   onEscapeHatch,
   onPhaseChange,
   onComplete,
+  mode = 'onboarding',
+  embedded = false,
 }: QuickSetupCardProps) {
   const i18n = useI18n()
   const toast = useToast()
   const view = m.view!
+  const hasExistingChat = Boolean(view.purposes?.defaults?.chat)
+  const isAddMode = mode === 'add'
+  const [setAsDefaultChat, setSetAsDefaultChat] = useState<boolean>(() => !isAddMode || !hasExistingChat)
   const drivers = quickSetupDrivers(view)
   const initialDriver = drivers[0]
   const [driverId, setDriverId] = useState<string>(() => (initialDriver ? driverKey(initialDriver) : ''))
@@ -98,7 +107,11 @@ export function QuickSetupCard({
         setCreatedAccount(null)
         setPhase('idle')
         onPhaseChange?.(false)
-        toast.success(i18n.t("已启用 {0} 并设为默认聊天模型", [createdAccount.profileLabel]))
+        toast.success(
+          setAsDefaultChat
+            ? i18n.t("已启用 {0} 并设为默认聊天模型", [createdAccount.profileLabel])
+            : i18n.t("已添加模型 {0}", [createdAccount.profileLabel]),
+        )
         onComplete?.(createdAccount.profileLabel)
       } else {
         setPhase('key-failed')
@@ -162,6 +175,7 @@ export function QuickSetupCard({
       driverId: activeDriverKey,
       apiKey,
       modelId,
+      setAsDefaultChat,
     })
     if (!built.ok) {
       const errorText =
@@ -190,7 +204,11 @@ export function QuickSetupCard({
           setApiKey('')
           setPhase('idle')
           onPhaseChange?.(false)
-          toast.success(i18n.t("已启用 {0} 并设为默认聊天模型", [built.profileLabel]))
+          toast.success(
+            setAsDefaultChat
+              ? i18n.t("已启用 {0} 并设为默认聊天模型", [built.profileLabel])
+              : i18n.t("已添加模型 {0}", [built.profileLabel]),
+          )
           onComplete?.(built.profileLabel)
         } else {
           pendingKeyRef.current = trimmedKey
@@ -224,7 +242,11 @@ export function QuickSetupCard({
         setApiKey('')
         setPhase('idle')
         onPhaseChange?.(false)
-        toast.success(i18n.t("已启用 {0} 并设为默认聊天模型", [built.profileLabel]))
+        toast.success(
+          setAsDefaultChat
+            ? i18n.t("已启用 {0} 并设为默认聊天模型", [built.profileLabel])
+            : i18n.t("已添加模型 {0}", [built.profileLabel]),
+        )
         onComplete?.(built.profileLabel)
       }
     }
@@ -232,20 +254,24 @@ export function QuickSetupCard({
 
   const featuredDrivers = drivers.slice(0, 6)
 
-  return (
-    <Card className="console-quick-setup" data-quick-setup-card="">
-      <div className="console-quick-setup-header">
-        <span className="console-quick-setup-eyebrow">
-          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-          {i18n.t("30 秒快速上手")}
-        </span>
-        <h3 className="text-lg font-semibold tracking-tight text-foreground">
-          {i18n.t("快速接入 AI（30 秒可用）")}
-        </h3>
-        <p className="text-sm text-muted-foreground">
-          {i18n.t("选一个服务商、填好密钥并选定模型，自动完成服务、账号、模型与默认聊天配置。")}
-        </p>
-      </div>
+  const body = (
+    <>
+      {!embedded ? (
+        <div className="console-quick-setup-header">
+          <span className="console-quick-setup-eyebrow">
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            {isAddMode ? i18n.t("一步添加") : i18n.t("30 秒快速上手")}
+          </span>
+          <h3 className="text-lg font-semibold tracking-tight text-foreground">
+            {isAddMode ? i18n.t("添加新模型") : i18n.t("快速接入 AI（30 秒可用）")}
+          </h3>
+          <p className="text-sm text-muted-foreground">
+            {isAddMode
+              ? i18n.t("选一个服务商、填写密钥并选定模型，自动创建底层服务与账号。")
+              : i18n.t("选一个服务商、填好密钥并选定模型，自动完成服务、账号、模型与默认聊天配置。")}
+          </p>
+        </div>
+      ) : null}
 
       {formError ? <ErrorAlert error={formError} /> : null}
 
@@ -410,6 +436,19 @@ export function QuickSetupCard({
             </div>
           ) : null}
 
+          {isAddMode && hasExistingChat && !keyRetryOnly ? (
+            <label className="flex items-center gap-2 text-sm text-foreground cursor-pointer">
+              <input
+                type="checkbox"
+                className="h-4 w-4 rounded border-border accent-[hsl(var(--primary))]"
+                checked={setAsDefaultChat}
+                disabled={locked}
+                onChange={(event) => setSetAsDefaultChat(event.target.checked)}
+              />
+              <span>{i18n.t("同时设为默认聊天模型")}</span>
+            </label>
+          ) : null}
+
           <div className="flex flex-wrap items-center gap-3">
             <Button type="submit" variant="primary" disabled={locked}>
               {keyRetryOnly ? (
@@ -419,7 +458,7 @@ export function QuickSetupCard({
                 </>
               ) : (
                 <>
-                  {i18n.t("一键启用并设为默认聊天模型")}
+                  {setAsDefaultChat ? i18n.t("一键启用并设为默认聊天模型") : i18n.t("添加模型")}
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </>
               )}
@@ -443,9 +482,25 @@ export function QuickSetupCard({
             onEscapeHatch()
           }}
         >
-          {i18n.t("切换到完整配置（服务 / 账号 / 模型 / 用途）")}
+          {isAddMode
+            ? i18n.t("前往高级管理")
+            : i18n.t("切换到完整配置（服务 / 账号 / 模型 / 用途）")}
         </Button>
       </div>
+    </>
+  )
+
+  if (embedded) {
+    return (
+      <div className="space-y-5" data-quick-setup-card="">
+        {body}
+      </div>
+    )
+  }
+
+  return (
+    <Card className="console-quick-setup" data-quick-setup-card="">
+      {body}
     </Card>
   )
 }

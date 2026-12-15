@@ -424,5 +424,6 @@ export function buildQuickSetupPlan(input: {
   apiKey: string
   modelId: string
   label?: string
+  setAsDefaultChat?: boolean
   createId?: (prefix: 'service' | 'account' | 'profile') => string
 }): QuickSetupPlanResult

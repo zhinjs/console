@@ -451,7 +451,7 @@ function dayLabel(day, locale) {
  * `status: 'stale'` asks the person to reload instead of silently overwriting someone else's change.
  * `{ status: 'committed' | 'conflict' | 'not-committed' | 'commit-unknown' | 'stale', code?, warnings, policy? }`.
  */
-export async function writeAmbientJudgeMode(fetch, mode, { expected, mutationId = globalThis.crypto?.randomUUID?.() } = {}) {
+export async function writeAmbientJudgePatch(fetch, patch, { expected, mutationId = globalThis.crypto?.randomUUID?.() } = {}) {
   const latest = readAmbientJudgeView(await inferenceRequest(fetch, { path: '/ambient-judge' }))
   if (!latest) throw new InferenceRequestError('unavailable')
   if (expected !== undefined && !sameAmbientJudgePolicy(latest.policy, expected)) return { status: 'stale', warnings: [], policy: latest.policy }
@@ -459,7 +459,23 @@ export async function writeAmbientJudgeMode(fetch, mode, { expected, mutationId 
   const owner = Array.isArray(owners) ? owners.find(entry => entry?.kind === 'host') : undefined
   if (!owner) throw new InferenceRequestError('forbidden', 403)
   const view = await inferenceRequest(fetch, { ownerId: owner.id })
-  const policy = { ...latest.policy, ...(Array.isArray(latest.policy.fallbacks) ? { fallbacks: [...latest.policy.fallbacks] } : {}), mode }
+  const policy = {
+    ...latest.policy,
+    ...(Array.isArray(latest.policy.fallbacks) ? { fallbacks: [...latest.policy.fallbacks] } : {}),
+  }
+  if (patch.mode !== undefined) policy.mode = patch.mode
+  if (patch.minConfidence !== undefined) policy.minConfidence = patch.minConfidence
+  if (patch.compare !== undefined) {
+    if (patch.compare) policy.compare = patch.compare
+    else delete policy.compare
+  }
+  if (patch.timeoutMs !== undefined) {
+    if (typeof patch.timeoutMs === 'number' && Number.isFinite(patch.timeoutMs) && patch.timeoutMs > 0) {
+      policy.timeoutMs = Math.round(patch.timeoutMs)
+    } else {
+      delete policy.timeoutMs
+    }
+  }
   const prepared = await inferenceRequest(fetch, {
     ownerId: owner.id, path: '/plan',
     body: { plan: { version: 1, purposes: { ambient: policy } }, bindings: resourceBindings(view) },
@@ -467,7 +483,11 @@ export async function writeAmbientJudgeMode(fetch, mode, { expected, mutationId 
   if (prepared?.baseRevision !== view.revision) throw new InferenceRequestError('revision-conflict', 409)
   if (!mutationId) throw new InferenceRequestError('receipt-storage-unavailable')
   const result = await applyInferenceChange(fetch, { ownerId: owner.id, prepared: prepared.prepared, mutationId })
-  return { ...result, warnings: Array.isArray(prepared.warnings) ? prepared.warnings : [] }
+  return { ...result, warnings: Array.isArray(prepared.warnings) ? prepared.warnings : [], policy }
+}
+
+export async function writeAmbientJudgeMode(fetch, mode, options = {}) {
+  return writeAmbientJudgePatch(fetch, { mode }, options)
 }
 
 /** The judge mode in effect, read back after a write (`undefined` when it cannot be read). */
