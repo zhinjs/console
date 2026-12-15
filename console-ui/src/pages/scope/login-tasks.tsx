@@ -19,12 +19,17 @@ export interface ScopeEndpoint {
   adapter: string
   connected: boolean
   status: 'online' | 'offline'
+  nickname?: string
+  avatarUrl?: string
+  connectedAt?: number
   pendingLogin?: boolean
   transportState?: string
   /** Readable `transportState` (#1250); absent from older Hosts. */
   transportLabel?: string
   pendingRequestCount?: number
   pendingNoticeCount?: number
+  messageStats?: { sent: number; received: number }
+  contacts?: { friends?: number; groups?: number; channels?: number; members?: number }
   /** ADR 0058: step of the unfinished login flow (1-based), on newer Hosts. */
   loginStep?: { index: number; total: number; title: string }
   /** ADR 0058: the Adapter's login declaration (absent = no Console login actions). */

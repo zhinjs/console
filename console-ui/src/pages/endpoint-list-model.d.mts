@@ -12,6 +12,7 @@ export interface EndpointListItem {
   pendingRequestCount?: number
   pendingNoticeCount?: number
   messageStats?: { sent: number; received: number }
+  contacts?: { friends?: number; groups?: number; channels?: number; members?: number }
 }
 
 export function readEndpointList(payload: unknown, locale?: 'zh-CN' | 'en'): EndpointListItem[]

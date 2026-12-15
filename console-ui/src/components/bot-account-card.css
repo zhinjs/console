@@ -1,0 +1,381 @@
+/*
+ * Universal <BotAccountCard> v2 — soft-card tokens only (@zhin.js/console-ui, ADR 0063 D34–D41).
+ * Uses --console-* scale and semantic roles so light and dark themes follow automatically.
+ */
+@layer components {
+  .console-bot-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    border: var(--console-border-hairline) solid var(--console-border-subtle);
+    border-radius: var(--console-radius-5);
+    background: var(--console-surface-raised);
+    color: hsl(var(--console-ink));
+    box-shadow: var(--console-elevation-1);
+    transition:
+      border-color var(--console-motion-fast) var(--console-ease-out),
+      box-shadow var(--console-motion-fast) var(--console-ease-out);
+  }
+
+  .console-bot-card:hover {
+    border-color: var(--console-border-default);
+  }
+
+  .console-bot-card[data-selected="true"] {
+    outline: var(--console-border-focus) solid hsl(var(--console-focus));
+    outline-offset: 0;
+  }
+
+  .console-bot-card-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--console-space-3);
+    padding: var(--console-space-4);
+  }
+
+  .console-bot-card[data-variant="dashboard"] .console-bot-card-body {
+    padding: var(--console-space-3) var(--console-space-4);
+  }
+
+  .console-bot-card-head {
+    display: flex;
+    min-width: 0;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--console-space-3);
+  }
+
+  .console-bot-card-identity {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    align-items: center;
+    gap: var(--console-space-3);
+  }
+
+  .console-bot-card-avatar-wrap {
+    position: relative;
+    width: var(--console-size-tile-md);
+    height: var(--console-size-tile-md);
+    flex-shrink: 0;
+  }
+
+  .console-bot-card[data-variant="workbench"] .console-bot-card-avatar-wrap {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .console-bot-card-avatar-img,
+  .console-bot-card-avatar-fallback {
+    width: 100%;
+    height: 100%;
+    border-radius: var(--console-radius-3);
+  }
+
+  .console-bot-card-avatar-img {
+    border: var(--console-border-hairline) solid var(--console-border-subtle);
+    object-fit: cover;
+  }
+
+  .console-bot-card-avatar-fallback {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: hsl(var(--console-tint-1));
+    color: hsl(var(--console-ink));
+    font-size: var(--console-text-md);
+    font-weight: var(--console-weight-strong);
+  }
+
+  .console-bot-card[data-state="stopped"] .console-bot-card-avatar-fallback {
+    background: hsl(var(--console-sunken));
+    color: hsl(var(--console-muted));
+  }
+
+  .console-bot-card[data-state="error"] .console-bot-card-avatar-fallback {
+    background: hsl(var(--console-danger-bg));
+    color: hsl(var(--console-danger));
+  }
+
+  .console-bot-card[data-state="verify"] .console-bot-card-avatar-fallback {
+    background: hsl(var(--console-warn-bg));
+    color: hsl(var(--console-warn));
+  }
+
+  .console-bot-card-status-dot {
+    position: absolute;
+    right: -0.125rem;
+    bottom: -0.125rem;
+    width: 0.625rem;
+    height: 0.625rem;
+    border: var(--console-border-focus) solid hsl(var(--console-surface));
+    border-radius: var(--console-radius-full);
+    background: hsl(var(--console-muted) / 0.45);
+  }
+
+  .console-bot-card-status-dot[data-state="online"] {
+    background: hsl(var(--console-ok));
+  }
+
+  .console-bot-card-status-dot[data-state="connecting"] {
+    background: hsl(var(--console-progress));
+  }
+
+  .console-bot-card-status-dot[data-state="verify"] {
+    background: hsl(var(--console-warn));
+  }
+
+  .console-bot-card-status-dot[data-state="error"] {
+    background: hsl(var(--console-danger));
+  }
+
+  .console-bot-card-platform-badge {
+    position: absolute;
+    right: -0.25rem;
+    bottom: -0.25rem;
+    display: inline-flex;
+    min-width: 1.125rem;
+    height: 1.125rem;
+    align-items: center;
+    justify-content: center;
+    padding: 0 var(--console-space-1);
+    border: var(--console-border-focus) solid hsl(var(--console-surface));
+    border-radius: var(--console-radius-1);
+    background: hsl(var(--console-tint-1));
+    color: hsl(var(--console-ink));
+    font-family: var(--console-font-mono);
+    font-size: var(--console-text-xs);
+    font-weight: var(--console-weight-strong);
+    line-height: 1;
+  }
+
+  .console-bot-card-platform-badge[data-tone="2"] {
+    background: hsl(var(--console-tint-2));
+  }
+
+  .console-bot-card-platform-badge[data-tone="3"] {
+    background: hsl(var(--console-tint-3));
+  }
+
+  .console-bot-card-platform-badge[data-tone="4"] {
+    background: hsl(var(--console-tint-4));
+  }
+
+  .console-bot-card-platform-badge[data-tone="5"] {
+    background: hsl(var(--console-tint-5));
+  }
+
+  .console-bot-card-title-col {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--console-space-1);
+  }
+
+  .console-bot-card-title-row {
+    display: flex;
+    min-width: 0;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: var(--console-space-2);
+  }
+
+  .console-bot-card-name {
+    min-width: 0;
+    overflow: hidden;
+    color: hsl(var(--console-ink));
+    font-size: var(--console-text-md);
+    font-weight: var(--console-weight-strong);
+    line-height: var(--console-leading-md);
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .console-bot-card-name:hover {
+    text-decoration: underline;
+  }
+
+  .console-bot-card-name:focus-visible {
+    border-radius: var(--console-radius-1);
+    outline: var(--console-border-focus) solid hsl(var(--console-focus));
+    outline-offset: 2px;
+  }
+
+  .console-bot-card-sub {
+    margin: 0;
+    overflow: hidden;
+    color: hsl(var(--console-muted));
+    font-family: var(--console-font-mono);
+    font-size: var(--console-text-xs);
+    line-height: var(--console-leading-xs);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .console-bot-card-controls {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: var(--console-space-1);
+  }
+
+  /* Online adaptive 2/3/4-cell telemetry strip */
+  .console-bot-card-telemetry {
+    display: grid;
+    border-radius: var(--console-radius-3);
+    background: hsl(var(--console-sunken));
+    font-variant-numeric: tabular-nums;
+  }
+
+  .console-bot-card-telemetry-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: var(--console-space-2) var(--console-space-2);
+    text-align: center;
+  }
+
+  .console-bot-card[data-variant="workbench"] .console-bot-card-telemetry-cell {
+    padding: var(--console-space-3) var(--console-space-2);
+  }
+
+  .console-bot-card-telemetry-cell + .console-bot-card-telemetry-cell {
+    border-left: var(--console-border-hairline) solid var(--console-border-subtle);
+  }
+
+  .console-bot-card-telemetry-value {
+    color: hsl(var(--console-ink));
+    font-size: var(--console-text-sm);
+    font-weight: var(--console-weight-strong);
+    line-height: var(--console-leading-sm);
+  }
+
+  .console-bot-card-telemetry-prefix {
+    margin-right: var(--console-space-1);
+    font-size: var(--console-text-xs);
+    font-weight: var(--console-weight-medium);
+  }
+
+  .console-bot-card-telemetry-prefix[data-dir="sent"] {
+    color: hsl(var(--console-chart-2));
+  }
+
+  .console-bot-card-telemetry-prefix[data-dir="received"] {
+    color: hsl(var(--console-chart-1));
+  }
+
+  .console-bot-card-telemetry-label {
+    margin-top: var(--console-space-1);
+    color: hsl(var(--console-muted));
+    font-size: var(--console-text-xs);
+    line-height: var(--console-leading-xs);
+  }
+
+  /* Single-focus state callouts */
+  .console-bot-card-callout {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--console-space-2);
+    padding: var(--console-space-2) var(--console-space-3);
+    border-radius: var(--console-radius-3);
+    font-size: var(--console-text-xs);
+    line-height: var(--console-leading-sm);
+  }
+
+  .console-bot-card-callout > svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    flex-shrink: 0;
+    margin-top: var(--console-space-1);
+  }
+
+  .console-bot-card-callout[data-tone="danger"] {
+    background: hsl(var(--console-danger-bg));
+    color: hsl(var(--console-danger));
+  }
+
+  .console-bot-card-callout[data-tone="warn"] {
+    align-items: center;
+    background: hsl(var(--console-warn-bg));
+    color: hsl(var(--console-warn));
+    font-weight: var(--console-weight-medium);
+  }
+
+  .console-bot-card-callout[data-tone="warn"] > svg,
+  .console-bot-card-callout[data-tone="progress"] > svg {
+    margin-top: 0;
+  }
+
+  .console-bot-card-callout[data-tone="progress"] {
+    align-items: center;
+    background: hsl(var(--console-tint-1));
+    color: hsl(var(--console-ink));
+    font-weight: var(--console-weight-medium);
+  }
+
+  .console-bot-card-callout[data-tone="progress"] > svg {
+    color: hsl(var(--console-progress));
+  }
+
+  .console-bot-card-callout[data-tone="neutral"] {
+    background: hsl(var(--console-sunken));
+    color: hsl(var(--console-muted));
+  }
+
+  .console-bot-card-callout-text {
+    min-width: 0;
+    flex: 1;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* Footer bar */
+  .console-bot-card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--console-space-2);
+    padding: var(--console-space-2) var(--console-space-4);
+    border-top: var(--console-border-hairline) solid var(--console-border-subtle);
+  }
+
+  .console-bot-card-footer-meta {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: var(--console-space-2);
+  }
+
+  .console-bot-card-meta-text {
+    overflow: hidden;
+    color: hsl(var(--console-muted));
+    font-size: var(--console-text-xs);
+    font-weight: var(--console-weight-medium);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .console-bot-card-pending-chip {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    padding: 0 var(--console-space-2);
+    border-radius: var(--console-radius-full);
+    background: hsl(var(--console-warn-bg));
+    color: hsl(var(--console-warn));
+    font-size: var(--console-text-xs);
+    font-weight: var(--console-weight-medium);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .console-bot-card-actions {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: var(--console-space-2);
+  }
+}

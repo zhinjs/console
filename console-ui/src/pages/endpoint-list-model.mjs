@@ -22,6 +22,19 @@ function isValidMessageStats(value) {
   )
 }
 
+function sanitizeContacts(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const out = {}
+  let hasAny = false
+  for (const key of ['friends', 'groups', 'channels', 'members']) {
+    if (typeof value[key] === 'number' && Number.isFinite(value[key]) && value[key] >= 0) {
+      out[key] = value[key]
+      hasAny = true
+    }
+  }
+  return hasAny ? out : undefined
+}
+
 function sanitizeOptionalFields(endpoint) {
   let copy = null
   const drop = (key) => {
@@ -32,6 +45,17 @@ function sanitizeOptionalFields(endpoint) {
   if (endpoint.avatarUrl !== undefined && !isNonEmptyString(endpoint.avatarUrl)) drop('avatarUrl')
   if (endpoint.connectedAt !== undefined && !isValidTimestamp(endpoint.connectedAt)) drop('connectedAt')
   if (endpoint.messageStats !== undefined && !isValidMessageStats(endpoint.messageStats)) drop('messageStats')
+  if (endpoint.contacts !== undefined) {
+    const cleanContacts = sanitizeContacts(endpoint.contacts)
+    if (!cleanContacts) {
+      drop('contacts')
+    } else if (
+      Object.keys(cleanContacts).length !== Object.keys(endpoint.contacts).length
+    ) {
+      if (!copy) copy = { ...endpoint }
+      copy.contacts = cleanContacts
+    }
+  }
   return copy ?? endpoint
 }
 
