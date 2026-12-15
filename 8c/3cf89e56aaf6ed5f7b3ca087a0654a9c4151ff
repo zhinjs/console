@@ -1,0 +1,42 @@
+console-ui/src/i18n/messages.en.chat.mjs
+  h_b680f75345178a 117
+console-ui/src/im-workspace.css
+  h_b680f75345178a 70-73,76-89,111,115-116,131-134,136-137,139-142,172-174,178-183,217-218,222-226,228,231,236-238,381,384
+console-ui/src/pages/endpoint-detail/ChatMessageRow.tsx
+  h_b680f75345178a 1,13-14,42-43,93-113,125-126,144-145,150,153-161,166-171,176-184
+console-ui/src/pages/endpoint-detail/MessageBody.tsx
+  h_b680f75345178a 29,34-40,43-121,270-271,274,279-289,292,295-320,324-359,367,372-373,384,388-391,395-406,416-422,426-431,839-892,902-922,932,938-942,1002,1016-1019,1021-1024,1099-1104,1106-1132
+console-ui/src/pages/endpoint-detail/chat-workspace-model.mjs
+  h_b680f75345178a 76-77
+console-ui/src/pages/endpoint-detail/index.tsx
+  h_b680f75345178a 7,13,77-78,474-476,480,485,503,885-887,1029-1030,1062-1064,1071-1077,1099-1100
+console-ui/src/pages/endpoint-detail/qq-image-url.d.mts
+  h_b680f75345178a 1-21
+console-ui/src/pages/endpoint-detail/qq-image-url.mjs
+  h_b680f75345178a 1-171
+console-ui/src/pages/endpoint-detail/rich-segments-model.d.mts
+  h_b680f75345178a 52,62-78
+console-ui/src/pages/endpoint-detail/rich-segments-model.mjs
+  h_b680f75345178a 2-3,172-201,204,211,218-220,237-238,245-329,331
+console-ui/src/pages/endpoint-detail/types.ts
+  h_b680f75345178a 21,41,57,69
+tests/conversation-history.test.mjs
+  h_b680f75345178a 15,31
+tests/im-chat-rendering-polish.test.mjs
+  h_b680f75345178a 1-315
+tests/message-reference-actions.test.mjs
+  h_b680f75345178a 84-85
+tests/rich-chat-segments-phase2.test.mjs
+  h_b680f75345178a 22,26,88,92,350,354
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8c3cf89e56aaf6ed5f7b3ca087a0654a9c4151ff",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
