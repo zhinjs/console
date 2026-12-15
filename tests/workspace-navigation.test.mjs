@@ -133,7 +133,7 @@ test('collapsible sidebar groups follow restored order; developer tools stay hid
     let tree = f.render()
     assert.ok(sidebar(tree).props.className.includes('console-sidebar'))
     assert.ok(!sidebar(tree).props.className.includes('is-collapsed'))
-    assert.deepEqual(navLinks(tree), ['/dashboard', '/chat', '/scope', '/schedules', '/plugins', '/backup', '/calendar'])
+    assert.deepEqual(navLinks(tree), ['/dashboard', '/chat', '/schedules', '/plugins', '/backup', '/calendar'])
     assert.deepEqual(
       nodes(nav(tree, '设置与开发者模式')).filter(node => node.type === 'a').map(node => node.props.to),
       ['/config', '/logs'],
@@ -168,12 +168,16 @@ test('collapsible sidebar groups follow restored order; developer tools stay hid
 })
 
 test('active nav link gets aria-current="page" and is-active class; nested hidden routes keep parent active', () => {
-  const f = fixture({ routes, path: '/scope/qq/bot' })
+  const withPluginDetail = [
+    ...routes,
+    { path: '/plugins/:name', name: '插件详情', parent: '/plugins', meta: { hideInMenu: true, group: '插件' } },
+  ]
+  const f = fixture({ routes: withPluginDetail, path: '/plugins/weather' })
   try {
     const tree = f.render()
     const links = nodes(nav(tree, '主导航')).filter(node => node.type === 'a')
-    assert.equal(links.find(node => node.props.to === '/scope').props['aria-current'], 'page')
-    assert.ok(links.find(node => node.props.to === '/scope').props.className.includes('is-active'))
+    assert.equal(links.find(node => node.props.to === '/plugins').props['aria-current'], 'page')
+    assert.ok(links.find(node => node.props.to === '/plugins').props.className.includes('is-active'))
     assert.equal(links.filter(node => node.props['aria-current'] === 'page').length, 1)
   } finally { f.close() }
 })
@@ -182,7 +186,7 @@ test('a group with no visible page is hidden for restricted principals', () => {
   const viewer = fixture({ routes, access: createConsoleAccess({ permissions: ['status.view', 'endpoint.view'] }) })
   try {
     const tree = viewer.render()
-    assert.deepEqual(navLinks(tree), ['/dashboard', '/chat', '/scope'])
+    assert.deepEqual(navLinks(tree), ['/dashboard', '/chat'])
     assert.deepEqual(
       nodes(nav(tree, '设置与开发者模式')).filter(node => node.type === 'a').map(node => node.props.to),
       ['/logs'],
@@ -192,7 +196,7 @@ test('a group with no visible page is hidden for restricted principals', () => {
   const endpointOnly = fixture({ routes, access: createConsoleAccess({ permissions: ['endpoint.view'] }) })
   try {
     const tree = endpointOnly.render()
-    assert.deepEqual(navLinks(tree), ['/chat', '/scope'])
+    assert.deepEqual(navLinks(tree), ['/chat'])
     assert.equal(nodes(nav(tree, '设置与开发者模式')).some(n => n?.type === 'a'), false)
   } finally { endpointOnly.close() }
 })
@@ -215,7 +219,7 @@ test('every navigation item is named, and the closed drawer on phones cannot rec
     assert.equal(sidebar(tree).props.inert, false)
     assert.equal(mobileMenuButton(tree).props['aria-expanded'], true)
     assert.equal(nodes(tree).find(node => node.type === 'div' && node.props.inert !== undefined).props.inert, true, 'the page behind the open drawer is inert')
-    nodes(nav(tree, '主导航')).find(node => node.type === 'a' && node.props.to === '/scope').props.onClick()
+    nodes(nav(tree, '主导航')).find(node => node.type === 'a' && node.props.to === '/chat').props.onClick()
     assert.equal(sidebar(mobile.render()).props.inert, true)
   } finally { mobile.close() }
 })
@@ -340,7 +344,8 @@ test('unpinned plugin pages collapse under 更多 (+N) in 插件, while Sandbox 
   try {
     let tree = f.render()
     const links = navLinks(tree)
-    for (const path of ['/lottery', '/plugins/lottery/index', '/rss', '/plugins/rss/index', '/icqq', '/scope/icqq']) assert.ok(!links.includes(path), `${path} starts collapsed`)
+    for (const path of ['/lottery', '/plugins/lottery/index', '/rss', '/plugins/rss/index', '/icqq', '/scope']) assert.ok(!links.includes(path), `${path} starts collapsed or hidden`)
+    assert.ok(links.includes('/scope/icqq'), 'installed adapter appears under 渠道 submenu')
     assert.ok(links.includes('/chat'), 'the Sandbox keeps its 会话 entry')
     const moreBtn = nodes(nav(tree, '主导航')).find(node => node.type === 'button' && text(node).includes('更多 (+2)'))
     assert.ok(moreBtn, 'two unpinned plugin tabs collapse behind 更多 (+2)')
@@ -504,4 +509,78 @@ test('访问控制 is collapsed by default and expands automatically when an acc
     assert.equal(nodes(nav(tree, '主导航')).find(node => node.type === 'a' && node.props.to === '/access/roles').props['aria-current'], 'page')
   } finally { active.close() }
   assert.doesNotMatch(layoutSource, /<Segmented|useNavigate/)
+})
+
+test('渠道 renders as a collapsible 2-level submenu without /scope overview and auto-expands for /scope/:adapter routes', () => {
+  const adapterEntries = [
+    [{ path: '/qq', name: 'QQ', icon: 'Bot' }, { id: 'index', owner: 'root/adapter-qq', route: '/qq', blueprint: { kind: 'zhin.console.adapter-page', adapterKey: 'qq' } }],
+    [{ path: '/icqq', name: 'ICQQ', icon: 'QrCode' }, { id: 'index', owner: 'root/adapter-icqq', route: '/icqq', blueprint: { kind: 'zhin.console.adapter-page', adapterKey: 'icqq' } }],
+    [{ path: '/github', name: 'GitHub', icon: 'Github' }, { id: 'index', owner: 'root/adapter-github', route: '/github', blueprint: { kind: 'zhin.console.adapter-page', adapterKey: 'github' } }],
+    [{ path: '/slack', name: 'Slack', icon: 'Hash' }, { id: 'index', owner: 'root/adapter-slack', route: '/slack', blueprint: { kind: 'zhin.console.adapter-page', adapterKey: 'slack' } }],
+  ].map(([route, entry]) => taxonomy.planPluginRoute(route, pluginPages.describePluginPage(entry)).redirect)
+
+  const channelRoutes = [
+    { path: '/dashboard', name: '总览', meta: { group: '总览', order: 0 } },
+    { path: '/chat', name: '会话', meta: { group: '会话', order: 0 } },
+    { path: '/scope', name: '账号与会话', meta: { group: '渠道', hideInMenu: true } },
+    { path: '/scope/:adapter', name: '适配器详情', parent: '/scope', meta: { group: '渠道', hideInMenu: true } },
+    { path: '/scope/:adapter/:endpoint', name: '聊天账号详情', parent: '/scope/:adapter', meta: { group: '渠道', hideInMenu: true } },
+    ...adapterEntries,
+  ]
+
+  const f = fixture({ routes: channelRoutes, path: '/dashboard' })
+  try {
+    let tree = f.render()
+    const primary = nav(tree, '主导航')
+    const toggle = nodes(primary).find(node => node.type === 'button' && text(node).includes('渠道'))
+    assert.ok(toggle, '渠道 parent submenu trigger is rendered')
+    assert.equal(toggle.props['aria-expanded'], true, '渠道 submenu is expanded by default when channels exist')
+    const links = navLinks(tree)
+    assert.ok(!links.includes('/scope'), '/scope overview link is excluded from the sidebar')
+    assert.deepEqual(
+      links.filter(to => to.startsWith('/scope/')),
+      ['/scope/qq', '/scope/icqq', '/scope/github', '/scope/slack'],
+      'all installed adapters render as child links under 渠道',
+    )
+    const subitems = nodes(primary).filter(node => node.type === 'a' && node.props.to.startsWith('/scope/'))
+    for (const item of subitems) {
+      assert.ok(item.props.className.includes('console-nav-subitem'), `${item.props.to} is styled as an indented child item`)
+    }
+
+    // Collapse the 渠道 submenu
+    toggle.props.onClick()
+    tree = f.render()
+    const collapsedToggle = nodes(nav(tree, '主导航')).find(node => node.type === 'button' && text(node).includes('渠道'))
+    assert.equal(collapsedToggle.props['aria-expanded'], false)
+    assert.equal(navLinks(tree).some(to => to.startsWith('/scope/')), false, 'collapsing hides channel child items')
+
+    // Re-expand the 渠道 submenu
+    collapsedToggle.props.onClick()
+    tree = f.render()
+    assert.equal(nodes(nav(tree, '主导航')).find(node => node.type === 'button' && text(node).includes('渠道')).props['aria-expanded'], true)
+    assert.equal(navLinks(tree).filter(to => to.startsWith('/scope/')).length, 4)
+  } finally { f.close() }
+
+  // Active /scope/:adapter/:endpoint route keeps 渠道 expanded and highlights the matching channel child
+  const activeChannel = fixture({ routes: channelRoutes, path: '/scope/qq/bot-1' })
+  try {
+    globalThis.localStorage.setItem('zhin.console.nav.channels-collapsed', '1')
+    const tree = activeChannel.render()
+    const primary = nav(tree, '主导航')
+    const toggle = nodes(primary).find(node => node.type === 'button' && text(node).includes('渠道'))
+    assert.equal(toggle.props['aria-expanded'], true, '渠道 auto-expands on /scope/:adapter... even when previously collapsed')
+    const qqLink = nodes(primary).find(node => node.type === 'a' && node.props.to === '/scope/qq')
+    assert.equal(qqLink.props['aria-current'], 'page')
+    assert.ok(qqLink.props.className.includes('is-active'))
+    const icqqLink = nodes(primary).find(node => node.type === 'a' && node.props.to === '/scope/icqq')
+    assert.equal(icqqLink.props['aria-current'], undefined)
+  } finally { activeChannel.close() }
+
+  // English locale uses "Channels"
+  const english = fixture({ routes: channelRoutes, path: '/dashboard', locale: 'en' })
+  try {
+    const primary = nav(english.render(), translate('en', '主导航'))
+    const toggle = nodes(primary).find(node => node.type === 'button' && text(node).includes('Channels'))
+    assert.ok(toggle, 'English locale labels the submenu Channels')
+  } finally { english.close() }
 })

@@ -137,7 +137,7 @@ test('adapter-page renders expanded connection management without <details> and 
   assert.match(endpointAccess, /前往工作台登录/)
 })
 
-test('sidebar mounts custom TSX adapter workbenches under 聊天账号 linking to /scope/<adapter>', () => {
+test('sidebar mounts installed adapters under 渠道 2-level submenu linking to /scope/<adapter> without /scope overview', () => {
   const CustomComponent = () => null
   const customElement = { $$typeof: Symbol.for('react.transitional.element'), type: CustomComponent, props: {} }
   const icqqPlan = taxonomy.planPluginRoute(
@@ -150,8 +150,8 @@ test('sidebar mounts custom TSX adapter workbenches under 聊天账号 linking t
   )
   const routes = [
     { path: '/dashboard', name: '总览', meta: { group: '总览', order: 0 } },
-    { path: '/scope', name: '机器人与账号', meta: { group: '会话', order: 2 } },
-    { path: '/scope/:adapter', name: '适配器', parent: '/scope', meta: { group: '会话', hideInMenu: true } },
+    { path: '/scope', name: '机器人与账号', meta: { group: '渠道', hideInMenu: true } },
+    { path: '/scope/:adapter', name: '适配器', parent: '/scope', meta: { group: '渠道', hideInMenu: true } },
     icqqPlan.redirect,
     genericPlan.redirect,
   ]
@@ -199,7 +199,7 @@ test('sidebar mounts custom TSX adapter workbenches under 聊天账号 linking t
     '../pages/attention/AttentionBadge': { AttentionBadge: 'attention-badge' },
     '../components/ConnectionIndicator': { ConnectionIndicator: 'connection-indicator' },
     '../components/StatusState': { StatusState: 'status-state' },
-    '../console-routes.mjs': { LEGACY_ROUTE_REDIRECTS: {}, isPluginPageRedirect: () => false, CONSOLE_PATHS: { account: '/account', scopeAdapter: '/scope/:adapter' } },
+    '../console-routes.mjs': { LEGACY_ROUTE_REDIRECTS: {}, isPluginPageRedirect: () => false, CONSOLE_PATHS: { account: '/account', scope: '/scope', scopeAdapter: '/scope/:adapter' } },
     '../scope/scope-tree.mjs': scopeTree,
     '../components/log-panel/LogPanel': { LogPanel: 'log-panel', LogPanelButton: 'log-panel-button', useLogPanelLayout: () => ({ visible: false, modal: false }) },
     './log-panel/log-panel-store.mjs': logPanelStoreModule,
@@ -211,11 +211,14 @@ test('sidebar mounts custom TSX adapter workbenches under 聊天账号 linking t
   const tree = layout.default()
   const walk = node => (node && typeof node === 'object' ? [node, ...[node.props?.children].flat(Infinity).flatMap(walk)] : [])
   const nav = walk(tree).find(n => n.type === 'nav' && n.props?.['aria-label'] === '主导航')
+  const submenuGroup = walk(nav).find(n => n.props?.role === 'group' && n.props?.['aria-label'] === '渠道')
+  assert.ok(submenuGroup, 'channels render inside a 渠道 submenu group')
   const links = walk(nav).filter(n => n.type === 'a')
   const icqqLink = links.find(l => l.props?.to === '/scope/icqq')
-  assert.ok(icqqLink, 'custom TSX workbench adapter appears in sidebar pointing to /scope/icqq')
+  const qqLink = links.find(l => l.props?.to === '/scope/qq')
+  assert.ok(icqqLink, 'custom TSX workbench adapter appears in 渠道 submenu pointing to /scope/icqq')
+  assert.ok(qqLink, 'generic adapter appears in 渠道 submenu pointing to /scope/qq')
   assert.equal(icqqLink.props['aria-current'], 'page', 'active on /scope/icqq')
-  assert.ok(!links.some(l => l.props?.to === '/scope/qq'), 'generic fallback adapter stays out of sidebar')
-  const scopeLink = links.find(l => l.props?.to === '/scope')
-  assert.equal(scopeLink?.props['aria-current'], undefined, '/scope is not double-highlighted when inside custom workbench')
+  assert.equal(qqLink.props['aria-current'], undefined, 'inactive sibling channel is not highlighted')
+  assert.ok(!links.some(l => l.props?.to === '/scope'), '/scope overview link never appears in sidebar')
 })

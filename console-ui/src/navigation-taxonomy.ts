@@ -27,7 +27,7 @@ export const NAV_GROUPS = {
   ACCESS: '访问控制',
   WORK: '会话',
   TASKS: '任务',
-  ACCOUNTS: '聊天账号',
+  ACCOUNTS: '渠道',
   AI: 'AI 中心',
   PLUGINS: '插件',
   SETTINGS: '设置',
@@ -229,12 +229,12 @@ export function planPluginRoute<T extends PluginRouteInput>(
       href,
       adapterKey,
       ...(isCustomWorkbench ? { workbench: true } : {}),
-      ...(isCustomWorkbench && hideInMenu === true ? { hidden: true } : {}),
+      ...(hideInMenu === true ? { hidden: true } : {}),
     }
     const routeMeta: Record<string, unknown> = {
       ...meta,
       ...(order !== undefined ? { order } : {}),
-      group: isCustomWorkbench ? NAV_GROUPS.ACCOUNTS : NAV_GROUPS.WORK,
+      group: NAV_GROUPS.ACCOUNTS,
       section: 'sessions',
       hideInMenu: true,
       pluginPage: true,
