@@ -324,12 +324,23 @@ export function adapterAliases(rows) {
 export const LINK_METHOD_LABELS = Object.freeze({ implicit: '自动', code: '绑定码', manual: '运营者归并', import: '配置导入', console: 'Console 本人' })
 
 /**
- * One step of 「已绑定」 detection while a bind code is open. `previous` is the person id from the last
- * successful read of `chat-identities.me`; only a `ready` read moves it, so a refresh that failed in
- * between (no `me`, so no id) does not make the same person look newly linked on the next good read.
- * Returns whether the code was just used (`linked`) and the id to remember (`previous`).
+ * One step of 「已绑定」 detection while a bind code is open. `previous` is what the last successful read
+ * of `chat-identities.me` showed: the linked person's id and its identities (`adapter\u0000userId`).
+ * Only a `ready` read moves it, so a refresh that failed in between (no `me`, so no person) does not
+ * make the same person look newly linked on the next good read. The code was used when the Host no
+ * longer holds it and the person is new or gained an identity: a Console user who is already linked
+ * keeps the same person id when the code binds another platform's identity to it.
+ * Returns whether the code was just used (`linked`) and the snapshot to remember (`previous`).
  */
-export function bindLinkStep({ previous, status, linkedId, codeOpen, pendingCodeExpiresAt }) {
+export function bindLinkStep({ previous, status, linkedId, identityKeys = [], codeOpen, pendingCodeExpiresAt }) {
   if (status !== 'ready') return { linked: false, previous }
-  return { linked: !!(codeOpen && linkedId && previous !== linkedId && !pendingCodeExpiresAt), previous: linkedId ?? null }
+  const next = linkedId ? { id: linkedId, identityKeys: [...identityKeys] } : null
+  const before = previous?.id === linkedId ? new Set(previous.identityKeys) : null
+  const changed = !!linkedId && (!before || identityKeys.some(key => !before.has(key)))
+  return { linked: !!(codeOpen && changed && !pendingCodeExpiresAt), previous: next }
+}
+
+/** `adapter\u0000userId` of each identity of the person (what bindLinkStep compares). */
+export function identityKeysOf(principal) {
+  return (principal?.identities ?? []).map(identity => `${identity.adapter}\u0000${identity.userId}`)
 }

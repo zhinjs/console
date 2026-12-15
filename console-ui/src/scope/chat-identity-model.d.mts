@@ -78,4 +78,6 @@ export declare function renameRequest(principalId: string, displayName: string):
 export declare function promoteGlobalOwnerRequest(principal: ChatPrincipalView | undefined): { type: 'chat-roles.grant'; level: 'global'; adapter: string; userId: string; role: 'owner' }
 export declare function adapterAliases(rows: unknown): string[]
 export declare const LINK_METHOD_LABELS: Readonly<Record<ChatIdentityLinkMethod, string>>
-export declare function bindLinkStep(input: { previous: string | null; status: 'loading' | 'ready' | 'unsupported' | 'forbidden' | 'failed'; linkedId: string | null; codeOpen: boolean; pendingCodeExpiresAt?: number | null }): { linked: boolean; previous: string | null }
+export interface BindLinkSnapshot { readonly id: string; readonly identityKeys: readonly string[] }
+export declare function bindLinkStep(input: { previous: BindLinkSnapshot | null; status: 'loading' | 'ready' | 'unsupported' | 'forbidden' | 'failed'; linkedId: string | null; identityKeys?: readonly string[]; codeOpen: boolean; pendingCodeExpiresAt?: number | null }): { linked: boolean; previous: BindLinkSnapshot | null }
+export declare function identityKeysOf(principal: Pick<ChatPrincipalView, 'identities'> | undefined | null): string[]
