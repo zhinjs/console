@@ -51,9 +51,14 @@ export function normalizeForwardEntry(raw, index = 0) {
   // Unwrap OneBot / ICQQ node wrapper `{ type: 'node', data: { ... } }` if nested.
   const node = raw.type === 'node' && raw.data && typeof raw.data === 'object' ? raw.data : raw
   const senderObj = node.sender && typeof node.sender === 'object' ? node.sender : null
-  const senderId = asText(senderObj?.id ?? node.user_id ?? node.senderId ?? node.sender_id ?? node.uin)
+  const actorObj = node.actor && typeof node.actor === 'object' ? node.actor : null
+  const senderId = asText(senderObj?.id ?? actorObj?.id ?? node.user_id ?? node.senderId ?? node.sender_id ?? node.uin)
   const senderName =
-    asText(senderObj?.name ?? senderObj?.nickname ?? node.nickname ?? node.senderName ?? node.sender_name ?? node.name) ||
+    asText(senderObj?.name) ||
+    asText(senderObj?.nickname) ||
+    asText(actorObj?.displayName) ||
+    asText(actorObj?.name) ||
+    asText(node.nickname ?? node.senderName ?? node.sender_name ?? node.name) ||
     senderId ||
     `#${index + 1}`
 
