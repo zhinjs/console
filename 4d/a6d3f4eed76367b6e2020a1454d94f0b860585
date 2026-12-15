@@ -1,0 +1,48 @@
+console-ui/src/i18n/messages.en.admin.mjs
+  h_b680f75345178a 152-199
+console-ui/src/i18n/messages.en.plugins.mjs
+  h_b680f75345178a 184-211
+console-ui/src/pages/PluginManagementSummary.tsx
+  h_b680f75345178a 3-5,7,9-27,29-39,41-100,102-154
+console-ui/src/pages/access/access-components.tsx
+  h_b680f75345178a 4,6,12,29,34-38,68,70-71,81-82,89,99-100,106,109-119,121-123,132-136,144-153,155-182
+console-ui/src/pages/access/access-model.d.mts
+  h_b680f75345178a 114
+console-ui/src/pages/access/access-model.mjs
+  h_b680f75345178a 380-421
+console-ui/src/pages/access/audit.tsx
+  h_b680f75345178a 3,5-6,8,10,22,29,78,86,88-92,105-109,124,139,143-177,187-218
+console-ui/src/pages/access/users.tsx
+  h_b680f75345178a 314,353
+console-ui/src/pages/account/index.tsx
+  h_b680f75345178a 15,35,40-45,68,83-84,91-93
+console-ui/src/pages/plugin-detail.tsx
+  h_b680f75345178a 12-13,35,124,432-435,437,529,537-551,568-589,597,603,605-627,635,650
+console-ui/src/pages/plugin-management-model.d.mts
+  h_b680f75345178a 14,16
+console-ui/src/pages/plugin-management-model.mjs
+  h_b680f75345178a 10-33
+console-ui/src/pages/plugins.css
+  h_b680f75345178a 77-86
+console-ui/src/pages/plugins.tsx
+  h_b680f75345178a 13,15,47-50,92,247,296,304-358
+tests/plugin-detail-release-cooldown.test.mjs
+  h_b680f75345178a 57,59
+tests/plugins-and-access-internal-ux.test.mjs
+  h_b680f75345178a 1-128
+tests/route-names-i18n.test.mjs
+  h_b680f75345178a 39
+tests/zhin-b87-b88-followups.test.mjs
+  h_b680f75345178a 331,333
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4da6d3f4eed76367b6e2020a1454d94f0b860585",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
