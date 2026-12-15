@@ -1,0 +1,28 @@
+console-ui/src/i18n/messages.en.chat.mjs
+  h_b680f75345178a 139-160
+console-ui/src/pages/endpoint-detail/ChatMessageRow.tsx
+  h_b680f75345178a 9,44-45,115,127-128,190-196,199,203
+console-ui/src/pages/endpoint-detail/ConversationAiTraceDrawer.tsx
+  h_b680f75345178a 1-408
+console-ui/src/pages/endpoint-detail/MessageDiagnostics.tsx
+  h_b680f75345178a 4,116-203
+console-ui/src/pages/endpoint-detail/index.tsx
+  h_b680f75345178a 38,68,70,324-325,357,1038-1048,1100-1109,1153
+tests/chat-embedded-ai-trace-and-dev-diagnostics.test.mjs
+  h_b680f75345178a 1-319
+tests/endpoint-chat-safety.test.mjs
+  h_b680f75345178a 136,295
+tests/group-members-drawer.test.mjs
+  h_b680f75345178a 132
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b7cae66c83e79bc76cf651302a7b70b865b294bb",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
