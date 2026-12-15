@@ -1200,7 +1200,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                       if (item.type === 'image' && thumbSrc) {
                         return (
                           <div key={item.id} className="im-attachment-thumb-card" title={item.name}>
-                            <img src={thumbSrc} alt={item.name} className="im-attachment-thumb-img" />
+                            <img src={thumbSrc} alt={item.name} className="im-attachment-thumb-img" referrerPolicy="no-referrer" />
                             <button
                               type="button"
                               className="im-attachment-thumb-remove"

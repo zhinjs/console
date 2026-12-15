@@ -125,6 +125,13 @@ test('MessageBody handles both mention and at segments, share/card, and video/au
   assert.match(source, /im-media-error-fallback/)
   assert.match(source, /onError=\{\(\) => setFailed\(true\)\}/)
   assert.match(source, /im-reference-card--clickable/)
+
+  // Every <img> in MessageBody must set referrerPolicy="no-referrer" to avoid CDN hotlink 403s
+  const imgTags = source.match(/<img\b[\s\S]*?\/>/g) ?? []
+  assert.ok(imgTags.length >= 4, `expected at least 4 <img> tags in MessageBody, found ${imgTags.length}`)
+  for (const tag of imgTags) {
+    assert.match(tag, /referrerPolicy="no-referrer"/, `missing referrerPolicy="no-referrer" on ${tag}`)
+  }
 })
 
 // --- 2. Mention autocomplete & canonical mention segment builder ---

@@ -237,6 +237,7 @@ function ImageSegment({ seg }: { seg: MessageSegment }) {
             src={src}
             alt={label}
             className="im-image-thumb"
+            referrerPolicy="no-referrer"
             onError={() => setFailed(true)}
           />
         </button>
@@ -248,7 +249,7 @@ function ImageSegment({ seg }: { seg: MessageSegment }) {
             <DialogDescription className="sr-only">{i18n.t("图片大图预览")}</DialogDescription>
           </DialogHeader>
           <div className="im-lightbox-stage">
-            <img src={src} alt={label} className="im-lightbox-image" />
+            <img src={src} alt={label} className="im-lightbox-image" referrerPolicy="no-referrer" />
           </div>
           <div className="im-lightbox-footer">
             <span className="truncate">{label}</span>
@@ -615,6 +616,7 @@ function CardSegment({ seg }: { seg: MessageSegment }) {
             src={meta.image}
             alt={displayTitle}
             className="im-share-card-thumb"
+            referrerPolicy="no-referrer"
             onError={() => setCoverFailed(true)}
           />
         </div>
@@ -741,6 +743,7 @@ function MessageSegmentView({ seg, index }: { seg: MessageSegment; index: number
         src={`https://face.viki.moe/apng/${id}.png`}
         alt={label ? i18n.t("表情 {0}", [label]) : i18n.t("表情")}
         className="im-face-image"
+        referrerPolicy="no-referrer"
         onError={(e) => {
           ;(e.target as HTMLImageElement).style.display = 'none'
         }}
