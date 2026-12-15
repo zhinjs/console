@@ -22,11 +22,12 @@ const {CONSOLE_PATHS,LEGACY_ROUTE_REDIRECTS} = await import(routesUrl)
 const {routeSectionId} = await import(sectionsUrl)
 
 test('restored navigation taxonomy order and legacy plugin groups stay intact', () => {
- assert.deepEqual([...PRIMARY_NAV_GROUP_ORDER],['总览','会话','渠道','AI 中心','插件','访问控制'])
+ assert.deepEqual([...PRIMARY_NAV_GROUP_ORDER],['总览','会话','渠道','AI 中心','插件','应用','访问控制'])
  assert.deepEqual([...FOOTER_NAV_GROUP_ORDER],['设置','运行维护','运维'])
  assert.deepEqual([...NAV_GROUP_ORDER],[...PRIMARY_NAV_GROUP_ORDER,...FOOTER_NAV_GROUP_ORDER])
  assert.deepEqual([...DEVELOPER_NAV_GROUPS],['运行维护','开发者工具','运维'])
  assert.equal(NAV_GROUPS.OVERVIEW,'总览')
+ assert.equal(NAV_GROUPS.APPS,'应用')
  assert.equal(NAV_GROUPS.OPS,'运维')
  assert.equal(NAV_GROUPS.ACCESS,'访问控制')
  assert.equal(NAV_GROUPS.SETTINGS,'设置')

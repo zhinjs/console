@@ -36,6 +36,78 @@
     font-size: var(--console-text-sm, var(--console-text-body));
   }
 
+  .console-nav-submenu-count {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    /* stylelint-disable-next-line console/scale-values -- compact 20px count pill matching submenu row density */
+    min-width: 1.25rem;
+    /* stylelint-disable-next-line console/scale-values -- compact 20px count pill matching submenu row density */
+    height: 1.25rem;
+    border-radius: var(--console-radius-full);
+    background: hsl(var(--console-sunken));
+    padding: 0 var(--console-space-1);
+    color: hsl(var(--muted-foreground));
+    font-family: var(--console-font-mono);
+    font-size: var(--console-text-label);
+    font-weight: var(--console-weight-medium);
+    line-height: 1;
+  }
+
+  .console-nav-pinnable {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    align-items: center;
+  }
+
+  .console-nav-pinnable-link {
+    min-width: 0;
+    flex: 1;
+    padding-right: var(--console-space-8);
+  }
+
+  .console-nav-pin-btn {
+    position: absolute;
+    right: var(--console-space-1);
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: var(--console-space-6);
+    height: var(--console-space-6);
+    border: 0;
+    border-radius: var(--console-radius-1);
+    background: transparent;
+    color: hsl(var(--muted-foreground));
+    cursor: pointer;
+    opacity: 0;
+    transition:
+      opacity var(--console-motion-fast) var(--console-ease-out),
+      color var(--console-motion-fast) var(--console-ease-out),
+      background-color var(--console-motion-fast) var(--console-ease-out);
+  }
+
+  .console-nav-pinnable:hover .console-nav-pin-btn,
+  .console-nav-pinnable:focus-within .console-nav-pin-btn,
+  .console-nav-pin-btn:focus-visible {
+    opacity: 1;
+  }
+
+  .console-nav-pin-btn:hover {
+    background: hsl(var(--console-sunken));
+    color: hsl(var(--console-ink));
+  }
+
+  .console-nav-pin-btn.is-pinned {
+    color: hsl(var(--warning));
+  }
+
+  .console-nav-pin-btn.is-pinned:hover {
+    color: hsl(var(--warning));
+  }
+
   .console-sidebar-secondary {
     display: flex;
     flex-shrink: 0;
@@ -85,6 +157,7 @@
   }
 
   .console-sidebar .console-nav-item:focus-visible,
+  .console-sidebar .console-nav-pin-btn:focus-visible,
   .console-sidebar-brand:focus-visible,
   .console-sidebar-collapse:focus-visible,
   .console-dev-mode-pill:focus-visible {
@@ -124,10 +197,15 @@
     .console-nav-subitem {
       min-height: var(--console-touch-target);
     }
+
+    .console-nav-pin-btn {
+      opacity: 0.75;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .console-nav-submenu-chevron {
+    .console-nav-submenu-chevron,
+    .console-nav-pin-btn {
       transition: none;
     }
   }

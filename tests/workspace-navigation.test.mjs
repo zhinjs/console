@@ -30,7 +30,7 @@ const layoutSource = await source('layouts/dashboard.tsx')
 const mobileHookSource = await source('hooks/useIsMobile.ts')
 const commandSource = await source('components/ConsoleCommandCenter.tsx')
 const nodes = node => node && typeof node === 'object' ? [node, ...[node.props?.children].flat(Infinity).flatMap(nodes)] : []
-const text = node => typeof node === 'string' ? node : node && typeof node === 'object' ? [node.props?.children].flat(Infinity).map(text).join('') : ''
+const text = node => typeof node === 'string' || typeof node === 'number' ? String(node) : node && typeof node === 'object' ? [node.props?.children].flat(Infinity).map(text).join('') : ''
 const ui = names => Object.fromEntries(names.map(name => [name, name]))
 function fixture({ routes, path = '/chat', mobile = false, locale = 'zh-CN', command = false, runEffects = false, developerMode = false, access = UNRESTRICTED_ACCESS, logPanel = { visible: false, modal: false } }) {
   const slots = [], events = [], saved = new Map()
@@ -60,7 +60,7 @@ function fixture({ routes, path = '/chat', mobile = false, locale = 'zh-CN', com
   }
   globalThis.document = { body: { style: { overflow: '' } } }
   globalThis.localStorage = storage
-  const i18n = { locale, t: (message, values) => translate(locale, message, values) }
+  const i18n = { locale, t: (message, values, context) => translate(locale, message, values, context) }
   const mocks = {
     react: hooks,
     'react-router-dom': { Link: 'a', Outlet: 'outlet', useLocation: () => ({ pathname: path, search: '' }), useNavigate: () => value => events.push(value), matchPath },
@@ -133,7 +133,7 @@ test('collapsible sidebar groups follow restored order; developer tools stay hid
     let tree = f.render()
     assert.ok(sidebar(tree).props.className.includes('console-sidebar'))
     assert.ok(!sidebar(tree).props.className.includes('is-collapsed'))
-    assert.deepEqual(navLinks(tree), ['/dashboard', '/chat', '/schedules', '/plugins', '/backup', '/calendar'])
+    assert.deepEqual(navLinks(tree), ['/dashboard', '/chat', '/schedules', '/plugins'])
     assert.deepEqual(
       nodes(nav(tree, '设置与开发者模式')).filter(node => node.type === 'a').map(node => node.props.to),
       ['/config', '/logs'],
@@ -237,9 +237,10 @@ test('breadcrumbs lead back to the menu page and explicit translated plugin titl
   const plugins = fixture({ routes: [...routes.filter(route => route.path !== '/unclassified'), ...extra], path: '/plugins', locale: 'en' })
   try {
     let tree = plugins.render()
-    const moreBtn = nodes(nav(tree, translate('en', '主导航'))).find(node => node.type === 'button' && text(node).includes('More (+1)'))
-    assert.ok(moreBtn, 'unpinned plugin tab sits under More (+1)')
-    moreBtn.props.onClick()
+    const appsBtn = nodes(nav(tree, translate('en', '主导航'))).find(node => node.type === 'button' && text(node).includes('Apps'))
+    assert.ok(appsBtn, 'unpinned plugin tab sits under Apps submenu')
+    assert.equal(appsBtn.props['aria-expanded'], false)
+    appsBtn.props.onClick()
     tree = plugins.render()
     assert.ok(nodes(nav(tree, translate('en', '主导航'))).some(node => node.type === 'a' && text(node) === 'Team calendar'), 'the translated title names its sidebar link')
   } finally { plugins.close() }
@@ -338,7 +339,7 @@ function pluginPageRoutes() {
   return out
 }
 
-test('unpinned plugin pages collapse under 更多 (+N) in 插件, while Sandbox stays in 会话', () => {
+test('unpinned plugin pages collapse under 应用 submenu (default collapsed), while Sandbox stays in 会话', () => {
   const plugins = pluginPageRoutes()
   const f = fixture({ routes: [...routes.filter(route => !['/calendar', '/unclassified', '/backup', '/chat'].includes(route.path)), ...plugins], path: '/dashboard' })
   try {
@@ -347,10 +348,13 @@ test('unpinned plugin pages collapse under 更多 (+N) in 插件, while Sandbox 
     for (const path of ['/lottery', '/plugins/lottery/index', '/rss', '/plugins/rss/index', '/icqq', '/scope']) assert.ok(!links.includes(path), `${path} starts collapsed or hidden`)
     assert.ok(links.includes('/scope/icqq'), 'installed adapter appears under 渠道 submenu')
     assert.ok(links.includes('/chat'), 'the Sandbox keeps its 会话 entry')
-    const moreBtn = nodes(nav(tree, '主导航')).find(node => node.type === 'button' && text(node).includes('更多 (+2)'))
-    assert.ok(moreBtn, 'two unpinned plugin tabs collapse behind 更多 (+2)')
-    moreBtn.props.onClick()
+    const appsBtn = nodes(nav(tree, '主导航')).find(node => node.type === 'button' && text(node).includes('应用'))
+    assert.ok(appsBtn, 'two unpinned plugin tabs collapse behind 应用 submenu')
+    assert.equal(appsBtn.props['aria-expanded'], false, '应用 submenu defaults to collapsed')
+    assert.ok(text(appsBtn).includes('2'), 'collapsed 应用 trigger displays compact count badge')
+    appsBtn.props.onClick()
     tree = f.render()
+    assert.equal(globalThis.localStorage.getItem('zhin.console.nav.apps-collapsed'), '0', 'expanding persists open state')
     assert.ok(navLinks(tree).includes('/plugins/lottery/index'))
     assert.ok(navLinks(tree).includes('/plugins/rss/index'))
   } finally { f.close(); clearPluginPageRedirects() }
@@ -583,4 +587,97 @@ test('渠道 renders as a collapsible 2-level submenu without /scope overview an
     const toggle = nodes(primary).find(node => node.type === 'button' && text(node).includes('Channels'))
     assert.ok(toggle, 'English locale labels the submenu Channels')
   } finally { english.close() }
+})
+
+test('应用 submenu auto-expands on child route, supports star-pinning persistence, and localizes to Apps', () => {
+  const plugins = pluginPageRoutes()
+  const baseRoutes = [
+    ...routes.filter(route => !['/calendar', '/unclassified', '/backup', '/chat'].includes(route.path)),
+    ...plugins,
+  ]
+
+  // 1. Default collapsed, star-pinning moves an app to top-level above 应用 and persists to localStorage
+  const f = fixture({ routes: baseRoutes, path: '/dashboard' })
+  try {
+    let tree = f.render()
+    const primary = nav(tree, '主导航')
+    const toggle = nodes(primary).find(node => node.type === 'button' && text(node).includes('应用'))
+    assert.ok(toggle, '应用 submenu trigger is rendered')
+    assert.equal(toggle.props['aria-expanded'], false, '应用 defaults to collapsed')
+    assert.ok(
+      nodes(toggle).some(node => node.props?.className === 'console-nav-submenu-count' && text(node) === '2'),
+      'count badge shows 2 unpinned apps while collapsed',
+    )
+
+    // Expand 应用 and verify indented subitems + star pin button
+    toggle.props.onClick()
+    tree = f.render()
+    const expandedPrimary = nav(tree, '主导航')
+    const rssLink = nodes(expandedPrimary).find(node => node.type === 'a' && node.props.to === '/plugins/rss/index')
+    assert.ok(rssLink, 'RSS appears inside expanded 应用 submenu')
+    assert.ok(rssLink.props.className.includes('console-nav-subitem'), 'unpinned child uses console-nav-subitem styling')
+    const pinRssBtn = nodes(expandedPrimary).find(node => node.type === 'button' && node.props['aria-label'] === '置顶 RSS 订阅')
+    assert.ok(pinRssBtn, 'each child app exposes a star pin button')
+    assert.equal(pinRssBtn.props['aria-pressed'], false)
+
+    // Pin RSS -> persists in zhin.console.nav.pinned-apps
+    pinRssBtn.props.onClick()
+    tree = f.render()
+    assert.deepEqual(
+      JSON.parse(globalThis.localStorage.getItem('zhin.console.nav.pinned-apps')),
+      ['/plugins/rss/index'],
+      'pinning persists route path array to zhin.console.nav.pinned-apps',
+    )
+
+    // Collapse 应用 -> pinned RSS stays visible as a top-level quick link while Lottery stays tucked inside 应用 (1)
+    const openToggle = nodes(nav(tree, '主导航')).find(node => node.type === 'button' && text(node).includes('应用'))
+    openToggle.props.onClick()
+    tree = f.render()
+    assert.equal(globalThis.localStorage.getItem('zhin.console.nav.apps-collapsed'), '1')
+    const collapsedPrimary = nav(tree, '主导航')
+    const pinnedRssLink = nodes(collapsedPrimary).find(node => node.type === 'a' && node.props.to === '/plugins/rss/index')
+    assert.ok(pinnedRssLink, 'pinned RSS stays visible outside collapsed 应用 submenu')
+    assert.ok(!pinnedRssLink.props.className.includes('console-nav-subitem'), 'pinned quick link renders at top level')
+    assert.ok(!navLinks(tree).includes('/plugins/lottery/index'), 'unpinned Lottery stays collapsed inside 应用')
+    const collapsedToggle = nodes(collapsedPrimary).find(node => node.type === 'button' && text(node).includes('应用'))
+    assert.ok(
+      nodes(collapsedToggle).some(node => node.props?.className === 'console-nav-submenu-count' && text(node) === '1'),
+      'count badge updates to 1 remaining unpinned app',
+    )
+
+    // Unpin RSS -> returns to collapsed 应用 submenu
+    const unpinRssBtn = nodes(collapsedPrimary).find(node => node.type === 'button' && node.props['aria-label'] === '取消置顶 RSS 订阅')
+    assert.ok(unpinRssBtn, 'pinned quick link exposes an unpin star button')
+    assert.equal(unpinRssBtn.props['aria-pressed'], true)
+    unpinRssBtn.props.onClick()
+    tree = f.render()
+    assert.deepEqual(JSON.parse(globalThis.localStorage.getItem('zhin.console.nav.pinned-apps')), [])
+    assert.ok(!navLinks(tree).includes('/plugins/rss/index'), 'unpinned RSS returns inside collapsed 应用')
+  } finally { f.close() }
+
+  // 2. Navigating directly to an unpinned child plugin page auto-expands 应用 even when collapsed in storage
+  const activeApp = fixture({ routes: baseRoutes, path: '/plugins/rss/index' })
+  try {
+    globalThis.localStorage.setItem('zhin.console.nav.apps-collapsed', '1')
+    const tree = activeApp.render()
+    const primary = nav(tree, '主导航')
+    const toggle = nodes(primary).find(node => node.type === 'button' && text(node).includes('应用'))
+    assert.equal(toggle.props['aria-expanded'], true, '应用 auto-expands when visiting a child plugin route')
+    const rssLink = nodes(primary).find(node => node.type === 'a' && node.props.to === '/plugins/rss/index')
+    assert.equal(rssLink.props['aria-current'], 'page')
+    assert.ok(rssLink.props.className.includes('is-active'))
+  } finally { activeApp.close() }
+
+  // 3. Pre-persisted pinned apps restore on load and English locale labels the submenu "Apps" (not "Apply")
+  const english = fixture({ routes: baseRoutes, path: '/dashboard', locale: 'en' })
+  try {
+    globalThis.localStorage.setItem('zhin.console.nav.pinned-apps', JSON.stringify(['/plugins/lottery/index']))
+    const tree = english.render()
+    const primary = nav(tree, translate('en', '主导航'))
+    const toggle = nodes(primary).find(node => node.type === 'button' && text(node).includes('Apps'))
+    assert.ok(toggle, 'English locale labels the submenu Apps')
+    assert.ok(!text(toggle).includes('Apply'), 'contextual nav translation avoids verb Apply')
+    assert.equal(toggle.props['aria-expanded'], false)
+    assert.ok(nodes(primary).some(node => node.type === 'a' && node.props.to === '/plugins/lottery/index'), 'pre-pinned app renders at top level on load')
+  } finally { english.close(); clearPluginPageRedirects() }
 })
