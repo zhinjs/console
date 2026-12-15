@@ -20,7 +20,7 @@ import {
   type EndpointPushMessage,
 } from '../../utils/endpoint-push'
 import { correlateChatRows, matchesMessageConversation, readMessagePush } from './rendering-diagnostics.mjs'
-import { readMessageHistory, mergeHistoryRows } from './inbox-history-model.mjs'
+import { readMessageHistory, mergeHistoryRows, pickPreferredContent } from './inbox-history-model.mjs'
 import { toRpcChannelParent } from './conversation-labels'
 import { conversationSelectionKey, readComposerDraft, writeComposerDraft } from './composer-draft-model.mjs'
 import { deliveryAfterError, deliveryAfterSend, deliveryFailureText, type DeliveryState } from './chat-workspace-model.mjs'
@@ -177,7 +177,7 @@ export function useMessageHistory(params: {
       const payload = readMessagePush(msg.data, messages.current.locale)
       if (!isInboxCacheScopeActive(cacheScope) || !payload || !endpoint || payload.endpoint.adapter !== endpoint.adapter || payload.endpoint.id !== endpoint.id) return
       void putInboxCache(adapter, endpointId, 'message', { ...payload })
-      const content = normalizeInboundContent(payload.content) as ReceivedMessage['content']
+      const content = normalizeInboundContent(pickPreferredContent(payload)) as ReceivedMessage['content']
       setReceivedMessages((prev) => [
         ...prev,
         {
@@ -220,7 +220,7 @@ export function useMessageHistory(params: {
                 channelId: d.channelId, channelType: d.channelType, parent: d.parent, threadId: d.threadId,
                 outgoing: d.outgoing, rendering: d.rendering, renderingError: d.renderingError,
                 sender: (d.sender as ReceivedMessage['sender']) ?? { id: '', name: '' },
-                content: normalizeInboundContent(d.content) as ReceivedMessage['content'], timestamp: d.timestamp,
+                content: normalizeInboundContent(pickPreferredContent(d)) as ReceivedMessage['content'], timestamp: d.timestamp,
               }]
             })
             .filter((m) => !seen.has(m.id))
@@ -240,7 +240,7 @@ export function useMessageHistory(params: {
       .slice().sort((left, right) => left.timestamp - right.timestamp || left.id - right.id)
       .map((m) => {
         const observed = m.conversation ? readMessagePush({ ...m, messageId: m.platformMessageId }, i18n.locale) : undefined
-        const content = normalizeInboundContent(m.content) as ReceivedMessage['content']
+        const content = normalizeInboundContent(pickPreferredContent(m)) as ReceivedMessage['content']
         return {
           id: `inbox-${m.id}`,
           messageId: m.platformMessageId || undefined,

@@ -52,6 +52,31 @@
 }
 .console-object-panel { margin-top: var(--console-space-4); display: flex; flex-direction: column; gap: var(--console-section-gap); }
 .console-object-panel.is-flush { gap: 0; }
+.console-object-page.is-flush-tab {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  gap: var(--console-space-2);
+  padding: var(--console-space-3) var(--console-space-4);
+  overflow: hidden;
+}
+.console-object-page.is-flush-tab .console-object-header { flex-shrink: 0; gap: var(--console-space-2); }
+.console-object-page.is-flush-tab .console-object-body { flex: 1; min-height: 0; overflow: hidden; }
+.console-object-page.is-flush-tab .console-object-tabs { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
+.console-object-page.is-flush-tab .console-object-tablist-scroll { flex-shrink: 0; position: static; box-shadow: none; }
+.console-object-page.is-flush-tab .console-object-panel.is-flush[data-state="active"] {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  margin-top: var(--console-space-2);
+  overflow: hidden;
+}
+.console-object-page.is-flush-tab .console-object-chat {
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+}
 .console-object-section { display: flex; flex-direction: column; gap: var(--console-space-3); min-width: 0; }
 .console-object-section-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--console-space-2) var(--console-space-4); }
 .console-object-section-description { margin-top: var(--console-space-1); max-width: 65ch; color: hsl(var(--muted-foreground)); font-size: var(--console-text-label); }
@@ -72,6 +97,8 @@
 }
 @media (width < 48rem) {
   .console-object-page { gap: var(--console-space-3); }
+  .console-object-page.is-flush-tab { padding: var(--console-space-2); gap: var(--console-space-1); }
+  .console-object-page.is-flush-tab .console-page-description { display: none; }
   .console-object-tablist-scroll { margin-top: 0; padding-block: var(--console-space-1); }
   .console-object-avatar { width: 2.25rem; height: 2.25rem; }
   .console-object-actions { width: 100%; }
@@ -79,6 +106,7 @@
   .console-object-panel { margin-top: var(--console-space-3); }
   .console-object-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .console-object-chat { height: calc(100dvh - 13rem); min-height: 24rem; border-radius: var(--console-radius-2); }
+  .console-object-page.is-flush-tab .console-object-chat { height: 100%; min-height: 0; }
 }
 
 /* ---- Breadcrumb ---- */

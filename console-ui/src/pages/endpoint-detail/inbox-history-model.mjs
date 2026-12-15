@@ -22,6 +22,12 @@ export function readNoticeHistory(payload, locale = 'zh-CN') {
 }
 export function mergeHistoryRows(previous, incoming) { return [...new Map([...previous,...incoming].map(row=>[row.id,row])).values()] }
 
+/** Prefer structured `segments` over plain-text `content` whenever the Host provides them. */
+export function pickPreferredContent(record) {
+  if (record && Array.isArray(record.segments) && record.segments.length > 0) return record.segments
+  return record?.content
+}
+
 /** The public RPC projects storage fields; the browser consumes only that contract. */
 export function readMessageHistory(payload, locale = 'zh-CN') {
   return read(payload, 'messages', locale).map(row => {
@@ -35,6 +41,7 @@ export function readMessageHistory(payload, locale = 'zh-CN') {
     let rendering, renderingError
     try { rendering = readRendering(row.rendering, locale) } catch (error) { renderingError = error.message }
     return { id:row.id, platformMessageId:row.platformMessageId, sender:{...row.sender}, content:row.content,
+      ...(Array.isArray(row.segments) && row.segments.length ? { segments: row.segments } : {}),
       raw:row.raw, timestamp:row.timestamp, channel:{...row.channel, ...(row.channel.parent ? {parent:{...row.channel.parent}} : {})},
       direction:row.direction, conversation:row.conversation, rendering, renderingError }
   }).sort((left,right) => left.timestamp-right.timestamp || left.id-right.id)

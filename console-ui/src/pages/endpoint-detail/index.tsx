@@ -7,6 +7,10 @@ import type { ElementType, ReactNode } from 'react'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ComposerAttachmentMenu } from './ComposerAttachmentMenu'
+import { ComposerEmojiPicker } from './ComposerEmojiPicker'
+import { ForwardViewerProvider } from './MessageBody'
+import { normalizeMediaUrlInput } from './media-source.mjs'
+import { resolveMediaSrc } from '@zhin.js/client'
 import {
   ArrowLeft,
   Bell,
@@ -19,15 +23,19 @@ import {
   Loader2,
   MessageSquare,
   Music,
+  PanelRightClose,
+  PanelRightOpen,
   Quote,
   Search,
   Send,
   Shield,
-  Smile,
+  ShieldOff,
+  Upload,
   User,
   UserMinus,
   UserPlus,
   Video,
+  VolumeX,
   X,
   SquareArrowOutUpRight,
 } from 'lucide-react'
@@ -269,6 +277,10 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
   const setForwardDraft = (next: SetStateAction<MessageDraftReference | null>) => updateComposerExtras('forward', next)
   const [memberSearch, setMemberSearch] = useState('')
   const [memberRoleFilter, setMemberRoleFilter] = useState<'all' | 'owner' | 'admin' | 'member'>('all')
+  const [rightPanelExpanded, setRightPanelExpanded] = useState(true)
+  const [dragActive, setDragActive] = useState(false)
+  const dragDepthRef = useRef(0)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
   // Below 900px the member column is hidden (im-workspace.css); the header offers it as a drawer.
   const narrowWorkspace = useMediaQuery(GROUP_PANEL_DRAWER_QUERY)
   const [memberDrawerFor, setMemberDrawerFor] = useState<string | null>(null)
@@ -357,23 +369,53 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
     await groupAction(type, userId, extra, targetGroupKey)
   }
 
-  const appendComposerToken = (token: string) => {
-    setMsgContent((c) => {
-      if (!c) return token
-      const needsSpace = !/\s$/.test(c) && !/^[\s[,]/.test(token)
-      return c + (needsSpace ? ' ' : '') + token
+  const insertAtCursor = (token: string) => {
+    const el = textareaRef.current
+    if (!el) {
+      setMsgContent((c) => c + token)
+      return
+    }
+    const start = el.selectionStart ?? msgContent.length
+    const end = el.selectionEnd ?? start
+    const next = msgContent.slice(0, start) + token + msgContent.slice(end)
+    setMsgContent(next)
+    const nextPos = start + token.length
+    window.requestAnimationFrame(() => {
+      el.focus()
+      el.setSelectionRange(nextPos, nextPos)
     })
   }
 
+  const readFileAsAttachment = (file: File, kind?: 'image' | 'file') => {
+    const resolvedType: 'image' | 'file' = kind ?? (file.type.startsWith('image/') ? 'image' : 'file')
+    const reader = new FileReader()
+    reader.onload = () => {
+      const dataUrl = String(reader.result || '')
+      if (!dataUrl) return
+      setComposerAttachments((prev) => [
+        ...prev,
+        {
+          id: createAttachmentId(resolvedType),
+          type: resolvedType,
+          url: dataUrl,
+          name: file.name || (resolvedType === 'image' ? i18n.t("本地图片") : i18n.t("本地文件")),
+          source: 'local',
+        },
+      ])
+    }
+    reader.readAsDataURL(file)
+  }
+
   const commitMediaUrl = () => {
-    const u = mediaUrl.trim()
-    if (!u || !mediaPanel) return
+    if (!mediaPanel) return
+    const normalized = normalizeMediaUrlInput(mediaUrl, mediaPanel)
+    if (!normalized) return
     setComposerAttachments((prev) => [
       ...prev,
       {
         id: createAttachmentId(mediaPanel),
         type: mediaPanel,
-        url: u,
+        url: normalized,
         name: mediaPanel === 'image' ? i18n.t("图片链接") : mediaPanel === 'video' ? i18n.t("视频链接") : i18n.t("音频链接"),
         source: 'url',
       },
@@ -386,46 +428,61 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
     const f = e.target.files?.[0]
     e.target.value = ''
     if (!f?.type.startsWith('image/')) return
-    const r = new FileReader()
-    r.onload = () => {
-      const dataUrl = String(r.result || '')
-      if (dataUrl) {
-        setComposerAttachments((prev) => [
-          ...prev,
-          {
-            id: createAttachmentId('image'),
-            type: 'image',
-            url: dataUrl,
-            name: f.name || i18n.t("本地图片"),
-            source: 'local',
-          },
-        ])
-      }
-    }
-    r.readAsDataURL(f)
+    readFileAsAttachment(f, 'image')
   }
 
   const onPickFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0]
     e.target.value = ''
     if (!f) return
-    const r = new FileReader()
-    r.onload = () => {
-      const dataUrl = String(r.result || '')
-      if (dataUrl) {
-        setComposerAttachments((prev) => [
-          ...prev,
-          {
-            id: createAttachmentId('file'),
-            type: 'file',
-            url: dataUrl,
-            name: f.name || i18n.t("本地文件"),
-            source: 'local',
-          },
-        ])
+    readFileAsAttachment(f, f.type.startsWith('image/') ? 'image' : 'file')
+  }
+
+  const onPasteComposer = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const items = Array.from(e.clipboardData?.items ?? [])
+    const imageFiles: File[] = []
+    for (const item of items) {
+      if (item.kind === 'file' && item.type.startsWith('image/')) {
+        const file = item.getAsFile()
+        if (file) imageFiles.push(file)
       }
     }
-    r.readAsDataURL(f)
+    if (!imageFiles.length) return
+    e.preventDefault()
+    for (const file of imageFiles) {
+      readFileAsAttachment(file, 'image')
+    }
+  }
+
+  const onComposerDragEnter = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!Array.from(e.dataTransfer?.types ?? []).includes('Files')) return
+    e.preventDefault()
+    dragDepthRef.current += 1
+    setDragActive(true)
+  }
+
+  const onComposerDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!Array.from(e.dataTransfer?.types ?? []).includes('Files')) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'copy'
+  }
+
+  const onComposerDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!Array.from(e.dataTransfer?.types ?? []).includes('Files')) return
+    e.preventDefault()
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1)
+    if (dragDepthRef.current === 0) setDragActive(false)
+  }
+
+  const onComposerDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    const files = Array.from(e.dataTransfer?.files ?? [])
+    dragDepthRef.current = 0
+    setDragActive(false)
+    if (!files.length) return
+    e.preventDefault()
+    for (const file of files) {
+      readFileAsAttachment(file)
+    }
   }
 
   const removeAttachment = (id: string) => {
@@ -570,7 +627,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
           ))}
         </div>
       </div>
-      <div className="im-member-list flex-1 overflow-y-auto p-2 space-y-2 min-h-0">
+      <div className="im-member-list flex-1 overflow-y-auto p-2 space-y-1 min-h-0">
         {filteredMembers.length === 0 && (
           <div className="im-member-empty">
             <User className="h-8 w-8 opacity-30" />
@@ -583,57 +640,60 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
           return (
             <div
               key={`${uid}-${item.index}`}
-              className={cn('im-member-card flex flex-col gap-2 text-xs p-2 border border-border/70 rounded-md bg-background/60', `im-member-card--${roleKind}`)}
+              className={cn('im-member-card text-xs', `im-member-card--${roleKind}`)}
             >
               <div className="im-member-card-main">
                 <span className="im-member-avatar">
                   {memberInitials(item.name)}
                 </span>
                 <span className="im-member-identity">
-                  <span className="im-member-name">{item.name}</span>
-                  <span className="im-member-id">{uid}</span>
-                </span>
-                <span className="im-member-role">
-                  {roleKind === 'owner' ? (
-                    <Crown className="h-3.5 w-3.5" />
-                  ) : roleKind === 'admin' ? (
-                    <Shield className="h-3.5 w-3.5" />
-                  ) : (
-                    <User className="h-3.5 w-3.5" />
-                  )}
-                  <Badge variant="outline">
-                    {memberRoleLabel(item.role, i18n.locale)}
-                  </Badge>
+                  <span className="im-member-name-row">
+                    <span className="im-member-name" title={item.name}>{item.name}</span>
+                    {roleKind !== 'member' ? (
+                      <span className="im-member-role" title={memberRoleLabel(item.role, i18n.locale)}>
+                        {roleKind === 'owner' ? (
+                          <Crown className="h-3 w-3 text-amber-500" aria-hidden />
+                        ) : (
+                          <Shield className="h-3 w-3 text-sky-500" aria-hidden />
+                        )}
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="im-member-id" title={uid}>{uid}</span>
                 </span>
               </div>
               {/* The group owner cannot be kicked, muted or demoted by the bot. */}
-              {!readOnly && roleKind !== 'owner' && <div className="im-member-actions">
-                <Button
-                  size="sm"
-                  variant="destructive-outline"
-                  className="im-member-danger"
-                  onClick={() =>
-                    void handleGroupAction(ENDPOINT_RPC.GROUP_KICK, uid, item.name)
-                  }
-                >
-                  {i18n.t("踢")}</Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() =>
-                    void handleGroupAction(ENDPOINT_RPC.GROUP_MUTE, uid, item.name)
-                  }
-                >
-                  {i18n.t("禁言")}</Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() =>
-                    void handleGroupAction(ENDPOINT_RPC.GROUP_ADMIN, uid, item.name, { enable: roleKind !== 'admin' })
-                  }
-                >
-                  {roleKind === 'admin' ? i18n.t("取消管理") : i18n.t("设为管理")}</Button>
-              </div>}
+              {!readOnly && roleKind !== 'owner' && (
+                <div className="im-member-actions">
+                  <button
+                    type="button"
+                    className="im-member-action-btn"
+                    title={i18n.t("禁言")}
+                    aria-label={i18n.t("禁言")}
+                    onClick={() => void handleGroupAction(ENDPOINT_RPC.GROUP_MUTE, uid, item.name)}
+                  >
+                    <VolumeX className="h-3.5 w-3.5" aria-hidden />
+                  </button>
+                  <button
+                    type="button"
+                    className="im-member-action-btn"
+                    title={roleKind === 'admin' ? i18n.t("取消管理") : i18n.t("设为管理")}
+                    aria-label={roleKind === 'admin' ? i18n.t("取消管理") : i18n.t("设为管理")}
+                    onClick={() => void handleGroupAction(ENDPOINT_RPC.GROUP_ADMIN, uid, item.name, { enable: roleKind !== 'admin' })}
+                  >
+                    {roleKind === 'admin' ? <ShieldOff className="h-3.5 w-3.5" aria-hidden /> : <Shield className="h-3.5 w-3.5" aria-hidden />}
+                  </button>
+                  <button
+                    type="button"
+                    className="im-member-action-btn im-member-danger"
+                    title={i18n.t("踢出群成员")}
+                    aria-label={i18n.t("踢")}
+                    onClick={() => void handleGroupAction(ENDPOINT_RPC.GROUP_KICK, uid, item.name)}
+                  >
+                    <UserMinus className="h-3.5 w-3.5" aria-hidden />
+                  </button>
+                </div>
+              )}
             </div>
           )
         })}
@@ -719,6 +779,19 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                       {({ Title, Description }) => renderMemberPanel(Title, Description)}
                     </GroupMembersDrawer>
                   )}
+                  {showRightPanel && !narrowWorkspace && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="im-header-icon-button h-8 w-8"
+                      onClick={() => setRightPanelExpanded((v) => !v)}
+                      aria-expanded={rightPanelExpanded}
+                      aria-label={rightPanelExpanded ? i18n.t("收起群成员") : i18n.t("展开群成员")}
+                      title={rightPanelExpanded ? i18n.t("收起群成员") : i18n.t("展开群成员")}
+                    >
+                      {rightPanelExpanded ? <PanelRightClose className="h-4 w-4" aria-hidden /> : <PanelRightOpen className="h-4 w-4" aria-hidden />}
+                    </Button>
+                  )}
                   <MessageDiagnosticsAction endpoint={info?.endpoint} selection={selection} />
                   <Button
                     variant="ghost"
@@ -758,6 +831,12 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                 </div>
               </header>
 
+              <ForwardViewerProvider
+                adapter={adapter}
+                endpointId={endpointId}
+                sceneType={selection.channelType}
+                sceneId={selection.id}
+              >
               <ChatScrollArea
                 conversationKey={draftKey}
                 rows={channelMessages}
@@ -806,12 +885,25 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                   </div>
                 )}
               </ChatScrollArea>
+              </ForwardViewerProvider>
 
               {availability.mode === 'notice' ? (
                 <div className="im-composer im-composer--notice" role="note">
                   {i18n.t(COMPOSER_NOTICE_COPY[availability.reason])}</div>
               ) : (
-              <div className="im-composer p-3 shrink-0 space-y-2">
+              <div
+                className={cn('im-composer p-3 shrink-0 space-y-2', dragActive && 'is-drag-over')}
+                onDragEnter={onComposerDragEnter}
+                onDragOver={onComposerDragOver}
+                onDragLeave={onComposerDragLeave}
+                onDrop={onComposerDrop}
+              >
+                {dragActive ? (
+                  <div className="im-composer-drop-hint" role="status">
+                    <Upload className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                    <span>{i18n.t("松开以添加图片或文件附件")}</span>
+                  </div>
+                ) : null}
                 <input
                   ref={imageFileRef}
                   type="file"
@@ -860,17 +952,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                     <Code2 className="w-3.5 h-3.5 mr-1" />
                     <span className="im-tool-label">Markdown</span>
                   </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    className="im-tool-button h-8 px-2 text-xs"
-                    title={i18n.t("插入 QQ 表情段")}
-                    aria-label={i18n.t("表情")}
-                    onClick={() => appendComposerToken('[face:14]')}
-                  >
-                    <Smile className="w-3.5 h-3.5 mr-1" />
-                    <span className="im-tool-label">{i18n.t("表情")}</span></Button>
+                  <ComposerEmojiPicker disabled={sending} onSelect={insertAtCursor} />
                   <ComposerAttachmentMenu
                     disabled={sending}
                     onImage={() => imageFileRef.current?.click()}
@@ -905,41 +987,60 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                         }
                       }}
                     />
-                    <Button type="button" size="sm" className="im-insert-button" onClick={commitMediaUrl} disabled={!mediaUrl.trim()}>
+                    <Button type="button" size="sm" className="im-insert-button" onClick={commitMediaUrl} disabled={!normalizeMediaUrlInput(mediaUrl, mediaPanel)}>
                       <Check className="w-3.5 h-3.5 mr-1" />
                       {i18n.t("插入")}</Button>
                   </div>
                 )}
                 {composerAttachments.length > 0 && (
                   <div className="im-attachment-tray">
-                    {composerAttachments.map((item) => (
-                      <div key={item.id} className="im-attachment-chip">
-                        <span className="im-attachment-icon">
-                          {item.type === 'image' ? (
-                            <Image className="h-3.5 w-3.5" />
-                          ) : item.type === 'video' ? (
-                            <Video className="h-3.5 w-3.5" />
-                          ) : item.type === 'audio' ? (
-                            <Music className="h-3.5 w-3.5" />
-                          ) : (
-                            <FileText className="h-3.5 w-3.5" />
-                          )}
-                        </span>
-                        <span className="im-attachment-main">
-                          <span className="im-attachment-name">{item.name}</span>
-                          <span className="im-attachment-meta">
-                            {item.source === 'local' ? i18n.t("本地附件") : i18n.t("URL 附件")} · {item.type}
+                    {composerAttachments.map((item) => {
+                      const thumbSrc = item.type === 'image' ? resolveMediaSrc(item.url, 'image') : undefined
+                      if (item.type === 'image' && thumbSrc) {
+                        return (
+                          <div key={item.id} className="im-attachment-thumb-card" title={item.name}>
+                            <img src={thumbSrc} alt={item.name} className="im-attachment-thumb-img" />
+                            <button
+                              type="button"
+                              className="im-attachment-thumb-remove"
+                              onClick={() => removeAttachment(item.id)}
+                              aria-label={i18n.t("移除附件")}
+                            >
+                              <X className="h-3 w-3" aria-hidden />
+                            </button>
+                          </div>
+                        )
+                      }
+                      return (
+                        <div key={item.id} className="im-attachment-chip">
+                          <span className="im-attachment-icon">
+                            {item.type === 'image' ? (
+                              <Image className="h-3.5 w-3.5" />
+                            ) : item.type === 'video' ? (
+                              <Video className="h-3.5 w-3.5" />
+                            ) : item.type === 'audio' ? (
+                              <Music className="h-3.5 w-3.5" />
+                            ) : (
+                              <FileText className="h-3.5 w-3.5" />
+                            )}
                           </span>
-                        </span>
-                        <button type="button" onClick={() => removeAttachment(item.id)} aria-label={i18n.t("移除附件")}>
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    ))}
+                          <span className="im-attachment-main">
+                            <span className="im-attachment-name">{item.name}</span>
+                            <span className="im-attachment-meta">
+                              {item.source === 'local' ? i18n.t("本地附件") : i18n.t("URL 附件")} · {item.type}
+                            </span>
+                          </span>
+                          <button type="button" onClick={() => removeAttachment(item.id)} aria-label={i18n.t("移除附件")}>
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      )
+                    })}
                   </div>
                 )}
                 <div className="im-composer-row flex gap-2 items-end">
                   <Textarea
+                    ref={textareaRef}
                     placeholder={
                       composerMode === 'markdown'
                         ? i18n.t('输入 Markdown 消息…')
@@ -948,6 +1049,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                     aria-label={i18n.t('消息内容')}
                     value={msgContent}
                     onChange={(e) => setMsgContent(e.target.value)}
+                    onPaste={onPasteComposer}
                     onKeyDown={(e) => {
                       // Enter that confirms an IME candidate (pinyin etc.) must not send the message.
                       if (shouldSubmitOnEnter(e)) {
@@ -1187,7 +1289,11 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
         </div>
 
         {showRightPanel && !narrowWorkspace && (
-          <aside className={cn('im-right-panel im-right-visible')}>
+          <aside
+            className={cn('im-right-panel im-right-visible', !rightPanelExpanded && 'is-collapsed')}
+            aria-hidden={!rightPanelExpanded || undefined}
+            inert={!rightPanelExpanded ? true : undefined}
+          >
             {renderMemberPanel('h3', 'p')}
           </aside>
         )}
