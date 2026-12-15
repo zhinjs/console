@@ -77,8 +77,8 @@ test('destructive: solid red only on confirm buttons; entry points are the ghost
       if (!Object.hasOwn(solid, file)) assert.doesNotMatch(match[0], /destructive-solid/, `${file}: solid red outside a confirmation`)
     }
   }
-  // 重启 sits on the overview hero card: a white button (soft cards, the Main design); it confirms first (useHostRestart).
-  assert.match(read('console-ui/src/pages/dashboard.tsx'), /<Button variant="white" size="sm" disabled=\{restarting\} onClick=\{\(\) => \{ void confirmRestart\(\) \}\}>/)
+  // 重启 lives inside the header operations DropdownMenu (not an inline red button); it confirms first (useHostRestart).
+  assert.match(read('console-ui/src/pages/dashboard.tsx'), /<DropdownMenuItem disabled=\{restarting\} onSelect=\{\(\) => \{ void confirmRestart\(\) \}\}>/)
   assert.doesNotMatch(read('console-ui/src/pages/dashboard.css'), /console-danger-outline/)
 })
 

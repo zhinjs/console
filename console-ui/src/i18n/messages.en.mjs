@@ -3737,7 +3737,7 @@ export const englishMessages = Object.freeze({
   "插件中心": "Plugins",
   "有 {0} 项需要处理": { one: "{0} item needs attention", other: "{0} items need attention" },
   "机器人运行正常": "Bot is running smoothly",
-  "打开待处理事项": "Open pending items",
+  "运维操作": "Operations",
   "Bot 账号": "Bot accounts",
   "还没有连接渠道": "No channels connected yet",
   "去插件中心安装适配器，接入 QQ、Telegram 等平台。": "Install adapters in Plugins to connect QQ, Telegram, and more.",

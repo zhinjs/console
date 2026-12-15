@@ -49,7 +49,7 @@ type SessionOption = { value: string; label: string; description?: string }
  * （与主请求同一时区）。
  * 范围（range）和明细维度（view）写进 URL，便于分享。
  */
-export default function TokenUsagePage() {
+export default function TokenUsagePage({ embedded = false }: { embedded?: boolean } = {}) {
   const i18n = useI18n()
   const [params, setParams] = useSearchParams()
   const range = USAGE_RANGES.some(item => item.value === params.get('range')) ? params.get('range')! : '7d'
@@ -167,64 +167,85 @@ export default function TokenUsagePage() {
   const empty = stats && stats.totals.calls === 0
   const retry = () => setRefreshTick(tick => tick + 1)
 
-  return <PageShell>
-    <PageHeader
-      title={i18n.t("Token 用量")}
-      description={i18n.t("模型 Token 消耗、分布与周期对比")}
-      actions={<Button variant="secondary" size="sm" onClick={retry} disabled={loading}><RefreshCw className={loading ? 'animate-spin' : ''} />{i18n.t("刷新")}</Button>}
-      moreActions={[{ key: 'session-key', label: i18n.t("按会话键筛选…"), onSelect: () => { setKeyDraft(session); setKeyDialog(true) } }]}
-    />
-
-    <ScopeFilterBar
-      filter={scopeFilter}
-      note={i18n.t("按会话键 {0} 统计；可在下方改动会话条件。", [usageSessionPattern(scopeFilter.scope)])}
-    />
-
-    {denied ? <StatusState kind="forbidden" permissions={['control:read']} /> : <>
-      <div className="console-sticky-filterbar console-sticky-filterbar-surface flex flex-wrap items-center gap-3">
-        <SelectField aria-label={i18n.t("时间范围")} className="w-auto" value={range} onValueChange={setRange} options={USAGE_RANGES.map(item => ({ value: item.value, label: i18n.t(item.label) }))} />
-        {range === 'custom' ? <>
-          <DateTimeField className="w-52" aria-label={i18n.t("开始时间")} value={customSince} onValueChange={setCustomSince} max={customUntil || undefined} />
-          <DateTimeField className="w-52" aria-label={i18n.t("结束时间")} value={customUntil} onValueChange={setCustomUntil} min={customSince || undefined} />
-        </> : null}
-        <SelectField aria-label={i18n.t("统计粒度")} className="w-auto" value={bucket} onValueChange={setBucket} options={USAGE_BUCKETS.map(item => ({ value: item.value, label: i18n.t(item.label) }))} />
-        <div className="w-64 max-w-full">
-          <SearchableSelectField aria-label={i18n.t("会话 / 群")} value={session || ALL_SESSIONS}
-          onValueChange={value => applySession(value === ALL_SESSIONS ? '' : value)} options={sessionChoices}
-          searchPlaceholder={i18n.t("搜索会话或群")} emptyText={i18n.t("没有匹配的会话")} />
+  const refreshAction = (
+    <Button variant="secondary" size="sm" onClick={retry} disabled={loading}>
+      <RefreshCw className={loading ? 'animate-spin' : ''} />{i18n.t("刷新")}
+    </Button>
+  )
+  const content = (
+    <>
+      {embedded ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-muted-foreground">{i18n.t("模型 Token 消耗、分布与周期对比")}</p>
+          <div className="flex items-center gap-2">
+            <Button variant="ghost" size="sm" onClick={() => { setKeyDraft(session); setKeyDialog(true) }}>
+              {i18n.t("按会话键筛选…")}
+            </Button>
+            {refreshAction}
+          </div>
         </div>
-        {stats ? <UsageBasisHint stats={stats} /> : null}
-      </div>
-      {built.error ? <p className="text-xs text-destructive">{i18n.t("自定义范围的开始时间必须早于结束时间。")}</p> : null}
+      ) : (
+        <PageHeader
+          title={i18n.t("Token 用量")}
+          description={i18n.t("模型 Token 消耗、分布与周期对比")}
+          actions={refreshAction}
+          moreActions={[{ key: 'session-key', label: i18n.t("按会话键筛选…"), onSelect: () => { setKeyDraft(session); setKeyDialog(true) } }]}
+        />
+      )}
 
-      {unavailable && !stats ? <StatusState kind="empty" title={i18n.t("还没有用量数据")} description={unavailable} />
-        : loading && !stats ? <StatusState kind="loading" onRetry={retry} placeholder={<Skeleton className="h-64 w-full" />} />
-        : error && !stats ? <StatusState error={error} onRetry={retry} />
-          : stats ? <div aria-busy={loading} className="console-content-stack is-gap-section">
-            {error ? <ErrorAlert error={error} onRetry={retry} /> : null}
-            <UsageReport stats={stats} previous={previous} view={view} onViewChange={setView} onPickSession={applySession}
-              empty={empty ? <StatusState kind="empty" title={i18n.t("这段时间没有模型调用记录。")} description={i18n.t("换一个时间范围或清除会话筛选试试。")}
-                actions={<>
-                  {range !== '30d' ? <Button size="sm" variant="secondary" onClick={() => setRange('30d')}>{i18n.t("查看最近 30 天")}</Button> : null}
-                  {session ? <Button size="sm" variant="secondary" onClick={() => applySession('')}>{i18n.t("清除会话筛选")}</Button> : null}
-                </>} /> : undefined} />
-          </div> : null}
-    </>}
+      <ScopeFilterBar
+        filter={scopeFilter}
+        note={i18n.t("按会话键 {0} 统计；可在下方改动会话条件。", [usageSessionPattern(scopeFilter.scope)])}
+      />
 
-    <Dialog open={keyDialog} onOpenChange={setKeyDialog}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{i18n.t("按会话键筛选")}</DialogTitle>
-          <DialogDescription>{i18n.t("输入完整会话键，或用 * 匹配一类会话，如 icqq:8596238:*。")}</DialogDescription>
-        </DialogHeader>
-        <form id="usage-session-key" onSubmit={event => { event.preventDefault(); applySession(keyDraft); setKeyDialog(false) }}>
-          <Input aria-label={i18n.t("会话键")} placeholder="icqq:8596238:group:123" value={keyDraft} onChange={event => setKeyDraft(event.target.value)} />
-        </form>
-        <DialogFooter>
-          {session ? <Button type="button" variant="ghost" onClick={() => { applySession(''); setKeyDialog(false) }}>{i18n.t("清除会话")}</Button> : null}
-          <Button type="submit" form="usage-session-key">{i18n.t("筛选")}</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  </PageShell>
+      {denied ? <StatusState kind="forbidden" permissions={['control:read']} /> : <>
+        <div className="console-sticky-filterbar console-sticky-filterbar-surface flex flex-wrap items-center gap-3">
+          <SelectField aria-label={i18n.t("时间范围")} className="w-auto" value={range} onValueChange={setRange} options={USAGE_RANGES.map(item => ({ value: item.value, label: i18n.t(item.label) }))} />
+          {range === 'custom' ? <>
+            <DateTimeField className="w-52" aria-label={i18n.t("开始时间")} value={customSince} onValueChange={setCustomSince} max={customUntil || undefined} />
+            <DateTimeField className="w-52" aria-label={i18n.t("结束时间")} value={customUntil} onValueChange={setCustomUntil} min={customSince || undefined} />
+          </> : null}
+          <SelectField aria-label={i18n.t("统计粒度")} className="w-auto" value={bucket} onValueChange={setBucket} options={USAGE_BUCKETS.map(item => ({ value: item.value, label: i18n.t(item.label) }))} />
+          <div className="w-64 max-w-full">
+            <SearchableSelectField aria-label={i18n.t("会话 / 群")} value={session || ALL_SESSIONS}
+            onValueChange={value => applySession(value === ALL_SESSIONS ? '' : value)} options={sessionChoices}
+            searchPlaceholder={i18n.t("搜索会话或群")} emptyText={i18n.t("没有匹配的会话")} />
+          </div>
+          {stats ? <UsageBasisHint stats={stats} /> : null}
+        </div>
+        {built.error ? <p className="text-xs text-destructive">{i18n.t("自定义范围的开始时间必须早于结束时间。")}</p> : null}
+
+        {unavailable && !stats ? <StatusState kind="empty" title={i18n.t("还没有用量数据")} description={unavailable} />
+          : loading && !stats ? <StatusState kind="loading" onRetry={retry} placeholder={<Skeleton className="h-64 w-full" />} />
+          : error && !stats ? <StatusState error={error} onRetry={retry} />
+            : stats ? <div aria-busy={loading} className="console-content-stack is-gap-section">
+              {error ? <ErrorAlert error={error} onRetry={retry} /> : null}
+              <UsageReport stats={stats} previous={previous} view={view} onViewChange={setView} onPickSession={applySession}
+                empty={empty ? <StatusState kind="empty" title={i18n.t("这段时间没有模型调用记录。")} description={i18n.t("换一个时间范围或清除会话筛选试试。")}
+                  actions={<>
+                    {range !== '30d' ? <Button size="sm" variant="secondary" onClick={() => setRange('30d')}>{i18n.t("查看最近 30 天")}</Button> : null}
+                    {session ? <Button size="sm" variant="secondary" onClick={() => applySession('')}>{i18n.t("清除会话筛选")}</Button> : null}
+                  </>} /> : undefined} />
+            </div> : null}
+      </>}
+
+      <Dialog open={keyDialog} onOpenChange={setKeyDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{i18n.t("按会话键筛选")}</DialogTitle>
+            <DialogDescription>{i18n.t("输入完整会话键，或用 * 匹配一类会话，如 icqq:8596238:*。")}</DialogDescription>
+          </DialogHeader>
+          <form id="usage-session-key" onSubmit={event => { event.preventDefault(); applySession(keyDraft); setKeyDialog(false) }}>
+            <Input aria-label={i18n.t("会话键")} placeholder="icqq:8596238:group:123" value={keyDraft} onChange={event => setKeyDraft(event.target.value)} />
+          </form>
+          <DialogFooter>
+            {session ? <Button type="button" variant="ghost" onClick={() => { applySession(''); setKeyDialog(false) }}>{i18n.t("清除会话")}</Button> : null}
+            <Button type="submit" form="usage-session-key">{i18n.t("筛选")}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+
+  return embedded ? <div className="min-w-0 w-full space-y-5">{content}</div> : <PageShell>{content}</PageShell>
 }

@@ -102,14 +102,18 @@ function formatTime(timestamp: number, locale: 'zh-CN' | 'en' = 'zh-CN'): string
   return new Date(timestamp).toLocaleString(locale)
 }
 
-export default function AmbientEngagementPage() {
+export default function AmbientEngagementPage({ embedded = false }: { embedded?: boolean } = {}) {
   const i18n = useI18n()
   const scope = useInboxCacheScope()
-  if (!scope || !isInboxCacheScopeActive(scope)) return <ConnectionRequiredState title={i18n.t("群聊插话")} />
-  return <AmbientEngagementSession key={scope} />
+  if (!scope || !isInboxCacheScopeActive(scope)) {
+    return embedded
+      ? <StatusState kind="disconnected" description={i18n.t("连接已断开或登录状态已失效，请重新登录后继续。")} />
+      : <ConnectionRequiredState title={i18n.t("群聊插话")} />
+  }
+  return <AmbientEngagementSession key={scope} embedded={embedded} />
 }
 
-function AmbientEngagementSession() {
+function AmbientEngagementSession({ embedded = false }: { embedded?: boolean } = {}) {
   const i18n = useI18n()
   // Labels are rendered into the view at read time: read in the current interface language.
   const statusRead = useConsoleRead<StatusRead | null>(() => readAmbientStatus(i18n.locale), null)
@@ -126,26 +130,41 @@ function AmbientEngagementSession() {
   // 从会话对象页进入时带 adapter / endpoint / conversation：设置区预选这个群。
   const scopeFilter = useScopeFilter()
   const focusGroup = ambientGroupKey(scopeFilter.scope)
-  return <PageShell>
-    <PageHeader
-      title={i18n.t("群聊插话")}
-      description={i18n.t("配置群聊中未被 @ 时是否主动接话")}
-      actions={<Button variant="secondary" size="sm" onClick={refreshAll} disabled={loading}><RefreshCw className={loading ? 'animate-spin' : ''} />{i18n.t("刷新")}</Button>}
-    />
-    <ScopeFilterBar
-      filter={scopeFilter}
-      note={focusGroup
-        ? i18n.t("下方设置会预选群 {0}；状态与最近记录仍显示全部群。", [focusGroup])
-        : i18n.t("群聊插话只按群设置，这个范围不是群聊，设置不会预选。")}
-    />
-    <AmbientStatusSection read={statusRead} onRetry={() => { void statusRead.refresh().catch(() => {}) }} />
-    <AmbientSettingsSection
-      focusGroup={focusGroup}
-      read={settingsRead}
-      onReload={() => settingsRead.refresh()}
-      currentReadEpoch={() => configurationReadEpoch.current}
-    />
-  </PageShell>
+  const headerActions = (
+    <Button variant="secondary" size="sm" onClick={refreshAll} disabled={loading}>
+      <RefreshCw className={loading ? 'animate-spin' : ''} />{i18n.t("刷新")}
+    </Button>
+  )
+  const content = (
+    <>
+      {embedded ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-muted-foreground">{i18n.t("配置群聊中未被 @ 时是否主动接话")}</p>
+          <div className="flex items-center gap-2">{headerActions}</div>
+        </div>
+      ) : (
+        <PageHeader
+          title={i18n.t("群聊插话")}
+          description={i18n.t("配置群聊中未被 @ 时是否主动接话")}
+          actions={headerActions}
+        />
+      )}
+      <ScopeFilterBar
+        filter={scopeFilter}
+        note={focusGroup
+          ? i18n.t("下方设置会预选群 {0}；状态与最近记录仍显示全部群。", [focusGroup])
+          : i18n.t("群聊插话只按群设置，这个范围不是群聊，设置不会预选。")}
+      />
+      <AmbientStatusSection read={statusRead} onRetry={() => { void statusRead.refresh().catch(() => {}) }} />
+      <AmbientSettingsSection
+        focusGroup={focusGroup}
+        read={settingsRead}
+        onReload={() => settingsRead.refresh()}
+        currentReadEpoch={() => configurationReadEpoch.current}
+      />
+    </>
+  )
+  return embedded ? <div className="min-w-0 w-full space-y-5">{content}</div> : <PageShell>{content}</PageShell>
 }
 
 type StatusReadState = ReturnType<typeof useConsoleRead<StatusRead | null>>

@@ -247,7 +247,11 @@ function PluginsPageSession({ connectionScope }: { connectionScope: string }) {
             <RefreshCw className={loading ? 'animate-spin' : ''} />{i18n.t("刷新")}
           </Button>
           {/* The page's one primary action (the Plugins design): install from the marketplace. */}
-          <Button variant="primary" size="sm" asChild><Link to={CONSOLE_PATHS.marketplace}><Store />{i18n.t("安装插件")}</Link></Button>
+          {activeTab !== 'marketplace' ? (
+            <Button variant="primary" size="sm" onClick={() => setActiveTab('marketplace')}>
+              <Store />{i18n.t("安装插件")}
+            </Button>
+          ) : null}
         </>}
       />
       <UnderlineTabs
@@ -366,7 +370,7 @@ function PluginsPageSession({ connectionScope }: { connectionScope: string }) {
                 actions={<Button variant="secondary" size="sm" onClick={clearFilters}>{i18n.t("清除筛选")}</Button>} />
             ) : !instanceDown ? (
               <StatusState kind="empty" title={i18n.t("还没有安装插件")} description={i18n.t("前往插件市场安装，由网关自动停启实例完成变更。")}
-                actions={<Button size="sm" asChild><Link to={CONSOLE_PATHS.marketplace}><Store />{i18n.t("去插件市场")}</Link></Button>} />
+                actions={<Button size="sm" onClick={() => setActiveTab('marketplace')}><Store />{i18n.t("去插件市场")}</Button>} />
             ) : null}
           </>}
         </>
@@ -408,7 +412,7 @@ function PluginsPageSession({ connectionScope }: { connectionScope: string }) {
       >
         {selectedRow ? (
           <div className="space-y-5">
-            <section className="space-y-3 rounded-[var(--console-radius-3)] border border-[hsl(var(--console-line))] bg-[hsl(var(--console-sunken)/0.45)] p-4">
+            <section className="space-y-3 rounded-[var(--console-radius-3)] bg-[hsl(var(--console-sunken))] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant={selectedRow.health === 'healthy' ? 'outline' : HEALTH_TONES[selectedRow.health] === 'warning' ? 'warning' : 'secondary'}>
@@ -493,17 +497,17 @@ function PluginsPageSession({ connectionScope }: { connectionScope: string }) {
                   }}
                 />
               ) : configSource.loading && !configSource.loaded ? (
-                <div className="space-y-2 rounded-xl border border-border p-4">
+                <div className="space-y-2 rounded-[var(--console-radius-3)] bg-[hsl(var(--console-sunken))] p-4">
                   <Skeleton className="h-4 w-32" />
                   <Skeleton className="h-9 w-full" />
                   <Skeleton className="h-9 w-full" />
                 </div>
               ) : selectedRow.kind === 'package' ? (
-                <div className="rounded-xl border border-dashed border-border bg-card/50 p-4 text-xs leading-5 text-muted-foreground">
+                <div className="rounded-[var(--console-radius-3)] bg-[hsl(var(--console-sunken))] p-4 text-xs leading-5 text-muted-foreground">
                   {i18n.t("已安装但未启用，填写配置后自动重启生效（失败自动回滚）。")}
                 </div>
               ) : (
-                <div className="rounded-xl border border-dashed border-border bg-card/50 p-4 text-xs leading-5 text-muted-foreground">
+                <div className="rounded-[var(--console-radius-3)] bg-[hsl(var(--console-sunken))] p-4 text-xs leading-5 text-muted-foreground">
                   {i18n.t("暂无独立配置项，启停与依赖管理请打开详情页。")}
                 </div>
               )}

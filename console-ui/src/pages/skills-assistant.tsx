@@ -28,27 +28,46 @@ function formatTime(timestamp: number, locale: 'zh-CN' | 'en'): string {
   return new Date(timestamp).toLocaleString(locale)
 }
 
-export default function SkillsAssistantPage() {
+export default function SkillsAssistantPage({ embedded = false }: { embedded?: boolean } = {}) {
   const i18n = useI18n()
   const scope = useInboxCacheScope()
-  if (!scope || !isInboxCacheScopeActive(scope)) return <ConnectionRequiredState title={i18n.t("技能助手")} />
-  return <SkillsAssistantSession key={scope} />
+  if (!scope || !isInboxCacheScopeActive(scope)) {
+    return embedded
+      ? <StatusState kind="disconnected" description={i18n.t("连接已断开或登录状态已失效，请重新登录后继续。")} />
+      : <ConnectionRequiredState title={i18n.t("技能助手")} />
+  }
+  return <SkillsAssistantSession key={scope} embedded={embedded} />
 }
 
-function SkillsAssistantSession() {
+function SkillsAssistantSession({ embedded = false }: { embedded?: boolean } = {}) {
   const i18n = useI18n()
   const messages = useRef(i18n); messages.current = i18n
   const readStatus = useCallback(() => readSkillsStatus(messages.current.locale), [])
   const statusRead = useConsoleRead<StatusRead | null>(readStatus, null)
-  return <PageShell>
-    <PageHeader
-      title={i18n.t("技能助手")}
-      description={i18n.t("辅助挑选技能、工具与插话决策")}
-      actions={<Button variant="secondary" size="sm" onClick={() => void statusRead.refresh().catch(() => {})} disabled={statusRead.loading}><RefreshCw className={statusRead.loading ? 'animate-spin' : ''} />{i18n.t("刷新")}</Button>}
-    />
-    <div><Button asChild variant="secondary" size="sm"><Link to="/features/ai?tab=purposes">{i18n.t("管理模型用途")}</Link></Button></div>
-    <SkillsStatusSection read={statusRead} onRetry={() => { void statusRead.refresh().catch(() => {}) }} />
-  </PageShell>
+  const headerActions = (
+    <Button variant="secondary" size="sm" onClick={() => void statusRead.refresh().catch(() => {})} disabled={statusRead.loading}>
+      <RefreshCw className={statusRead.loading ? 'animate-spin' : ''} />{i18n.t("刷新")}
+    </Button>
+  )
+  const content = (
+    <>
+      {embedded ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-muted-foreground">{i18n.t("辅助挑选技能、工具与插话决策")}</p>
+          <div className="flex items-center gap-2">{headerActions}</div>
+        </div>
+      ) : (
+        <PageHeader
+          title={i18n.t("技能助手")}
+          description={i18n.t("辅助挑选技能、工具与插话决策")}
+          actions={headerActions}
+        />
+      )}
+      <div><Button asChild variant="secondary" size="sm"><Link to="/features/ai?tab=purposes">{i18n.t("管理模型用途")}</Link></Button></div>
+      <SkillsStatusSection read={statusRead} onRetry={() => { void statusRead.refresh().catch(() => {}) }} />
+    </>
+  )
+  return embedded ? <div className="min-w-0 w-full space-y-5">{content}</div> : <PageShell>{content}</PageShell>
 }
 
 type StatusReadState = ReturnType<typeof useConsoleRead<StatusRead | null>>
