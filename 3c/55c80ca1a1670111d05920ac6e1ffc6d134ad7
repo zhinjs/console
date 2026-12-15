@@ -1,0 +1,20 @@
+console-ui/src/pages/endpoint-detail/ComposerEmojiPicker.tsx
+  h_b680f75345178a 114
+console-ui/src/pages/endpoint-detail/MessageBody.tsx
+  h_b680f75345178a 240,252,619,746
+console-ui/src/pages/endpoint-detail/index.tsx
+  h_b680f75345178a 1203
+tests/rich-chat-segments-phase2.test.mjs
+  h_b680f75345178a 128-134
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3c55c80ca1a1670111d05920ac6e1ffc6d134ad7",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
