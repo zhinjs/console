@@ -1,0 +1,32 @@
+console-ui/src/i18n/messages.en.progressive-onboarding.mjs
+  h_b680f75345178a 43-132
+console-ui/src/pages/onboarding/adapter-install.tsx
+  h_b680f75345178a 1,13-14,16-22,26,35-41,68,73,76,89-90
+console-ui/src/pages/onboarding/index.tsx
+  h_b680f75345178a 1,3,5,12-16,19-26,30-51,53-56,64-68,71-76,78-125,142-147,149-152,154-391
+console-ui/src/pages/onboarding/onboarding-model.d.mts
+  h_b680f75345178a 1-52
+console-ui/src/pages/onboarding/onboarding-model.mjs
+  h_b680f75345178a 1-150
+console-ui/src/pages/onboarding/onboarding.css
+  h_b680f75345178a 2-154
+console-ui/src/pages/welcome-use-case-model.mjs
+  h_b680f75345178a 17,24,43,45,48,54
+console-ui/src/pages/welcome-use-case.tsx
+  h_b680f75345178a 20,41,54-55,57-63,65-68,70,72-74,76-78
+tests/onboarding-magic-moment.test.mjs
+  h_b680f75345178a 1-197
+tests/progressive-ai-onboarding.test.mjs
+  h_b680f75345178a 507,514,540-541,549-552,554,569-576
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ca1dad6f9ce639e6222662532d9cddde3db84ab0",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
