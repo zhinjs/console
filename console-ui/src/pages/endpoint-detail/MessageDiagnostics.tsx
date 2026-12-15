@@ -1,7 +1,7 @@
 import { StatusState } from '../../components/StatusState'
 import { useI18n } from '../../i18n'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { RefreshCw, Stethoscope } from 'lucide-react'
+import { Check, Code, Copy, RefreshCw, Stethoscope } from 'lucide-react'
 import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@zhin.js/console-ui'
 import { apiFetch } from '../../utils/auth'
 import { hasConsolePermission } from '../../utils/console-access.mjs'
@@ -109,6 +109,94 @@ export function MessageDiagnosticsAction({ message, endpoint, selection }: { mes
             <details className="text-xs text-muted-foreground"><summary className="cursor-pointer">{i18n.t("记录身份与版本")}</summary><pre className="whitespace-pre-wrap break-all">{JSON.stringify({ id: record.id, generation: record.generation, messageId: record.messageId, conversation: record.conversation }, null, 2)}</pre></details>
           </article>)}
         </>}
+      </DialogContent>
+    </Dialog>
+  </>
+}
+
+/** Developer-mode inspector for raw message segments and canonical message identifiers. */
+export function RawMessageDataAction({ message }: { message: ChatRow }) {
+  const i18n = useI18n()
+  const [open, setOpen] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const timerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current != null && typeof window !== 'undefined') window.clearTimeout(timerRef.current)
+    }
+  }, [])
+
+  const rawPayload = {
+    id: message.id,
+    ...(message.messageId ? { messageId: message.messageId } : {}),
+    ...(message.platformMessageId ? { platformMessageId: message.platformMessageId } : {}),
+    direction: message.directionUnknown ? 'unknown' : message.outgoing ? 'outbound' : 'inbound',
+    timestamp: message.timestamp,
+    ...(message.conversation ? { conversation: message.conversation } : {}),
+    ...(message.rendering ? { rendering: message.rendering } : {}),
+    ...(message.renderingError ? { renderingError: message.renderingError } : {}),
+    content: message.content,
+  }
+  const formattedJson = JSON.stringify(rawPayload, null, 2)
+
+  const copyJson = async () => {
+    try {
+      if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) return
+      await navigator.clipboard.writeText(formattedJson)
+      setCopied(true)
+      if (typeof window !== 'undefined') {
+        if (timerRef.current != null) window.clearTimeout(timerRef.current)
+        timerRef.current = window.setTimeout(() => setCopied(false), 1500)
+      }
+    } catch {
+      // Ignore clipboard permission errors in restricted contexts.
+    }
+  }
+
+  return <>
+    <button
+      type="button"
+      title={i18n.t("原始数据")}
+      aria-label={i18n.t("原始数据")}
+      onClick={() => setOpen(true)}
+    >
+      <Code className="size-4" aria-hidden />
+    </button>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{i18n.t("原始数据")}</DialogTitle>
+          <DialogDescription>{i18n.t("查看该消息的标识符与原始 Segment JSON。")}</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3 text-xs">
+          <div className="rounded-[var(--console-radius-3,12px)] bg-muted/45 p-3 space-y-1.5">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="text-muted-foreground">{i18n.t("消息 ID：")}</span>
+              <code className="font-mono break-all text-foreground">{message.messageId || message.platformMessageId || '—'}</code>
+            </div>
+            {message.platformMessageId && message.platformMessageId !== message.messageId ? (
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <span className="text-muted-foreground">{i18n.t("平台消息 ID：")}</span>
+                <code className="font-mono break-all text-foreground">{message.platformMessageId}</code>
+              </div>
+            ) : null}
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="text-muted-foreground">{i18n.t("记录 ID：")}</span>
+              <code className="font-mono break-all text-foreground">{message.id}</code>
+            </div>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-medium text-foreground">{i18n.t("原始 Segment JSON")}</span>
+            <Button variant="secondary" size="sm" onClick={() => void copyJson()}>
+              {copied ? <Check className="h-3.5 w-3.5 mr-1" aria-hidden /> : <Copy className="h-3.5 w-3.5 mr-1" aria-hidden />}
+              {copied ? i18n.t("已复制") : i18n.t("复制 JSON")}
+            </Button>
+          </div>
+          <pre className="rounded-[var(--console-radius-3,12px)] bg-muted/50 p-3 font-mono text-xs leading-relaxed overflow-x-auto whitespace-pre-wrap break-all">
+            {formattedJson}
+          </pre>
+        </div>
       </DialogContent>
     </Dialog>
   </>

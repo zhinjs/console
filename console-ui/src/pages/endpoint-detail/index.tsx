@@ -35,6 +35,7 @@ import {
   Send,
   Shield,
   ShieldOff,
+  Sparkles,
   Upload,
   User,
   UserMinus,
@@ -64,7 +65,9 @@ import {
   useConfirm,
 } from '@zhin.js/console-ui'
 import { ConversationSidebar } from './ConversationSidebar'
+import { ConversationAiTraceDrawer } from './ConversationAiTraceDrawer'
 import { GroupMembersDrawer } from './GroupMembersDrawer'
+import { useDeveloperMode } from '../../hooks/useDeveloperMode'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { useIsMobile } from '../../hooks/useIsMobile'
 import { scopeHref } from '../../scope/scope-tree.mjs'
@@ -318,6 +321,8 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
   const setComposerAttachments = (next: SetStateAction<readonly ComposerAttachment[]>) => updateComposerExtras('attachments', next)
   const setQuoteDraft = (next: SetStateAction<MessageDraftReference | null>) => updateComposerExtras('quote', next)
   const setForwardDraft = (next: SetStateAction<MessageDraftReference | null>) => updateComposerExtras('forward', next)
+  const [developerMode] = useDeveloperMode()
+  const [aiTraceOpen, setAiTraceOpen] = useState(false)
   const [memberSearch, setMemberSearch] = useState('')
   const [memberRoleFilter, setMemberRoleFilter] = useState<'all' | 'owner' | 'admin' | 'member'>('all')
   const [rightPanelExpanded, setRightPanelExpanded] = useState(true)
@@ -349,6 +354,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
   useEffect(() => {
     setMentionTrigger(null)
     setMentionActiveIndex(0)
+    setAiTraceOpen(false)
   }, [draftKey])
 
   useEffect(() => {
@@ -1029,6 +1035,17 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                       {rightPanelExpanded ? <PanelRightClose className="h-4 w-4" aria-hidden /> : <PanelRightOpen className="h-4 w-4" aria-hidden />}
                     </Button>
                   )}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="im-header-icon-button h-8 px-2 text-xs inline-flex items-center gap-1"
+                    onClick={() => setAiTraceOpen(true)}
+                    aria-label={i18n.t("查看本会话 AI 执行记录")}
+                    title={i18n.t("查看本会话 AI 执行记录")}
+                  >
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden />
+                    <span className="im-header-label">{i18n.t("AI 执行记录")}</span>
+                  </Button>
                   <MessageDiagnosticsAction endpoint={info?.endpoint} selection={selection} />
                   <Button
                     variant="ghost"
@@ -1080,6 +1097,16 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                 </div>
               </header>
 
+              <ConversationAiTraceDrawer
+                open={aiTraceOpen}
+                onOpenChange={setAiTraceOpen}
+                adapter={adapter}
+                endpointId={endpointId}
+                endpoint={info?.endpoint}
+                selection={selection}
+                conversationName={selectedName}
+                developerMode={developerMode}
+              />
               <MediaProxyProvider adapter={adapter} endpointId={endpointId}>
               <MemberNameProvider memberNameMap={memberNameMap}>
               <ForwardViewerProvider
@@ -1123,6 +1150,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                           {showDate && <div className="im-date-pill">{dayLabel(m.timestamp, i18n.locale)}</div>}
                           <ChatMessageRow
                             message={m}
+                            developerMode={developerMode}
                             continued={continued[index] && !showDate}
                             highlighted={
                               highlightedRowId != null &&

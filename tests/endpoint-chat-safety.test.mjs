@@ -133,7 +133,7 @@ test('attachments, quotes and forwards stay with their conversation', async () =
   const runtime = hooks(); const sent = []
   let ctx
   const EndpointWorkspace = await lifecycle('pages/endpoint-detail/index.tsx', 'EndpointWorkspace', '  let lastDay', 'composerAttachments, quoteDraft, forwardDraft, setQuoteDraft, setForwardDraft, setComposerAttachments, handleSendWithDrafts, mediaUrl, setMediaUrl', {
-    ...runtime.api, ...draftModel, ...groupPanelModel, ...referenceModel, ...richSegmentsModel, useMediaQuery: () => false, useI18n: () => i18n, useToast: () => ({ info() {}, error() {}, success() {} }), useEndpointConsole: () => ctx, hasConsolePermission: () => true, useConfirm: () => ({ confirm: async () => true, ConfirmDialog: null }),
+    ...runtime.api, ...draftModel, ...groupPanelModel, ...referenceModel, ...richSegmentsModel, useDeveloperMode: () => [false, () => {}], useMediaQuery: () => false, useI18n: () => i18n, useToast: () => ({ info() {}, error() {}, success() {} }), useEndpointConsole: () => ctx, hasConsolePermission: () => true, useConfirm: () => ({ confirm: async () => true, ConfirmDialog: null }),
     translate, DEFAULT_MUTE_MINUTES: 10, MAX_MUTE_MINUTES: 43200, ENDPOINT_RPC: {}, memberRoleOf: () => 'member', createAttachmentId: type => `${type}-fixture`,
     parseComposerToSegments: text => text ? [{ type: 'text', data: { text } }] : [], hasRenderableComposerSegments: segments => segments.length > 0,
     Alert: 'alert', AlertDescription: 'alert-description', ...chatModel, ...draftStore, useIsMobile: () => false,
@@ -292,7 +292,7 @@ test('a native quote draft is sent as replyTo where the Host says the kind quote
   const runtime = hooks(); const sent = []
   let ctx
   const EndpointWorkspace = await lifecycle('pages/endpoint-detail/index.tsx', 'EndpointWorkspace', '  let lastDay', 'quoteDraft, setQuoteDraft, handleSendWithDrafts, canSend, nativeQuote', {
-    ...runtime.api, ...draftModel, ...groupPanelModel, ...referenceModel, ...richSegmentsModel, useMediaQuery: () => false, useI18n: () => i18n, useToast: () => ({ info() {}, error() {}, success() {} }), useEndpointConsole: () => ctx, hasConsolePermission: () => true, useConfirm: () => ({ confirm: async () => true, ConfirmDialog: null }),
+    ...runtime.api, ...draftModel, ...groupPanelModel, ...referenceModel, ...richSegmentsModel, useDeveloperMode: () => [false, () => {}], useMediaQuery: () => false, useI18n: () => i18n, useToast: () => ({ info() {}, error() {}, success() {} }), useEndpointConsole: () => ctx, hasConsolePermission: () => true, useConfirm: () => ({ confirm: async () => true, ConfirmDialog: null }),
     translate, DEFAULT_MUTE_MINUTES: 10, MAX_MUTE_MINUTES: 43200, ENDPOINT_RPC: {}, memberRoleOf: () => 'member', createAttachmentId: type => `${type}-fixture`,
     parseComposerToSegments: text => text ? [{ type: 'text', data: { text } }] : [], hasRenderableComposerSegments: segments => segments.length > 0,
     Alert: 'alert', AlertDescription: 'alert-description', ...chatModel, ...draftStore, useIsMobile: () => false,
