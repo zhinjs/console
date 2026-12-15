@@ -11,8 +11,12 @@ import { ConversationSection } from './ConversationSection'
 import { SystemInboxSection } from './SystemInboxSection'
 
 interface ConversationSidebarProps {
-  /** Adapter identifier used for the back-to-adapter link. */
+  /** Adapter identifier used as fallback for the back link when backHref is omitted. */
   adapter?: string
+  /** Target href for the sidebar's back button (e.g. account overview `/scope/:adapter/:endpoint`). */
+  backHref?: string
+  /** Accessible label for the sidebar's back button. */
+  backLabel?: string
   /** Why the account status could not be read (the failure itself; classified by StatusState). */
   loadErr: unknown
   listLoading: boolean
@@ -43,6 +47,8 @@ interface ConversationSidebarProps {
  */
 export function ConversationSidebar({
   adapter,
+  backHref,
+  backLabel,
   loadErr,
   listLoading,
   listNotice,
@@ -86,14 +92,16 @@ export function ConversationSidebar({
   const total = conversationSections.reduce((sum, section) => sum + section.entries.length, 0)
   const hasVisibleSections = total > 0
   const isSearchEmpty = listSearch.trim() && !hasVisibleSections && !listLoading && listNotice?.tone !== 'error'
+  const resolvedBackHref = backHref ?? (adapter ? `/scope/${encodeURIComponent(adapter)}` : undefined)
+  const resolvedBackLabel = backLabel ?? (backHref ? i18n.t('返回账号概览') : i18n.t('返回适配器页'))
 
   return (
     <nav className="channel-sidebar im-sidebar" aria-label={i18n.t('会话列表')}>
       <div className="im-sidebar-header">
         <div className="flex min-w-0 items-center gap-1.5">
-          {adapter ? (
+          {resolvedBackHref ? (
             <Button variant="ghost" size="icon" className="im-header-icon-button h-8 w-8 shrink-0" asChild>
-              <Link to={`/scope/${encodeURIComponent(adapter)}`} aria-label={i18n.t("返回适配器页")} title={i18n.t("返回适配器页")}>
+              <Link to={resolvedBackHref} aria-label={resolvedBackLabel} title={resolvedBackLabel}>
                 <ArrowLeft className="h-4 w-4" />
               </Link>
             </Button>

@@ -93,54 +93,64 @@ export function ObjectPageLayout({
   return (
     <PageShell
       width={isFlushTab ? 'full' : undefined}
-      className={cn('console-object-page', aside ? 'has-aside' : undefined, isFlushTab && 'is-flush-tab')}
+      className={cn('console-object-page', !isFlushTab && aside ? 'has-aside' : undefined, isFlushTab && 'is-flush-tab')}
     >
-      <header className="console-object-header">
-        {scope.level === 'global' ? null : <ScopeBreadcrumb scope={scope} names={names} />}
-        <div className="console-object-heading">
-          {Icon ? <span className="console-object-avatar" aria-hidden="true"><Icon /></span> : null}
-          <div className="console-object-titles">
-            <div className="console-object-title-row">
-              <h1 className="console-page-title">{title}</h1>
-              {scope.level === 'global' ? null : <Badge variant="secondary" size="sm">{levelLabel}</Badge>}
-              {platform ? <Badge variant="outline" size="sm">{platform}</Badge> : null}
-              {status}
-            </div>
-            {description ? <p className="console-page-description">{description}</p> : null}
-            <IdentityCopy scope={scope} />
-          </div>
-          <div className="console-object-actions">
-            {actions}
-            <ScopePicker scope={scope} tab={tab} />
-          </div>
+      {isFlushTab ? (
+        <div className="console-object-flush-stage">
+          {scopeTabAllowed(tab, scope, access)
+            ? panels[tab] ?? <StatusState kind="empty" title={i18n.t('这一页签还没有内容')} />
+            : <StatusState kind="forbidden" permissions={SCOPE_TAB_PERMISSIONS[tab]} />}
         </div>
-      </header>
-      <div className="console-object-body">
-        {aside ? <aside className="console-object-aside" aria-label={i18n.t('下级对象')}>{aside}</aside> : null}
-        <Tabs value={tab} onValueChange={selectTab} className="console-object-tabs">
-          <div className="console-object-tablist-scroll">
-            <TabsList aria-label={i18n.t('页签')}>
-              {tabs.map(id => {
-                const allowed = scopeTabAllowed(id, scope, access)
-                return (
-                  <TabsTrigger key={id} value={id} className="console-object-tab">
-                    {allowed ? null : <Lock className="console-object-tab-lock" aria-label={i18n.t('无权限')} />}
-                    {i18n.t(SCOPE_TAB_LABELS[id])}
-                    {badges?.[id] !== undefined && badges[id] !== null ? <span className="console-object-tab-badge">{badges[id]}</span> : null}
-                  </TabsTrigger>
-                )
-              })}
-            </TabsList>
+      ) : (
+        <>
+          <header className="console-object-header">
+            {scope.level === 'global' ? null : <ScopeBreadcrumb scope={scope} names={names} />}
+            <div className="console-object-heading">
+              {Icon ? <span className="console-object-avatar" aria-hidden="true"><Icon /></span> : null}
+              <div className="console-object-titles">
+                <div className="console-object-title-row">
+                  <h1 className="console-page-title">{title}</h1>
+                  {scope.level === 'global' ? null : <Badge variant="secondary" size="sm">{levelLabel}</Badge>}
+                  {platform ? <Badge variant="outline" size="sm">{platform}</Badge> : null}
+                  {status}
+                </div>
+                {description ? <p className="console-page-description">{description}</p> : null}
+                <IdentityCopy scope={scope} />
+              </div>
+              <div className="console-object-actions">
+                {actions}
+                <ScopePicker scope={scope} tab={tab} />
+              </div>
+            </div>
+          </header>
+          <div className="console-object-body">
+            {aside ? <aside className="console-object-aside" aria-label={i18n.t('下级对象')}>{aside}</aside> : null}
+            <Tabs value={tab} onValueChange={selectTab} className="console-object-tabs">
+              <div className="console-object-tablist-scroll">
+                <TabsList aria-label={i18n.t('页签')}>
+                  {tabs.map(id => {
+                    const allowed = scopeTabAllowed(id, scope, access)
+                    return (
+                      <TabsTrigger key={id} value={id} className="console-object-tab">
+                        {allowed ? null : <Lock className="console-object-tab-lock" aria-label={i18n.t('无权限')} />}
+                        {i18n.t(SCOPE_TAB_LABELS[id])}
+                        {badges?.[id] !== undefined && badges[id] !== null ? <span className="console-object-tab-badge">{badges[id]}</span> : null}
+                      </TabsTrigger>
+                    )
+                  })}
+                </TabsList>
+              </div>
+              {tabs.map(id => (
+                <TabsContent key={id} value={id} className={cn('console-object-panel', flushTabs.includes(id) && 'is-flush')}>
+                  {scopeTabAllowed(id, scope, access)
+                    ? panels[id] ?? <StatusState kind="empty" title={i18n.t('这一页签还没有内容')} />
+                    : <StatusState kind="forbidden" permissions={SCOPE_TAB_PERMISSIONS[id]} />}
+                </TabsContent>
+              ))}
+            </Tabs>
           </div>
-          {tabs.map(id => (
-            <TabsContent key={id} value={id} className={cn('console-object-panel', flushTabs.includes(id) && 'is-flush')}>
-              {scopeTabAllowed(id, scope, access)
-                ? panels[id] ?? <StatusState kind="empty" title={i18n.t('这一页签还没有内容')} />
-                : <StatusState kind="forbidden" permissions={SCOPE_TAB_PERMISSIONS[id]} />}
-            </TabsContent>
-          ))}
-        </Tabs>
-      </div>
+        </>
+      )}
     </PageShell>
   )
 }

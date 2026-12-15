@@ -3758,6 +3758,8 @@ export const englishMessages = Object.freeze({
   "当前没有待处理事项，所有核心服务运行平稳": "No pending items — all core services are running normally",
   "一切运行正常": "All systems operational",
   "返回适配器页": "Back to adapter",
+  "返回账号概览": "Back to account overview",
+  "返回会话概览": "Back to conversation overview",
   "打开完整详情页": "Open full details",
   "配置尚未应用，请到详情页核对生效。": "Pending config changes; review and apply on the detail page.",
   "暂无独立配置项，启停与依赖管理请打开详情页。": "No standalone config block; open details to toggle or manage dependencies.",

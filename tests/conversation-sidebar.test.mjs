@@ -14,6 +14,7 @@ function render(props = {}) {
   const module = { exports: {} }
   const mocks = {
     react: { useState: initial => [typeof initial === 'function' ? initial() : initial, () => {}] },
+    'react-router-dom': { Link: 'a' },
     '../../i18n': { useI18n: () => ({ t: (value, values) => values ? value.replace('{0}', values[0]) : value }) },
     'lucide-react': new Proxy({}, { get: (_object, key) => key }),
     '@zhin.js/client': { cn: (...values) => values.filter(Boolean).join(' ') },
@@ -55,4 +56,11 @@ test('refresh is labelled and disabled while the list loads; account status erro
   assert.equal(state.props.onRetry, retry)
   const slow = nodes(loading).find(node => node.type === 'status-state')
   assert.equal(slow?.props.kind, 'loading', 'a stuck list read turns into 「仍在加载…」 instead of a bare spinner')
+})
+
+test('sidebar back button links to backHref (account overview) when provided', () => {
+  const tree = render({ adapter: 'icqq', backHref: '/scope/icqq/8596238' })
+  const backLink = nodes(tree).find(node => node.type === 'a' && node.props?.to === '/scope/icqq/8596238')
+  assert.ok(backLink, 'renders Link pointing to account overview')
+  assert.equal(backLink.props['aria-label'], '返回账号概览')
 })
