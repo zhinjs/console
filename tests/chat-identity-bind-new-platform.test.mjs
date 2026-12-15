@@ -30,6 +30,15 @@ test('an identity from another platform joining the already-linked person report
   ]), [false, false, true])
 })
 
+test('a read that still shows the code but already carries the new identity does not hide the bind', () => {
+  // chat-identities.me reads the pending code before the identities; the code can be used in between.
+  assert.deepEqual(run([
+    { principal: person(qq) },
+    { principal: person(qq, kook), pending: 99 },
+    { principal: person(qq, kook) },
+  ]), [false, false, true])
+})
+
 test('also after a failed refresh in between', () => {
   assert.deepEqual(run([
     { principal: person(qq) },
