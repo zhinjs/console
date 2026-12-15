@@ -1,0 +1,30 @@
+console-ui/src/i18n/messages.en.mjs
+  h_b680f75345178a 23,27
+console-ui/src/i18n/messages.en.settings-tree.mjs
+  h_b680f75345178a 1-24
+console-ui/src/pages/config.tsx
+  h_b680f75345178a 1,6,12-14,29-39,51-62,65,67-71,78-80,86,89-92,94-101,112,121-124,130-187,190-197,199-207,213,216-221,247,276-277,282,299-301,303-320,322-396,398-438,440-466,468-513,515
+console-ui/src/pages/settings-model.d.mts
+  h_b680f75345178a 43-85
+console-ui/src/pages/settings-model.mjs
+  h_b680f75345178a 181-340
+console-ui/src/pages/settings-tree.css
+  h_b680f75345178a 1-279
+tests/config-connection-scope.test.mjs
+  h_b680f75345178a 70,73,94-96,136,1021-1022,1027-1031,1033-1042,1044-1051,1053,1063,1068,1071,1073-1076,1082-1083,1086-1087,1091-1092,1104-1107,1110,1112,1114,1122,1126,1129-1130,1139,1142-1143,1145,1149,1159-1160,1164-1165,1172,1176-1178,1180-1182,1184,1186-1187,1189,1191
+tests/console-pages-soft-card-and-flow-polish.test.mjs
+  h_b680f75345178a 48,52-54
+tests/settings-model.test.mjs
+  h_b680f75345178a 4-12,156-254
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "41cb9b433e6009d7250fb1043f3c41181b956244",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
