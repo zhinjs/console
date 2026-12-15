@@ -1,33 +1,44 @@
 import { translate } from '../i18n/locale.mjs'
+import {
+  isIcqqAdapter,
+  isQqAdapter,
+  resolveEndpointCapabilities,
+  type ResolvedEndpointCapabilities,
+} from './endpoint-capabilities.mjs'
+
 /** 适配器能力判断（与 Host Endpoint management port 行为对齐） */
+export { isIcqqAdapter, isQqAdapter, resolveEndpointCapabilities }
+export type { ResolvedEndpointCapabilities }
 
-export function isIcqqAdapter(adapter: string): boolean {
-  return adapter === 'icqq' || adapter.endsWith('/icqq') || adapter.includes('adapter-icqq')
+export function adapterSupportsPrivateGroups(
+  adapter: string,
+  managementCapabilities?: readonly string[] | null,
+): boolean {
+  const caps = resolveEndpointCapabilities(adapter, managementCapabilities)
+  return caps.listFriends || caps.listGroups
 }
 
-export function isQqAdapter(adapter: string): boolean {
-  return adapter === 'qq' || adapter.endsWith('/qq') || adapter.includes('adapter-qq')
-}
-
-export function adapterSupportsPrivateGroups(adapter: string): boolean {
-  return isIcqqAdapter(adapter) || adapter === 'napcat'
-}
-
-/** 所有适配器均通过统一 Endpoint 频道目录暴露能力。 */
-export function adapterSupportsChannels(_adapter: string): boolean {
-  return true
+/** 适配器频道目录能力（优先按 Host `managementCapabilities.listChannels` 判断）。 */
+export function adapterSupportsChannels(
+  adapter: string,
+  managementCapabilities?: readonly string[] | null,
+): boolean {
+  return resolveEndpointCapabilities(adapter, managementCapabilities).listChannels
 }
 
 export function sectionEmptyHint(
   adapter: string,
-  section: 'private' | 'group' | 'channel', locale: 'zh-CN' | 'en' = 'zh-CN'
+  section: 'private' | 'group' | 'channel',
+  locale: 'zh-CN' | 'en' = 'zh-CN',
+  managementCapabilities?: readonly string[] | null,
 ): string {
+  const caps = resolveEndpointCapabilities(adapter, managementCapabilities)
   if (section === 'private') {
-    if (adapterSupportsPrivateGroups(adapter)) return translate(locale, "暂无好友会话")
+    if (caps.listFriends) return translate(locale, "暂无好友会话")
     return translate(locale, "此适配器无私聊列表")
   }
   if (section === 'group') {
-    if (adapterSupportsPrivateGroups(adapter)) return translate(locale, "暂无群聊")
+    if (caps.listGroups) return translate(locale, "暂无群聊")
     return translate(locale, "此适配器无群聊列表")
   }
   if (isIcqqAdapter(adapter)) return translate(locale, "暂无 QQ 频道子频道")

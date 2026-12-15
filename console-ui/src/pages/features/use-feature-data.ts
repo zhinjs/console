@@ -84,6 +84,9 @@ export interface EndpointSummaryItem {
   transportLabel?: string
   pendingRequestCount?: number
   pendingNoticeCount?: number
+  lastError?: { category: string; message: string; at: number }
+  startFailure?: { code: string; at: number }
+  managementCapabilities?: readonly string[]
 }
 
 /** `endpoint.list`, shared by the adapter pages. */

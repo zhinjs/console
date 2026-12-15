@@ -32,7 +32,7 @@ test('the chat hook leaves unsupported lists out of the errors and hides their s
   for (const [section, label] of [['private', '好友列表'], ['group', '群列表'], ['channel', '频道列表']]) {
     assert.match(hook, new RegExp(`failed\\('${section}', "${label}：\\{0\\}", e\\)`), `${label} goes through the unsupported check`)
   }
-  assert.match(hook, /const showChannel = \(adapterSupportsChannels\(adapter\) && !unsupportedLists\.has\('channel'\)\) \|\| channelEntries\.length > 0/)
+  assert.match(hook, /const showChannel = \(canListChannels && !unsupportedLists\.has\('channel'\)\) \|\| channelEntries\.length > 0/)
 })
 
 test('conversation ids stay strings: sandbox-user and QQ openids are not turned into 0', () => {

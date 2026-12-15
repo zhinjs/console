@@ -33,6 +33,10 @@ export interface ScopeEndpoint {
   loginFailure?: { code: 'credential_invalid'; next: 'relogin' }
   /** Classified reason of the last failed start (#1250). */
   lastError?: { category: string; message: string; at: number }
+  /** Last failed start (code + timestamp) while offline. */
+  startFailure?: { code: string; at: number }
+  /** Stable capability ids advertised by `endpoint.list` / `endpoint.info`. */
+  managementCapabilities?: readonly string[]
 }
 
 export interface LoginTask {

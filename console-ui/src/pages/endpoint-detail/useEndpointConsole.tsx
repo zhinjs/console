@@ -31,6 +31,7 @@ import { ENDPOINT_RPC, INBOX_RPC, SIDE_EVENT_PUSH, SIDE_EVENT_RPC } from '../../
 import { readEndpointList } from '../endpoint-list-model.mjs'
 import { readEndpointIdentity, endpointAddress, requestApproval, consumedRows } from './endpoint-request.mjs'
 import { requestConsole } from '../../utils/console-rpc'
+import { resolveEndpointCapabilities } from '../../utils/endpoint-adapter'
 
 /** The account (and optionally the conversation) an embedded workspace shows, instead of route parameters. */
 export interface EndpointWorkspaceTarget {
@@ -121,11 +122,17 @@ export function useEndpointConsole(target?: EndpointWorkspaceTarget) {
     selection: channelMgr.selection,
   })
 
+  const capabilities = useMemo(
+    () => resolveEndpointCapabilities(adapter, info?.managementCapabilities),
+    [adapter, info?.managementCapabilities],
+  )
+
   // --- Group actions ---
   const groupAct = useGroupActions({
     adapter,
     endpointId,
     selection: channelMgr.selection,
+    canListGroupMembers: capabilities.listGroupMembers,
   })
 
   // --- Requests & notices state ---
@@ -540,7 +547,7 @@ export function useEndpointConsole(target?: EndpointWorkspaceTarget) {
   }, [adapter, endpointId, noticesTab, loadInboxNotices, loadNoticesFromServer])
 
   const showRightPanel =
-    channelMgr.selection?.type === 'channel' && channelMgr.selection.channelType === 'group' && adapter === 'icqq'
+    channelMgr.selection?.type === 'channel' && channelMgr.selection.channelType === 'group' && capabilities.listGroupMembers
 
   // --- Public API (preserves original shape) ---
   return {
@@ -625,5 +632,6 @@ export function useEndpointConsole(target?: EndpointWorkspaceTarget) {
     forgetRequest,
     forgetNotice,
     showRightPanel,
+    capabilities,
   }
 }

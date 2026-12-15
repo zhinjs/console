@@ -5,6 +5,7 @@ import { ArrowDown, ArrowUp, Bot } from 'lucide-react'
 import { cn } from '@zhin.js/console-ui'
 import { useI18n } from '../i18n'
 import { endpointLifecycleLabel } from '../pages/endpoint-presentation.mjs'
+import { readEndpointError } from './endpoint-error-model.mjs'
 
 export interface BotAccountCardEndpoint {
   name: string
@@ -21,6 +22,8 @@ export interface BotAccountCardEndpoint {
   pendingNoticeCount?: number
   messageStats?: { sent: number; received: number }
   contacts?: { friends?: number; groups?: number; members?: number }
+  lastError?: { category: string; message: string; at: number }
+  startFailure?: { code: string; at: number }
 }
 
 export interface BotAccountCardProps {
@@ -174,14 +177,14 @@ export function BotAccountCard({
   const monogram = monogramOf(displayName)
 
   const palette = resolveCardPalette(endpoint.adapter, endpoint.name)
-  const barColor = endpoint.pendingLogin ? '#D97706' : palette.barColor
-
   const isPendingLogin = Boolean(endpoint.pendingLogin)
   const isOnline = !isPendingLogin && endpoint.status === 'online'
   const isConnecting =
     !isPendingLogin &&
     !isOnline &&
     (endpoint.transportState === 'connecting' || endpoint.transportState === 'reconnecting')
+  const endpointError = !isPendingLogin && !isOnline ? readEndpointError(endpoint) : null
+  const barColor = endpoint.pendingLogin ? '#D97706' : endpointError ? '#EF4444' : palette.barColor
 
   const statusLabel = statusLabelOverride
     ?? (isPendingLogin
@@ -190,7 +193,9 @@ export function BotAccountCard({
         ? i18n.t('在线')
         : isConnecting
           ? i18n.t('连接中')
-          : i18n.t('离线'))
+          : endpointError
+            ? i18n.t('异常')
+            : i18n.t('离线'))
 
   const dotClass = isPendingLogin
     ? 'bg-amber-400 shadow-[0_0_8px_rgba(245,158,11,0.65)]'
@@ -198,7 +203,9 @@ export function BotAccountCard({
       ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]'
       : isConnecting
         ? 'bg-cyan-500 animate-pulse shadow-[0_0_8px_rgba(6,182,212,0.55)]'
-        : 'bg-muted-foreground/45'
+        : endpointError
+          ? 'bg-destructive shadow-[0_0_8px_rgba(239,68,68,0.55)]'
+          : 'bg-muted-foreground/45'
 
   const connectionLabel =
     endpoint.transportLabel?.trim() || i18n.t(endpointLifecycleLabel(endpoint))
@@ -258,7 +265,9 @@ export function BotAccountCard({
       ? 'border-emerald-500/25 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
       : isConnecting
         ? 'border-cyan-500/25 bg-cyan-500/12 text-cyan-700 dark:text-cyan-300'
-        : 'border-foreground/10 bg-foreground/[0.04] text-muted-foreground dark:border-white/10 dark:bg-white/[0.05]'
+        : endpointError
+          ? 'border-destructive/30 bg-destructive/10 text-destructive'
+          : 'border-foreground/10 bg-foreground/[0.04] text-muted-foreground dark:border-white/10 dark:bg-white/[0.05]'
 
   const transportText = i18n.t('传输：{0}', [connectionLabel])
   const fallbackStatusSummary = isPendingLogin
@@ -293,13 +302,15 @@ export function BotAccountCard({
           ? 'bg-[linear-gradient(135deg,#FFFFFF_45%,#FFFBEB_100%)] dark:bg-[linear-gradient(135deg,#111922_45%,rgba(245,158,11,0.14)_100%)] border-amber-500/35 dark:border-amber-400/25'
           : endpoint.status === 'online'
             ? cn(palette.lightBgClass, palette.darkBgClass, palette.borderAccentClass)
-            : 'bg-white dark:bg-[#111922] border-[#E2EBF0] dark:border-white/[0.08]',
+            : endpointError
+              ? 'bg-white dark:bg-[#111922] border-destructive/35 dark:border-destructive/30'
+              : 'bg-white dark:bg-[#111922] border-[#E2EBF0] dark:border-white/[0.08]',
         compact ? 'p-3 pt-[14px]' : 'p-3.5 pt-[16px]',
         selected && 'ring-2 ring-primary/60',
       )}
     >
-      {/* Crisp 2px semantic top accent bar — muted neutral when offline */}
-      {endpoint.status === 'online' || endpoint.pendingLogin ? (
+      {/* Crisp 2px semantic top accent bar — muted neutral when offline without error */}
+      {endpoint.status === 'online' || endpoint.pendingLogin || endpointError ? (
         <span
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 top-0 h-[2px]"
@@ -408,31 +419,41 @@ export function BotAccountCard({
             ) : null}
           </div>
 
-          {/* Row 2: Contacts summary (or fallback status/pending) + Pending badge */}
-          <div className="flex items-center justify-between gap-2 min-w-0">
-            {contactsSummary ? (
-              <span
-                className="min-w-0 truncate text-muted-foreground"
-                title={contactsSummary}
-              >
-                {contactsSummary}
-              </span>
-            ) : pendingTotal > 0 ? (
-              <span className="truncate font-medium text-amber-700 dark:text-amber-300">
-                {i18n.t('{0} 项待处理', [pendingTotal])}
-              </span>
-            ) : (
-              <span className="min-w-0 truncate text-muted-foreground/85">
-                {fallbackStatusSummary}
-              </span>
-            )}
+          {/* Row 2: Error reason, or Contacts summary (or fallback status/pending) + Pending badge */}
+          {endpointError ? (
+            <p
+              className="line-clamp-2 text-[11px] leading-snug text-destructive"
+              title={`${i18n.t(endpointError.categoryLabel)}：${endpointError.message}`}
+            >
+              <span className="font-medium">{i18n.t('{0}：', [i18n.t(endpointError.categoryLabel)])}</span>
+              {endpointError.message}
+            </p>
+          ) : (
+            <div className="flex items-center justify-between gap-2 min-w-0">
+              {contactsSummary ? (
+                <span
+                  className="min-w-0 truncate text-muted-foreground"
+                  title={contactsSummary}
+                >
+                  {contactsSummary}
+                </span>
+              ) : pendingTotal > 0 ? (
+                <span className="truncate font-medium text-amber-700 dark:text-amber-300">
+                  {i18n.t('{0} 项待处理', [pendingTotal])}
+                </span>
+              ) : (
+                <span className="min-w-0 truncate text-muted-foreground/85">
+                  {fallbackStatusSummary}
+                </span>
+              )}
 
-            {contactsSummary && pendingTotal > 0 ? (
-              <span className="inline-flex shrink-0 items-center rounded-full border border-amber-500/20 bg-amber-500/12 px-1.5 py-0.5 text-[10px] font-medium leading-none text-amber-700 dark:text-amber-300">
-                {i18n.t('{0} 项待处理', [pendingTotal])}
-              </span>
-            ) : null}
-          </div>
+              {contactsSummary && pendingTotal > 0 ? (
+                <span className="inline-flex shrink-0 items-center rounded-full border border-amber-500/20 bg-amber-500/12 px-1.5 py-0.5 text-[10px] font-medium leading-none text-amber-700 dark:text-amber-300">
+                  {i18n.t('{0} 项待处理', [pendingTotal])}
+                </span>
+              ) : null}
+            </div>
+          )}
         </div>
       </div>
     </Link>

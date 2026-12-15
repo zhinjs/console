@@ -13,6 +13,7 @@ const text = node => typeof node === 'string' || typeof node === 'number' ? Stri
 function render(props = {}) {
   const module = { exports: {} }
   const mocks = {
+    react: { useState: initial => [typeof initial === 'function' ? initial() : initial, () => {}] },
     '../../i18n': { useI18n: () => ({ t: (value, values) => values ? value.replace('{0}', values[0]) : value }) },
     'lucide-react': new Proxy({}, { get: (_object, key) => key }),
     '@zhin.js/client': { cn: (...values) => values.filter(Boolean).join(' ') },

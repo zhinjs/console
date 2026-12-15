@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import { Bot, Cable, ChevronRight, KeyRound, MessageSquare, MessagesSquare, Plus, RefreshCw, Search, SlidersHorizontal } from 'lucide-react'
 import { Badge, Button, Card, cn, HeroCard, Input, Segmented, Skeleton, StatusDot, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tile } from '@zhin.js/console-ui'
 import { useI18n } from '../../i18n'
+import { EndpointErrorNotice } from '../../components/EndpointErrorNotice'
+import { readEndpointError } from '../../components/endpoint-error-model.mjs'
 import { StatusState } from '../../components/StatusState'
 import { adapterHref, conversationHref, endpointHref } from '../../console-routes.mjs'
 import { getAdapterWorkbenchRevision, hasCustomAdapterWorkbench, subscribeAdapterWorkbenches } from '../../plugin-pages.mjs'
@@ -406,12 +408,14 @@ function ConversationLinkList({ items, adapter, endpoint }: { items: readonly Co
  * 概览 of an account: an information card with its key state, and a summary of its conversations
  * (those with overrides and the most recent ones). The full, searchable list is in 聊天.
  */
-export function EndpointOverview({ scope, endpointInfo, unlisted = false, onOpenTab }: {
+export function EndpointOverview({ scope, endpointInfo, unlisted = false, onOpenTab, onRestart, restarting = false }: {
   scope: Scope
   endpointInfo: ReturnType<typeof useEndpointInfo>
   /** The Host's account list does not contain this account: explain that instead of reading it. */
   unlisted?: boolean
   onOpenTab: (tab: string) => void
+  onRestart?: () => void
+  restarting?: boolean
 }) {
   const i18n = useI18n()
   const adapter = scope.adapter!
@@ -422,6 +426,7 @@ export function EndpointOverview({ scope, endpointInfo, unlisted = false, onOpen
   const pendingRequests = info?.pendingRequestCount ?? 0
   const pendingNotices = info?.pendingNoticeCount ?? 0
   const transport = endpointTransportText(info, i18n.locale)
+  const endpointError = readEndpointError(info)
   return (
     <>
       {unlisted ? (
@@ -441,7 +446,9 @@ export function EndpointOverview({ scope, endpointInfo, unlisted = false, onOpen
           { label: i18n.t('通知'), value: pendingNotices },
         ]} />
       ) : !loaded ? <Skeleton className="h-20" /> : null}
-      {info && !info.connected ? (
+      {info && endpointError ? (
+        <EndpointErrorNotice endpoint={info} onRestart={onRestart} restarting={restarting} configHref={adapterHref(adapter)} />
+      ) : info && !info.connected ? (
         <StatusState kind="disconnected" compact title={i18n.t('账号未连接')} description={i18n.t('在「接入」页签完成登录或测试连接。')}
           actions={<Button size="sm" variant="secondary" onClick={() => onOpenTab('access')}><KeyRound />{i18n.t('打开接入')}</Button>} />
       ) : null}

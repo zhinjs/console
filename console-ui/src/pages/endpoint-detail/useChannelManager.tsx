@@ -19,6 +19,7 @@ import { listInboxCache, isInboxCacheScopeActive } from '../../utils/inbox-cache
 import {
   adapterSupportsChannels,
   adapterSupportsPrivateGroups,
+  resolveEndpointCapabilities,
   sectionEmptyHint,
 } from '../../utils/endpoint-adapter'
 import { subscribeEndpointPush } from '../../utils/endpoint-push'
@@ -239,6 +240,21 @@ export function useChannelManager(params: {
     setNameIndex(names)
   }, [adapter, endpointId, cacheScope, i18n])
 
+  const listCapabilities = useMemo(() => {
+    if (typeof resolveEndpointCapabilities === 'function') {
+      return resolveEndpointCapabilities(adapter, info?.managementCapabilities)
+    }
+    const legacyPrivateGroups = adapterSupportsPrivateGroups(adapter)
+    return {
+      listFriends: legacyPrivateGroups,
+      listGroups: legacyPrivateGroups,
+      listChannels: adapterSupportsChannels(adapter),
+    }
+  }, [adapter, info?.managementCapabilities])
+  const canListFriends = listCapabilities.listFriends
+  const canListGroups = listCapabilities.listGroups
+  const canListChannels = listCapabilities.listChannels
+
   const loadLists = useCallback(async () => {
     if (!adapter || !endpointId) return
     setListLoading(true)
@@ -257,9 +273,7 @@ export function useChannelManager(params: {
     let inboxMergedCount = 0
 
     try {
-      const loadFriendsGroups = adapterSupportsPrivateGroups(adapter)
-
-      if (loadFriendsGroups) {
+      if (canListFriends) {
         try {
           const f = await requestConsole<{ friends: unknown[] }>({
             type: ENDPOINT_RPC.FRIENDS,
@@ -271,6 +285,9 @@ export function useChannelManager(params: {
         } catch (e) {
           failed('private', "好友列表：{0}", e)
         }
+      }
+
+      if (canListGroups) {
         try {
           const g = await requestConsole<{ groups: unknown[] }>({
             type: ENDPOINT_RPC.GROUPS,
@@ -284,10 +301,12 @@ export function useChannelManager(params: {
         }
       }
 
-      try {
-        nextChannels = await fetchEndpointChannelCatalog(requestConsole, adapter, endpointId)
-      } catch (e) {
-        failed('channel', "频道列表：{0}", e)
+      if (canListChannels) {
+        try {
+          nextChannels = await fetchEndpointChannelCatalog(requestConsole, adapter, endpointId)
+        } catch (e) {
+          failed('channel', "频道列表：{0}", e)
+        }
       }
 
       const rpcEmpty =
@@ -321,7 +340,7 @@ export function useChannelManager(params: {
     } finally {
       if (isInboxCacheScopeActive(cacheScope)) setListLoading(false)
     }
-  }, [adapter, endpointId, loadChannelsFromInbox, refreshMetadata, cacheScope, i18n])
+  }, [adapter, endpointId, canListFriends, canListGroups, canListChannels, loadChannelsFromInbox, refreshMetadata, cacheScope, i18n])
 
   const connected = info?.connected
   const listNotice = useMemo((): ConversationListNotice | null => listOutcome
@@ -419,30 +438,30 @@ export function useChannelManager(params: {
       channelList.map((c) => buildEntry(c.id, c.name, 'channel', c.parent)),
     ).filter(filterEntry)
 
-    const showPrivate = (adapterSupportsPrivateGroups(adapter) && !unsupportedLists.has('private')) || privateEntries.length > 0
-    const showGroup = (adapterSupportsPrivateGroups(adapter) && !unsupportedLists.has('group')) || groupEntries.length > 0
-    const showChannel = (adapterSupportsChannels(adapter) && !unsupportedLists.has('channel')) || channelEntries.length > 0
+    const showPrivate = (canListFriends && !unsupportedLists.has('private')) || privateEntries.length > 0
+    const showGroup = (canListGroups && !unsupportedLists.has('group')) || groupEntries.length > 0
+    const showChannel = (canListChannels && !unsupportedLists.has('channel')) || channelEntries.length > 0
 
     const sections: ConversationSection[] = [
       {
         id: 'private',
         title: SECTION_TITLES.private,
         entries: privateEntries,
-        emptyHint: sectionEmptyHint(adapter, 'private', i18n.locale),
+        emptyHint: sectionEmptyHint(adapter, 'private', i18n.locale, info?.managementCapabilities),
         hidden: !showPrivate,
       },
       {
         id: 'group',
         title: SECTION_TITLES.group,
         entries: groupEntries,
-        emptyHint: sectionEmptyHint(adapter, 'group', i18n.locale),
+        emptyHint: sectionEmptyHint(adapter, 'group', i18n.locale, info?.managementCapabilities),
         hidden: !showGroup,
       },
       {
         id: 'channel',
         title: SECTION_TITLES.channel,
         entries: channelEntries,
-        emptyHint: sectionEmptyHint(adapter, 'channel', i18n.locale),
+        emptyHint: sectionEmptyHint(adapter, 'channel', i18n.locale, info?.managementCapabilities),
         hidden: !showChannel,
       },
     ]
@@ -451,7 +470,7 @@ export function useChannelManager(params: {
       return sections.filter((s) => !s.hidden && s.entries.length > 0)
     }
     return sections.filter((s) => !s.hidden)
-  }, [adapter, friends, groups, channelList, unsupportedLists, listSearch, buildEntry, i18n])
+  }, [adapter, info?.managementCapabilities, canListFriends, canListGroups, canListChannels, friends, groups, channelList, unsupportedLists, listSearch, buildEntry, i18n])
 
   // A conversation opened from the URL only knows its kind and id. Once the list knows the
   // channel's parent (guild / group) it is added, because sending and history need it.

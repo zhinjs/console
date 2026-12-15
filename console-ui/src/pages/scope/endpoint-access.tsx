@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { CheckCircle2, Cable, RefreshCw, Settings2, SlidersHorizontal, XCircle, Zap } from 'lucide-react'
 import { useI18n } from '../../i18n'
 import { Badge, Button, Card, Skeleton } from '@zhin.js/console-ui'
+import { EndpointErrorNotice } from '../../components/EndpointErrorNotice'
 import { StatusState } from '../../components/StatusState'
 import { adapterHref, endpointHref } from '../../console-routes.mjs'
 import { ENDPOINT_RPC } from '../../contracts/zhin-console'
@@ -56,7 +57,12 @@ function ConnectionTest({ endpoint }: { endpoint: ScopeEndpoint }) {
  * and where its configuration lives. An account the Host does not list right now gets its own
  * explanation instead of an empty account list.
  */
-export function EndpointAccessPanel({ scope, data }: { scope: Scope; data: EndpointsAndLogin }) {
+export function EndpointAccessPanel({ scope, data, onRestart, restarting = false }: {
+  scope: Scope
+  data: EndpointsAndLogin
+  onRestart?: () => void
+  restarting?: boolean
+}) {
   const i18n = useI18n()
   const access = useConsoleAccess()
   const adapter = scope.adapter!
@@ -114,6 +120,7 @@ export function EndpointAccessPanel({ scope, data }: { scope: Scope; data: Endpo
   return (
     <>
       <ObjectSection title={i18n.t('连接')} description={i18n.t('账号与平台之间的连接状态。测试连接只读取状态，不会发送消息。')} actions={refresh}>
+        <EndpointErrorNotice endpoint={endpoint} onRestart={onRestart} restarting={restarting} configHref={adapterHref(adapter)} />
         <ObjectFacts items={[
           { label: i18n.t('连接'), value: <Badge variant={endpoint.connected ? 'outline' : 'warning'} size="sm">{endpoint.connected ? i18n.t('已连接') : i18n.t('未连接')}</Badge> },
           { label: i18n.t('运行状态'), value: i18n.t(endpointLifecycleLabel(endpoint)) },

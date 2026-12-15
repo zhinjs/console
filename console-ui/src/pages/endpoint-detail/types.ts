@@ -6,6 +6,12 @@ export interface EndpointInfo {
   status: 'online' | 'offline'
   /** Per conversation kind (`ConsoleEndpointSummary.kinds`); absent on older Hosts. */
   kinds?: Partial<Record<'private' | 'group' | 'channel', { quote?: boolean }>>
+  /** Stable capability ids advertised by `endpoint.list` / `endpoint.info`. */
+  managementCapabilities?: readonly string[]
+  /** Classified reason of the last failed start while offline. */
+  lastError?: { category: string; message: string; at: number }
+  /** Last failed start (code + timestamp) while offline. */
+  startFailure?: { code: string; at: number }
 }
 
 export interface ReqItem {

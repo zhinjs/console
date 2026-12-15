@@ -1,10 +1,16 @@
-import { Bot } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Bot, Pencil, Play, RotateCw, Square } from 'lucide-react'
 import { useI18n } from '../../i18n'
-import { Badge } from '@zhin.js/console-ui'
+import { Badge, Button } from '@zhin.js/console-ui'
+import { adapterHref } from '../../console-routes.mjs'
+import { useConsoleAccess } from '../../hooks/use-console-access'
+import { hasConsolePermission } from '../../utils/console-access.mjs'
 import { AccountChatPanel } from './chat-panels'
 import { ObjectPageLayout, useScopeTab } from '../../scope/ObjectPageLayout'
 import { ChatRolesPanel } from '../../scope/ChatRolesPanel'
 import type { Scope } from '../../scope/scope-tree.mjs'
+import { ManagedAccountsProvider, ManagedAccountsStatus, useManagedAccounts } from './adapter-accounts'
 import { EndpointAccessPanel } from './endpoint-access'
 import { useEndpointsAndLogin, WaitingLoginBadge } from './login-tasks'
 import { EndpointOverview } from './overview-panels'
@@ -17,11 +23,69 @@ import { ScopeFeaturesPanel, ScopeRecordsPanel, useEndpointInfo } from './scope-
  * the workspace (full conversation list), 接入 the connection, login and configuration links.
  */
 export function EndpointObjectPage({ scope }: { scope: Scope & { level: 'endpoint' } }) {
+  const access = useConsoleAccess()
+  const canManage = hasConsolePermission('endpoint.manage', access)
+  const [refreshKey, setRefreshKey] = useState(0)
+  return (
+    <ManagedAccountsProvider adapter={scope.adapter!} refreshKey={refreshKey} enabled={canManage}>
+      <EndpointObjectPageContent scope={scope} onBumpRefresh={() => setRefreshKey(value => value + 1)} />
+    </ManagedAccountsProvider>
+  )
+}
+
+function EndpointObjectPageContent({ scope, onBumpRefresh }: { scope: Scope & { level: 'endpoint' }; onBumpRefresh: () => void }) {
   const i18n = useI18n()
   const adapter = scope.adapter!
   const endpoint = scope.endpoint!
   const [, selectTab] = useScopeTab(scope.level)
   const data = useEndpointsAndLogin()
+  const managed = useManagedAccounts()
+  const row = managed?.state === 'ready' ? managed.rows.find(item => item.endpointId === endpoint) : undefined
+  const [restarting, setRestarting] = useState(false)
+
+  // Keep endpoint.list in sync when managed account enabled state changes.
+  const rowEnabled = row ? `${row.key}:${row.enabled}` : ''
+  const lastRowEnabled = useRef(rowEnabled)
+  useEffect(() => {
+    if (lastRowEnabled.current === rowEnabled) return
+    const first = !lastRowEnabled.current
+    lastRowEnabled.current = rowEnabled
+    if (!first) data.refresh()
+  }, [rowEnabled, data])
+
+  const triggerStart = useCallback(() => {
+    if (!row || !row.can.toggle || row.disabled) return
+    void row.start().then(() => { data.refresh(); onBumpRefresh() })
+  }, [row, data, onBumpRefresh])
+
+  const triggerStop = useCallback(() => {
+    if (!row || !row.can.toggle || row.disabled) return
+    setRestarting(false)
+    void row.stop().then(() => { data.refresh(); onBumpRefresh() })
+  }, [row, data, onBumpRefresh])
+
+  const triggerRestart = useCallback(() => {
+    if (!row || !row.can.toggle || row.disabled) return
+    if (!row.enabled) {
+      void row.start().then(() => { data.refresh(); onBumpRefresh() })
+      return
+    }
+    setRestarting(true)
+    void row.stop()
+  }, [row, data, onBumpRefresh])
+
+  useEffect(() => {
+    if (!restarting) return
+    if (!row || managed?.blocked || managed?.migration) {
+      setRestarting(false)
+      return
+    }
+    if (!row.enabled && !row.disabled && !row.busy.toggle) {
+      setRestarting(false)
+      void row.start().then(() => { data.refresh(); onBumpRefresh() })
+    }
+  }, [restarting, row, managed?.blocked, managed?.migration, data, onBumpRefresh])
+
   // endpoint.list decides whether the Host runs the account at all; endpoint.info adds its details,
   // and is not asked for an account the Host does not run.
   const listed = endpointAccessState(data, adapter, endpoint)
@@ -35,6 +99,42 @@ export function EndpointObjectPage({ scope }: { scope: Scope & { level: 'endpoin
         : loaded && error ? <Badge variant="outline">{i18n.t('状态未知')}</Badge> : null}
     {waiting || (listed.kind === 'listed' && listed.endpoint.loginStep) ? <WaitingLoginBadge endpoint={listed.kind === 'listed' ? listed.endpoint : undefined} /> : null}
   </>
+
+  const lifecycleBusy = restarting || Boolean(row?.busy.toggle)
+  const canToggle = Boolean(row && row.can.toggle)
+  const actions = (
+    <>
+      {canToggle && row ? (
+        row.enabled ? (
+          <>
+            <Button variant="secondary" size="sm" disabled={row.disabled || lifecycleBusy} aria-busy={restarting || undefined} onClick={triggerRestart}>
+              <RotateCw className={restarting ? 'animate-spin' : ''} aria-hidden="true" />
+              {restarting ? i18n.t('正在重启…') : i18n.t('重启')}
+            </Button>
+            <Button variant="ghost" size="sm" disabled={row.disabled || lifecycleBusy} aria-busy={row.busy.toggle && !restarting || undefined} onClick={triggerStop}>
+              <Square aria-hidden="true" />
+              {i18n.t('停止')}
+            </Button>
+          </>
+        ) : (
+          <Button variant="secondary" size="sm" disabled={row.disabled || lifecycleBusy} aria-busy={row.busy.toggle || undefined} onClick={triggerStart}>
+            <Play aria-hidden="true" />
+            {i18n.t('启动')}
+          </Button>
+        )
+      ) : null}
+      <Button asChild variant="ghost" size="sm">
+        <Link to={adapterHref(adapter)}>
+          <Pencil aria-hidden="true" />
+          {i18n.t('编辑账号')}
+        </Link>
+      </Button>
+    </>
+  )
+  const managedStatus = managed?.state === 'ready' ? <ManagedAccountsStatus accounts={managed} /> : null
+  const onRestart = canToggle && row && !row.disabled ? triggerRestart : undefined
+  const onStartAccount = canToggle && row && !row.disabled ? (row.enabled ? triggerRestart : triggerStart) : undefined
+
   return (
     <ObjectPageLayout
       scope={scope}
@@ -43,12 +143,13 @@ export function EndpointObjectPage({ scope }: { scope: Scope & { level: 'endpoin
       icon={Bot}
       platform={i18n.t(platformLabel(adapter))}
       status={status}
+      actions={actions}
       flushTabs={['chat']}
       badges={{ access: waiting || undefined }}
       panels={{
-        overview: <EndpointOverview scope={scope} endpointInfo={endpointInfo} unlisted={listed.kind === 'unlisted'} onOpenTab={selectTab} />,
-        chat: <AccountChatPanel scope={scope} />,
-        access: <EndpointAccessPanel scope={scope} data={data} />,
+        overview: <>{managedStatus}<EndpointOverview scope={scope} endpointInfo={endpointInfo} unlisted={listed.kind === 'unlisted'} onOpenTab={selectTab} onRestart={onRestart} restarting={lifecycleBusy} /></>,
+        chat: <AccountChatPanel scope={scope} onStartAccount={onStartAccount} startingAccount={lifecycleBusy} />,
+        access: <>{managedStatus}<EndpointAccessPanel scope={scope} data={data} onRestart={onRestart} restarting={lifecycleBusy} /></>,
         features: <ScopeFeaturesPanel scope={scope} />,
         roles: <ChatRolesPanel scope={scope} />,
         records: <ScopeRecordsPanel scope={scope} />,

@@ -21,16 +21,17 @@ export function useGroupActions(params: {
   adapter: string
   endpointId: string
   selection: SidebarSelection | null
+  canListGroupMembers?: boolean
 }) {
   const i18n = useI18n()
-  const { adapter, endpointId, selection } = params
+  const { adapter, endpointId, selection, canListGroupMembers = adapter === 'icqq' } = params
   const { success, error: toastError } = useToast()
   const messages = useRef({ i18n, success, toastError })
   messages.current = { i18n, success, toastError }
 
   // Members are stored with the group they were read for; another group's selection sees an empty,
   // pending list instead of the previous group's members (which could be kicked by mistake).
-  const groupKey = adapter === 'icqq' ? groupMembersKey(adapter, endpointId, selection) : null
+  const groupKey = canListGroupMembers ? groupMembersKey(adapter, endpointId, selection) : null
   const groupId = groupKey != null && selection?.type === 'channel' ? selection.id : null
   const groupKeyRef = useRef(groupKey)
   groupKeyRef.current = groupKey

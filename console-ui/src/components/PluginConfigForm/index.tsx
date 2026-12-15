@@ -96,6 +96,7 @@ function PluginConfigFormSession({ pluginName, onSuccess, onDirtyChange, sourceR
     if (sourceRevision && sourceRevision !== form.snapshot?.revision) void form.load()
   }, [sourceRevision, form.load, form.snapshot?.revision])
   const fields = objectFields(form.schema)
+  const isAdapterPlugin = Object.hasOwn(fields, 'endpoints')
   const objectConfig = localConfig && typeof localConfig === 'object' && !Array.isArray(localConfig) ? localConfig as Record<string, unknown>
     : localConfig === undefined && form.schema?.type === 'object' ? {} : undefined
   const rootObject = form.schema?.type === 'object' && objectConfig !== undefined
@@ -170,6 +171,16 @@ function PluginConfigFormSession({ pluginName, onSuccess, onDirtyChange, sourceR
       <div className="flex min-w-0 items-center gap-2"><Settings className="h-4 w-4 shrink-0 text-muted-foreground" /><h3 className="truncate text-sm font-semibold">{displayTitle ?? `${i18n.t("配置 · ")}${pluginName}`}</h3>{dirty ? <span className="console-dirty-pill" role="status">{i18n.t("有未保存的修改")}</span> : null}</div>
       <SaveButton size="sm" onClick={() => void handleSave()} saving={saving} saved={saveFeedback.saved} disabled={saving || draftName !== pluginName || form.loading || !!form.error || hasInvalidFields}><Save className="h-4 w-4" />{scoped && pluginName === 'ai' ? i18n.t("保存全部修改") : i18n.t("保存配置")}</SaveButton>
     </div>
+    {isAdapterPlugin ? (
+      <Alert className="py-2.5">
+        <AlertDescription className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span>{i18n.t('账号请在对应适配器工作台增删和启停（实时生效），此处仅修改插件全局默认参数。')}</span>
+          <Link className="font-medium text-primary underline underline-offset-2 whitespace-nowrap" to={`/scope/${encodeURIComponent(pluginName)}`}>
+            {i18n.t('前往适配器工作台')}
+          </Link>
+        </AlertDescription>
+      </Alert>
+    ) : null}
     {(saveError || form.error) ? <Alert variant="destructive"><AlertCircle className="h-4 w-4" /><AlertDescription>{saveError ?? form.error}{i18n.t("。草稿已保留。")}<Link className="ml-2 underline" to="/ops/files">{i18n.t("打开文件管理")}</Link>{form.errorOperation === 'read' ? <Button variant="secondary" size="sm" onClick={() => void form.load()}>{i18n.t("重试读取")}</Button> : null}</AlertDescription></Alert> : null}
     {validation && (!validation.valid || validation.missingEnv.length > 0) ? <Alert variant={validation.valid && !validation.missingEnv.length ? 'default' : 'destructive'}><AlertDescription><p>{hostValidationSummary(validation, i18n.locale)}</p>{validation.errors.map(item => <p key={`${item.path}:${item.message}`}>{item.path}: {item.message}</p>)}{validation.missingEnv.length ? <p>{i18n.t("缺少环境变量：")}{validation.missingEnv.join('、')}。<Link className="underline" to="/ops/env">{i18n.t("配置环境变量")}</Link>{i18n.t("后重新校验。")}</p> : null}</AlertDescription></Alert> : null}
     {message ? <ApplyFeedback outcome={message.outcome} mismatch={message.mismatch} unverified={message.unverified} onRestarted={async () => {
