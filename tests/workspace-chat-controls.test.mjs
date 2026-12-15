@@ -18,17 +18,24 @@ const nodes = node => node && typeof node === 'object' ? [node, ...[node.props?.
 const text = node => typeof node === 'string' ? node : node && typeof node === 'object' ? [node.props?.children].flat(Infinity).map(text).join('') : ''
 const ui = Object.fromEntries(['DropdownMenu', 'DropdownMenuTrigger', 'DropdownMenuContent', 'DropdownMenuItem', 'DropdownMenuLabel', 'DropdownMenuSeparator'].map(name => [name, name]))
 const i18n = { locale: 'en', t: (message, values) => translate('en', message, values) }
-test('attachment menu keeps all five actions, correct media types, and a named disabled trigger', () => {
+test('attachment menu keeps all seven actions, correct media types, and a named disabled trigger', () => {
   const calls = []
   const { ComposerAttachmentMenu } = compile(attachmentSource, {
     'lucide-react': new Proxy({}, { get: (_target, key) => key }), '../../i18n': { useI18n: () => i18n },
     '@zhin.js/console-ui': { Button: 'button', ...(ui) }, })
-  const tree = ComposerAttachmentMenu({ disabled: true, onImage: () => calls.push('image-file'), onFile: () => calls.push('file'), onMedia: type => calls.push(type) })
+  const tree = ComposerAttachmentMenu({
+    disabled: true,
+    onImage: () => calls.push('image-file'),
+    onVideo: () => calls.push('video-file'),
+    onAudio: () => calls.push('audio-file'),
+    onFile: () => calls.push('file'),
+    onMedia: type => calls.push(type),
+  })
   const trigger = nodes(tree).find(node => node.type === 'button')
   assert.equal(trigger.props['aria-label'], 'Add attachment'); assert.equal(trigger.props.disabled, true)
   const items = nodes(tree).filter(node => node.type === 'DropdownMenuItem')
-  assert.equal(items.length, 5); items.forEach(item => item.props.onSelect())
-  assert.deepEqual(calls, ['image-file', 'file', 'image', 'video', 'audio'])
+  assert.equal(items.length, 7); items.forEach(item => item.props.onSelect())
+  assert.deepEqual(calls, ['image-file', 'video-file', 'audio-file', 'file', 'image', 'video', 'audio'])
 })
 
 test('the account workspace stays mounted across its conversations; a conversation page mounts its own', async () => {

@@ -2,6 +2,7 @@ import { translate } from '../../i18n/locale.mjs'
 import { useI18n } from '../../i18n'
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import {
+  AlertCircle,
   Braces,
   ChevronRight,
   Download,
@@ -23,7 +24,40 @@ import { MarkdownContent, pickMediaRawUrl, resolveMediaSrc } from '@zhin.js/clie
 import type { ReceivedMessage } from './types'
 import { historyMediaKind, isUnsavedHistoryMedia, pickMessageMediaRaw, unsavedHistoryMediaLabel } from './media-source.mjs'
 import { extractForwardMeta, normalizeForwardResponse, type ForwardEntry } from './forward-history-model.mjs'
+import {
+  extractCardMeta,
+  resolveReplyReference,
+  safeExternalUrl,
+  type ResolvedReplyReference,
+} from './rich-segments-model.mjs'
 import { requestConsole } from '../../utils/console-rpc'
+
+export interface ReplyContextValue {
+  resolveReply: (data: Record<string, unknown>, locale: 'zh-CN' | 'en') => ResolvedReplyReference
+  onJumpToMessage?: (messageId: string) => void
+}
+
+const ReplyContext = createContext<ReplyContextValue | null>(null)
+
+export function ReplyProvider({
+  messages,
+  onJumpToMessage,
+  children,
+}: {
+  messages: readonly ReceivedMessage[]
+  onJumpToMessage?: (messageId: string) => void
+  children: ReactNode
+}) {
+  const value = useMemo<ReplyContextValue>(
+    () => ({
+      resolveReply: (data, locale) =>
+        resolveReplyReference(data, messages, locale, (content) => messageContentSummary(content, 80, locale)),
+      onJumpToMessage,
+    }),
+    [messages, onJumpToMessage],
+  )
+  return <ReplyContext.Provider value={value}>{children}</ReplyContext.Provider>
+}
 
 export interface ForwardViewerContextValue {
   adapter: string
@@ -235,15 +269,47 @@ function VideoSegment({ seg }: { seg: MessageSegment }) {
   const raw = pickMessageMediaRaw(d, pickMediaRawUrl)
   const src = resolveMediaSrc(raw, 'video')
   const label = stringifyValue(d.name ?? d.filename ?? raw) || i18n.t("视频")
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    setFailed(false)
+  }, [src])
+
   if (!src) return <MediaFallback label={i18n.t("[视频]")} />
+
+  if (failed) {
+    return (
+      <div className="im-media-error-fallback" role="group" aria-label={label}>
+        <AlertCircle className="h-4 w-4 shrink-0" aria-hidden />
+        <span className="im-media-error-text">{i18n.t("浏览器暂不支持播放此格式或链接已过期")}</span>
+        <a
+          href={src}
+          target="_blank"
+          rel="noreferrer"
+          download={stringifyValue(d.name ?? d.filename) || undefined}
+          className="im-image-fallback-action"
+        >
+          <ExternalLink className="h-3 w-3" aria-hidden />
+          {i18n.t("打开或下载")}
+        </a>
+      </div>
+    )
+  }
 
   return (
     <figure className="im-media-card im-video-card">
       <div className="im-media-label">
         <Video className="h-4 w-4" />
-        <span>{label}</span>
+        <span className="truncate">{label}</span>
       </div>
-      <video src={src} controls playsInline preload="metadata" className="im-video-player" />
+      <video
+        src={src}
+        controls
+        playsInline
+        preload="metadata"
+        className="im-video-player"
+        onError={() => setFailed(true)}
+      />
       <figcaption className="im-media-caption">
         <span>{i18n.t("视频消息")}</span>
         <a href={src} target="_blank" rel="noreferrer" title={i18n.t("打开视频")}>
@@ -263,14 +329,43 @@ function AudioSegment({ seg }: { seg: MessageSegment }) {
   const [playing, setPlaying] = useState(false)
   const [current, setCurrent] = useState(0)
   const [duration, setDuration] = useState(Number(d.duration ?? 0))
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    setFailed(false)
+    setPlaying(false)
+    setCurrent(0)
+  }, [src])
 
   if (!src) return <MediaFallback label={i18n.t("[语音]")} />
+
+  if (failed) {
+    return (
+      <div className="im-media-error-fallback" role="group" aria-label={i18n.t("语音消息")}>
+        <AlertCircle className="h-4 w-4 shrink-0" aria-hidden />
+        <span className="im-media-error-text">{i18n.t("浏览器暂不支持播放此格式或链接已过期")}</span>
+        <a
+          href={src}
+          target="_blank"
+          rel="noreferrer"
+          download={stringifyValue(d.name ?? d.filename) || undefined}
+          className="im-image-fallback-action"
+        >
+          <Download className="h-3 w-3" aria-hidden />
+          {i18n.t("打开或下载")}
+        </a>
+      </div>
+    )
+  }
 
   const toggle = () => {
     const audio = audioRef.current
     if (!audio) return
     if (audio.paused) {
-      void audio.play()
+      void audio.play().catch(() => {
+        setPlaying(false)
+        setFailed(true)
+      })
     } else {
       audio.pause()
     }
@@ -312,6 +407,10 @@ function AudioSegment({ seg }: { seg: MessageSegment }) {
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onEnded={() => setPlaying(false)}
+        onError={() => {
+          setPlaying(false)
+          setFailed(true)
+        }}
         onTimeUpdate={(e) => setCurrent((e.currentTarget as HTMLAudioElement).currentTime)}
         onLoadedMetadata={(e) => setDuration((e.currentTarget as HTMLAudioElement).duration)}
       />
@@ -497,23 +596,101 @@ function ForwardSegment({ seg }: { seg: MessageSegment }) {
   )
 }
 
+function CardSegment({ seg }: { seg: MessageSegment }) {
+  const i18n = useI18n()
+  const d = segmentData(seg)
+  const meta = useMemo(() => extractCardMeta(d), [d])
+  const [coverFailed, setCoverFailed] = useState(false)
+
+  useEffect(() => {
+    setCoverFailed(false)
+  }, [meta.image])
+
+  const displayTitle = meta.title || i18n.t("卡片消息")
+  const inner = (
+    <>
+      {meta.image && !coverFailed ? (
+        <div className="im-share-card-cover">
+          <img
+            src={meta.image}
+            alt={displayTitle}
+            className="im-share-card-thumb"
+            onError={() => setCoverFailed(true)}
+          />
+        </div>
+      ) : null}
+      <div className="im-share-card-body">
+        <div className="im-share-card-head">
+          <span className="im-share-card-title">{displayTitle}</span>
+          {meta.url ? <ExternalLink className="h-3.5 w-3.5 shrink-0 im-share-card-ext" aria-hidden /> : null}
+        </div>
+        {meta.subtitle ? <div className="im-share-card-subtitle">{meta.subtitle}</div> : null}
+        {meta.description ? <p className="im-share-card-desc">{meta.description}</p> : null}
+        {meta.fields.length > 0 ? (
+          <dl className="im-share-card-fields">
+            {meta.fields.map((field, idx) => (
+              <div key={idx} className="im-share-card-field">
+                {field.label ? <dt>{field.label}</dt> : null}
+                {field.value ? <dd>{field.value}</dd> : null}
+              </div>
+            ))}
+          </dl>
+        ) : null}
+        {meta.source || meta.url ? (
+          <div className="im-share-card-foot">
+            {meta.source ? <span className="im-share-card-source">{meta.source}</span> : null}
+            {!meta.source && meta.url ? <span className="im-share-card-source">{i18n.t("外部链接")}</span> : null}
+          </div>
+        ) : null}
+      </div>
+    </>
+  )
+
+  if (meta.url) {
+    return (
+      <a href={meta.url} target="_blank" rel="noreferrer" className="im-share-card im-share-card--link">
+        {inner}
+      </a>
+    )
+  }
+
+  return <div className="im-share-card">{inner}</div>
+}
+
 function ReferenceSegment({ seg, kind }: { seg: MessageSegment; kind: 'quote' | 'forward' }) {
   const i18n = useI18n()
+  const replyCtx = useContext(ReplyContext)
   if (kind === 'forward') return <ForwardSegment seg={seg} />
   const d = segmentData(seg)
-  const title =
-    stringifyValue(d.senderName ?? d.sender_name ?? d.sender ?? d.from ?? d.source) ||
-    i18n.t("引用消息")
-  const summary =
-    stringifyValue(d.summary ?? d.text ?? d.preview ?? d.content ?? d.message) ||
-    i18n.t("原消息摘要不可用")
+  const resolved = replyCtx
+    ? replyCtx.resolveReply(d, i18n.locale)
+    : resolveReplyReference(d, undefined, i18n.locale, (content) => messageContentSummary(content, 80, i18n.locale))
+
+  const canJump = Boolean(resolved.messageId && replyCtx?.onJumpToMessage)
+  if (canJump) {
+    return (
+      <button
+        type="button"
+        className="im-reference-card im-reference-card--clickable"
+        onClick={() => replyCtx?.onJumpToMessage?.(resolved.messageId!)}
+        title={i18n.t("跳转到原消息")}
+        aria-label={i18n.t("跳转到引用消息：{0}", [resolved.senderName])}
+      >
+        <Quote className="h-3.5 w-3.5 shrink-0" aria-hidden />
+        <span className="im-reference-main">
+          <span className="im-reference-title">{resolved.senderName}</span>
+          <span className="im-reference-summary">{resolved.summary}</span>
+        </span>
+      </button>
+    )
+  }
 
   return (
     <div className="im-reference-card">
-      <Quote className="h-3.5 w-3.5" />
+      <Quote className="h-3.5 w-3.5 shrink-0" aria-hidden />
       <span className="im-reference-main">
-        <span className="im-reference-title">{title}</span>
-        <span className="im-reference-summary">{summary}</span>
+        <span className="im-reference-title">{resolved.senderName}</span>
+        <span className="im-reference-summary">{resolved.summary}</span>
       </span>
     </div>
   )
@@ -544,10 +721,13 @@ function MessageSegmentView({ seg, index }: { seg: MessageSegment; index: number
     return <MarkdownContent text={String(d.text ?? d.content ?? '')} />
   }
 
-  if (seg.type === 'at') {
+  if (seg.type === 'mention' || seg.type === 'at') {
+    const target = stringifyValue(d.target ?? d.qq ?? d.id)
+    const isAll = target === 'all' || d.all === true
+    const display = isAll ? i18n.t("全体成员") : (stringifyValue(d.name ?? d.nickname ?? d.label) || target)
     return (
-      <span className="im-at font-medium">
-        @{String(d.name ?? d.qq ?? d.id ?? '')}
+      <span className={isAll ? 'im-at im-at--all font-medium' : 'im-at font-medium'}>
+        @{display}
       </span>
     )
   }
@@ -581,9 +761,18 @@ function MessageSegmentView({ seg, index }: { seg: MessageSegment; index: number
   if (seg.type === 'file') return <FileSegment seg={seg} />
   if (seg.type === 'quote' || seg.type === 'reply') return <ReferenceSegment seg={seg} kind="quote" />
   if (seg.type === 'forward' || seg.type === 'node') return <ReferenceSegment seg={seg} kind="forward" />
+  if (seg.type === 'share' || seg.type === 'card') return <CardSegment seg={seg} />
   if (seg.type === 'link') {
-    const url = stringifyValue(d.url ?? d.href)
-    const title = stringifyValue(d.title ?? d.text ?? url)
+    const url = safeExternalUrl(d.url ?? d.href)
+    const title = stringifyValue(d.title ?? d.text ?? d.url ?? d.href)
+    if (!url) {
+      return (
+        <span className="im-link-card">
+          <LinkIcon className="h-4 w-4" />
+          <span>{title}</span>
+        </span>
+      )
+    }
     return (
       <a href={url} target="_blank" rel="noreferrer" className="im-link-card">
         <LinkIcon className="h-4 w-4" />
@@ -601,12 +790,21 @@ export function messageContentSummary(content: ReceivedMessage['content'], maxLe
     const d = segmentData(seg)
     if (seg.type === 'text') return stringifyValue(d.text)
     if (seg.type === 'markdown' || seg.type === 'md') return stringifyValue(d.text ?? d.content)
-    if (seg.type === 'at') return `@${stringifyValue(d.name ?? d.qq ?? d.id)}`
+    if (seg.type === 'mention' || seg.type === 'at') {
+      const target = stringifyValue(d.target ?? d.qq ?? d.id)
+      const isAll = target === 'all' || d.all === true
+      const display = isAll ? translate(locale, "全体成员") : (stringifyValue(d.name ?? d.nickname ?? d.label) || target)
+      return `@${display}`
+    }
     if (seg.type === 'face' || seg.type === 'emoji') return translate(locale, "[表情]")
     if (seg.type === 'image') return translate(locale, "[图片]")
     if (seg.type === 'video') return translate(locale, "[视频]")
     if (seg.type === 'audio' || seg.type === 'record' || seg.type === 'voice') return translate(locale, "[语音]")
     if (seg.type === 'file') return translate(locale, "[文件] {0}", [stringifyValue(d.name ?? d.filename)])
+    if (seg.type === 'share' || seg.type === 'card') {
+      const title = stringifyValue(d.title ?? d.name ?? d.heading)
+      return title ? translate(locale, "[卡片] {0}", [title]) : translate(locale, "[卡片]")
+    }
     if (seg.type === 'quote' || seg.type === 'reply') return translate(locale, "[引用] {0}", [stringifyValue(d.summary ?? d.text)])
     if (seg.type === 'forward' || seg.type === 'node') return translate(locale, "[转发消息]")
     return `[${seg.type}]`
