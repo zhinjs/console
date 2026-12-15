@@ -12,7 +12,7 @@ import { CONSOLE_PATHS, featureGlobalHref } from '../console-routes.mjs'
 import {
   Alert, AlertDescription, Badge, Banner, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, InlineCode, Input, PageHeader, PageShell, Segmented, SelectField, Skeleton,
 } from '@zhin.js/console-ui'
-import { PluginConfigForm } from '../components/PluginConfigForm'
+import { PluginSettingsSection } from '../components/PluginSettingsSection'
 import { SlideOverDrawer } from '../components/SlideOverDrawer'
 import { StatusState } from '../components/StatusState'
 import { UnderlineTabs } from '../components/UnderlineTabs'
@@ -481,7 +481,7 @@ function PluginsPageSession({ connectionScope }: { connectionScope: string }) {
               {!canReadConfig ? (
                 <StatusState compact kind="forbidden" permissions={['ops.config.read']} />
               ) : matchedConfigKey ? (
-                <PluginConfigForm
+                <PluginSettingsSection
                   embedded
                   displayTitle={i18n.t("插件配置")}
                   key={`${connectionScope}:${matchedConfigKey}`}

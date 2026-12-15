@@ -1,7 +1,7 @@
 import type { ConversationKind } from '../pages/features/feature-model.mjs'
 
 export type ScopeLevel = 'global' | 'adapter' | 'endpoint' | 'conversation'
-export type ScopeTab = 'overview' | 'chat' | 'access' | 'features' | 'roles' | 'records'
+export type ScopeTab = 'overview' | 'chat' | 'access' | 'features' | 'roles' | 'settings' | 'records'
 
 export interface ScopeRef {
   readonly level?: ScopeLevel

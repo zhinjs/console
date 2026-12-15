@@ -17,14 +17,23 @@ import { ConfigurationLiveStatus } from './ConfigurationLiveStatus'
 import { ApplyFeedback, type ApplyOutcome, type ReadBackMismatch } from '../ApplyFeedback'
 import { outcomeFromConfigSave, readBackMismatch, schemaSecretAt } from '../apply-outcome-model.mjs'
 import { configurationSupportsApply } from './config-live-status.mjs'
+import { filterExcludedValidation, preserveExcludedFields, resolveExcludedFields, shouldAutoApplyConfig } from './exclude-fields-model.mjs'
 import { SaveButton, useSaveFeedback } from '../SaveButton'
 
 interface ConfigValidation { valid: boolean; schemaAvailable?: boolean; errors: Array<{ path: string; message: string }>; missingEnv: string[] }
 
-type EditableConfigProps = Omit<PluginConfigFormProps, 'schema' | 'initialConfig'> & {
+export type EditableConfigProps = Omit<PluginConfigFormProps, 'schema' | 'initialConfig'> & {
   sourceRevision?: string
   /** Presentation only: the owner retains one complete draft and CAS baseline. */
   fieldNames?: readonly string[]; excludedFieldNames?: readonly string[]
+  /** Root object fields omitted from the form and preserved untouched on save (e.g. `['endpoints']`). */
+  excludeFields?: readonly string[]
+  /** Automatically omit `endpoints` when the plugin schema declares it. */
+  excludeAdapterEndpoints?: boolean
+  /** Automatically dispatch `config:apply` after saving so users get 1-step「保存并生效」. */
+  autoApply?: boolean
+  /** Where an adapter plugin's form is rendered; controls the 1-line account guidance banner. */
+  adapterContext?: 'scope-tab' | 'config-page'
   displayTitle?: string
   /** Render flat without an outer card chrome (e.g. inside slide-over drawers). */
   embedded?: boolean
@@ -46,11 +55,17 @@ export function PluginConfigForm(props: EditableConfigProps) {
   return <PluginConfigFormSession key={JSON.stringify([scope, props.pluginName])} {...props} connectionScope={scope} />
 }
 
-function PluginConfigFormSession({ pluginName, onSuccess, onDirtyChange, sourceRevision, fieldNames, excludedFieldNames, displayTitle, embedded, connectionScope }: EditableConfigProps & { connectionScope: string }) {
+function PluginConfigFormSession({ pluginName, onSuccess, onDirtyChange, sourceRevision, fieldNames, excludedFieldNames, excludeFields, excludeAdapterEndpoints = false, autoApply = false, adapterContext = 'config-page', displayTitle, embedded, connectionScope }: EditableConfigProps & { connectionScope: string }) {
   const i18n = useI18n()
-  const scoped = fieldNames !== undefined || excludedFieldNames !== undefined
-  const filtersRootFields = fieldNames !== undefined || Boolean(excludedFieldNames?.length)
   const form = usePluginConfigDraft(pluginName)
+  const fields = objectFields(form.schema)
+  const isAdapterPlugin = Object.hasOwn(fields, 'endpoints')
+  const effectiveExcludedFields = resolveExcludedFields(excludedFieldNames, excludeFields, {
+    isAdapter: isAdapterPlugin,
+    excludeAdapterEndpoints,
+  })
+  const scoped = fieldNames !== undefined || excludedFieldNames !== undefined || Boolean(excludeFields?.length) || effectiveExcludedFields.length > 0
+  const filtersRootFields = fieldNames !== undefined || effectiveExcludedFields.length > 0
   const applicationSnapshot = form.applicationSnapshot ?? form.snapshot
   const supportsApply = configurationSupportsApply(applicationSnapshot)
   const [localConfig, setLocalConfig] = useState<unknown>(undefined)
@@ -95,13 +110,14 @@ function PluginConfigFormSession({ pluginName, onSuccess, onDirtyChange, sourceR
     externalRevision.current = sourceRevision
     if (sourceRevision && sourceRevision !== form.snapshot?.revision) void form.load()
   }, [sourceRevision, form.load, form.snapshot?.revision])
-  const fields = objectFields(form.schema)
-  const isAdapterPlugin = Object.hasOwn(fields, 'endpoints')
   const objectConfig = localConfig && typeof localConfig === 'object' && !Array.isArray(localConfig) ? localConfig as Record<string, unknown>
     : localConfig === undefined && form.schema?.type === 'object' ? {} : undefined
   const rootObject = form.schema?.type === 'object' && objectConfig !== undefined
   const categoryFields = Object.entries(fields).filter(([name, field]) => !field.hidden
-    && (fieldNames === undefined || fieldNames.includes(name)) && !excludedFieldNames?.includes(name))
+    && (fieldNames === undefined || fieldNames.includes(name)) && !effectiveExcludedFields.includes(name))
+  const adapterWithoutGlobalFields = isAdapterPlugin && fieldNames === undefined && rootObject && effectiveExcludedFields.includes('endpoints') && !categoryFields.length
+  const unavailableCategory = fieldNames !== undefined ? (!rootObject || !categoryFields.length)
+    : (rootObject && effectiveExcludedFields.length > 0 && !categoryFields.length && !adapterWithoutGlobalFields)
   const changeValue = (value: unknown) => {
     if (!isInboxCacheScopeActive(connectionScope)) return
     guard.current.edited(); setValidation(null); setMessage(null)
@@ -134,15 +150,34 @@ function PluginConfigFormSession({ pluginName, onSuccess, onDirtyChange, sourceR
     const currentOperation = () => isInboxCacheScopeActive(connectionScope) && currentName.current === name && operation.current === operationId
     setSaving(true); setSaveError(null); setMessage(null); saveFeedback.reset()
     try {
-      const checked = await requestConsole<ConfigValidation>({ type: 'plugin:validate-config', pluginName: name, data: localConfig })
+      const submitted = preserveExcludedFields(localConfig, form.config, effectiveExcludedFields)
+      const rawChecked = await requestConsole<ConfigValidation>({ type: 'plugin:validate-config', pluginName: name, data: submitted })
       if (!currentOperation()) return
+      const checked = filterExcludedValidation(rawChecked, effectiveExcludedFields)
       setValidation(checked)
       if (checked.schemaAvailable === false) throw new Error(i18n.t("配置字段定义不可用，请在文件管理中查看配置。"))
       if (!checked.valid || checked.missingEnv.length > 0) return
-      const submitted = localConfig
       const result = await form.setConfig(submitted, guard.current.snapshot)
       if (!currentOperation()) return
       guard.current.saved()
+      let effectiveResult: { revision?: string; restartRequired?: boolean; application?: unknown; applicationError?: string } = result
+      if (autoApply && shouldAutoApplyConfig(result, supportsApply || configurationSupportsApply(result))) {
+        try {
+          const applied = await requestConsole<
+            | { status: 'applied'; application?: unknown }
+            | { status: 'conflict'; revision?: string; message?: string }
+            | { status: 'invalid'; message?: string }
+            | { status: 'unconfirmed'; message?: string }
+          >({ type: 'config:apply', expectedRevision: result.revision })
+          if (!currentOperation()) return
+          if (applied?.status === 'applied') effectiveResult = { ...result, application: applied.application, applicationError: undefined }
+          else if (applied?.status === 'invalid') effectiveResult = { ...result, applicationError: 'invalid' }
+          else if (applied?.status === 'conflict') effectiveResult = { ...result, applicationError: 'superseded' }
+          else if (applied?.status === 'unconfirmed') effectiveResult = { ...result, applicationError: 'unconfirmed' }
+        } catch {
+          // Saving already succeeded; keep the save receipt if auto-apply could not be confirmed.
+        }
+      }
       onSuccess?.()
       // Read back what the Host now holds: a value that differs is never reported as saved.
       const reread = await form.load()
@@ -150,7 +185,7 @@ function PluginConfigFormSession({ pluginName, onSuccess, onDirtyChange, sourceR
       const schema = reread ? form.schema : null
       const mismatch = reread ? readBackMismatch(submitted, reread.config, { isSecret: path => schemaSecretAt(schema, path) }) : null
       setMessage({
-        outcome: outcomeFromConfigSave(result, result.revision),
+        outcome: outcomeFromConfigSave(effectiveResult, result.revision),
         mismatch,
         unverified: !reread,
       })
@@ -169,15 +204,21 @@ function PluginConfigFormSession({ pluginName, onSuccess, onDirtyChange, sourceR
   const body = <>
     <div ref={actionbarRef} className="console-config-actionbar">
       <div className="flex min-w-0 items-center gap-2"><Settings className="h-4 w-4 shrink-0 text-muted-foreground" /><h3 className="truncate text-sm font-semibold">{displayTitle ?? `${i18n.t("配置 · ")}${pluginName}`}</h3>{dirty ? <span className="console-dirty-pill" role="status">{i18n.t("有未保存的修改")}</span> : null}</div>
-      <SaveButton size="sm" onClick={() => void handleSave()} saving={saving} saved={saveFeedback.saved} disabled={saving || draftName !== pluginName || form.loading || !!form.error || hasInvalidFields}><Save className="h-4 w-4" />{scoped && pluginName === 'ai' ? i18n.t("保存全部修改") : i18n.t("保存配置")}</SaveButton>
+      <SaveButton size="sm" onClick={() => void handleSave()} saving={saving} saved={saveFeedback.saved} disabled={saving || draftName !== pluginName || form.loading || !!form.error || hasInvalidFields || adapterWithoutGlobalFields}><Save className="h-4 w-4" />{scoped && pluginName === 'ai' ? i18n.t("保存全部修改") : autoApply ? i18n.t("保存并生效") : i18n.t("保存配置")}</SaveButton>
     </div>
     {isAdapterPlugin ? (
       <Alert className="py-2.5">
         <AlertDescription className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span>{i18n.t('账号请在对应适配器工作台增删和启停（实时生效），此处仅修改插件全局默认参数。')}</span>
-          <Link className="font-medium text-primary underline underline-offset-2 whitespace-nowrap" to={`/scope/${encodeURIComponent(pluginName)}`}>
-            {i18n.t('前往适配器工作台')}
-          </Link>
+          {adapterContext === 'scope-tab' ? (
+            <span>{i18n.t('账号请在「概览 / 账号工作台」标签页实时管理，此处仅调整插件全局默认参数。')}</span>
+          ) : (
+            <>
+              <span>{i18n.t('账号请在对应适配器工作台增删和启停（实时生效），此处仅修改插件全局默认参数。')}</span>
+              <Link className="font-medium text-primary underline underline-offset-2 whitespace-nowrap" to={`/scope/${encodeURIComponent(pluginName)}`}>
+                {i18n.t('前往适配器工作台')}
+              </Link>
+            </>
+          )}
         </AlertDescription>
       </Alert>
     ) : null}
@@ -193,7 +234,7 @@ function PluginConfigFormSession({ pluginName, onSuccess, onDirtyChange, sourceR
       onApply={supportsApply ? () => void form.applyConfiguration() : undefined}
       disabled={form.loading || saving || form.applyBlocked} applying={form.applyLoading} actionError={form.applyError} />
     {hasInvalidFields && <p role="alert" className="text-sm text-destructive">{i18n.t("有字段 JSON 草稿格式错误，修正后才能保存。")}</p>}
-    <fieldset key={draftVersion} disabled={saving || form.loading} className="console-config-fieldset">{filtersRootFields && (!rootObject || !categoryFields.length) ? <div role="alert"><p>{i18n.t("此分类暂时无法编辑。")}</p><Link className="text-sm underline" to="/ops/files">{i18n.t("打开文件管理")}</Link></div> : rootObject ? <>{configFieldLayout(categoryFields).map(group => <section key={group.title ?? ''} className="console-config-group" aria-label={group.title ?? undefined}>
+    <fieldset key={draftVersion} disabled={saving || form.loading} className="console-config-fieldset">{unavailableCategory ? <div role="alert"><p>{i18n.t("此分类暂时无法编辑。")}</p><Link className="text-sm underline" to="/ops/files">{i18n.t("打开文件管理")}</Link></div> : adapterWithoutGlobalFields ? <p className="text-sm text-muted-foreground">{i18n.t("此适配器没有额外的全局默认参数，账号请在「概览 / 账号工作台」标签页管理。")}</p> : rootObject ? <>{configFieldLayout(categoryFields).map(group => <section key={group.title ?? ''} className="console-config-group" aria-label={group.title ?? undefined}>
       {group.title ? <h4 className="console-config-group-title">{group.title}</h4> : null}
       <div className="console-config-grid">{group.fields.map(([name, field]) => <div key={name} className={isWideConfigField(field) || (pluginName === 'ai' && name === 'agents') ? 'console-config-cell is-wide' : 'console-config-cell'}>{pluginName === 'ai' && name === 'agents' ? <AgentPresetsEditor value={objectConfig[name]} field={field} ai={objectConfig} onChange={value => change(name, value)} drafts={editorDrafts.current} onValidityChange={fieldValidity} /> : <SchemaFieldEditor path={`$/${JSON.stringify(name)}`} drafts={editorDrafts.current} onValidityChange={fieldValidity} name={name} useDeclaredDefaults={scoped} field={form.schema?.secret ? { ...field, secret: true } : field} value={objectConfig[name]} onChange={value => change(name, value)} />}</div>)}</div>
     </section>)}{(!Object.keys(fields).length && !Object.keys(objectConfig).length && !form.schema.additional) ? <p className="text-sm text-muted-foreground">{i18n.t("此项无需配置。")}</p> : null}{!filtersRootFields && (form.schema.additional || Object.keys(objectConfig).some(key => !Object.hasOwn(fields, key))) ? <div className="console-config-cell is-wide"><SchemaFieldEditor name={i18n.t("其他字段")} path="$/additional" drafts={editorDrafts.current} onValidityChange={fieldValidity} reservedKeys={Object.keys(fields)} field={{ type: 'object', object: {}, additional: form.schema.additional, secret: form.schema.secret }} value={Object.fromEntries(Object.entries(objectConfig).filter(([key]) => !Object.hasOwn(fields, key)))} onChange={value => {

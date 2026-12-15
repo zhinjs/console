@@ -19,12 +19,13 @@ import { isConversationScopeField } from '../console-ui/src/components/PluginCon
 import { translate } from '../console-ui/src/i18n/locale.mjs'
 import * as configEvidenceModel from '../console-ui/src/components/PluginConfigForm/config-evidence-model.mjs'
 import * as configLiveStatus from '../console-ui/src/components/PluginConfigForm/config-live-status.mjs'
+import * as excludeFieldsModel from '../console-ui/src/components/PluginConfigForm/exclude-fields-model.mjs'
 import * as unsavedChangesGuard from '../console-ui/src/utils/unsaved-changes-guard.mjs'
 import * as applyOutcomeModel from '../console-ui/src/components/apply-outcome-model.mjs'
 import { saveButtonMock } from './helpers/save-button-mock.mjs'
 
 const require = createRequire(import.meta.url)
-const files = await Promise.all(['hooks/useConfigSource.ts', 'components/PluginConfigForm/usePluginConfigDraft.ts', 'components/PluginConfigForm/index.tsx', 'pages/config.tsx', 'components/PluginConfigForm/SchemaFieldEditor.tsx']
+const files = await Promise.all(['hooks/useConfigSource.ts', 'components/PluginConfigForm/usePluginConfigDraft.ts', 'components/PluginConfigForm/index.tsx', 'pages/config.tsx', 'components/PluginConfigForm/SchemaFieldEditor.tsx', 'components/PluginSettingsSection.tsx']
   .map(path => readFile(new URL(`../console-ui/src/${path}`, import.meta.url), 'utf8')))
 
 /** Execute the production hooks and handlers unchanged; drive hook scheduling and RPC boundaries deterministically. */
@@ -92,6 +93,7 @@ function fixture(query = '') {
     '@zhin.js/console-ui': { Input: 'input', Textarea: 'textarea', Switch: 'switch', SelectField: 'select-field', Select: 'select-root', SelectContent: 'select-content', SelectItem: 'option', SelectTrigger: 'select-trigger', SelectValue: 'select-value', RadioGroup: 'radio-group', RadioGroupItem: 'radio', Checkbox: 'checkbox', Card: 'article', Badge: 'span', Button: 'button', Table: 'table', TableHeader: 'thead', TableBody: 'tbody', TableRow: 'tr', TableHead: 'th', TableCell: 'td', Alert: 'aside', AlertDescription: 'p', Card: 'article', CardContent: 'section', ListItemButton: 'button', Button: 'button', Alert: 'aside', AlertDescription: 'p', Badge: 'span', Tabs: 'tabs', TabsList: 'tabs-list', TabsTrigger: 'tabs-trigger', TabsContent: 'tabs-content', Textarea: 'textarea', Input: 'input', Skeleton: 'div', Separator: 'hr', Switch: 'switch', PageHeader: 'header' }, '../../pages/files/code-editor': { CodeEditor: 'code-editor' }, './files/code-editor': { CodeEditor: 'code-editor' },
     './config-evidence-model.mjs': configEvidenceModel,
     './config-live-status.mjs': configLiveStatus,
+    './exclude-fields-model.mjs': excludeFieldsModel,
     '../ApplyFeedback': { ApplyFeedback: 'apply-feedback' }, '../apply-outcome-model.mjs': applyOutcomeModel,
     './ConfigurationLiveStatus': { ConfigurationLiveStatus: 'configuration-live-status' },
     '../components/PluginConfigForm/ConfigurationLiveStatus': { ConfigurationLiveStatus: 'configuration-live-status' },
@@ -120,10 +122,12 @@ function fixture(query = '') {
   const source = compile(files[0]); mocks['../../hooks/useConfigSource'] = source
   const plugin = compile(files[1]); mocks['./usePluginConfigDraft'] = plugin
   const form = compile(`${files[2]}\nexport { PluginConfigFormSession };`)
-  mocks['../hooks/useConfigSource'] = source; mocks['../components/PluginConfigForm'] = form
+  mocks['../hooks/useConfigSource'] = source; mocks['../components/PluginConfigForm'] = form; mocks['./PluginConfigForm'] = form
+  const settingsSection = compile(files[5])
+  mocks['../components/PluginSettingsSection'] = settingsSection
   const page = compile(`${files[3]}\nexport { EditableConfigPage, EditableConfigSession };`)
   const editor = compile(`${files[4]}\nexport { JsonValueEditor, UnionValueEditor, ObjectValueEditor, SequenceValueEditor, SecretTextEditor };`)
-  return { runtime, calls, source, plugin, form, page, editor, authority, successes, errors, unsavedGuard, url,
+  return { runtime, calls, source, plugin, form, settingsSection, page, editor, authority, successes, errors, unsavedGuard, url,
     /** Another page's link to the settings page: only the query changes, so the page stays mounted. */
     visit(next) { url.query = next; runtime.invalidate() },
     switchLocale(next) { locale = next; messages = { ...localeModule.useI18n(), locale, t: (message, values) => translate(locale, message, values) } },
@@ -1009,7 +1013,7 @@ const settingsSnapshot = {
   format: 'json', revision: 'settings-original', configKeys: ['locale', 'http', 'ai', 'calendar-custom'],
   configPaths: { locale: ['locale'], http: ['http'], ai: ['ai'], 'calendar-custom': ['calendar-custom'] },
 }
-const pageForm = (f, name) => elements(f.runtime.value).filter(element => element.type === f.form.PluginConfigForm && element.props.pluginName === name)
+const pageForm = (f, name) => elements(f.runtime.value).filter(element => (element.type === f.form.PluginConfigForm || element.type === f.settingsSection.PluginSettingsSection) && element.props.pluginName === name)
 async function settingsPage(query = '') {
   const f = fixture(query), root = f.page.EditableConfigPage()
   f.runtime.mount(() => f.page.EditableConfigSession(root.props)); f.answer('config:get-source', settingsSnapshot); await f.runtime.settle()
@@ -1494,5 +1498,118 @@ test('static role metadata edits preserve the original source CAS without writin
   assert.equal(saved.input.expectedRevision, 'original-ai-cas')
   assert.deepEqual(JSON.parse(saved.input.source), { ai: validation.input.data, other: { preserved: true } })
   assert.equal(f.calls.filter(item => item.input.type === 'config:replace-source').length, 1)
+  f.runtime.unmount()
+})
+
+test('excludeFields omits adapter endpoints, preserves YAML endpoints on save, ignores endpoints validation errors, and autoApply triggers config:apply', async () => {
+  const f = fixture(), connectionScope = f.authority.current()
+  const existingEndpoints = [{ name: 'bot-1', token: '${SLACK_TOKEN}' }]
+  const initialSource = {
+    source: JSON.stringify({ slack: { endpoints: existingEndpoints, retryLimit: 3 } }),
+    format: 'json',
+    revision: 'slack-r1',
+    configKeys: ['slack'],
+    configPaths: { slack: ['slack'] },
+    application: { operationId: 'op-0', sourceRevision: 'slack-r1', saved: true, generation: 1, applicationRevision: 1, groups: [] },
+  }
+  const slackSchema = {
+    type: 'object',
+    object: {
+      endpoints: { type: 'list', inner: { type: 'object', object: { name: { type: 'string' }, token: { type: 'string' } } } },
+      retryLimit: { type: 'number', default: 3 },
+    },
+  }
+  f.runtime.mount(() => f.form.PluginConfigFormSession({
+    pluginName: 'slack',
+    connectionScope,
+    excludeFields: ['endpoints'],
+    autoApply: true,
+    adapterContext: 'scope-tab',
+  }))
+  f.answer('config:get-source', initialSource)
+  f.answer('schema:get', slackSchema)
+  await f.runtime.settle()
+
+  // Only retryLimit is rendered; endpoints is omitted.
+  const editors = elements(f.runtime.value).filter(item => item.type === 'field-editor')
+  assert.deepEqual(editors.map(item => item.props.name), ['retryLimit'])
+  assert.match(label(f.runtime.value), /账号请在「概览 \/ 账号工作台」标签页实时管理/)
+
+  // Edit retryLimit and click 保存并生效.
+  editors[0].props.onChange(5)
+  await f.runtime.settle()
+  const saveBtn = button(f.runtime.value, '保存并生效')
+  assert.ok(saveBtn, 'autoApply renders 保存并生效')
+  saveBtn.props.onClick()
+
+  // Validation error on $.endpoints must NOT block saving global defaults.
+  const validation = f.answer('plugin:validate-config', {
+    valid: false,
+    schemaAvailable: true,
+    errors: [{ path: '$.endpoints[0].token', message: 'Missing token' }],
+    missingEnv: [],
+  })
+  assert.deepEqual(validation.input.data, { endpoints: existingEndpoints, retryLimit: 5 })
+  await f.runtime.settle()
+
+  // Save preserves YAML endpoints untouched and returns stale application (not yet applied).
+  const write = f.answer('config:replace-source', {
+    success: true,
+    revision: 'slack-r2',
+    restartRequired: false,
+    application: { operationId: 'op-0', sourceRevision: 'slack-r1', saved: true, generation: 1, applicationRevision: 1, groups: [] },
+  })
+  assert.deepEqual(JSON.parse(write.input.source), { slack: { endpoints: existingEndpoints, retryLimit: 5 } })
+  await f.runtime.settle()
+
+  // autoApply automatically dispatches config:apply for slack-r2.
+  const applied = f.answer('config:apply', {
+    status: 'applied',
+    application: {
+      operationId: 'op-2',
+      sourceRevision: 'slack-r2',
+      saved: true,
+      generation: 2,
+      applicationRevision: 2,
+      groups: [{ id: 'plugin-host:slack', effect: 'in-place', status: 'applied', paths: [['slack']], dependsOn: [] }],
+    },
+  })
+  assert.equal(applied.input.expectedRevision, 'slack-r2')
+  await f.runtime.settle()
+
+  // Read-back completes and reports applied outcome.
+  f.answer('config:get-source', { ...initialSource, source: write.input.source, revision: 'slack-r2', application: applied.input ? { operationId: 'op-2', sourceRevision: 'slack-r2', saved: true, generation: 2, applicationRevision: 2, groups: [{ id: 'plugin-host:slack', effect: 'in-place', status: 'applied', paths: [['slack']], dependsOn: [] }] } : undefined })
+  f.answer('schema:get', slackSchema)
+  await f.runtime.settle()
+
+  const feedback = elements(f.runtime.value).find(item => item.type === 'apply-feedback')
+  assert.equal(feedback?.props.outcome?.kind, 'applied')
+  assert.equal(feedback?.props.mismatch, null)
+  f.runtime.unmount()
+})
+
+test('adapter with only endpoints field renders a calm empty state instead of an unavailable-category error', async () => {
+  const f = fixture(), connectionScope = f.authority.current()
+  f.runtime.mount(() => f.form.PluginConfigFormSession({
+    pluginName: 'minimal-adapter',
+    connectionScope,
+    excludeFields: ['endpoints'],
+    autoApply: true,
+    adapterContext: 'scope-tab',
+  }))
+  f.answer('config:get-source', {
+    source: JSON.stringify({ 'minimal-adapter': { endpoints: [] } }),
+    format: 'json',
+    revision: 'min-r1',
+    configKeys: ['minimal-adapter'],
+    configPaths: { 'minimal-adapter': ['minimal-adapter'] },
+  })
+  f.answer('schema:get', { type: 'object', object: { endpoints: { type: 'list' } } })
+  await f.runtime.settle()
+
+  const text = label(f.runtime.value)
+  assert.doesNotMatch(text, /此分类暂时无法编辑。/)
+  assert.match(text, /此适配器没有额外的全局默认参数/)
+  assert.equal(button(f.runtime.value, '保存并生效')?.props.disabled, true)
   f.runtime.unmount()
 })

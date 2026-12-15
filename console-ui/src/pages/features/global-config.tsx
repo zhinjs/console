@@ -5,7 +5,7 @@ import { AlertCircle, ArrowLeft, Package } from 'lucide-react'
 import { useI18n } from '../../i18n'
 import { Alert, AlertDescription, Button, Card, PageHeader, PageShell, Skeleton } from '@zhin.js/console-ui'
 import { StatusState } from '../../components/StatusState'
-import { PluginConfigForm } from '../../components/PluginConfigForm'
+import { PluginSettingsSection } from '../../components/PluginSettingsSection'
 import { useConfigSource } from '../../hooks/useConfigSource'
 import { isReadDenied, readErrorSummary } from '../../utils/read-error.mjs'
 import { useInboxCacheScope } from '../../utils/useInboxCacheScope'
@@ -107,7 +107,7 @@ function GlobalFeatureConfig({ plugin, connectionScope }: { plugin: string; conn
         <Alert role="status"><AlertDescription>{i18n.t("此项暂不支持表单编辑。")} <Link className="underline" to="/ops/files">{i18n.t("打开文件管理")}</Link></AlertDescription></Alert>
       ) : null}
       {entry && entry.writable ? (
-        <PluginConfigForm pluginName={entry.configKey} sourceRevision={snapshot?.revision}
+        <PluginSettingsSection pluginName={entry.configKey} sourceRevision={snapshot?.revision}
           displayTitle={title}
           fieldNames={entry.fieldNames} excludedFieldNames={[...(entry.excludedFieldNames ?? []), FEATURE_OVERRIDES_KEY]}
           onDirtyChange={setDirty}

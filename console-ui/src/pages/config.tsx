@@ -2,7 +2,7 @@ import { useI18n } from '../i18n'
 import { useState, useEffect, useMemo, useRef, useCallback, type ComponentType } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { useConfigSource } from '../hooks/useConfigSource'
-import { PluginConfigForm } from '../components/PluginConfigForm'
+import { PluginSettingsSection } from '../components/PluginSettingsSection'
 import { ConfigurationLiveStatus } from '../components/PluginConfigForm/ConfigurationLiveStatus'
 import { configurationSupportsApply } from '../components/PluginConfigForm/config-live-status.mjs'
 import { parse as parseYaml } from 'yaml'
@@ -354,7 +354,7 @@ function EditableConfigSession({ connectionScope }: { connectionScope: string })
                 <Settings aria-hidden="true" /><h3>{i18n.t(entry.title)}</h3>
                 <p>{i18n.t("此项暂不支持表单编辑。")}</p>
                 <Button asChild variant="secondary"><Link to="/ops/files">{i18n.t("打开文件管理")}</Link></Button>
-              </Card> : entry ? <PluginConfigForm pluginName={key} sourceRevision={snapshot?.revision}
+              </Card> : entry ? <PluginSettingsSection pluginName={key} sourceRevision={snapshot?.revision}
                 displayTitle={i18n.t(entry.title)}
                 fieldNames={entry.fieldNames} excludedFieldNames={entry.excludedFieldNames ?? []}
                 onDirtyChange={dirty => reportDirty(key, dirty)}
