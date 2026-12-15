@@ -12,7 +12,7 @@ import { hasConsolePermission } from '../utils/console-access.mjs'
 import { CHAT_ROLE_COPY, CHAT_ROLE_LABELS } from './chat-roles-model.mjs'
 import {
   CHAT_IDENTITY_SELF_PERMISSION, CHAT_PRINCIPALS_RPC, LINK_METHOD_LABELS, bindCountdown, bindInstruction, grantCandidates, isMissingIdentityRpc, principalName,
-  promoteGlobalOwnerRequest, readBindCode, readIdentityMe, readPrincipals, readRecentIdentities, readSimulatedSendersOmitted, recentIdentitiesRequest, principalsListRequest,
+  promoteGlobalOwnerRequest, readBindCode, startBindCodePolling, readIdentityMe, readPrincipals, readRecentIdentities, readSimulatedSendersOmitted, recentIdentitiesRequest, principalsListRequest,
   type ChatGrantCandidate, type ChatIdentityMe, type ChatIdentityView, type ChatPrincipalView,
 } from './chat-identity-model.mjs'
 import type { ScopeRef } from './scope-tree.mjs'
@@ -84,11 +84,10 @@ export function MyChatIdentitySection({ highlight = false }: { highlight?: boole
   // A simulated sender never speaks: 「设为全局 owner」 needs an identity that does (the Host refuses the rest).
   const speaks = !!me?.principal?.identities.some(identity => !identity.simulatedSender)
   const linkedId = me?.principal?.id ?? null
-  // While a code is open, look again every few seconds so 「已绑定」 shows once the chat side used it.
+  // While a code is open and the tab is visible, look again every few seconds so 「已绑定」 shows once the chat side used it; stop once it expired.
   useEffect(() => {
     if (!code) return
-    const timer = setInterval(() => { setNow(Date.now()); if (Date.now() < code.expiresAt) refresh() }, 4000)
-    return () => clearInterval(timer)
+    return startBindCodePolling({ expiresAt: code.expiresAt, tick: setNow, refresh })
   }, [code, refresh])
   useEffect(() => {
     if (code && linkedId && linkedBefore.current !== linkedId && !me?.pendingCodeExpiresAt) {
