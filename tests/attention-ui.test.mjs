@@ -183,6 +183,7 @@ test('one shared read: refresh every 30 s while visible, on focus and on push ev
   }
   const timers = []
   const realSetTimeout = globalThis.setTimeout
+  const realClearTimeout = globalThis.clearTimeout
   globalThis.setTimeout = (fn, ms) => { timers.push({ fn, ms }); return timers.length }
   globalThis.clearTimeout = id => { if (timers[id - 1]) timers[id - 1].fn = () => {} }
   try {
@@ -239,7 +240,7 @@ test('one shared read: refresh every 30 s while visible, on focus and on push ev
   } finally {
     delete globalThis.window
     globalThis.setTimeout = realSetTimeout
-    globalThis.clearTimeout = clearTimeout
+    globalThis.clearTimeout = realClearTimeout
   }
   assert.equal(typeof visiblePolling.startVisiblePolling, 'function')
 })

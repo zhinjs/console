@@ -164,6 +164,8 @@ export function refreshAttention(): Promise<void> {
     },
     error => {
       if (ticket !== sequence) return
+      // A failed read does not count as recent: a focus right after it tries again.
+      lastReadAt = Number.NEGATIVE_INFINITY
       // A failed refresh keeps the last list but reports the failure.
       setState({ status: state.data ? 'ready' : 'error', data: state.data, error, refreshing: false })
     },
