@@ -1,0 +1,28 @@
+console-ui/src/i18n/messages.en.schedule-agent.mjs
+  h_b680f75345178a 28-72
+console-ui/src/pages/ScheduleExecutions.tsx
+  h_b680f75345178a 5,100,109,126,129-136,153,209
+console-ui/src/pages/schedule-builder-model.d.mts
+  h_b680f75345178a 1-45
+console-ui/src/pages/schedule-builder-model.mjs
+  h_b680f75345178a 1-361
+console-ui/src/pages/schedules.css
+  h_b680f75345178a 585-595
+console-ui/src/pages/schedules.tsx
+  h_b680f75345178a 69-84,124-125,130-142,195-196,307,324-333,508,512-513,660-688,692-714,722-723,728,744,750-757,899-900,987,1213,1228-1239,1379,1461-1463,1467-1477,1479-1493,1565-1574,1595-1601,1606-1617,1619-1628,1652-1653,1655,1663-1665,1668,1670-1671,1673,1675,1681-1699,1701,1703-1704,1706,1708-1714,1717-1736,1739-1743,1745-1766,1768-1795,1798-1855,1858,1860-1861,1864,1875,1988,2022-2045,2048-2055,2057-2073,2075-2468,2501-2524,2527-2528,2530-2537,2539,2542
+tests/schedule-builder.test.mjs
+  h_b680f75345178a 1-148
+tests/schedule-executions.test.mjs
+  h_b680f75345178a 48,62,185-195,198,210
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7e4da1f6025e36b05ac9004e4e0f15542cef4a7d",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
