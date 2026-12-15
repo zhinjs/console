@@ -74,6 +74,16 @@
     min-width: 6.5rem;
   }
 
+  .console-plugin-more-filters-btn {
+    flex-shrink: 0;
+  }
+
+  .console-plugin-more-filters-popover {
+    width: 18rem;
+    max-width: calc(100vw - var(--console-space-6));
+    padding: var(--console-space-3);
+  }
+
   .console-plugin-catalog-search {
     position: relative;
     flex: 1 1 13rem;

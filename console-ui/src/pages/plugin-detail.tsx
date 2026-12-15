@@ -9,7 +9,8 @@ import { Link } from 'react-router-dom'
 import { useLogPanel } from '../components/log-panel/LogPanel'
 import { apiFetch } from '../utils/auth'
 import { useInboxCacheScope } from '../utils/useInboxCacheScope'
-import { Alert, AlertDescription, Badge, Button, Card, CardContent, createPageChromeStore, InlineCode, PageChromeActions, PageChromeProvider, PageHeader, PageShell, Skeleton, useConfirm, usePageChromeState } from '@zhin.js/console-ui'
+import { Alert, AlertDescription, Badge, Button, Card, CardContent, createPageChromeStore, Disclosure, InlineCode, PageChromeActions, PageChromeProvider, PageHeader, PageShell, Skeleton, useConfirm, usePageChromeState } from '@zhin.js/console-ui'
+import { useDeveloperMode } from '../hooks/useDeveloperMode'
 import { StatusState } from '../components/StatusState'
 import { requestConsole } from '../utils/console-rpc'
 import { validatePluginDetail, pluginDiagnosticSummary, pluginDetailView, detailPackageState } from './plugin-detail-model.mjs'
@@ -31,7 +32,7 @@ import { defaultInstanceKey, installedPackage, sourceLabel, type PackageListEntr
 import { pluginPermissionGroups, pluginScopeSummary, pluginSettableLevels, type PluginScopeSummary, type PluginSettableLevels } from './plugin-scope-model.mjs'
 import { SCOPE_LEVEL_LABELS } from '../scope/scope-tree.mjs'
 import { activeReleaseCooldown, classifyUpdateCheck, nextReleaseCooldownExpiry, releaseCooldownNotice, releaseCooldownTime, releaseCooldownTimerDelay } from './marketplace-view-model.mjs'
-import { validateManagementState, managementLabel, canApplyPlugin, canVerifyPlugin, captureVerificationPlan, verifyApprovedPlugin, verificationSummary, verificationCheckDisplay, verificationResultDisplay, applyRequest, waitForManagementState, verificationIsCurrent, type PluginManagementState, type VerificationPlan, type VerificationResult } from './plugin-management-model.mjs'
+import { validateManagementState, managementLabel, plainPluginStatus, canApplyPlugin, canVerifyPlugin, captureVerificationPlan, verifyApprovedPlugin, verificationSummary, verificationCheckDisplay, verificationResultDisplay, applyRequest, waitForManagementState, verificationIsCurrent, type PluginManagementState, type VerificationPlan, type VerificationResult } from './plugin-management-model.mjs'
 import { PluginPageTabs } from './plugin-page-tabs'
 import { PLUGIN_OVERVIEW_TAB } from '../plugin-pages.mjs'
 import './plugins.css'
@@ -120,6 +121,7 @@ export interface PluginDetailPageProps {
  */
 export default function PluginDetailPage({ plugin: pluginName, tab }: PluginDetailPageProps = {}) {
   const i18n = useI18n()
+  const [developerMode] = useDeveloperMode()
   const logPanel = useLogPanel()
   const params = useParams<{ name: string }>()
   const name = pluginName ?? params.name
@@ -427,10 +429,12 @@ export default function PluginDetailPage({ plugin: pluginName, tab }: PluginDeta
     )
   }
 
-  const statusBadge = plugin?.management
-    ? <Badge variant={plugin.management.status === 'enabled' ? 'outline' : plugin.management.status === 'missing-config' || plugin.management.status === 'degraded' ? 'warning' : 'secondary'}>{managementLabel(plugin.management, i18n.locale)}</Badge>
-    : plugin ? <Badge variant={plugin.status === 'active' ? 'outline' : 'secondary'}>{plugin.status === 'active' ? i18n.t("代内已加载") : i18n.t("未加载")}</Badge>
+  const plainStatus = plugin?.management ? plainPluginStatus(plugin.management, i18n.locale) : null
+  const statusBadge = plugin?.management && plainStatus
+    ? <Badge variant={plainStatus.kind === 'healthy' ? 'outline' : plainStatus.kind === 'attention' ? 'warning' : 'secondary'}>{developerMode ? managementLabel(plugin.management, i18n.locale) : plainStatus.label}</Badge>
+    : plugin ? <Badge variant={plugin.status === 'active' ? 'outline' : 'secondary'}>{plugin.status === 'active' ? i18n.t("运行正常") : i18n.t("未启用")}</Badge>
       : <Badge variant={packageState ? 'secondary' : 'warning'}>{undeclaredPackage ? i18n.t("已安装，待配置") : packageState === 'dependency' ? i18n.t("依赖包，不是插件") : i18n.t("实例未报告")}</Badge>
+  const totalDeclaredPermissions = permissionGroups.reduce((sum, group) => sum + group.permissions.length, 0)
 
   return (
     <PageShell className="console-plugin-detail-page">
@@ -522,7 +526,7 @@ export default function PluginDetailPage({ plugin: pluginName, tab }: PluginDeta
           </CardContent></Card>
         </ObjectSection>
 
-        <ObjectSection title={i18n.t("声明与配置")} description={i18n.t("查看配置声明与当前运行代应用状态。")}
+        <ObjectSection title={i18n.t("运行状态与配置")} description={i18n.t("查看运行状态，处理配置或环境变量问题。")}
           actions={<>
             {canDeclare ? <Button size="sm" disabled={actionBusy} onClick={() => setDeclaring(true)}><Settings />{i18n.t("填写配置并启用")}</Button> : null}
             {!plugin?.readOnly ? logPanel.available
@@ -530,9 +534,21 @@ export default function PluginDetailPage({ plugin: pluginName, tab }: PluginDeta
               : <Button size="sm" variant="secondary" asChild><Link to={`/logs?q=${encodeURIComponent(title)}`}><Activity />{i18n.t("相关日志")}</Link></Button> : null}
           </>}>
           <Card className="console-glass-card"><CardContent className="space-y-3 p-4">
-            {plugin ? <PluginManagementSummary state={plugin.management} error={plugin.managementError} readOnly={!writable} showNavigation={false} />
-              : undeclaredPackage ? <p className="text-sm text-muted-foreground">{i18n.t("还没有声明：根配置里没有使用这个包的插件实例。")}</p>
-                : <StatusState compact error={detailError ?? error} onRetry={name ? () => void fetchPluginDetail(name) : undefined} />}
+            {plugin ? (
+              <PluginManagementSummary
+                state={plugin.management}
+                error={plugin.managementError}
+                readOnly={!writable}
+                showNavigation={false}
+                actionBusy={actionBusy || actionUnconfirmed}
+                onApply={writable && canApplyPlugin(plugin.management) ? () => void applyPlugin() : undefined}
+                onDeclare={canDeclare ? () => setDeclaring(true) : undefined}
+              />
+            ) : undeclaredPackage ? (
+              <p className="text-sm text-muted-foreground">{i18n.t("还没有启用：填写配置后即可启用此插件。")}</p>
+            ) : (
+              <StatusState compact error={detailError ?? error} onRetry={name ? () => void fetchPluginDetail(name) : undefined} />
+            )}
             {unconfirmedCheck && <Alert variant="destructive"><AlertDescription>
               {i18n.t("检查「")}{unconfirmedCheck}{i18n.t("」的结果仍未知。当前插件状态不代表之前的外部操作未发生。")}<Button variant="secondary" size="sm" className="mt-2" onClick={async () => {
                 if (!await confirm({ title: i18n.t("已核对未知检查的结果？"), description: i18n.t("请先确认日志和外部结果。继续只解除操作锁定，不会重试检查；如需再次执行，仍须读取新计划并单独批准。"), confirmLabel: i18n.t("已核对，解除锁定") })) return
@@ -543,23 +559,34 @@ export default function PluginDetailPage({ plugin: pluginName, tab }: PluginDeta
                 setVerificationPlan(null)
               }}>{i18n.t("已核对外部结果")}</Button>
             </AlertDescription></Alert>}
-            {writable && (
-              <div className="flex flex-wrap gap-2">
-                <Button variant="secondary" size="sm" onClick={() => void applyPlugin()} disabled={actionBusy || actionUnconfirmed || !canApplyPlugin(plugin?.management)}>{i18n.t("应用变更")}</Button>
-                <Button variant="secondary" size="sm" onClick={() => void loadVerificationPlan()} disabled={actionBusy || actionUnconfirmed || !canVerifyPlugin(plugin?.management)}>{i18n.t("查看业务检查")}</Button>
-                <Button variant="secondary" size="sm" onClick={() => void diagnose()} disabled={actionBusy || actionUnconfirmed}><Stethoscope />{i18n.t("诊断")}</Button>
-              </div>
-            )}
             {actionMessage && <Alert><AlertDescription>{actionMessage}</AlertDescription></Alert>}
             {actionError && (
               <Alert variant="destructive">
                 <AlertDescription>{actionError}{actionErrorDetail && <details className="mt-2 text-xs"><summary className="cursor-pointer">{i18n.t("错误详情")}</summary><p className="mt-2 break-all">{actionErrorDetail}</p></details>}{actionUnconfirmed && plugin && <Button variant="secondary" size="sm" disabled={loading} aria-busy={loading} onClick={() => void fetchPluginDetail(plugin.instanceKey)}><RefreshCw className={loading ? 'animate-spin' : ''} />{i18n.t("刷新核对状态")}</Button>}</AlertDescription>
               </Alert>
             )}
-            {verificationPlan && <section aria-label={i18n.t("业务验证计划")} className="space-y-3 rounded-lg border border-border/80 bg-muted/30 p-3.5"><p className="font-medium">{i18n.t("第 ")}{verificationPlan.generation} {i18n.t(" 代业务检查 · 尚未执行")}</p>{verificationPlan.checks.length === 0 ? <p>{i18n.t("插件未提供可执行检查。")}</p> : verificationPlan.checks.map(check => { const display = verificationCheckDisplay(check, i18n.locale); return <div key={check.id} className="space-y-2"><p>{display.title} <Badge variant="secondary">{check.scope === 'local' ? i18n.t("本地") : i18n.t("平台")}</Badge></p><ul className="list-disc pl-5 text-xs text-muted-foreground">{display.effects.map((effect,index) => <li key={index}>{effect}</li>)}</ul><Button size="sm" disabled={actionLoading || actionUnconfirmed} onClick={() => void runVerification(check.id)}>{i18n.t("审阅并批准一次")}</Button></div> })}</section>}
-            {verificationInvalidated && <p role="status" className="text-sm text-warning">{i18n.t("当前代、配置或连接证据已变化，旧检查结果已失效。请重新查看业务检查并验证。")}</p>}
-            {verificationResult && verificationIsCurrent(verificationResult.outcome, verificationResult.plan, plugin?.management, undefined, i18n.locale) && <section aria-label={i18n.t("业务验证结果")} className="space-y-2 rounded-lg border border-border/80 bg-muted/30 p-3.5"><p className="font-medium">{verificationSummary(verificationResult.outcome, i18n.locale)}</p><p className="text-sm">{verificationDisplay?.summary}</p><ul className="list-disc pl-5 text-xs">{verificationDisplay?.evidence.map((evidence,index) => <li key={index}>{evidence}</li>)}</ul></section>}
-            {diagnostic != null && <PluginDiagnostic value={diagnostic} />}
+            {writable || verificationPlan || verificationResult || verificationInvalidated || diagnostic != null ? (
+              <Disclosure
+                summary={i18n.t("开发者诊断")}
+                description={i18n.t("运行代应用、业务检查、配置诊断与运行时能力")}
+                defaultOpen={developerMode || Boolean(verificationPlan || verificationResult || verificationInvalidated || diagnostic != null)}
+              >
+                <div className="space-y-3">
+                  {writable ? (
+                    <div className="flex flex-wrap gap-2">
+                      <Button variant="secondary" size="sm" onClick={() => void applyPlugin()} disabled={actionBusy || actionUnconfirmed || !canApplyPlugin(plugin?.management)}>{i18n.t("应用变更")}</Button>
+                      <Button variant="secondary" size="sm" onClick={() => void loadVerificationPlan()} disabled={actionBusy || actionUnconfirmed || !canVerifyPlugin(plugin?.management)}>{i18n.t("查看业务检查")}</Button>
+                      <Button variant="secondary" size="sm" onClick={() => void diagnose()} disabled={actionBusy || actionUnconfirmed}><Stethoscope />{i18n.t("诊断")}</Button>
+                      <Button variant="ghost" size="sm" asChild><Link to={`${CONSOLE_PATHS.introspection}?filter=${encodeURIComponent(instanceKey)}`}><Blocks />{i18n.t("运行时能力")}</Link></Button>
+                    </div>
+                  ) : null}
+                  {verificationPlan && <section aria-label={i18n.t("业务验证计划")} className="space-y-3 rounded-lg border border-border/80 bg-muted/30 p-3.5"><p className="font-medium">{i18n.t("第 ")}{verificationPlan.generation} {i18n.t(" 代业务检查 · 尚未执行")}</p>{verificationPlan.checks.length === 0 ? <p>{i18n.t("插件未提供可执行检查。")}</p> : verificationPlan.checks.map(check => { const display = verificationCheckDisplay(check, i18n.locale); return <div key={check.id} className="space-y-2"><p>{display.title} <Badge variant="secondary">{check.scope === 'local' ? i18n.t("本地") : i18n.t("平台")}</Badge></p><ul className="list-disc pl-5 text-xs text-muted-foreground">{display.effects.map((effect,index) => <li key={index}>{effect}</li>)}</ul><Button size="sm" disabled={actionLoading || actionUnconfirmed} onClick={() => void runVerification(check.id)}>{i18n.t("审阅并批准一次")}</Button></div> })}</section>}
+                  {verificationInvalidated && <p role="status" className="text-sm text-warning">{i18n.t("当前代、配置或连接证据已变化，旧检查结果已失效。请重新查看业务检查并验证。")}</p>}
+                  {verificationResult && verificationIsCurrent(verificationResult.outcome, verificationResult.plan, plugin?.management, undefined, i18n.locale) && <section aria-label={i18n.t("业务验证结果")} className="space-y-2 rounded-lg border border-border/80 bg-muted/30 p-3.5"><p className="font-medium">{verificationSummary(verificationResult.outcome, i18n.locale)}</p><p className="text-sm">{verificationDisplay?.summary}</p><ul className="list-disc pl-5 text-xs">{verificationDisplay?.evidence.map((evidence,index) => <li key={index}>{evidence}</li>)}</ul></section>}
+                  {diagnostic != null && <PluginDiagnostic value={diagnostic} />}
+                </div>
+              </Disclosure>
+            ) : null}
           </CardContent></Card>
           {declaring ? (
             <DeclarePluginDialog need={declareNeed}
@@ -567,26 +594,37 @@ export default function PluginDetailPage({ plugin: pluginName, tab }: PluginDeta
           ) : null}
         </ObjectSection>
 
-        <ObjectSection title={i18n.t("权限")} description={i18n.t("插件声明的页面与 RPC 权限（查看 / 操作 / 管理）。")}
+        <ObjectSection title={i18n.t("权限")} description={i18n.t("插件在聊天与控制台中的权限说明。")}
           actions={hasConsolePermission('iam.view') ? <Button size="sm" variant="secondary" asChild><Link to={CONSOLE_PATHS.accessRoles}><Shield />{i18n.t("角色")}</Link></Button> : undefined}>
           <Card className="console-glass-card"><CardContent className="space-y-3 p-4">
             {permissions.status === 'skipped' ? <StatusState compact kind="forbidden" permissions={['iam.view']} description={i18n.t("插件权限目录随角色列表一起提供，需要访问控制的查看权限。")} />
               : permissions.status === 'loading' ? <Skeleton className="h-16" />
                 : permissions.status === 'failed' ? <StatusState compact error={permissions.error} />
-                  : permissionGroups.every(group => !group.permissions.length) ? <StatusState compact kind="empty" title={i18n.t("没有声明权限")} description={i18n.t("这个插件没有自己的页面或 RPC 权限；它的命令权限见「命令权限说明」。")} />
+                  : totalDeclaredPermissions === 0 ? <StatusState compact kind="empty" title={i18n.t("没有声明额外权限")} description={i18n.t("这个插件没有额外的控制台权限；聊天命令权限请查看「命令权限说明」。")} />
                     : (
-                      <ul className="space-y-3">
-                        {permissionGroups.filter(group => group.permissions.length).map(group => (
-                          <li key={group.level} className="space-y-1">
-                            <p className="text-sm font-medium">{i18n.t(LEVEL_LABELS[group.level])} <span className="text-xs font-normal text-muted-foreground">{i18n.t("由 {0} 统一授予", [group.catalogPermission])}</span></p>
-                            <ul className="console-code-list text-xs">
-                              {group.permissions.map(item => (
-                                <li key={item.permission}><InlineCode title={item.description}>{item.permission}</InlineCode></li>
-                              ))}
-                            </ul>
-                          </li>
-                        ))}
-                      </ul>
+                      <div className="space-y-3">
+                        <p className="text-sm text-muted-foreground">
+                          {i18n.t("此插件声明了 {0} 项控制台权限，可在「访问控制 → 角色」中统一分配。", [totalDeclaredPermissions])}
+                        </p>
+                        <Disclosure
+                          summary={i18n.t("开发者诊断")}
+                          description={i18n.t("原始权限目录（read / operate / manage）")}
+                          defaultOpen={developerMode}
+                        >
+                          <ul className="space-y-3">
+                            {permissionGroups.filter(group => group.permissions.length).map(group => (
+                              <li key={group.level} className="space-y-1">
+                                <p className="text-sm font-medium">{i18n.t(LEVEL_LABELS[group.level])} <span className="text-xs font-normal text-muted-foreground">{i18n.t("由 {0} 统一授予", [group.catalogPermission])}</span></p>
+                                <ul className="console-code-list text-xs">
+                                  {group.permissions.map(item => (
+                                    <li key={item.permission}><InlineCode title={item.description}>{item.permission}</InlineCode></li>
+                                  ))}
+                                </ul>
+                              </li>
+                            ))}
+                          </ul>
+                        </Disclosure>
+                      </div>
                     )}
             <Link className="text-sm underline" to={`${CONSOLE_PATHS.permissions}?q=${encodeURIComponent(instanceKey)}`}>{i18n.t("命令权限说明")}</Link>
           </CardContent></Card>
@@ -594,7 +632,7 @@ export default function PluginDetailPage({ plugin: pluginName, tab }: PluginDeta
       </div>
 
       <ObjectSection title={i18n.t("能力清单")} description={i18n.t("当前注册的命令、中间件、组件与工具。")}
-        actions={<Button size="sm" variant="secondary" asChild><Link to={`${CONSOLE_PATHS.introspection}?filter=${encodeURIComponent(instanceKey)}`}><Blocks />{i18n.t("运行时能力")}</Link></Button>}>
+        actions={developerMode ? <Button size="sm" variant="secondary" asChild><Link to={`${CONSOLE_PATHS.introspection}?filter=${encodeURIComponent(instanceKey)}`}><Blocks />{i18n.t("运行时能力")}</Link></Button> : undefined}>
         {!plugin ? <StatusState compact error={detailError ?? error} description={i18n.t("能力清单由实例报告；实例恢复后再查看。")} />
           : plugin.features.length === 0 ? <StatusState compact kind="empty" title={i18n.t("暂无已加载能力")} description={i18n.t("未注册命令、中间件或工具，可能仅提供配置或后台任务。")} />
             : (
@@ -609,7 +647,7 @@ export default function PluginDetailPage({ plugin: pluginName, tab }: PluginDeta
                           <Icon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                           <h3 className="text-sm font-semibold">{feature.desc}</h3>
                           <Badge variant="secondary" size="sm">{feature.count}</Badge>
-                          {tab ? <Link className="ml-auto text-xs underline" to={`${CONSOLE_PATHS.introspection}?tab=${tab}&filter=${encodeURIComponent(instanceKey)}`}>{i18n.t("原始视图")}</Link> : null}
+                          {developerMode && tab ? <Link className="ml-auto text-xs underline" to={`${CONSOLE_PATHS.introspection}?tab=${tab}&filter=${encodeURIComponent(instanceKey)}`}>{i18n.t("原始视图")}</Link> : null}
                         </div>
                         {feature.items.length ? (
                           <ul className="max-h-48 divide-y divide-border overflow-y-auto pr-1">

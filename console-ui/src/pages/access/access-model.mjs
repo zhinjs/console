@@ -377,6 +377,48 @@ export function actorLabel(actor, usersById, t) {
   return actor
 }
 
+/** Human-readable label for common audit action codes; returns `null` for unknown codes. */
+export function auditActionLabel(action, t) {
+  if (typeof action !== 'string' || !action) return null
+  const exact = {
+    'auth.login': t('登录控制台'),
+    'auth.logout': t('退出登录'),
+    'auth.password': t('修改密码'),
+    'auth.setup': t('初始化所有者'),
+    [IAM_RPC.USERS_LIST]: t('查看用户列表'),
+    [IAM_RPC.USERS_CREATE]: t('创建用户'),
+    [IAM_RPC.USERS_UPDATE]: t('修改用户信息'),
+    [IAM_RPC.USERS_DISABLE]: t('停用/启用用户'),
+    [IAM_RPC.USERS_DELETE]: t('删除用户'),
+    [IAM_RPC.USERS_RESET_PASSWORD]: t('重置用户密码'),
+    [IAM_RPC.ROLES_LIST]: t('查看角色列表'),
+    [IAM_RPC.ROLES_CREATE]: t('创建角色'),
+    [IAM_RPC.ROLES_UPDATE]: t('修改角色权限'),
+    [IAM_RPC.ROLES_DELETE]: t('删除角色'),
+    [IAM_RPC.BINDINGS_SET]: t('更新用户角色'),
+    [IAM_RPC.TOKENS_LIST]: t('查看 API 令牌'),
+    [IAM_RPC.TOKENS_CREATE]: t('创建 API 令牌'),
+    [IAM_RPC.TOKENS_REVOKE]: t('吊销 API 令牌'),
+    [IAM_RPC.AUDIT_LIST]: t('查看审计日志'),
+    'config.read': t('读取配置'),
+    'config.write': t('修改配置'),
+    'config.update': t('修改配置'),
+    'config.save': t('修改配置'),
+    'config.env.read': t('读取环境变量'),
+    'config.env.write': t('修改环境变量'),
+    'ops.config.read': t('读取配置'),
+    'ops.config.write': t('修改配置'),
+    'ops.env.read': t('读取环境变量'),
+    'ops.env.write': t('修改环境变量'),
+  }
+  if (Object.hasOwn(exact, action)) return exact[action]
+  if (action.startsWith('iam.users.')) return t('用户管理')
+  if (action.startsWith('iam.roles.')) return t('角色管理')
+  if (action.startsWith('iam.tokens.')) return t('令牌管理')
+  if (action.startsWith('config.')) return t('配置变更')
+  return null
+}
+
 /** Badge for an audit outcome; a success is the steady state and gets none (plain text, console#125). */
 export function outcomeVariant(outcome) {
   if (outcome === 'ok') return null

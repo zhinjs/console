@@ -328,8 +328,9 @@ test('访问控制 never says 「只能查看」 next to a 无权限 panel', () 
   const render = (permissions, errorKind) => {
     const { ReadOnlyNotice } = component('pages/access/access-components.tsx', {
       'lucide-react': new Proxy({}, { get: () => 'i' }),
-      '@zhin.js/console-ui': { Badge: 'span', Button: 'button', Checkbox: 'input', Input: 'input', SelectField: 'select' },
+      '@zhin.js/console-ui': { Badge: 'span', Button: 'button', Checkbox: 'input', Disclosure: 'details', Input: 'input', SelectField: 'select' },
       '../../components/StatusState': { StatusState: () => null },
+      '../../hooks/useDeveloperMode': { useDeveloperMode: () => [false, () => {}] },
       '../features/use-feature-data': { useEndpointList: () => ({ data: [] }) },
       '../../hooks/use-console-access': { useConsoleAccess: () => createConsoleAccess(permissions) },
     })

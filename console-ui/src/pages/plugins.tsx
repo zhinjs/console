@@ -10,8 +10,9 @@ import { useConsoleAccess } from '../hooks/use-console-access'
 import { hasConsolePermission } from '../utils/console-access.mjs'
 import { CONSOLE_PATHS, featureGlobalHref } from '../console-routes.mjs'
 import {
-  Alert, AlertDescription, Badge, Banner, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, InlineCode, Input, PageHeader, PageShell, Segmented, SelectField, Skeleton,
+  Alert, AlertDescription, Badge, Banner, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, InlineCode, Input, PageHeader, PageShell, Popover, PopoverContent, PopoverTrigger, Segmented, SelectField, Skeleton,
 } from '@zhin.js/console-ui'
+import { useDeveloperMode } from '../hooks/useDeveloperMode'
 import { PluginSettingsSection } from '../components/PluginSettingsSection'
 import { SlideOverDrawer } from '../components/SlideOverDrawer'
 import { StatusState } from '../components/StatusState'
@@ -43,10 +44,10 @@ const HEALTH_TONES: Record<PluginHealth, 'enabled' | 'warning' | 'disabled'> = {
   healthy: 'enabled', pending: 'warning', inactive: 'disabled', undeclared: 'disabled', unreported: 'disabled',
 }
 const FILTERS: { key: HealthFilter; label: string }[] = [
-  { key: 'all', label: '已安装' },
-  { key: 'healthy', label: '运行正常' },
-  { key: 'pending', label: '需要处理' },
-  { key: 'inactive', label: '未加载' },
+  { key: 'all', label: '全部' },
+  { key: 'healthy', label: '运行中' },
+  { key: 'pending', label: '需处理' },
+  { key: 'inactive', label: '未启用' },
 ]
 
 const TYPE_LABELS: Record<PluginType, string> = { adapter: '适配器', ai: 'AI', feature: '功能插件' }
@@ -88,6 +89,7 @@ export default function PluginsPage() {
 
 function PluginsPageSession({ connectionScope }: { connectionScope: string }) {
   const i18n = useI18n()
+  const [developerMode] = useDeveloperMode()
   const access = useConsoleAccess()
   const canViewPackages = hasConsolePermission('feature.view', access)
   const canReadConfig = hasConsolePermission('ops.config.read', access)
@@ -242,7 +244,7 @@ function PluginsPageSession({ connectionScope }: { connectionScope: string }) {
         title={i18n.t("插件")}
         description={i18n.t("已安装插件与状态，范围开关在功能矩阵设置。")}
         actions={<>
-          <Button variant="text" size="sm" asChild><Link to={CONSOLE_PATHS.introspection}><Blocks />{i18n.t("运行时能力")}</Link></Button>
+          {developerMode ? <Button variant="text" size="sm" asChild><Link to={CONSOLE_PATHS.introspection}><Blocks />{i18n.t("运行时能力")}</Link></Button> : null}
           <Button variant="secondary" size="sm" disabled={loading} aria-busy={loading || undefined} onClick={() => void refreshCurrent()}>
             <RefreshCw className={loading ? 'animate-spin' : ''} />{i18n.t("刷新")}
           </Button>
@@ -291,34 +293,69 @@ function PluginsPageSession({ connectionScope }: { connectionScope: string }) {
 
             <div className="console-plugin-catalog-toolbar is-sticky">
               <p className="sr-only">{i18n.t("共 {0} 个", [rows.length])}</p>
-              {/* The Plugins design's filter: one segmented control with the counts (formerly the four stat cards). */}
+              {/* Streamlined toolbar: status pills + search + compact 「更多筛选」 popover for grouping & sorting. */}
               <Segmented role="radiogroup" aria-label={i18n.t("健康状态")} value={statusFilter} onValueChange={setStatusFilter} className="console-plugin-catalog-filters"
                 options={FILTERS.map(option => ({ value: option.key, label: <span className="inline-flex items-center gap-1 whitespace-nowrap">{i18n.t(option.label)}<span className="console-plugin-filter-count">{counts[option.key]}</span></span> }))} />
-              <Segmented role="radiogroup" aria-label={i18n.t("分组方式")} value={groupBy} onValueChange={setGroupBy} className="console-plugin-catalog-groups"
-                options={GROUPS.map(option => ({ value: option.key, label: i18n.t(option.label) }))} />
-              <div className="console-plugin-catalog-sort">
-                <SelectField
-                  aria-label={i18n.t("排序字段")}
-                  value={sortKey}
-                  onValueChange={value => { if (SORT_KEYS.includes(value as InventorySortKey)) setSortTo(value as InventorySortKey, sortDirection) }}
-                  options={SORT_KEYS.map(key => ({ value: key, label: i18n.t(SORT_LABELS[key]) }))}
-                  className="console-plugin-sort-select"
-                />
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setSortTo(sortKey, sortDirection === 'asc' ? 'desc' : 'asc')}
-                >
-                  {sortDirection === 'asc' ? <ArrowUp aria-hidden="true" /> : <ArrowDown aria-hidden="true" />}
-                  {sortDirection === 'asc' ? i18n.t("升序") : i18n.t("降序")}
-                </Button>
-              </div>
               <div className="console-plugin-catalog-search">
                 <Search aria-hidden="true" />
                 <Input type="search" aria-label={i18n.t("搜索插件…")} placeholder={i18n.t("搜索插件…")} value={search}
                   onChange={e => setSearch(e.target.value)} className="pl-10" />
               </div>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button type="button" variant="secondary" size="sm" className="console-plugin-more-filters-btn">
+                    <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{i18n.t("更多筛选")}</span>
+                    {(groupBy !== 'none' || sortKey !== 'name' || sortDirection !== 'asc') ? (
+                      <Badge variant="outline" size="sm">
+                        {(groupBy !== 'none' ? 1 : 0) + (sortKey !== 'name' || sortDirection !== 'asc' ? 1 : 0)}
+                      </Badge>
+                    ) : null}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="end" className="console-plugin-more-filters-popover">
+                  <div className="space-y-3">
+                    <div className="space-y-1.5">
+                      <p className="text-xs font-medium text-muted-foreground">{i18n.t("分组方式")}</p>
+                      <Segmented role="radiogroup" aria-label={i18n.t("分组方式")} value={groupBy} onValueChange={setGroupBy} className="console-plugin-catalog-groups"
+                        options={GROUPS.map(option => ({ value: option.key, label: i18n.t(option.label) }))} />
+                    </div>
+                    <div className="space-y-1.5">
+                      <p className="text-xs font-medium text-muted-foreground">{i18n.t("排序")}</p>
+                      <div className="console-plugin-catalog-sort">
+                        <SelectField
+                          aria-label={i18n.t("排序字段")}
+                          value={sortKey}
+                          onValueChange={value => { if (SORT_KEYS.includes(value as InventorySortKey)) setSortTo(value as InventorySortKey, sortDirection) }}
+                          options={SORT_KEYS.map(key => ({ value: key, label: i18n.t(SORT_LABELS[key]) }))}
+                          className="console-plugin-sort-select"
+                        />
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => setSortTo(sortKey, sortDirection === 'asc' ? 'desc' : 'asc')}
+                        >
+                          {sortDirection === 'asc' ? <ArrowUp aria-hidden="true" /> : <ArrowDown aria-hidden="true" />}
+                          {sortDirection === 'asc' ? i18n.t("升序") : i18n.t("降序")}
+                        </Button>
+                      </div>
+                    </div>
+                    {(groupBy !== 'none' || sortKey !== 'name' || sortDirection !== 'asc') ? (
+                      <div className="flex justify-end border-t border-[hsl(var(--console-line))] pt-2">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => updateParams(next => { next.delete('group'); applyInventorySort(next, 'name', 'asc') })}
+                        >
+                          {i18n.t("重置筛选")}
+                        </Button>
+                      </div>
+                    ) : null}
+                  </div>
+                </PopoverContent>
+              </Popover>
             </div>
 
             {filtered.length ? (

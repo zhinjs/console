@@ -11,7 +11,9 @@ export interface VerificationResult { packageName:string; instanceKey:string; ch
 export interface WorkflowRequest { readonly type:string; readonly [key:string]:unknown }
 export interface MutationPlan { packageName:string; instanceKey:string; projectRevision?:string; configurationRevision?:string|null; requestedSpec?:string }
 export function validateManagementState(state:unknown, instanceKey?:string, locale?: 'zh-CN' | 'en'):PluginManagementState;
+export interface PlainPluginStatus { readonly kind: 'healthy' | 'inactive' | 'attention' | 'unknown'; readonly label: string; readonly description: string; readonly fix: 'env' | 'declare' | 'apply' | 'configure' | null }
 export function managementLabel(state?:PluginManagementState|null, locale?: 'zh-CN' | 'en'):string;
+export function plainPluginStatus(state?:PluginManagementState|null, locale?: 'zh-CN' | 'en'):PlainPluginStatus;
 export function canApplyPlugin(state?:PluginManagementState|null,currentPlan?:unknown):boolean;
 export function canVerifyPlugin(state?:PluginManagementState|null,currentPlan?:unknown):boolean;
 export function captureVerificationPlan(plan:unknown,state:PluginManagementState, locale?: 'zh-CN' | 'en'):VerificationPlan;

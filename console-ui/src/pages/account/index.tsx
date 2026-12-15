@@ -12,6 +12,7 @@ import { getApiBase, getToken } from '../../utils/auth'
 import { ObjectSection } from '../../scope/ObjectPageLayout'
 import { useConsoleSession } from '../../hooks/use-console-session'
 import { useConsoleAccess } from '../../hooks/use-console-access'
+import { useDeveloperMode } from '../../hooks/useDeveloperMode'
 import { hasConsolePermission } from '../../utils/console-access.mjs'
 import { requestSetup } from '../../utils/console-session.mjs'
 import { changeOwnPassword, createOwnToken, fetchMe, listOwnTokens, readOwnTokenList, revokeOwnToken } from '../../utils/console-auth-api'
@@ -31,11 +32,17 @@ import '../admin-pages.css'
 /** Personal settings (ADR 0049 §5): who I am, change my password, my API tokens (`/auth/tokens`). */
 export default function AccountPage() {
   const i18n = useI18n()
+  const [developerMode] = useDeveloperMode()
   const { me, legacy } = useConsoleSession()
   const signedInUser = me?.kind === 'user' || me?.kind === 'api-token'
 
   return <PageShell>
-    <PageHeader title={i18n.t('个人设置')} description={i18n.t('身份、密码与 API 令牌（由网关保存，实例离线可改）。')} />
+    <PageHeader
+      title={i18n.t('个人设置')}
+      description={developerMode
+        ? i18n.t('身份、密码与 API 令牌（由网关保存，实例离线可改）。')
+        : i18n.t('管理你的账号信息、登录密码与 API 令牌。')}
+    />
     {!signedInUser ? (
       legacy ? <StatusState kind="unsupported" description={i18n.t('此 Host 版本较旧，不支持账号：升级 Host 后用账号登录，这里会出现个人设置。')} />
         : me?.kind === 'bootstrap' ? (
@@ -58,6 +65,7 @@ export default function AccountPage() {
 
 function IdentitySection({ me }: { me: ConsoleMe }) {
   const i18n = useI18n()
+  const [developerMode] = useDeveloperMode()
   const access = useConsoleAccess()
   const canManageUsers = hasConsolePermission('iam.manage', access)
   const roles = me.bindings.filter(binding => binding.role)
@@ -72,14 +80,17 @@ function IdentitySection({ me }: { me: ConsoleMe }) {
       <div className="flex flex-wrap gap-2" aria-label={i18n.t('角色')}>
         {roles.length ? roles.map((binding, index) => (
           <Badge key={`${binding.role}-${index}`} variant={binding.role === 'owner' && binding.scope.kind === 'global' ? 'info' : 'secondary'}>
-            {builtinRoleLabel(binding.role ?? '', i18n.t) ?? binding.role} · {scopeLabel(binding.scope, i18n.t)}
+            {builtinRoleLabel(binding.role ?? '', i18n.t) ?? binding.role}
+            {binding.scope.kind !== 'global' ? ` · ${scopeLabel(binding.scope, i18n.t)}` : ''}
           </Badge>
         )) : <span className="console-admin-note">{i18n.t('没有分配角色：请联系所有者在「访问控制 → 用户」里绑定角色。')}</span>}
       </div>
       <p className="console-admin-note">
         {canManageUsers
           ? <>{i18n.t('显示名和角色在「访问控制 → 用户」修改。')} <Link className="underline" to={P.accessUsers}>{i18n.t('打开用户列表')}</Link></>
-          : i18n.t('显示名和角色由有 iam.manage 权限的管理员修改。')}
+          : developerMode
+            ? i18n.t('显示名和角色由有 iam.manage 权限的管理员修改。')
+            : i18n.t('显示名和角色请联系管理员修改。')}
       </p>
     </Card>
   </ObjectSection>
