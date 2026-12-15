@@ -582,6 +582,17 @@
     .console-cron-mode-picker {
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
+
+    .console-cron-mode-picker.is-two-col {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .console-cron-schedule-box {
+    padding: var(--console-space-3);
+    border-radius: var(--console-radius-2);
+    border: var(--console-border-hairline) solid var(--console-border-subtle);
+    background: hsl(var(--muted) / 0.35);
   }
 
   .dark .console-cron-mode-picker {

@@ -2,6 +2,7 @@ import { StatusState } from '../components/StatusState'
 import { useEffect, useRef, useState } from 'react'
 import { RefreshCw, ChevronRight, Clock, Trash2 } from 'lucide-react'
 import { useI18n } from '../i18n'
+import { useDeveloperMode } from '../hooks/useDeveloperMode'
 import { apiFetch } from '../utils/auth'
 import { isInboxCacheScopeActive } from '../utils/inbox-cache'
 import { hasConsolePermission } from '../utils/console-access.mjs'
@@ -96,6 +97,7 @@ function AttemptTrace({ attempt, scope }: { attempt: ExecutionAttempt; scope: st
 
 export function ExecutionRecordContent({ record, scope, actionKind }: { record: ExecutionRecord; scope: string; actionKind?: string }) {
   const i18n = useI18n()
+  const [developerMode] = useDeveloperMode()
   const [traceAttempt, setTraceAttempt] = useState('')
   const deterministic = isDeterministicActionKind(actionKind)
   const time = (value: number) => new Date(value).toLocaleString(i18n.locale)
@@ -104,7 +106,7 @@ export function ExecutionRecordContent({ record, scope, actionKind }: { record: 
     {record.recordingIssue ? <Alert><AlertDescription>{i18n.t('部分执行记录未能持久保存，以下记录可能不完整。')}</AlertDescription></Alert> : null}
     {record.status === 'interrupted' ? <Alert><AlertDescription>{i18n.t('进程中断前未记录最终结果，不能据此判断操作是否完成。')}</AlertDescription></Alert> : null}
     <details className="text-sm"><summary className="cursor-pointer text-muted-foreground">{i18n.t('运行信息')}</summary><dl className="console-cron-metadata mt-3">
-      <div><dt>{i18n.t('任务 ID')}</dt><dd><code>{record.jobId}</code></dd></div><div><dt>{i18n.t('运行 ID')}</dt><dd><code>{record.runId}</code></dd></div>
+      {developerMode ? <><div><dt>{i18n.t('任务 ID')}</dt><dd><code>{record.jobId}</code></dd></div><div><dt>{i18n.t('运行 ID')}</dt><dd><code>{record.runId}</code></dd></div></> : null}
       <div><dt>{i18n.t('触发来源')}</dt><dd>{i18n.t(({ scheduled: '定时触发', manual: '手动触发', event: '事件触发', preview: '预演' })[record.source])}</dd></div>
       {record.scheduledAt === undefined ? null : <div><dt>{i18n.t('计划执行时间')}</dt><dd>{time(record.scheduledAt)}</dd></div>}
       {record.finishedAt === undefined ? null : <div><dt>{i18n.t('结束时间')}</dt><dd>{time(record.finishedAt)}</dd></div>}
@@ -121,15 +123,17 @@ export function ExecutionRecordContent({ record, scope, actionKind }: { record: 
         <li className="schedule-execution-queued"><Clock aria-hidden="true" /><span>{i18n.t('已入队')}</span><time dateTime={new Date(record.queuedAt).toISOString()}>{time(record.queuedAt)}</time></li>
         {record.attempts.map(attempt => <li key={attempt.attemptId} className="schedule-execution-attempt">
           <div className="schedule-execution-attempt-heading"><h4>{i18n.t('尝试 {0}', [attempt.number])}</h4><span>{time(attempt.startedAt)}{attempt.finishedAt === undefined ? '' : ` – ${time(attempt.finishedAt)}`}</span></div>
-          <ol className="schedule-execution-events">{attempt.progress.map((event, index) => <li key={index}><time dateTime={new Date(event.at).toISOString()}>{new Date(event.at).toLocaleTimeString(i18n.locale)}</time><span>{progressLabel(event, i18n.locale)}</span>{event.code ? <code>{event.code}</code> : null}</li>)}</ol>
+          <ol className="schedule-execution-events">{attempt.progress.map((event, index) => <li key={index}><time dateTime={new Date(event.at).toISOString()}>{new Date(event.at).toLocaleTimeString(i18n.locale)}</time><span>{progressLabel(event, i18n.locale)}</span>{developerMode && event.code ? <code>{event.code}</code> : null}</li>)}</ol>
           {attempt.result ? <><p>{attempt.result.status === 'budget_partial' ? i18n.t('部分完成（预算耗尽）') : attempt.result.success ? i18n.t('本次尝试已完成') : attempt.result.status === 'cancelled' ? i18n.t('本次尝试已取消') : i18n.t('本次尝试未完成')}{attempt.result.delivery ? ` · ${deliveryStatus(attempt.result.delivery.status, i18n.locale, attempt.result.delivery.deliveryUnknown)}` : ''}</p>{attempt.result.error ? <p className="text-destructive">{attempt.result.error}</p> : null}</> : <p className="text-muted-foreground">{i18n.t('尚未记录本次尝试结果。')}</p>}
           {attempt.retry ? <p className="text-muted-foreground">{i18n.t(attempt.retry.decision === 'retry' ? '继续重试：{0}' : '停止重试：{0}', [i18n.t(retryReasons[attempt.retry.reason] ?? attempt.retry.reason)])}</p> : null}
-          {deterministic
-            ? <p className="text-xs text-muted-foreground">{i18n.t('确定性任务直接执行，不经过 AI 推理。')}</p>
-            : <>
-                <Button variant="ghost" size="sm" onClick={() => setTraceAttempt(traceAttempt === attempt.attemptId ? '' : attempt.attemptId)} aria-expanded={traceAttempt === attempt.attemptId}>{i18n.t(traceAttempt === attempt.attemptId ? '收起诊断轨迹' : '查看诊断轨迹')}</Button>
-                {traceAttempt === attempt.attemptId ? <AttemptTrace key={attempt.attemptId} attempt={attempt} scope={scope} /> : null}
-              </>}
+          {developerMode ? (
+            deterministic
+              ? <p className="text-xs text-muted-foreground">{i18n.t('确定性任务直接执行，不经过 AI 推理。')}</p>
+              : <>
+                  <Button variant="ghost" size="sm" onClick={() => setTraceAttempt(traceAttempt === attempt.attemptId ? '' : attempt.attemptId)} aria-expanded={traceAttempt === attempt.attemptId}>{i18n.t(traceAttempt === attempt.attemptId ? '收起诊断轨迹' : '查看诊断轨迹')}</Button>
+                  {traceAttempt === attempt.attemptId ? <AttemptTrace key={attempt.attemptId} attempt={attempt} scope={scope} /> : null}
+                </>
+          ) : null}
         </li>)}
       </ol></TabsContent>
     </Tabs>
@@ -146,6 +150,7 @@ function ExecutionDetail({ jobId, runId, scope, actionKind }: { jobId: string; r
 
 export function ScheduleExecutions({ jobId, label, actionKind, connectionScope }: { jobId?: string; label?: string; actionKind?: string; connectionScope: string }) {
   const i18n = useI18n()
+  const [developerMode] = useDeveloperMode()
   const sequence = useRef(0)
   const pending = useRef<AbortController | null>(null)
   const [page, setPage] = useState<ExecutionPage | null>(null)
@@ -201,7 +206,7 @@ export function ScheduleExecutions({ jobId, label, actionKind, connectionScope }
     {error ? <ReadError error={error} retry={() => { void load(page?.nextCursor ?? undefined) }} /> : null}
     {loading && !page ? <StatusState kind="loading" compact title={i18n.t('正在读取执行记录…')} /> : page && !page.runs.length ? <p className="schedule-executions-empty">{i18n.t('暂无可用执行记录。较早的执行可能未保存或已过期。')}</p> : null}
     {page?.runs.length ? <ul className="schedule-executions-list">{page.runs.map(run => <li key={run.runId}><button type="button" onClick={() => { if (active()) setSelected(run) }} className="schedule-execution-row">
-      <span>{jobId === undefined ? <strong>{run.label || run.jobId}</strong> : null}<time dateTime={new Date(run.queuedAt).toISOString()}>{new Date(run.queuedAt).toLocaleString(i18n.locale)}</time><span className="schedule-execution-facts">{executionStatus(run.status, i18n.locale)} · {i18n.t('{0} 次尝试', [run.attemptCount])}{run.startedAt !== undefined && run.finishedAt !== undefined ? ` · ${((run.finishedAt - run.startedAt) / 1000).toLocaleString(i18n.locale, { maximumFractionDigits: 1 })} s` : ''}</span></span>
+      <span>{jobId === undefined ? <strong>{run.label || (developerMode ? run.jobId : i18n.t('定时任务'))}</strong> : null}<time dateTime={new Date(run.queuedAt).toISOString()}>{new Date(run.queuedAt).toLocaleString(i18n.locale)}</time><span className="schedule-execution-facts">{executionStatus(run.status, i18n.locale)} · {i18n.t('{0} 次尝试', [run.attemptCount])}{run.startedAt !== undefined && run.finishedAt !== undefined ? ` · ${((run.finishedAt - run.startedAt) / 1000).toLocaleString(i18n.locale, { maximumFractionDigits: 1 })} s` : ''}</span></span>
       <span className="schedule-execution-row-end">{run.deliveryStatus ? <Badge variant={run.deliveryStatus === 'failed' ? 'destructive' : 'outline'}>{deliveryStatus(run.deliveryStatus, i18n.locale)}</Badge> : null}{run.recordingIssue ? <span>{i18n.t('记录不完整')}</span> : null}<ChevronRight aria-hidden="true" /></span>
     </button></li>)}</ul> : null}
     {page?.nextCursor ? <Button variant="secondary" size="sm" disabled={loading} onClick={() => { void load(page.nextCursor ?? undefined) }}>{i18n.t(loading ? '读取中…' : '加载更早记录')}</Button> : null}

@@ -66,7 +66,22 @@ import { CONSOLE_REST, CONSOLE_RPC, ENDPOINT_RPC } from '../contracts/zhin-conso
 import { requestConsole } from '../utils/console-rpc'
 import { hasConsolePermission } from '../utils/console-access.mjs'
 import { useConsoleAccess } from '../hooks/use-console-access'
-import { describeCron, relativeUntil } from './cron-schedule.mjs'
+import { useDeveloperMode } from '../hooks/useDeveloperMode'
+import { relativeUntil } from './cron-schedule.mjs'
+import {
+  VISUAL_FREQUENCIES,
+  WEEKDAY_OPTIONS,
+  DEFAULT_VISUAL_SCHEDULE,
+  SCHEDULE_TEMPLATES,
+  parseTimeString,
+  formatTimeString,
+  buildCronFromVisual,
+  parseCronToVisual,
+  describeSchedule,
+  buildTemplateFormDraft,
+  type VisualFrequency,
+  type VisualScheduleState,
+} from './schedule-builder-model.mjs'
 import { validateAssistantJobs, explainJobError, type AssistantJob } from './assistant-jobs-model.mjs'
 import { apiFetch } from '../utils/auth'
 import { useInboxCacheScope } from '../utils/useInboxCacheScope'
@@ -106,11 +121,24 @@ function resolveJobScheduleKind(job: { scheduleKind?: string }): ScheduleKind {
 }
 
 const ACTION_MODES: ReadonlyArray<{ kind: CronActionKind; labelKey: string; icon: typeof Sparkles }> = [
-  { kind: 'agent', labelKey: 'AI 智能', icon: Sparkles },
-  { kind: 'template', labelKey: '模板回复', icon: FileText },
+  { kind: 'agent', labelKey: 'AI 生成内容', icon: Sparkles },
+  { kind: 'template', labelKey: '固定提醒文本', icon: FileText },
   { kind: 'tool', labelKey: '直调工具', icon: Wrench },
   { kind: 'webhook', labelKey: 'Webhook', icon: Globe },
 ]
+
+const PRIMARY_ACTION_MODES = ACTION_MODES.slice(0, 2)
+const DEVELOPER_ACTION_MODES = ACTION_MODES.slice(2)
+
+const DAY_OF_MONTH_OPTIONS = Array.from({ length: 31 }, (_, i) => i + 1)
+const HOUR_OPTIONS = Array.from({ length: 24 }, (_, i) => ({
+  value: String(i),
+  label: String(i).padStart(2, '0'),
+}))
+const MINUTE_OPTIONS = Array.from({ length: 60 }, (_, i) => ({
+  value: String(i),
+  label: String(i).padStart(2, '0'),
+}))
 
 function parseJsonObject(raw: string): { ok: true; value: Record<string, unknown> | undefined } | { ok: false } {
   const trimmed = raw.trim()
@@ -164,13 +192,8 @@ function cronValidationMessage(error?: string, locale: 'zh-CN' | 'en' = 'zh-CN')
   return error
 }
 
-function previewCronExpression(expression: string, locale: 'zh-CN' | 'en'): string | null {
-  const trimmed = expression.trim()
-  if (!trimmed) return null
-  const described = describeCron(trimmed, locale)
-  if (described) return described
-  if (trimmed === '0 0 9 * * 1-5') return translate(locale, "工作日 09:00")
-  return null
+function previewCronExpression(expression: string, locale: 'zh-CN' | 'en', scheduleKind: ScheduleKind = 'solar'): string | null {
+  return describeSchedule(expression, scheduleKind, locale)
 }
 
 interface MemoryCron {
@@ -281,7 +304,7 @@ const EMPTY_FORM: CronFormState = {
   actionKind: 'agent',
   scheduleKind: 'solar',
   label: '',
-  cronExpression: '',
+  cronExpression: '0 0 9 * * *',
   prompt: '',
   template: '',
   tool: '',
@@ -296,6 +319,16 @@ const EMPTY_FORM: CronFormState = {
   accountId: '',
   sceneType: 'group',
   sceneId: '',
+}
+
+function createDefaultVisual(): VisualScheduleState {
+  return {
+    frequency: DEFAULT_VISUAL_SCHEDULE.frequency,
+    time: DEFAULT_VISUAL_SCHEDULE.time,
+    minute: DEFAULT_VISUAL_SCHEDULE.minute,
+    weekdays: [...DEFAULT_VISUAL_SCHEDULE.weekdays],
+    dayOfMonth: DEFAULT_VISUAL_SCHEDULE.dayOfMonth,
+  }
 }
 
 function parseEndpointOptions(raw: unknown): DeliveryEndpointOption[] {
@@ -472,10 +505,12 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
   const [error, setError] = useState<string | null>(null)
   const [editorOpen, setEditorOpen] = useState(false)
   const [editingJob, setEditingJob] = useState<PersistentCron | null>(null)
-  const [deliveryOpen, setDeliveryOpen] = useState(false)
+  const [advancedOpen, setAdvancedOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<PersistentCron | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [form, setForm] = useState<CronFormState>(EMPTY_FORM)
+  const [visual, setVisual] = useState<VisualScheduleState>(createDefaultVisual)
+  const [developerMode] = useDeveloperMode()
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -507,7 +542,6 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
   const [toolsMenuOpen, setToolsMenuOpen] = useState(false)
   const [toolSearch, setToolSearch] = useState('')
   const [singleToolMenuOpen, setSingleToolMenuOpen] = useState(false)
-  const [webhookAdvancedOpen, setWebhookAdvancedOpen] = useState(false)
 
   const toast = useToast()
   const toastError = toast.error
@@ -623,11 +657,61 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
     setToolSearch('')
   }
 
+  const updateVisual = (patch: Partial<VisualScheduleState>) => {
+    setVisual((prev) => {
+      const next: VisualScheduleState = { ...prev, ...patch }
+      const built = buildCronFromVisual(next, form.cronExpression, form.scheduleKind)
+      setForm((prevForm) => ({
+        ...prevForm,
+        cronExpression: built.cronExpression,
+        scheduleKind: built.scheduleKind,
+      }))
+      return next
+    })
+  }
+
+  const toggleWeekday = (day: number) => {
+    setVisual((prev) => {
+      const exists = prev.weekdays.includes(day)
+      if (exists && prev.weekdays.length <= 1) return prev
+      const nextDays = exists ? prev.weekdays.filter((d) => d !== day) : [...prev.weekdays, day]
+      const next: VisualScheduleState = { ...prev, frequency: 'weekly', weekdays: nextDays }
+      const built = buildCronFromVisual(next, form.cronExpression, form.scheduleKind)
+      setForm((prevForm) => ({
+        ...prevForm,
+        cronExpression: built.cronExpression,
+        scheduleKind: built.scheduleKind,
+      }))
+      return next
+    })
+  }
+
   const openAddDialog = () => {
     setEditingJob(null)
     setForm(EMPTY_FORM)
-    setDeliveryOpen(false)
-    setWebhookAdvancedOpen(false)
+    setVisual(createDefaultVisual())
+    setAdvancedOpen(false)
+    closeModalDropdowns()
+    setEditorOpen(true)
+  }
+
+  const openAddDialogWithTemplate = (templateId: string) => {
+    const draft = buildTemplateFormDraft(templateId, i18n.locale)
+    if (!draft) {
+      openAddDialog()
+      return
+    }
+    setEditingJob(null)
+    setForm({
+      ...EMPTY_FORM,
+      actionKind: draft.actionKind,
+      scheduleKind: draft.scheduleKind,
+      label: draft.label,
+      cronExpression: draft.cronExpression,
+      prompt: draft.prompt,
+    })
+    setVisual(draft.visual)
+    setAdvancedOpen(false)
     closeModalDropdowns()
     setEditorOpen(true)
   }
@@ -635,10 +719,13 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
   const openEditDialog = (job: PersistentCron) => {
     const target = extractTargetFields(job)
     const kind = resolveJobActionKind(job)
+    const scheduleKind = resolveJobScheduleKind(job)
+    const parsedVisual = parseCronToVisual(job.cronExpression, scheduleKind)
     const headersText = job.webhook?.headers && Object.keys(job.webhook.headers).length > 0
       ? JSON.stringify(job.webhook.headers, null, 2)
       : ''
     const webhookBody = job.webhook?.body ?? ''
+    const toolsList = Array.isArray(job.tools) ? job.tools.filter((t): t is string => typeof t === 'string' && t.trim().length > 0) : []
     setEditingJob(job)
     setForm({
       actionKind: kind,
@@ -654,14 +741,20 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
       webhookHeadersText: headersText,
       webhookBody,
       agent: job.agent ?? '',
-      tools: Array.isArray(job.tools) ? job.tools.filter((t): t is string => typeof t === 'string' && t.trim().length > 0) : [],
+      tools: toolsList,
       platform: target.platform,
       accountId: target.accountId,
       sceneType: target.sceneType || 'group',
       sceneId: target.sceneId,
     })
-    setDeliveryOpen(Boolean(target.platform || target.accountId || target.sceneId))
-    setWebhookAdvancedOpen(Boolean(headersText || webhookBody))
+    setVisual(parsedVisual)
+    setAdvancedOpen(Boolean(
+      kind === 'tool'
+      || kind === 'webhook'
+      || job.agent
+      || toolsList.length > 0
+      || (scheduleKind !== 'solar' && scheduleKind !== 'workday'),
+    ))
     closeModalDropdowns()
     setEditorOpen(true)
   }
@@ -803,8 +896,8 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
       setEditorOpen(false)
       setEditingJob(null)
       setForm(EMPTY_FORM)
-      setDeliveryOpen(false)
-      setWebhookAdvancedOpen(false)
+      setVisual(createDefaultVisual())
+      setAdvancedOpen(false)
       closeModalDropdowns()
       toastSuccess?.(editingJob ? i18n.t("定时任务已更新") : i18n.t("定时任务已创建"))
       await fetchCrons()
@@ -891,7 +984,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
     && (statusFilter === 'all' || statusFilter === 'enabled' && cron.running || statusFilter === 'paused' && !cron.running
       || statusFilter === 'error' && (cron.lastStatus === 'failed' || cron.lastStatus === 'error')))
 
-  const formPreview = previewCronExpression(form.cronExpression, i18n.locale)
+  const formPreview = previewCronExpression(form.cronExpression, i18n.locale, form.scheduleKind)
 
   // Group endpoints by adapter platform
   const groupedEndpoints = (() => {
@@ -1117,7 +1210,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                     readOnly
                       ? i18n.t("当前身份只能查看实例中已存在的任务")
                       : persistentAvailable
-                        ? i18n.t("用 Cron 或周期创建定时任务，到点自动执行。")
+                        ? i18n.t("设定好执行时间与内容，到点后机器人会自动执行并发送到指定聊天。")
                         : i18n.t("启用持久化 AI 调度后可在这里创建并管理定时任务。")
                   }
                   action={
@@ -1132,15 +1225,18 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                     !readOnly && persistentAvailable ? (
                       <>
                         <span className="text-xs text-muted-foreground">{i18n.t("常用模板：")}</span>
-                        <Button type="button" variant="outline" size="sm" className="h-7 rounded-md px-2.5 text-xs" onClick={openAddDialog}>
-                          {i18n.t("每日早报 08:30")}
-                        </Button>
-                        <Button type="button" variant="outline" size="sm" className="h-7 rounded-md px-2.5 text-xs" onClick={openAddDialog}>
-                          {i18n.t("群健康巡检 · 每小时")}
-                        </Button>
-                        <Button type="button" variant="outline" size="sm" className="h-7 rounded-md px-2.5 text-xs" onClick={openAddDialog}>
-                          {i18n.t("周五总结 18:00")}
-                        </Button>
+                        {SCHEDULE_TEMPLATES.map((tpl) => (
+                          <Button
+                            key={tpl.id}
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-7 rounded-md px-2.5 text-xs"
+                            onClick={() => openAddDialogWithTemplate(tpl.id)}
+                          >
+                            {i18n.t(tpl.pillLabelKey)}
+                          </Button>
+                        ))}
                       </>
                     ) : undefined
                   }
@@ -1280,7 +1376,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                             {label && previewText && <p className="console-cron-prompt">{previewText}</p>}
                             <div className="console-cron-meta-row">
                               <span className="console-cron-schedule tabular-nums">
-                                {previewCronExpression(job.cronExpression, i18n.locale) ?? i18n.t("自定义执行时间")}
+                                {previewCronExpression(job.cronExpression, i18n.locale, scheduleKind) ?? i18n.t("自定义执行时间")}
                               </span>
                               {scheduleKind !== 'solar' && scheduleKindMeta?.badgeKey && (
                                 <Badge variant="outline" className="console-cron-meta-badge">
@@ -1362,35 +1458,39 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                                     </div>
                                   )}
                                   <dl className="console-cron-metadata">
-                                    <div><dt>{i18n.t("Cron 表达式")}</dt><dd><code>{job.cronExpression}</code></dd></div>
+                                    {developerMode && (
+                                      <div><dt>{i18n.t("Cron 表达式")}</dt><dd><code>{job.cronExpression}</code></dd></div>
+                                    )}
                                     {scheduleKind !== 'solar' && scheduleKindMeta && (
                                       <div><dt>{i18n.t("调度日历")}</dt><dd>{i18n.t(scheduleKindMeta.labelKey)}</dd></div>
                                     )}
-                                    <div>
-                                      <dt>{i18n.t("任务 ID")}</dt>
-                                      <dd className="flex items-start gap-2">
-                                        <code className="min-w-0 flex-1">{job.id}</code>
-                                        <Button
-                                          variant="ghost"
-                                          size="icon"
-                                          className="h-6 w-6 shrink-0"
-                                          title={i18n.t("复制 ID")}
-                                          onClick={async () => {
-                                            if (!isInboxCacheScopeActive(connectionScope)) return
-                                            try {
-                                              await navigator.clipboard.writeText(job.id)
+                                    {developerMode && (
+                                      <div>
+                                        <dt>{i18n.t("任务 ID")}</dt>
+                                        <dd className="flex items-start gap-2">
+                                          <code className="min-w-0 flex-1">{job.id}</code>
+                                          <Button
+                                            variant="ghost"
+                                            size="icon"
+                                            className="h-6 w-6 shrink-0"
+                                            title={i18n.t("复制 ID")}
+                                            onClick={async () => {
                                               if (!isInboxCacheScopeActive(connectionScope)) return
-                                              setCopiedId(job.id)
-                                              setTimeout(() => { if (isInboxCacheScopeActive(connectionScope)) setCopiedId(null) }, 1500)
-                                            } catch {
-                                              if (isInboxCacheScopeActive(connectionScope)) toastError(i18n.t("复制失败，请手动选择任务 ID 复制。"))
-                                            }
-                                          }}
-                                        >
-                                          {copiedId === job.id ? <Check /> : <Copy />}
-                                        </Button>
-                                      </dd>
-                                    </div>
+                                              try {
+                                                await navigator.clipboard.writeText(job.id)
+                                                if (!isInboxCacheScopeActive(connectionScope)) return
+                                                setCopiedId(job.id)
+                                                setTimeout(() => { if (isInboxCacheScopeActive(connectionScope)) setCopiedId(null) }, 1500)
+                                              } catch {
+                                                if (isInboxCacheScopeActive(connectionScope)) toastError(i18n.t("复制失败，请手动选择任务 ID 复制。"))
+                                              }
+                                            }}
+                                          >
+                                            {copiedId === job.id ? <Check /> : <Copy />}
+                                          </Button>
+                                        </dd>
+                                      </div>
+                                    )}
                                     <div><dt>{i18n.t("创建时间")}</dt><dd className="tabular-nums">{job.createdAt ? new Date(job.createdAt).toLocaleString(i18n.locale) : '—'}</dd></div>
                                     {job.lastExecutedAt != null && (
                                       <div><dt>{i18n.t("最近执行")}</dt><dd className="tabular-nums">{new Date(job.lastExecutedAt).toLocaleString(i18n.locale)}</dd></div>
@@ -1462,14 +1562,16 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                                 {i18n.t("下次执行：")}{cron.nextExecution ? until ?? new Date(cron.nextExecution).toLocaleString(i18n.locale) : '—'}
                               </span>
                             </div>
-                            <details className="console-cron-memory-details">
-                              <summary>{i18n.t("任务详情")}</summary>
-                              <dl className="console-cron-metadata">
-                                <div><dt>{i18n.t("Cron 表达式")}</dt><dd><code>{cron.expression}</code></dd></div>
-                                {cron.plugin && <div><dt>{i18n.t("插件")}</dt><dd><code>{cron.plugin}</code></dd></div>}
-                                {cron.id && <div><dt>{i18n.t("任务 ID")}</dt><dd><code>{cron.id}</code></dd></div>}
-                              </dl>
-                            </details>
+                            {developerMode && (
+                              <details className="console-cron-memory-details">
+                                <summary>{i18n.t("任务详情")}</summary>
+                                <dl className="console-cron-metadata">
+                                  <div><dt>{i18n.t("Cron 表达式")}</dt><dd><code>{cron.expression}</code></dd></div>
+                                  {cron.plugin && <div><dt>{i18n.t("插件")}</dt><dd><code>{cron.plugin}</code></dd></div>}
+                                  {cron.id && <div><dt>{i18n.t("任务 ID")}</dt><dd><code>{cron.id}</code></dd></div>}
+                                </dl>
+                              </details>
+                            )}
                           </article>
                         )
                       })}
@@ -1490,18 +1592,40 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
             <DialogHeader className="adapter-account-dialog-header">
               <DialogTitle>{editingJob ? i18n.t("编辑定时任务") : i18n.t("新建定时任务")}</DialogTitle>
               <DialogDescription>
-                {editingJob
-                  ? i18n.t("修改定时规则、执行指令与可选投递配置。")
-                  : i18n.t("创建一个持久化定时任务，到点时会将 Prompt 发送给 AI 执行。")}
+                {form.actionKind === 'template'
+                  ? i18n.t("到点后直接发送固定提醒文本，不消耗 AI 额度。")
+                  : form.actionKind === 'tool'
+                    ? i18n.t("到点后直接调用指定工具并推送结果，不经过 AI 推理。")
+                    : form.actionKind === 'webhook'
+                      ? i18n.t("到点后自动发起 HTTP 请求，可选将响应内容发送到指定聊天。")
+                      : i18n.t("到点后让 AI 按你的说明生成内容，并发送到指定聊天。")}
               </DialogDescription>
             </DialogHeader>
 
             <div className="adapter-account-dialog-body space-y-5">
-              {/* Execution Mode Segmented Picker */}
+              {/* Task Name */}
+              <div>
+                <label htmlFor={`${fieldId}-label`} className="console-form-field-label mb-1.5 block font-medium">{i18n.t("任务名称（可选）")}</label>
+                <Input
+                  id={`${fieldId}-label`}
+                  placeholder={i18n.t("例如：每日早报")}
+                  value={form.label}
+                  onChange={(e) => setForm((p) => ({ ...p, label: e.target.value }))}
+                />
+              </div>
+
+              {/* Execution Mode Segmented Picker (Primary everyday modes) */}
               <div className="space-y-1.5">
-                <span id={`${fieldId}-mode`} className="console-form-field-label block font-medium">{i18n.t("执行模式")}</span>
-                <div className="console-cron-mode-picker" role="radiogroup" aria-labelledby={`${fieldId}-mode`}>
-                  {ACTION_MODES.map((mode) => {
+                <div className="flex items-center justify-between gap-2">
+                  <span id={`${fieldId}-mode`} className="console-form-field-label block font-medium">{i18n.t("执行模式")}</span>
+                  {(form.actionKind === 'tool' || form.actionKind === 'webhook') && (
+                    <Badge variant="secondary" className="text-xs">
+                      {i18n.t(ACTION_MODES.find((m) => m.kind === form.actionKind)?.labelKey ?? '直调工具')}
+                    </Badge>
+                  )}
+                </div>
+                <div className="console-cron-mode-picker is-two-col" role="radiogroup" aria-labelledby={`${fieldId}-mode`}>
+                  {PRIMARY_ACTION_MODES.map((mode) => {
                     const ModeIcon = mode.icon
                     const active = form.actionKind === mode.kind
                     return (
@@ -1525,34 +1649,10 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                 </div>
               </div>
 
-              <div>
-                <label htmlFor={`${fieldId}-label`} className="console-form-field-label mb-1.5 block font-medium">{i18n.t("标签（可选）")}</label>
-                <Input
-                  id={`${fieldId}-label`}
-                  placeholder={i18n.t("例如：每日摘要")}
-                  value={form.label}
-                  onChange={(e) => setForm((p) => ({ ...p, label: e.target.value }))}
-                />
-              </div>
-
-              <div>
-                <label id={`${fieldId}-schedule-kind`} className="console-form-field-label mb-1.5 block font-medium">{i18n.t("调度日历")}</label>
-                <SelectField
-                  aria-labelledby={`${fieldId}-schedule-kind`}
-                  value={form.scheduleKind}
-                  onValueChange={(value) => setForm((p) => ({ ...p, scheduleKind: value as ScheduleKind }))}
-                  options={SCHEDULE_KIND_OPTIONS.map((opt) => ({ value: opt.value, label: i18n.t(opt.labelKey) }))}
-                />
-                {(form.scheduleKind === 'workday' || form.scheduleKind === 'freeDay' || form.scheduleKind === 'holiday') && (
-                  <p className="mt-1.5 text-xs text-muted-foreground">
-                    {i18n.t("日期、月份与星期字段将按中国法定日历自动判断，仅需关注时分秒（例如：0 30 8 * * *）。")}
-                  </p>
-                )}
-              </div>
-
-              <div className="space-y-2.5">
+              {/* Visual Frequency + Time Builder */}
+              <div className="console-cron-schedule-box space-y-3" role="group" aria-labelledby={`${fieldId}-frequency`}>
                 <div className="flex items-center justify-between gap-2">
-                  <label htmlFor={`${fieldId}-cron`} className="console-form-field-label font-medium">{i18n.t("Cron 表达式")}</label>
+                  <span id={`${fieldId}-frequency`} className="console-form-field-label font-medium">{i18n.t("执行时间")}</span>
                   {formPreview && (
                     <span className="console-glass-pill px-2.5 py-0.5 text-xs font-medium text-primary tabular-nums">
                       {formPreview}
@@ -1560,34 +1660,177 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                   )}
                 </div>
 
-                <div className="console-cron-presets" role="group" aria-label={i18n.t("常用定时预设")}>
-                  {CRON_PRESETS.map((preset) => {
-                    const active = form.cronExpression.trim() === preset.expression
+                <div className="console-cron-presets" role="radiogroup" aria-label={i18n.t("执行频率")}>
+                  {VISUAL_FREQUENCIES.map((freq) => {
+                    const active = visual.frequency === freq.value
                     return (
                       <button
-                        key={preset.expression}
+                        key={freq.value}
                         type="button"
-                        aria-pressed={active}
+                        role="radio"
+                        aria-checked={active}
                         className={active ? 'console-cron-preset-pill is-active' : 'console-cron-preset-pill'}
-                        onClick={() => setForm((p) => ({ ...p, cronExpression: preset.expression }))}
+                        onClick={() => updateVisual({ frequency: freq.value as VisualFrequency })}
                       >
-                        {i18n.t(preset.labelKey)}
+                        {i18n.t(freq.labelKey)}
                       </button>
                     )
                   })}
                 </div>
 
-                <Input
-                  id={`${fieldId}-cron`}
-                  placeholder={i18n.t("秒 分 时 日 月 周，例如：0 0 9 * * *")}
-                  value={form.cronExpression}
-                  onChange={(e) => setForm((p) => ({ ...p, cronExpression: e.target.value }))}
-                  className="font-mono text-sm"
-                />
-                <p className="text-xs text-muted-foreground">
-                  {i18n.t("6 字段格式：秒(0-59) 分(0-59) 时(0-23) 日(1-31) 月(1-12) 周(0-7)")}
-                </p>
-                {form.cronExpression.trim() && (
+                {visual.frequency === 'weekly' && (
+                  <div className="space-y-1.5" role="group" aria-labelledby={`${fieldId}-weekdays`}>
+                    <span id={`${fieldId}-weekdays`} className="console-form-field-label block text-xs">{i18n.t("选择星期")}</span>
+                    <div className="console-cron-presets">
+                      {WEEKDAY_OPTIONS.map((day) => {
+                        const active = visual.weekdays.includes(day.value)
+                        return (
+                          <button
+                            key={day.value}
+                            type="button"
+                            aria-pressed={active}
+                            className={active ? 'console-cron-preset-pill is-active' : 'console-cron-preset-pill'}
+                            onClick={() => toggleWeekday(day.value)}
+                          >
+                            {i18n.t(day.shortKey)}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {visual.frequency === 'monthly' && (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label id={`${fieldId}-day-of-month`} className="console-form-field-label mb-1 block text-xs">{i18n.t("每月日期")}</label>
+                      <SelectField
+                        aria-labelledby={`${fieldId}-day-of-month`}
+                        value={String(visual.dayOfMonth)}
+                        onValueChange={(value) => updateVisual({ dayOfMonth: Number(value) || 1 })}
+                        options={DAY_OF_MONTH_OPTIONS.map((day) => ({
+                          value: String(day),
+                          label: i18n.t("每月 {0} 日", [String(day)]),
+                        }))}
+                      />
+                    </div>
+                    <div role="group" aria-labelledby={`${fieldId}-time-monthly`}>
+                      <span id={`${fieldId}-time-monthly`} className="console-form-field-label mb-1 block text-xs">{i18n.t("时间")}</span>
+                      {(() => {
+                        const { hour, minute } = parseTimeString(visual.time)
+                        return (
+                          <div className="flex items-center gap-1.5">
+                            <SelectField
+                              aria-label={i18n.t("小时")}
+                              className="w-20 tabular-nums"
+                              value={String(hour)}
+                              onValueChange={(value) => updateVisual({ time: formatTimeString(Number(value), minute) })}
+                              options={HOUR_OPTIONS}
+                            />
+                            <span className="text-sm font-medium text-muted-foreground" aria-hidden="true">:</span>
+                            <SelectField
+                              aria-label={i18n.t("分钟")}
+                              className="w-20 tabular-nums"
+                              value={String(minute)}
+                              onValueChange={(value) => updateVisual({ time: formatTimeString(hour, Number(value)) })}
+                              options={MINUTE_OPTIONS}
+                            />
+                          </div>
+                        )
+                      })()}
+                    </div>
+                  </div>
+                )}
+
+                {(visual.frequency === 'daily' || visual.frequency === 'workday' || visual.frequency === 'weekly') && (
+                  <div role="group" aria-labelledby={`${fieldId}-time`}>
+                    <span id={`${fieldId}-time`} className="console-form-field-label mb-1 block text-xs">{i18n.t("时间")}</span>
+                    {(() => {
+                      const { hour, minute } = parseTimeString(visual.time)
+                      return (
+                        <div className="flex items-center gap-1.5">
+                          <SelectField
+                            aria-label={i18n.t("小时")}
+                            className="w-20 tabular-nums"
+                            value={String(hour)}
+                            onValueChange={(value) => updateVisual({ time: formatTimeString(Number(value), minute) })}
+                            options={HOUR_OPTIONS}
+                          />
+                          <span className="text-sm font-medium text-muted-foreground" aria-hidden="true">:</span>
+                          <SelectField
+                            aria-label={i18n.t("分钟")}
+                            className="w-20 tabular-nums"
+                            value={String(minute)}
+                            onValueChange={(value) => updateVisual({ time: formatTimeString(hour, Number(value)) })}
+                            options={MINUTE_OPTIONS}
+                          />
+                        </div>
+                      )
+                    })()}
+                    {visual.frequency === 'workday' && (
+                      <p className="mt-1.5 text-xs text-muted-foreground">
+                        {i18n.t("按中国法定工作日执行，自动跳过周末与节假日（含调休上班）。")}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {visual.frequency === 'hourly' && (
+                  <div>
+                    <label htmlFor={`${fieldId}-hourly-minute`} className="console-form-field-label mb-1 block text-xs">{i18n.t("每小时第几分钟")}</label>
+                    <div className="flex items-center gap-2">
+                      <Input
+                        id={`${fieldId}-hourly-minute`}
+                        type="number"
+                        min={0}
+                        max={59}
+                        value={String(visual.minute)}
+                        onChange={(e) => {
+                          const raw = Number(e.target.value)
+                          const minute = Number.isFinite(raw) ? Math.min(59, Math.max(0, Math.trunc(raw))) : 0
+                          updateVisual({ minute })
+                        }}
+                        className="w-24 tabular-nums"
+                      />
+                      <span className="text-xs text-muted-foreground">{i18n.t("分（0 表示整点触发）")}</span>
+                    </div>
+                  </div>
+                )}
+
+                {visual.frequency === 'custom' && (
+                  <div className="space-y-2.5">
+                    <label htmlFor={`${fieldId}-cron`} className="console-form-field-label block text-xs">{i18n.t("Cron 表达式")}</label>
+                    <div className="console-cron-presets" role="group" aria-label={i18n.t("常用定时预设")}>
+                      {CRON_PRESETS.map((preset) => {
+                        const active = form.cronExpression.trim() === preset.expression
+                        return (
+                          <button
+                            key={preset.expression}
+                            type="button"
+                            aria-pressed={active}
+                            className={active ? 'console-cron-preset-pill is-active' : 'console-cron-preset-pill'}
+                            onClick={() => setForm((p) => ({ ...p, cronExpression: preset.expression }))}
+                          >
+                            {i18n.t(preset.labelKey)}
+                          </button>
+                        )
+                      })}
+                    </div>
+
+                    <Input
+                      id={`${fieldId}-cron`}
+                      placeholder={i18n.t("秒 分 时 日 月 周，例如：0 0 9 * * *")}
+                      value={form.cronExpression}
+                      onChange={(e) => setForm((p) => ({ ...p, cronExpression: e.target.value }))}
+                      className="font-mono text-sm"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      {i18n.t("6 字段格式：秒(0-59) 分(0-59) 时(0-23) 日(1-31) 月(1-12) 周(0-7)")}
+                    </p>
+                  </div>
+                )}
+
+                {form.cronExpression.trim() && (visual.frequency === 'custom' || (cronValidation && !cronValidation.valid)) && (
                   <p role="status" className={cronValidation?.valid ? 'text-xs text-emerald-600 dark:text-emerald-400' : 'text-xs text-destructive'}>
                     {cronValidation
                       ? cronValidation.valid
@@ -1598,195 +1841,27 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                 )}
               </div>
 
-              {/* Mode 1: Agent */}
+              {/* Mode 1: AI Content Generation */}
               {form.actionKind === 'agent' && (
-                <>
-                  <div>
-                    <label htmlFor={`${fieldId}-prompt`} className="console-form-field-label mb-1.5 block font-medium">Prompt</label>
-                    <Textarea
-                      id={`${fieldId}-prompt`}
-                      placeholder={i18n.t("触发时发送给 AI 的指令...")}
-                      rows={4}
-                      value={form.prompt}
-                      onChange={(e) => setForm((p) => ({ ...p, prompt: e.target.value }))}
-                    />
-                  </div>
-
-                  {availableAgents.length > 0 && (
-                    <div>
-                      <label id={`${fieldId}-agent`} className="console-form-field-label mb-1.5 block font-medium">{i18n.t("执行 Agent（可选）")}</label>
-                      <SelectField
-                        aria-labelledby={`${fieldId}-agent`}
-                        value={form.agent}
-                        onValueChange={(value) => setForm((p) => ({ ...p, agent: value }))}
-                        options={[
-                          { value: '', label: i18n.t("默认 Agent") },
-                          ...availableAgents.map((agent) => ({ value: agent, label: agent })),
-                        ]}
-                      />
-                    </div>
-                  )}
-
-                  {/* Multi-Select Dropdown: Available Tools */}
-                  <div className="space-y-1.5" role="group" aria-labelledby={`${fieldId}-tools`}>
-                    <span id={`${fieldId}-tools`} className="console-form-field-label block font-medium">{i18n.t("可用工具（可选）")}</span>
-                    <div className="console-cron-dropdown-wrap">
-                      <button
-                        type="button"
-                        aria-label={i18n.t("选择可用工具")}
-                        aria-expanded={toolsMenuOpen}
-                        className="console-cron-multiselect-trigger"
-                        onClick={() => {
-                          setToolsMenuOpen((open) => !open)
-                          setAccountMenuOpen(false)
-                          setSceneMenuOpen(false)
-                        }}
-                      >
-                        <span className="console-cron-chips-area">
-                          {form.tools.length === 0 ? (
-                            <span className="text-muted-foreground">{i18n.t("选择可用工具（留空表示不限制）")}</span>
-                          ) : (
-                            form.tools.map((toolName) => (
-                              <span key={toolName} className="console-cron-tool-chip">
-                                <span className="font-mono text-xs">{toolName}</span>
-                                <span
-                                  role="button"
-                                  tabIndex={0}
-                                  aria-label={i18n.t("移除工具 {0}", [toolName])}
-                                  className="console-cron-tool-chip-remove"
-                                  onClick={(e) => { e.stopPropagation(); toggleTool(toolName) }}
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Enter' || e.key === ' ') {
-                                      e.preventDefault()
-                                      e.stopPropagation()
-                                      toggleTool(toolName)
-                                    }
-                                  }}
-                                >
-                                  <X className="h-3 w-3" aria-hidden="true" />
-                                </span>
-                              </span>
-                            ))
-                          )}
-                        </span>
-                        <ChevronDown className={toolsMenuOpen ? 'h-4 w-4 shrink-0 text-muted-foreground rotate-180 transition-transform' : 'h-4 w-4 shrink-0 text-muted-foreground transition-transform'} aria-hidden="true" />
-                      </button>
-
-                      {toolsMenuOpen && (
-                        <div className="console-cron-dropdown-panel" role="listbox" aria-multiselectable="true" aria-label={i18n.t("可用工具列表")}>
-                          <div className="console-cron-dropdown-search">
-                            <Search className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                            <Input
-                              type="text"
-                              aria-label={i18n.t("搜索工具")}
-                              placeholder={i18n.t("搜索或输入工具名后按回车添加…")}
-                              value={toolSearch}
-                              onChange={(e) => setToolSearch(e.target.value)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter' && trimmedToolSearch) {
-                                  e.preventDefault()
-                                  addCustomTool(trimmedToolSearch)
-                                } else if (e.key === 'Escape') {
-                                  setToolsMenuOpen(false)
-                                }
-                              }}
-                              className="h-8 border-0 bg-transparent pl-7 text-xs shadow-none focus-visible:ring-0"
-                            />
-                          </div>
-
-                          <div className="console-cron-dropdown-list">
-                            {toolsLoading ? (
-                              <div className="console-cron-dropdown-empty">
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                                <span>{i18n.t("正在加载工具列表…")}</span>
-                              </div>
-                            ) : (
-                              <>
-                                {canAddCustomTool && (
-                                  <button
-                                    type="button"
-                                    className="console-cron-dropdown-option is-custom"
-                                    onClick={() => addCustomTool(trimmedToolSearch)}
-                                  >
-                                    <Plus className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
-                                    <span className="truncate text-xs font-medium">{i18n.t("添加自定义工具「{0}」", [trimmedToolSearch])}</span>
-                                  </button>
-                                )}
-                                {filteredTools.length === 0 && !canAddCustomTool ? (
-                                  <div className="console-cron-dropdown-empty">
-                                    <span>{i18n.t("没有匹配的工具，可输入工具名按回车添加")}</span>
-                                  </div>
-                                ) : (
-                                  filteredTools.map((tool) => {
-                                    const checked = form.tools.includes(tool.name)
-                                    return (
-                                      <button
-                                        key={tool.name}
-                                        type="button"
-                                        role="option"
-                                        aria-selected={checked}
-                                        className={checked ? 'console-cron-dropdown-option is-selected' : 'console-cron-dropdown-option'}
-                                        onClick={() => toggleTool(tool.name)}
-                                      >
-                                        <span className={checked ? 'console-cron-check is-checked' : 'console-cron-check'} aria-hidden="true">
-                                          {checked && <Check className="h-3 w-3" />}
-                                        </span>
-                                        <span className="min-w-0 flex-1 text-left">
-                                          <span className="flex items-center gap-1.5">
-                                            <span className="truncate font-mono text-xs font-medium text-foreground">{tool.name}</span>
-                                            {tool.source && (
-                                              <span className="console-cron-source-tag">{tool.source}</span>
-                                            )}
-                                          </span>
-                                          {tool.description && (
-                                            <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{tool.description}</span>
-                                          )}
-                                        </span>
-                                      </button>
-                                    )
-                                  })
-                                )}
-                              </>
-                            )}
-                          </div>
-
-                          <div className="console-cron-dropdown-footer">
-                            <span className="text-[11px] text-muted-foreground tabular-nums">
-                              {i18n.t("已选 {0} 项", [String(form.tools.length)])}
-                            </span>
-                            <div className="flex items-center gap-2">
-                              {form.tools.length > 0 && (
-                                <button
-                                  type="button"
-                                  className="text-[11px] font-medium text-muted-foreground hover:text-foreground"
-                                  onClick={() => setForm((p) => ({ ...p, tools: [] }))}
-                                >
-                                  {i18n.t("清空")}
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                className="text-[11px] font-medium text-primary hover:underline"
-                                onClick={() => setToolsMenuOpen(false)}
-                              >
-                                {i18n.t("完成")}
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </>
+                <div>
+                  <label htmlFor={`${fieldId}-prompt`} className="console-form-field-label mb-1.5 block font-medium">{i18n.t("执行说明")}</label>
+                  <Textarea
+                    id={`${fieldId}-prompt`}
+                    placeholder={i18n.t("告诉 AI 到点后要做什么，例如：汇总今日天气与重要日程，整理成早报发给大家…")}
+                    rows={4}
+                    value={form.prompt}
+                    onChange={(e) => setForm((p) => ({ ...p, prompt: e.target.value }))}
+                  />
+                </div>
               )}
 
-              {/* Mode 2: Template Reply */}
+              {/* Mode 2: Fixed Reminder Text */}
               {form.actionKind === 'template' && (
-                <div className="space-y-2.5">
-                  <label htmlFor={`${fieldId}-template`} className="console-form-field-label block font-medium">{i18n.t("模板内容")}</label>
+                <div className="space-y-2">
+                  <label htmlFor={`${fieldId}-template`} className="console-form-field-label block font-medium">{i18n.t("提醒文本")}</label>
                   <Textarea
                     id={`${fieldId}-template`}
-                    placeholder={i18n.t('支持 Zhin 原生模板变量（如 ${bot.prefix}、${bot.menu}）与组件语法（如 <image url="..." />、<mention user="..." />）…')}
+                    placeholder={i18n.t("到点后原样发送的固定提醒内容，例如：该站起来活动一下、喝杯水啦！")}
                     rows={4}
                     value={form.template}
                     onChange={(e) => setForm((p) => ({ ...p, template: e.target.value }))}
@@ -1797,7 +1872,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                 </div>
               )}
 
-              {/* Mode 3: Direct Tool */}
+              {/* Mode 3: Direct Tool (enabled via Advanced Options) */}
               {form.actionKind === 'tool' && (
                 <div className="space-y-4">
                   <div className="space-y-1.5">
@@ -1910,7 +1985,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                 </div>
               )}
 
-              {/* Mode 4: Webhook */}
+              {/* Mode 4: Webhook (enabled via Advanced Options) */}
               {form.actionKind === 'webhook' && (
                 <div className="space-y-3">
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
@@ -1944,18 +2019,453 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                     </p>
                   )}
 
-                  <div className="console-cron-delivery-box">
+                  <p className="console-cron-mode-hint">
+                    {i18n.t("零模型消耗 · 到点自动发起 HTTP 请求，若配置投递目标则推送响应内容")}
+                  </p>
+                </div>
+              )}
+
+              {/* Delivery Target: Surfaced directly in main form so users immediately see「发到哪」 */}
+              <div className="console-cron-delivery-box space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                    <Send className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                    {i18n.t("发到哪（可选）")}
+                  </span>
+                  {(form.platform || form.sceneId) && (
+                    <span className="console-glass-pill px-2 py-0.5 text-[11px] font-normal text-muted-foreground">
+                      {[form.platform, form.accountId, form.sceneId].filter(Boolean).join(' · ')}
+                    </span>
+                  )}
+                </div>
+
+                {/* Level 1: Grouped Account Select */}
+                <div role="group" aria-labelledby={`${fieldId}-account`}>
+                  <span id={`${fieldId}-account`} className="console-form-field-label mb-1 block text-xs">{i18n.t("投递账号")}</span>
+                  <div className="console-cron-dropdown-wrap">
                     <button
                       type="button"
-                      className="console-cron-delivery-trigger"
-                      aria-expanded={webhookAdvancedOpen}
-                      onClick={() => setWebhookAdvancedOpen((open) => !open)}
+                      aria-label={i18n.t("选择投递账号")}
+                      aria-expanded={accountMenuOpen}
+                      className="console-cron-select-trigger"
+                      onClick={() => {
+                        setAccountMenuOpen((open) => !open)
+                        setSceneMenuOpen(false)
+                        setToolsMenuOpen(false)
+                      }}
                     >
-                      <span className="text-xs font-semibold text-foreground">{i18n.t("请求头与请求体（可选）")}</span>
-                      {webhookAdvancedOpen ? <ChevronUp className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
+                      <span className="flex min-w-0 items-center gap-2 truncate">
+                        {form.platform && form.accountId ? (
+                          <>
+                            <span
+                              className={selectedEndpoint?.connected ? 'console-cron-status-dot is-online' : 'console-cron-status-dot'}
+                              aria-hidden="true"
+                            />
+                            <span className="truncate font-medium text-foreground">
+                              {selectedEndpoint ? selectedEndpoint.label : form.accountId}
+                            </span>
+                            <span className="console-cron-source-tag">{form.platform}</span>
+                          </>
+                        ) : (
+                          <span className="text-muted-foreground">{i18n.t("不指定投递目标")}</span>
+                        )}
+                      </span>
+                      <ChevronDown className={accountMenuOpen ? 'h-4 w-4 shrink-0 text-muted-foreground rotate-180 transition-transform' : 'h-4 w-4 shrink-0 text-muted-foreground transition-transform'} aria-hidden="true" />
                     </button>
-                    {webhookAdvancedOpen && (
-                      <div className="mt-3 space-y-3">
+
+                    {accountMenuOpen && (
+                      <div className="console-cron-dropdown-panel" role="listbox" aria-label={i18n.t("投递账号列表")}>
+                        <div className="console-cron-dropdown-list">
+                          <button
+                            type="button"
+                            role="option"
+                            aria-selected={!form.platform && !form.accountId}
+                            className={!form.platform && !form.accountId ? 'console-cron-dropdown-option is-selected' : 'console-cron-dropdown-option'}
+                            onClick={() => selectAccount(null)}
+                          >
+                            <span className="min-w-0 flex-1 truncate text-left text-xs text-muted-foreground">
+                              {i18n.t("不指定投递目标")}
+                            </span>
+                            {!form.platform && !form.accountId && <Check className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />}
+                          </button>
+
+                          {endpointsLoading ? (
+                            <div className="console-cron-dropdown-empty">
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                              <span>{i18n.t("正在加载账号列表…")}</span>
+                            </div>
+                          ) : groupedEndpoints.length === 0 ? (
+                            <div className="console-cron-dropdown-empty">
+                              <span>{i18n.t("暂无可用聊天账号")}</span>
+                            </div>
+                          ) : (
+                            groupedEndpoints.map(([adapter, list]) => (
+                              <div key={adapter} role="group" aria-label={adapter} className="console-cron-dropdown-group">
+                                <div className="console-cron-dropdown-group-label">{adapter}</div>
+                                {list.map((ep) => {
+                                  const selected = form.platform === ep.adapter && form.accountId === ep.accountId
+                                  return (
+                                    <button
+                                      key={`${ep.adapter}:${ep.accountId}`}
+                                      type="button"
+                                      role="option"
+                                      aria-selected={selected}
+                                      className={selected ? 'console-cron-dropdown-option is-selected' : 'console-cron-dropdown-option'}
+                                      onClick={() => selectAccount(ep)}
+                                    >
+                                      <span className={ep.connected ? 'console-cron-status-dot is-online' : 'console-cron-status-dot'} aria-hidden="true" />
+                                      <span className="min-w-0 flex-1 truncate text-left text-xs">
+                                        <span className="font-medium text-foreground">{ep.label}</span>
+                                        {ep.label !== ep.accountId && (
+                                          <span className="ml-1.5 font-mono text-[11px] text-muted-foreground">({ep.accountId})</span>
+                                        )}
+                                      </span>
+                                      {selected && <Check className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />}
+                                    </button>
+                                  )
+                                })}
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Level 2 & Level 3: Scene Type + Cascade ComboBox Scene ID */}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div>
+                    <label id={`${fieldId}-scene-type`} className="console-form-field-label mb-1 block text-xs">{i18n.t("场景类型")}</label>
+                    <SelectField
+                      aria-labelledby={`${fieldId}-scene-type`}
+                      value={form.sceneType}
+                      onValueChange={(value) => {
+                        setForm((p) => ({ ...p, sceneType: value }))
+                        setSceneMenuOpen(false)
+                      }}
+                      options={[
+                        { value: 'group', label: i18n.t("群聊") },
+                        { value: 'private', label: i18n.t("私聊") },
+                        { value: 'channel', label: i18n.t("频道") },
+                      ]}
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label htmlFor={`${fieldId}-scene-id`} className="console-form-field-label mb-1 block text-xs">{i18n.t("会话 ID")}</label>
+                    <div className="console-cron-dropdown-wrap">
+                      <div className="console-cron-combobox">
+                        <Input
+                          id={`${fieldId}-scene-id`}
+                          placeholder={form.platform && form.accountId ? i18n.t("选择候选会话或直接输入 ID") : i18n.t("群号或用户 ID")}
+                          value={form.sceneId}
+                          onFocus={() => {
+                            if (form.platform && form.accountId) {
+                              setSceneMenuOpen(true)
+                              setAccountMenuOpen(false)
+                              setToolsMenuOpen(false)
+                            }
+                          }}
+                          onChange={(e) => {
+                            setForm((p) => ({ ...p, sceneId: e.target.value }))
+                            if (form.platform && form.accountId) setSceneMenuOpen(true)
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Escape') setSceneMenuOpen(false)
+                          }}
+                          className="pr-9"
+                        />
+                        {form.platform && form.accountId && (
+                          <button
+                            type="button"
+                            aria-label={i18n.t("展开候选会话")}
+                            aria-expanded={sceneMenuOpen}
+                            className="console-cron-combobox-toggle"
+                            onClick={() => {
+                              setSceneMenuOpen((open) => !open)
+                              setAccountMenuOpen(false)
+                              setToolsMenuOpen(false)
+                            }}
+                          >
+                            {scenesLoading ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" aria-hidden="true" />
+                            ) : (
+                              <ChevronDown className={sceneMenuOpen ? 'h-4 w-4 text-muted-foreground rotate-180 transition-transform' : 'h-4 w-4 text-muted-foreground transition-transform'} aria-hidden="true" />
+                            )}
+                          </button>
+                        )}
+                      </div>
+
+                      {sceneMenuOpen && form.platform && form.accountId && (
+                        <div className="console-cron-dropdown-panel" role="listbox" aria-label={i18n.t("候选会话列表")}>
+                          <div className="console-cron-dropdown-list">
+                            {scenesLoading ? (
+                              <div className="console-cron-dropdown-empty">
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                                <span>{i18n.t("正在加载会话列表…")}</span>
+                              </div>
+                            ) : filteredSceneCandidates.length === 0 ? (
+                              <div className="console-cron-dropdown-empty">
+                                <span>{i18n.t("未获取到候选会话，可直接手动输入 ID")}</span>
+                              </div>
+                            ) : (
+                              filteredSceneCandidates.map((item) => {
+                                const selected = form.sceneId === item.id
+                                return (
+                                  <button
+                                    key={item.id}
+                                    type="button"
+                                    role="option"
+                                    aria-selected={selected}
+                                    className={selected ? 'console-cron-dropdown-option is-selected' : 'console-cron-dropdown-option'}
+                                    onClick={() => {
+                                      setForm((p) => ({ ...p, sceneId: item.id }))
+                                      setSceneMenuOpen(false)
+                                    }}
+                                  >
+                                    <span className="min-w-0 flex-1 truncate text-left text-xs">
+                                      <span className="font-medium text-foreground">{item.name}</span>
+                                      {item.name !== item.id && (
+                                        <span className="ml-1.5 font-mono text-[11px] text-muted-foreground">({item.id})</span>
+                                      )}
+                                    </span>
+                                    {selected && <Check className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />}
+                                  </button>
+                                )
+                              })
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Collapsed Advanced / Developer Options Disclosure */}
+              <div className="console-cron-delivery-box">
+                <button
+                  type="button"
+                  className="console-cron-delivery-trigger"
+                  aria-expanded={advancedOpen}
+                  onClick={() => setAdvancedOpen((open) => !open)}
+                >
+                  <span className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                    <Wrench className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                    {i18n.t("高级选项")}
+                    {(form.actionKind === 'tool' || form.actionKind === 'webhook' || form.agent || form.tools.length > 0 || (form.scheduleKind !== 'solar' && form.scheduleKind !== 'workday')) && (
+                      <span className="console-glass-pill px-2 py-0.5 text-[11px] font-normal text-muted-foreground">
+                        {i18n.t("已配置")}
+                      </span>
+                    )}
+                  </span>
+                  {advancedOpen ? <ChevronUp className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
+                </button>
+
+                {advancedOpen && (
+                  <div className="mt-3 space-y-4">
+                    {/* Developer Execution Modes: Direct Tool / Webhook */}
+                    <div className="space-y-1.5" role="group" aria-labelledby={`${fieldId}-dev-modes`}>
+                      <span id={`${fieldId}-dev-modes`} className="console-form-field-label block text-xs">{i18n.t("开发者执行模式")}</span>
+                      <div className="console-cron-presets">
+                        {DEVELOPER_ACTION_MODES.map((mode) => {
+                          const ModeIcon = mode.icon
+                          const active = form.actionKind === mode.kind
+                          return (
+                            <button
+                              key={mode.kind}
+                              type="button"
+                              aria-pressed={active}
+                              className={active ? 'console-cron-preset-pill is-active gap-1' : 'console-cron-preset-pill gap-1'}
+                              onClick={() => {
+                                setForm((p) => ({ ...p, actionKind: active ? 'agent' : mode.kind }))
+                                setToolsMenuOpen(false)
+                                setSingleToolMenuOpen(false)
+                              }}
+                            >
+                              <ModeIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
+                              <span>{i18n.t(mode.labelKey)}</span>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Agent & Tools (when in AI mode) */}
+                    {form.actionKind === 'agent' && (
+                      <>
+                        {availableAgents.length > 0 && (
+                          <div>
+                            <label id={`${fieldId}-agent`} className="console-form-field-label mb-1 block text-xs">{i18n.t("执行 Agent（可选）")}</label>
+                            <SelectField
+                              aria-labelledby={`${fieldId}-agent`}
+                              value={form.agent}
+                              onValueChange={(value) => setForm((p) => ({ ...p, agent: value }))}
+                              options={[
+                                { value: '', label: i18n.t("默认 Agent") },
+                                ...availableAgents.map((agent) => ({ value: agent, label: agent })),
+                              ]}
+                            />
+                          </div>
+                        )}
+
+                        {/* Multi-Select Dropdown: Available Tools */}
+                        <div className="space-y-1.5" role="group" aria-labelledby={`${fieldId}-tools`}>
+                          <span id={`${fieldId}-tools`} className="console-form-field-label block text-xs">{i18n.t("可用工具（可选）")}</span>
+                          <div className="console-cron-dropdown-wrap">
+                            <button
+                              type="button"
+                              aria-label={i18n.t("选择可用工具")}
+                              aria-expanded={toolsMenuOpen}
+                              className="console-cron-multiselect-trigger"
+                              onClick={() => {
+                                setToolsMenuOpen((open) => !open)
+                                setAccountMenuOpen(false)
+                                setSceneMenuOpen(false)
+                              }}
+                            >
+                              <span className="console-cron-chips-area">
+                                {form.tools.length === 0 ? (
+                                  <span className="text-muted-foreground">{i18n.t("选择可用工具（留空表示不限制）")}</span>
+                                ) : (
+                                  form.tools.map((toolName) => (
+                                    <span key={toolName} className="console-cron-tool-chip">
+                                      <span className="font-mono text-xs">{toolName}</span>
+                                      <span
+                                        role="button"
+                                        tabIndex={0}
+                                        aria-label={i18n.t("移除工具 {0}", [toolName])}
+                                        className="console-cron-tool-chip-remove"
+                                        onClick={(e) => { e.stopPropagation(); toggleTool(toolName) }}
+                                        onKeyDown={(e) => {
+                                          if (e.key === 'Enter' || e.key === ' ') {
+                                            e.preventDefault()
+                                            e.stopPropagation()
+                                            toggleTool(toolName)
+                                          }
+                                        }}
+                                      >
+                                        <X className="h-3 w-3" aria-hidden="true" />
+                                      </span>
+                                    </span>
+                                  ))
+                                )}
+                              </span>
+                              <ChevronDown className={toolsMenuOpen ? 'h-4 w-4 shrink-0 text-muted-foreground rotate-180 transition-transform' : 'h-4 w-4 shrink-0 text-muted-foreground transition-transform'} aria-hidden="true" />
+                            </button>
+
+                            {toolsMenuOpen && (
+                              <div className="console-cron-dropdown-panel" role="listbox" aria-multiselectable="true" aria-label={i18n.t("可用工具列表")}>
+                                <div className="console-cron-dropdown-search">
+                                  <Search className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                                  <Input
+                                    type="text"
+                                    aria-label={i18n.t("搜索工具")}
+                                    placeholder={i18n.t("搜索或输入工具名后按回车添加…")}
+                                    value={toolSearch}
+                                    onChange={(e) => setToolSearch(e.target.value)}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter' && trimmedToolSearch) {
+                                        e.preventDefault()
+                                        addCustomTool(trimmedToolSearch)
+                                      } else if (e.key === 'Escape') {
+                                        setToolsMenuOpen(false)
+                                      }
+                                    }}
+                                    className="h-8 border-0 bg-transparent pl-7 text-xs shadow-none focus-visible:ring-0"
+                                  />
+                                </div>
+
+                                <div className="console-cron-dropdown-list">
+                                  {toolsLoading ? (
+                                    <div className="console-cron-dropdown-empty">
+                                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                                      <span>{i18n.t("正在加载工具列表…")}</span>
+                                    </div>
+                                  ) : (
+                                    <>
+                                      {canAddCustomTool && (
+                                        <button
+                                          type="button"
+                                          className="console-cron-dropdown-option is-custom"
+                                          onClick={() => addCustomTool(trimmedToolSearch)}
+                                        >
+                                          <Plus className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+                                          <span className="truncate text-xs font-medium">{i18n.t("添加自定义工具「{0}」", [trimmedToolSearch])}</span>
+                                        </button>
+                                      )}
+                                      {filteredTools.length === 0 && !canAddCustomTool ? (
+                                        <div className="console-cron-dropdown-empty">
+                                          <span>{i18n.t("没有匹配的工具，可输入工具名按回车添加")}</span>
+                                        </div>
+                                      ) : (
+                                        filteredTools.map((tool) => {
+                                          const checked = form.tools.includes(tool.name)
+                                          return (
+                                            <button
+                                              key={tool.name}
+                                              type="button"
+                                              role="option"
+                                              aria-selected={checked}
+                                              className={checked ? 'console-cron-dropdown-option is-selected' : 'console-cron-dropdown-option'}
+                                              onClick={() => toggleTool(tool.name)}
+                                            >
+                                              <span className={checked ? 'console-cron-check is-checked' : 'console-cron-check'} aria-hidden="true">
+                                                {checked && <Check className="h-3 w-3" />}
+                                              </span>
+                                              <span className="min-w-0 flex-1 text-left">
+                                                <span className="flex items-center gap-1.5">
+                                                  <span className="truncate font-mono text-xs font-medium text-foreground">{tool.name}</span>
+                                                  {tool.source && (
+                                                    <span className="console-cron-source-tag">{tool.source}</span>
+                                                  )}
+                                                </span>
+                                                {tool.description && (
+                                                  <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{tool.description}</span>
+                                                )}
+                                              </span>
+                                            </button>
+                                          )
+                                        })
+                                      )}
+                                    </>
+                                  )}
+                                </div>
+
+                                <div className="console-cron-dropdown-footer">
+                                  <span className="text-[11px] text-muted-foreground tabular-nums">
+                                    {i18n.t("已选 {0} 项", [String(form.tools.length)])}
+                                  </span>
+                                  <div className="flex items-center gap-2">
+                                    {form.tools.length > 0 && (
+                                      <button
+                                        type="button"
+                                        className="text-[11px] font-medium text-muted-foreground hover:text-foreground"
+                                        onClick={() => setForm((p) => ({ ...p, tools: [] }))}
+                                      >
+                                        {i18n.t("清空")}
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      className="text-[11px] font-medium text-primary hover:underline"
+                                      onClick={() => setToolsMenuOpen(false)}
+                                    >
+                                      {i18n.t("完成")}
+                                    </button>
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </>
+                    )}
+
+                    {/* Webhook Headers & Body (when in Webhook mode) */}
+                    {form.actionKind === 'webhook' && (
+                      <div className="space-y-3">
                         <div>
                           <label htmlFor={`${fieldId}-webhook-headers`} className="console-form-field-label mb-1 block text-xs">{i18n.t("请求头 (JSON)")}</label>
                           <Textarea
@@ -1987,238 +2497,49 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                         )}
                       </div>
                     )}
-                  </div>
 
-                  <p className="console-cron-mode-hint">
-                    {i18n.t("零模型消耗 · 到点自动发起 HTTP 请求，若配置投递目标则推送响应内容")}
-                  </p>
-                </div>
-              )}
-
-              {/* Delivery Target: Grouped Account Select + 3-Level Cascade Scene Picker */}
-              <div className="console-cron-delivery-box">
-                <button
-                  type="button"
-                  className="console-cron-delivery-trigger"
-                  aria-expanded={deliveryOpen}
-                  onClick={() => setDeliveryOpen((open) => !open)}
-                >
-                  <span className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                    <Send className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                    {i18n.t("投递目标（可选）")}
-                    {(form.platform || form.sceneId) && (
-                      <span className="console-glass-pill px-2 py-0.5 text-[11px] font-normal text-muted-foreground">
-                        {[form.platform, form.accountId, form.sceneId].filter(Boolean).join(' · ')}
-                      </span>
-                    )}
-                  </span>
-                  {deliveryOpen ? <ChevronUp className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
-                </button>
-
-                {deliveryOpen && (
-                  <div className="mt-3 space-y-3">
-                    {/* Level 1: Grouped Account Select */}
-                    <div role="group" aria-labelledby={`${fieldId}-account`}>
-                      <span id={`${fieldId}-account`} className="console-form-field-label mb-1 block text-xs">{i18n.t("投递账号")}</span>
-                      <div className="console-cron-dropdown-wrap">
-                        <button
-                          type="button"
-                          aria-label={i18n.t("选择投递账号")}
-                          aria-expanded={accountMenuOpen}
-                          className="console-cron-select-trigger"
-                          onClick={() => {
-                            setAccountMenuOpen((open) => !open)
-                            setSceneMenuOpen(false)
-                            setToolsMenuOpen(false)
-                          }}
-                        >
-                          <span className="flex min-w-0 items-center gap-2 truncate">
-                            {form.platform && form.accountId ? (
-                              <>
-                                <span
-                                  className={selectedEndpoint?.connected ? 'console-cron-status-dot is-online' : 'console-cron-status-dot'}
-                                  aria-hidden="true"
-                                />
-                                <span className="truncate font-medium text-foreground">
-                                  {selectedEndpoint ? selectedEndpoint.label : form.accountId}
-                                </span>
-                                <span className="console-cron-source-tag">{form.platform}</span>
-                              </>
-                            ) : (
-                              <span className="text-muted-foreground">{i18n.t("不指定投递目标")}</span>
-                            )}
-                          </span>
-                          <ChevronDown className={accountMenuOpen ? 'h-4 w-4 shrink-0 text-muted-foreground rotate-180 transition-transform' : 'h-4 w-4 shrink-0 text-muted-foreground transition-transform'} aria-hidden="true" />
-                        </button>
-
-                        {accountMenuOpen && (
-                          <div className="console-cron-dropdown-panel" role="listbox" aria-label={i18n.t("投递账号列表")}>
-                            <div className="console-cron-dropdown-list">
-                              <button
-                                type="button"
-                                role="option"
-                                aria-selected={!form.platform && !form.accountId}
-                                className={!form.platform && !form.accountId ? 'console-cron-dropdown-option is-selected' : 'console-cron-dropdown-option'}
-                                onClick={() => selectAccount(null)}
-                              >
-                                <span className="min-w-0 flex-1 truncate text-left text-xs text-muted-foreground">
-                                  {i18n.t("不指定投递目标")}
-                                </span>
-                                {!form.platform && !form.accountId && <Check className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />}
-                              </button>
-
-                              {endpointsLoading ? (
-                                <div className="console-cron-dropdown-empty">
-                                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                                  <span>{i18n.t("正在加载账号列表…")}</span>
-                                </div>
-                              ) : groupedEndpoints.length === 0 ? (
-                                <div className="console-cron-dropdown-empty">
-                                  <span>{i18n.t("暂无可用聊天账号")}</span>
-                                </div>
-                              ) : (
-                                groupedEndpoints.map(([adapter, list]) => (
-                                  <div key={adapter} role="group" aria-label={adapter} className="console-cron-dropdown-group">
-                                    <div className="console-cron-dropdown-group-label">{adapter}</div>
-                                    {list.map((ep) => {
-                                      const selected = form.platform === ep.adapter && form.accountId === ep.accountId
-                                      return (
-                                        <button
-                                          key={`${ep.adapter}:${ep.accountId}`}
-                                          type="button"
-                                          role="option"
-                                          aria-selected={selected}
-                                          className={selected ? 'console-cron-dropdown-option is-selected' : 'console-cron-dropdown-option'}
-                                          onClick={() => selectAccount(ep)}
-                                        >
-                                          <span className={ep.connected ? 'console-cron-status-dot is-online' : 'console-cron-status-dot'} aria-hidden="true" />
-                                          <span className="min-w-0 flex-1 truncate text-left text-xs">
-                                            <span className="font-medium text-foreground">{ep.label}</span>
-                                            {ep.label !== ep.accountId && (
-                                              <span className="ml-1.5 font-mono text-[11px] text-muted-foreground">({ep.accountId})</span>
-                                            )}
-                                          </span>
-                                          {selected && <Check className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />}
-                                        </button>
-                                      )
-                                    })}
-                                  </div>
-                                ))
-                              )}
-                            </div>
-                          </div>
-                        )}
-                      </div>
+                    {/* Schedule Calendar (for freeDay / holiday / lunar or manual override) */}
+                    <div>
+                      <label id={`${fieldId}-schedule-kind`} className="console-form-field-label mb-1 block text-xs">{i18n.t("调度日历")}</label>
+                      <SelectField
+                        aria-labelledby={`${fieldId}-schedule-kind`}
+                        value={form.scheduleKind}
+                        onValueChange={(value) => {
+                          const nextKind = value as ScheduleKind
+                          setForm((p) => ({ ...p, scheduleKind: nextKind }))
+                          setVisual((prev) => {
+                            if (nextKind === 'workday') return { ...prev, frequency: 'workday' }
+                            if (nextKind === 'freeDay' || nextKind === 'holiday' || nextKind === 'lunar') {
+                              return { ...prev, frequency: 'custom' }
+                            }
+                            return prev.frequency === 'workday' ? { ...prev, frequency: 'daily' } : prev
+                          })
+                        }}
+                        options={SCHEDULE_KIND_OPTIONS.map((opt) => ({ value: opt.value, label: i18n.t(opt.labelKey) }))}
+                      />
+                      {(form.scheduleKind === 'workday' || form.scheduleKind === 'freeDay' || form.scheduleKind === 'holiday') && (
+                        <p className="mt-1.5 text-xs text-muted-foreground">
+                          {i18n.t("日期、月份与星期字段将按中国法定日历自动判断，仅需关注时分秒（例如：0 30 8 * * *）。")}
+                        </p>
+                      )}
                     </div>
 
-                    {/* Level 2 & Level 3: Scene Type + Cascade ComboBox Scene ID */}
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    {/* Raw 6-field Cron inspector / direct editor when visual mode is active */}
+                    {visual.frequency !== 'custom' && (
                       <div>
-                        <label id={`${fieldId}-scene-type`} className="console-form-field-label mb-1 block text-xs">{i18n.t("场景类型")}</label>
-                        <SelectField
-                          aria-labelledby={`${fieldId}-scene-type`}
-                          value={form.sceneType}
-                          onValueChange={(value) => {
-                            setForm((p) => ({ ...p, sceneType: value }))
-                            setSceneMenuOpen(false)
+                        <label htmlFor={`${fieldId}-cron-advanced`} className="console-form-field-label mb-1 block text-xs">{i18n.t("生成的 Cron 表达式")}</label>
+                        <Input
+                          id={`${fieldId}-cron-advanced`}
+                          value={form.cronExpression}
+                          onChange={(e) => {
+                            const nextExpr = e.target.value
+                            setForm((p) => ({ ...p, cronExpression: nextExpr }))
+                            setVisual((prev) => ({ ...prev, frequency: 'custom' }))
                           }}
-                          options={[
-                            { value: 'group', label: i18n.t("群聊") },
-                            { value: 'private', label: i18n.t("私聊") },
-                            { value: 'channel', label: i18n.t("频道") },
-                          ]}
+                          className="font-mono text-xs"
                         />
                       </div>
-
-                      <div className="sm:col-span-2">
-                        <label htmlFor={`${fieldId}-scene-id`} className="console-form-field-label mb-1 block text-xs">{i18n.t("会话 ID")}</label>
-                        <div className="console-cron-dropdown-wrap">
-                          <div className="console-cron-combobox">
-                            <Input
-                              id={`${fieldId}-scene-id`}
-                              placeholder={form.platform && form.accountId ? i18n.t("选择候选会话或直接输入 ID") : i18n.t("群号或用户 ID")}
-                              value={form.sceneId}
-                              onFocus={() => {
-                                if (form.platform && form.accountId) {
-                                  setSceneMenuOpen(true)
-                                  setAccountMenuOpen(false)
-                                  setToolsMenuOpen(false)
-                                }
-                              }}
-                              onChange={(e) => {
-                                setForm((p) => ({ ...p, sceneId: e.target.value }))
-                                if (form.platform && form.accountId) setSceneMenuOpen(true)
-                              }}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Escape') setSceneMenuOpen(false)
-                              }}
-                              className="pr-9"
-                            />
-                            {form.platform && form.accountId && (
-                              <button
-                                type="button"
-                                aria-label={i18n.t("展开候选会话")}
-                                aria-expanded={sceneMenuOpen}
-                                className="console-cron-combobox-toggle"
-                                onClick={() => {
-                                  setSceneMenuOpen((open) => !open)
-                                  setAccountMenuOpen(false)
-                                  setToolsMenuOpen(false)
-                                }}
-                              >
-                                {scenesLoading ? (
-                                  <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" aria-hidden="true" />
-                                ) : (
-                                  <ChevronDown className={sceneMenuOpen ? 'h-4 w-4 text-muted-foreground rotate-180 transition-transform' : 'h-4 w-4 text-muted-foreground transition-transform'} aria-hidden="true" />
-                                )}
-                              </button>
-                            )}
-                          </div>
-
-                          {sceneMenuOpen && form.platform && form.accountId && (
-                            <div className="console-cron-dropdown-panel" role="listbox" aria-label={i18n.t("候选会话列表")}>
-                              <div className="console-cron-dropdown-list">
-                                {scenesLoading ? (
-                                  <div className="console-cron-dropdown-empty">
-                                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                                    <span>{i18n.t("正在加载会话列表…")}</span>
-                                  </div>
-                                ) : filteredSceneCandidates.length === 0 ? (
-                                  <div className="console-cron-dropdown-empty">
-                                    <span>{i18n.t("未获取到候选会话，可直接手动输入 ID")}</span>
-                                  </div>
-                                ) : (
-                                  filteredSceneCandidates.map((item) => {
-                                    const selected = form.sceneId === item.id
-                                    return (
-                                      <button
-                                        key={item.id}
-                                        type="button"
-                                        role="option"
-                                        aria-selected={selected}
-                                        className={selected ? 'console-cron-dropdown-option is-selected' : 'console-cron-dropdown-option'}
-                                        onClick={() => {
-                                          setForm((p) => ({ ...p, sceneId: item.id }))
-                                          setSceneMenuOpen(false)
-                                        }}
-                                      >
-                                        <span className="min-w-0 flex-1 truncate text-left text-xs">
-                                          <span className="font-medium text-foreground">{item.name}</span>
-                                          {item.name !== item.id && (
-                                            <span className="ml-1.5 font-mono text-[11px] text-muted-foreground">({item.id})</span>
-                                          )}
-                                        </span>
-                                        {selected && <Check className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />}
-                                      </button>
-                                    )
-                                  })
-                                )}
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
+                    )}
                   </div>
                 )}
               </div>
