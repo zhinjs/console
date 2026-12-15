@@ -1,11 +1,47 @@
 import type * as React from 'react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowDown, ArrowUp, Bot } from 'lucide-react'
-import { cn } from '@zhin.js/console-ui'
+import {
+  AlertTriangle,
+  ArrowRight,
+  Bot,
+  ExternalLink,
+  Loader2,
+  MoreVertical,
+  Pencil,
+  Play,
+  RotateCw,
+  ShieldAlert,
+  Trash2,
+} from 'lucide-react'
+import {
+  Button,
+  cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  StatusBadge,
+  Switch,
+  type StatusTone,
+} from '@zhin.js/console-ui'
+import { adapterHref, endpointHref } from '../console-routes.mjs'
 import { useI18n } from '../i18n'
-import { endpointLifecycleLabel } from '../pages/endpoint-presentation.mjs'
 import { readEndpointError } from './endpoint-error-model.mjs'
+import {
+  buildOnlineTelemetryCells,
+  formatCompactCount,
+  formatCompactUptime,
+  monogramOf,
+  resolveBotAccountCardState,
+  resolveFooterStatusMeta,
+  resolvePlatformMicroBadge,
+  sanitizeAvatarUrl,
+  telemetryGridClass,
+  type BotAccountCardState,
+} from './bot-account-card-model.mjs'
+import './bot-account-card.css'
 
 export interface BotAccountCardEndpoint {
   name: string
@@ -16,150 +52,83 @@ export interface BotAccountCardEndpoint {
   avatarUrl?: string
   connectedAt?: number
   pendingLogin?: boolean
+  loginStep?: { index?: number; total?: number; title?: string } | null
   transportState?: string
   transportLabel?: string
   pendingRequestCount?: number
   pendingNoticeCount?: number
   messageStats?: { sent: number; received: number }
-  contacts?: { friends?: number; groups?: number; members?: number }
+  contacts?: { friends?: number; groups?: number; channels?: number; members?: number }
   lastError?: { category: string; message: string; at: number }
   startFailure?: { code: string; at: number }
 }
 
+export interface BotAccountCardToggleControl {
+  checked: boolean
+  disabled?: boolean
+  busy?: boolean
+  label?: string
+  onChange: (checked: boolean) => void
+}
+
+export type BotAccountCardVariant = 'workbench' | 'dashboard'
+
 export interface BotAccountCardProps {
   endpoint: BotAccountCardEndpoint
+  variant?: BotAccountCardVariant
   compact?: boolean
   selected?: boolean
   href?: string
+  chatHref?: string
+  verifyHref?: string
+  editHref?: string
+  detailHref?: string
   statusLabelOverride?: string
+  hasPendingLoginTask?: boolean
+  toggle?: BotAccountCardToggleControl
+  onEdit?: () => void
+  onRestart?: () => void
+  onRetry?: () => void
+  onStart?: () => void
+  onVerify?: () => void
+  onOpenChat?: () => void
+  onDelete?: () => void
   onSelect?: () => void
   onInspect?: (e: React.MouseEvent) => void
+  className?: string
 }
 
-interface CardPalette {
-  barColor: string
-  lightBgClass: string
-  darkBgClass: string
-  borderAccentClass: string
-  avatarGradient: string
-}
-
-const CARD_PALETTES = {
-  cyan: {
-    barColor: '#06B6D4',
-    lightBgClass: 'bg-[linear-gradient(135deg,#FFFFFF_45%,#ECFEFF_100%)]',
-    darkBgClass: 'dark:bg-[linear-gradient(135deg,#111922_45%,rgba(6,182,212,0.12)_100%)]',
-    borderAccentClass: 'border-[#06B6D4]/25 dark:border-[#22D3EE]/22',
-    avatarGradient: 'from-[#06B6D4] via-[#0891B2] to-[#0E7490]',
-  },
-  emerald: {
-    barColor: '#10B981',
-    lightBgClass: 'bg-[linear-gradient(135deg,#FFFFFF_45%,#ECFDF5_100%)]',
-    darkBgClass: 'dark:bg-[linear-gradient(135deg,#111922_45%,rgba(16,185,129,0.12)_100%)]',
-    borderAccentClass: 'border-[#10B981]/25 dark:border-[#34D399]/22',
-    avatarGradient: 'from-[#10B981] via-[#059669] to-[#0D9488]',
-  },
-  teal: {
-    barColor: '#0D9488',
-    lightBgClass: 'bg-[linear-gradient(135deg,#FFFFFF_45%,#F0FDFA_100%)]',
-    darkBgClass: 'dark:bg-[linear-gradient(135deg,#111922_45%,rgba(13,148,136,0.12)_100%)]',
-    borderAccentClass: 'border-[#0D9488]/25 dark:border-[#2DD4BF]/22',
-    avatarGradient: 'from-[#14B8A6] via-[#0D9488] to-[#0F766E]',
-  },
-  rose: {
-    barColor: '#F43F5E',
-    lightBgClass: 'bg-[linear-gradient(135deg,#FFFFFF_45%,#FFF1F2_100%)]',
-    darkBgClass: 'dark:bg-[linear-gradient(135deg,#111922_45%,rgba(244,63,94,0.12)_100%)]',
-    borderAccentClass: 'border-[#F43F5E]/22 dark:border-[#FB7185]/22',
-    avatarGradient: 'from-[#FB7185] via-[#F43F5E] to-[#E11D48]',
-  },
-  amber: {
-    barColor: '#F59E0B',
-    lightBgClass: 'bg-[linear-gradient(135deg,#FFFFFF_45%,#FFFBEB_100%)]',
-    darkBgClass: 'dark:bg-[linear-gradient(135deg,#111922_45%,rgba(245,158,11,0.12)_100%)]',
-    borderAccentClass: 'border-[#F59E0B]/25 dark:border-[#FBBF24]/22',
-    avatarGradient: 'from-[#FBBF24] via-[#F59E0B] to-[#D97706]',
-  },
-} as const satisfies Record<string, CardPalette>
-
-const FALLBACK_PALETTES: readonly CardPalette[] = [
-  CARD_PALETTES.cyan,
-  CARD_PALETTES.emerald,
-  CARD_PALETTES.teal,
-  CARD_PALETTES.rose,
-  CARD_PALETTES.amber,
-]
-
-function resolveCardPalette(adapter: string, name: string): CardPalette {
-  const key = adapter.toLowerCase()
-  if (key.includes('kook') || key.includes('wechat') || key.includes('wecom')) {
-    return CARD_PALETTES.emerald
-  }
-  if (key.includes('napcat') || key.includes('onebot') || key === 'qq' || key.includes('qq-')) {
-    return CARD_PALETTES.cyan
-  }
-  if (key.includes('sandbox')) return CARD_PALETTES.teal
-  if (key.includes('icqq') || key.includes('discord')) return CARD_PALETTES.rose
-  if (key.includes('telegram') || key.includes('feishu') || key.includes('dingtalk')) {
-    return CARD_PALETTES.amber
-  }
-  let hash = 0
-  const seed = `${adapter}:${name}`
-  for (let i = 0; i < seed.length; i += 1) {
-    hash = (hash * 31 + seed.charCodeAt(i)) | 0
-  }
-  return FALLBACK_PALETTES[Math.abs(hash) % FALLBACK_PALETTES.length]
-}
-
-function sanitizeAvatarUrl(url?: string): string | null {
-  if (!url) return null
-  const trimmed = url.trim()
-  const lower = trimmed.toLowerCase()
-  if (lower.startsWith('https://') || lower.startsWith('http://')) return trimmed
-  if (lower.startsWith('data:image/') && !lower.startsWith('data:image/svg+xml')) return trimmed
-  return null
-}
-
-function formatDurationMs(
-  ms: number,
-  t: (message: string, values?: readonly unknown[]) => string,
-): string {
-  if (!Number.isFinite(ms) || ms < 0) return '—'
-  const totalSeconds = Math.floor(ms / 1000)
-  const days = Math.floor(totalSeconds / 86400)
-  const hours = Math.floor((totalSeconds % 86400) / 3600)
-  const minutes = Math.floor((totalSeconds % 3600) / 60)
-  if (days > 0) return t('{0} 天 {1} 小时', [days, hours])
-  if (hours > 0) return t('{0} 小时 {1} 分钟', [hours, minutes])
-  return t('{0} 分钟', [Math.max(minutes, 1)])
-}
-
-function formatCompactCount(
-  value: number,
-  formatNumber: (n: number) => string,
-): string {
-  if (!Number.isFinite(value) || value < 0) return '0'
-  if (value >= 100_000) return `${(value / 1_000).toFixed(0)}k`
-  if (value >= 1_000) return `${(value / 1_000).toFixed(1)}k`
-  return formatNumber(value)
-}
-
-function monogramOf(label: string): string | null {
-  const trimmed = label.trim()
-  if (!trimmed) return null
-  const first = Array.from(trimmed)[0]
-  if (!first) return null
-  return /[\p{L}\p{N}]/u.test(first) ? first.toUpperCase() : null
+const STATE_TO_STATUS_TONE: Record<BotAccountCardState, StatusTone> = {
+  online: 'ok',
+  connecting: 'progress',
+  verify: 'warn',
+  error: 'danger',
+  stopped: 'neutral',
 }
 
 export function BotAccountCard({
   endpoint,
+  variant: variantProp,
   compact = false,
   selected = false,
   href: hrefProp,
+  chatHref: chatHrefProp,
+  verifyHref: verifyHrefProp,
+  editHref: editHrefProp,
+  detailHref: detailHrefProp,
   statusLabelOverride,
+  hasPendingLoginTask = false,
+  toggle,
+  onEdit,
+  onRestart,
+  onRetry,
+  onStart,
+  onVerify,
+  onOpenChat,
+  onDelete,
   onSelect,
   onInspect,
+  className,
 }: BotAccountCardProps): React.ReactElement {
   const i18n = useI18n()
   const [imgFailed, setImgFailed] = useState(false)
@@ -168,122 +137,63 @@ export function BotAccountCard({
     setImgFailed(false)
   }, [endpoint.avatarUrl])
 
+  const variant: BotAccountCardVariant = variantProp ?? (compact ? 'dashboard' : 'dashboard')
+  const isWorkbench = variant === 'workbench'
+
+  const state = resolveBotAccountCardState(endpoint, { hasPendingLoginTask })
+  const endpointError = state === 'error' ? readEndpointError(endpoint) : null
+
   const displayName = endpoint.nickname?.trim() || endpoint.name
-  const showSecondaryId = Boolean(
-    endpoint.nickname?.trim() && endpoint.nickname.trim() !== endpoint.name,
-  )
   const safeAvatarUrl = sanitizeAvatarUrl(endpoint.avatarUrl)
   const showAvatar = safeAvatarUrl !== null && !imgFailed
   const monogram = monogramOf(displayName)
+  const platformBadge = resolvePlatformMicroBadge(endpoint.adapter)
 
-  const palette = resolveCardPalette(endpoint.adapter, endpoint.name)
-  const isPendingLogin = Boolean(endpoint.pendingLogin)
-  const isOnline = !isPendingLogin && endpoint.status === 'online'
-  const isConnecting =
-    !isPendingLogin &&
-    !isOnline &&
-    (endpoint.transportState === 'connecting' || endpoint.transportState === 'reconnecting')
-  const endpointError = !isPendingLogin && !isOnline ? readEndpointError(endpoint) : null
-  const barColor = endpoint.pendingLogin ? '#D97706' : endpointError ? '#EF4444' : palette.barColor
+  const uptime = state === 'online' ? formatCompactUptime(endpoint.connectedAt) : null
+  const baseStatusLabel =
+    statusLabelOverride ??
+    (state === 'online'
+      ? i18n.t('在线')
+      : state === 'connecting'
+        ? i18n.t('连接中')
+        : state === 'verify'
+          ? i18n.t('需验证')
+          : state === 'error'
+            ? i18n.t('连接失败')
+            : i18n.t('已停用'))
 
-  const statusLabel = statusLabelOverride
-    ?? (isPendingLogin
-      ? i18n.t('等待登录')
-      : isOnline
-        ? i18n.t('在线')
-        : isConnecting
-          ? i18n.t('连接中')
-          : endpointError
-            ? i18n.t('异常')
-            : i18n.t('离线'))
+  const statusPillText = state === 'online' && uptime ? `${baseStatusLabel} ${uptime}` : baseStatusLabel
 
-  const dotClass = isPendingLogin
-    ? 'bg-amber-400 shadow-[0_0_8px_rgba(245,158,11,0.65)]'
-    : isOnline
-      ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]'
-      : isConnecting
-        ? 'bg-cyan-500 animate-pulse shadow-[0_0_8px_rgba(6,182,212,0.55)]'
-        : endpointError
-          ? 'bg-destructive shadow-[0_0_8px_rgba(239,68,68,0.55)]'
-          : 'bg-muted-foreground/45'
+  const monoSubtitle =
+    isWorkbench && endpoint.transportLabel?.trim() && displayName === endpoint.name
+      ? `${endpoint.adapter} · ${endpoint.transportLabel.trim()}`
+      : `${endpoint.adapter} · ${endpoint.name}`
 
-  const connectionLabel =
-    endpoint.transportLabel?.trim() || i18n.t(endpointLifecycleLabel(endpoint))
+  const detailHref =
+    detailHrefProp ??
+    hrefProp ??
+    (endpoint.adapter === 'sandbox' ? '/chat' : endpointHref(endpoint.adapter, endpoint.name))
+  const chatHref =
+    chatHrefProp ??
+    (endpoint.adapter === 'sandbox' ? '/chat' : endpointHref(endpoint.adapter, endpoint.name, 'chat'))
+  const verifyHref =
+    verifyHrefProp ??
+    hrefProp ??
+    endpointHref(endpoint.adapter, endpoint.name, 'access')
+  const editHref = editHrefProp ?? adapterHref(endpoint.adapter)
 
-  const onlineDuration =
-    endpoint.status === 'online' &&
-    typeof endpoint.connectedAt === 'number' &&
-    Number.isFinite(endpoint.connectedAt) &&
-    endpoint.connectedAt > 0
-      ? formatDurationMs(Math.max(0, Date.now() - endpoint.connectedAt), i18n.t)
-      : null
+  const telemetryCells = state === 'online' ? buildOnlineTelemetryCells(endpoint) : []
+  const footerMeta = resolveFooterStatusMeta(state, endpoint, endpointError)
+  const footerMetaText = footerMeta.localized ? i18n.t(footerMeta.text) : footerMeta.text
+  const pendingTotal = (endpoint.pendingRequestCount ?? 0) + (endpoint.pendingNoticeCount ?? 0)
 
-  const pendingTotal =
-    (endpoint.pendingRequestCount ?? 0) + (endpoint.pendingNoticeCount ?? 0)
+  const retryHandler = onRetry ?? onRestart
+  const startHandler = onStart ?? (toggle ? () => toggle.onChange(true) : undefined)
+  const hasOverflowMenu = Boolean(onEdit || onRestart || onDelete || onInspect || detailHref)
+  const showControls = Boolean(toggle || onEdit || onRestart || onDelete)
 
-  const contactParts: string[] = []
-  if (
-    typeof endpoint.contacts?.friends === 'number' &&
-    Number.isFinite(endpoint.contacts.friends) &&
-    endpoint.contacts.friends >= 0
-  ) {
-    contactParts.push(
-      i18n.t('好友 {0}', [formatCompactCount(endpoint.contacts.friends, i18n.number)]),
-    )
-  }
-  if (
-    typeof endpoint.contacts?.groups === 'number' &&
-    Number.isFinite(endpoint.contacts.groups) &&
-    endpoint.contacts.groups >= 0
-  ) {
-    contactParts.push(
-      i18n.t('群组 {0}', [formatCompactCount(endpoint.contacts.groups, i18n.number)]),
-    )
-  }
-  if (
-    typeof endpoint.contacts?.members === 'number' &&
-    Number.isFinite(endpoint.contacts.members) &&
-    endpoint.contacts.members >= 0
-  ) {
-    contactParts.push(
-      i18n.t('成员 {0}', [formatCompactCount(endpoint.contacts.members, i18n.number)]),
-    )
-  }
-  const contactsSummary = contactParts.length > 0 ? contactParts.join(' · ') : null
-
-  const statusBadgeText = isPendingLogin
-    ? statusLabel
-    : isOnline
-      ? onlineDuration
-        ? `${statusLabel} ${onlineDuration}`
-        : statusLabel
-      : statusLabel
-
-  const statusBadgeClass = isPendingLogin
-    ? 'border-amber-500/25 bg-amber-500/15 text-amber-700 dark:text-amber-300'
-    : isOnline
-      ? 'border-emerald-500/25 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
-      : isConnecting
-        ? 'border-cyan-500/25 bg-cyan-500/12 text-cyan-700 dark:text-cyan-300'
-        : endpointError
-          ? 'border-destructive/30 bg-destructive/10 text-destructive'
-          : 'border-foreground/10 bg-foreground/[0.04] text-muted-foreground dark:border-white/10 dark:bg-white/[0.05]'
-
-  const transportText = i18n.t('传输：{0}', [connectionLabel])
-  const fallbackStatusSummary = isPendingLogin
-    ? statusLabel
-    : isOnline
-      ? i18n.t('连接正常')
-      : statusLabelOverride ?? i18n.t('当前离线')
-
-  const href = hrefProp ?? (endpoint.adapter === 'sandbox'
-    ? '/chat'
-    : `/${encodeURIComponent(endpoint.adapter)}/${encodeURIComponent(endpoint.name)}`)
-
-  const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    if (onInspect) {
-      onInspect(e)
-    }
+  const handleTitleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (onInspect) onInspect(e)
     if (onSelect) {
       e.preventDefault()
       onSelect()
@@ -291,171 +201,295 @@ export function BotAccountCard({
   }
 
   return (
-    <Link
-      to={href}
-      onClick={onSelect || onInspect ? handleClick : undefined}
-      aria-label={`${displayName} · ${endpoint.adapter} · ${statusLabel}`}
+    <article
+      data-slot="bot-account-card"
+      data-variant={variant}
+      data-state={state}
+      data-selected={selected ? 'true' : undefined}
+      aria-label={`${displayName} · ${endpoint.adapter} · ${baseStatusLabel}`}
       aria-current={selected ? 'true' : undefined}
-      className={cn(
-        'console-glass-card group relative block overflow-hidden rounded-[14px] text-foreground no-underline transition-all duration-200 hover:-translate-y-[1px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60',
-        endpoint.pendingLogin
-          ? 'bg-[linear-gradient(135deg,#FFFFFF_45%,#FFFBEB_100%)] dark:bg-[linear-gradient(135deg,#111922_45%,rgba(245,158,11,0.14)_100%)] border-amber-500/35 dark:border-amber-400/25'
-          : endpoint.status === 'online'
-            ? cn(palette.lightBgClass, palette.darkBgClass, palette.borderAccentClass)
-            : endpointError
-              ? 'bg-white dark:bg-[#111922] border-destructive/35 dark:border-destructive/30'
-              : 'bg-white dark:bg-[#111922] border-[#E2EBF0] dark:border-white/[0.08]',
-        compact ? 'p-3 pt-[14px]' : 'p-3.5 pt-[16px]',
-        selected && 'ring-2 ring-primary/60',
-      )}
+      className={cn('console-bot-card', className)}
     >
-      {/* Crisp 2px semantic top accent bar — muted neutral when offline without error */}
-      {endpoint.status === 'online' || endpoint.pendingLogin || endpointError ? (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-[2px]"
-          style={{ backgroundColor: barColor }}
-        />
-      ) : null}
-
-      <div className="relative z-10 flex flex-col">
-        {/* Top row: 40x40 rounded avatar + name/ID + platform & status pills */}
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="relative h-10 w-10 shrink-0">
-            {showAvatar ? (
-              <img
-                src={safeAvatarUrl}
-                alt=""
-                loading="lazy"
-                referrerPolicy="no-referrer"
-                onError={() => setImgFailed(true)}
-                className="h-10 w-10 rounded-xl border border-white/80 object-cover shadow-sm dark:border-white/15"
-              />
-            ) : (
-              <div
-                aria-hidden="true"
-                className={cn(
-                  'flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br text-sm font-semibold text-white shadow-sm ring-1 ring-white/40',
-                  endpoint.pendingLogin
-                    ? 'from-amber-400 via-amber-500 to-orange-500'
-                    : palette.avatarGradient,
-                )}
-              >
-                {monogram ?? <Bot className="h-4 w-4 text-white/95" />}
-              </div>
-            )}
-            <span
-              aria-hidden="true"
-              className={cn(
-                'absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-white/95 dark:ring-zinc-900',
-                dotClass,
+      <div className="console-bot-card-body">
+        {/* Top Row: Avatar + Identity/StatusBadge + Optional Controls */}
+        <div className="console-bot-card-head">
+          <div className="console-bot-card-identity">
+            <div className="console-bot-card-avatar-wrap">
+              {showAvatar ? (
+                <img
+                  src={safeAvatarUrl}
+                  alt=""
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                  onError={() => setImgFailed(true)}
+                  className="console-bot-card-avatar-img"
+                />
+              ) : (
+                <div aria-hidden="true" className="console-bot-card-avatar-fallback">
+                  {monogram ?? <Bot className="h-4 w-4" />}
+                </div>
               )}
-            />
+
+              {isWorkbench ? (
+                <span
+                  aria-hidden="true"
+                  data-state={state}
+                  className="console-bot-card-status-dot"
+                />
+              ) : (
+                <span
+                  aria-hidden="true"
+                  title={endpoint.adapter}
+                  data-tone={platformBadge.tone}
+                  className="console-bot-card-platform-badge"
+                >
+                  {platformBadge.code}
+                </span>
+              )}
+            </div>
+
+            <div className="console-bot-card-title-col">
+              <div className="console-bot-card-title-row">
+                <Link
+                  to={detailHref}
+                  onClick={onSelect || onInspect ? handleTitleClick : undefined}
+                  className="console-bot-card-name"
+                  title={displayName}
+                >
+                  {displayName}
+                </Link>
+                <StatusBadge
+                  status={STATE_TO_STATUS_TONE[state]}
+                  className="shrink-0 tabular-nums whitespace-nowrap"
+                >
+                  {statusPillText}
+                </StatusBadge>
+              </div>
+
+              <p className="console-bot-card-sub" title={monoSubtitle}>
+                {monoSubtitle}
+              </p>
+            </div>
           </div>
 
-          <div className="min-w-0 flex-1 space-y-0.5">
-            <div className="flex items-center justify-between gap-1.5 min-w-0">
-              <span
-                className="min-w-0 flex-1 truncate text-[14px] font-semibold leading-snug tracking-tight text-foreground"
-                title={displayName}
-              >
-                {displayName}
-              </span>
-              <span
-                className={cn(
-                  'inline-flex shrink-0 items-center rounded-full border px-1.5 py-0.5 text-[10px] font-medium leading-tight tabular-nums whitespace-nowrap',
-                  statusBadgeClass,
-                )}
-                title={statusBadgeText}
-              >
-                {statusBadgeText}
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span
-                className="inline-flex shrink-0 items-center rounded-full border border-foreground/10 bg-background/70 px-1.5 py-[1px] font-mono text-[10px] font-medium leading-tight text-muted-foreground backdrop-blur-sm dark:border-white/10 dark:bg-white/[0.06]"
-                title={endpoint.adapter}
-              >
-                {endpoint.adapter}
-              </span>
-              {showSecondaryId ? (
-                <span
-                  className="min-w-0 truncate font-mono text-[11px] text-muted-foreground"
-                  title={endpoint.name}
-                >
-                  {endpoint.name}
-                </span>
+          {showControls ? (
+            <div
+              className="console-bot-card-controls"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {toggle ? (
+                <Switch
+                  checked={toggle.checked}
+                  disabled={toggle.disabled}
+                  aria-busy={toggle.busy || undefined}
+                  aria-label={toggle.label ?? i18n.t('启停账号 {0}', [displayName])}
+                  onCheckedChange={toggle.onChange}
+                />
+              ) : null}
+
+              {hasOverflowMenu ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={i18n.t('更多操作')}
+                    >
+                      <MoreVertical className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    {onEdit ? (
+                      <DropdownMenuItem onSelect={onEdit}>
+                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        {i18n.t('编辑凭据')}
+                      </DropdownMenuItem>
+                    ) : null}
+                    {onRestart ? (
+                      <DropdownMenuItem onSelect={onRestart}>
+                        <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+                        {i18n.t('重启')}
+                      </DropdownMenuItem>
+                    ) : null}
+                    <DropdownMenuItem asChild>
+                      <Link to={detailHref} onClick={onInspect}>
+                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                        {i18n.t('详情')}
+                      </Link>
+                    </DropdownMenuItem>
+                    {onDelete ? (
+                      <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          onSelect={onDelete}
+                          className="text-destructive focus:text-destructive"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          {i18n.t('删除')}
+                        </DropdownMenuItem>
+                      </>
+                    ) : null}
+                  </DropdownMenuContent>
+                </DropdownMenu>
               ) : null}
             </div>
-          </div>
+          ) : null}
         </div>
 
-        {/* Compact bottom telemetry & metadata strip */}
-        <div className="mt-2.5 space-y-1 border-t border-foreground/[0.07] pt-2 text-[11px] leading-tight tabular-nums dark:border-white/[0.08]">
-          {/* Row 1: Transport state + Message stats */}
-          <div className="flex items-center justify-between gap-2 min-w-0">
-            <span
-              className="min-w-0 truncate text-muted-foreground"
-              title={transportText}
-            >
-              {transportText}
-            </span>
-
-            {endpoint.messageStats ? (
-              <div className="flex shrink-0 items-center gap-2.5">
-                <span className="inline-flex items-center gap-0.5 font-medium text-emerald-600 dark:text-emerald-400">
-                  <ArrowUp className="h-3 w-3 shrink-0" aria-hidden="true" />
-                  {i18n.t('{0} 发', [
-                    formatCompactCount(endpoint.messageStats.sent, i18n.number),
-                  ])}
+        {/* Middle Body: Adaptive Single-Focus Signal — ZERO noise */}
+        {state === 'online' ? (
+          <div
+            data-slot="telemetry-strip"
+            className={cn('console-bot-card-telemetry', telemetryGridClass(telemetryCells.length))}
+          >
+            {telemetryCells.map((cell) => (
+              <div key={cell.id} className="console-bot-card-telemetry-cell">
+                <span className="console-bot-card-telemetry-value">
+                  {cell.prefix ? (
+                    <span
+                      aria-hidden="true"
+                      data-dir={cell.id}
+                      className="console-bot-card-telemetry-prefix"
+                    >
+                      {cell.prefix}
+                    </span>
+                  ) : null}
+                  {formatCompactCount(cell.value, i18n.number)}
                 </span>
-                <span className="inline-flex items-center gap-0.5 font-medium text-cyan-700 dark:text-cyan-300">
-                  <ArrowDown className="h-3 w-3 shrink-0" aria-hidden="true" />
-                  {i18n.t('{0} 收', [
-                    formatCompactCount(endpoint.messageStats.received, i18n.number),
-                  ])}
-                </span>
+                <span className="console-bot-card-telemetry-label">{i18n.t(cell.label)}</span>
               </div>
-            ) : null}
+            ))}
           </div>
-
-          {/* Row 2: Error reason, or Contacts summary (or fallback status/pending) + Pending badge */}
-          {endpointError ? (
-            <p
-              className="line-clamp-2 text-[11px] leading-snug text-destructive"
-              title={`${i18n.t(endpointError.categoryLabel)}：${endpointError.message}`}
-            >
-              <span className="font-medium">{i18n.t('{0}：', [i18n.t(endpointError.categoryLabel)])}</span>
-              {endpointError.message}
+        ) : state === 'error' ? (
+          <div
+            data-slot="error-callout"
+            data-tone="danger"
+            role="status"
+            className="console-bot-card-callout"
+            title={endpointError?.message}
+          >
+            <AlertTriangle aria-hidden="true" />
+            <p className="console-bot-card-callout-text line-clamp-2">
+              {endpointError ? endpointError.message : i18n.t('连接失败')}
             </p>
-          ) : (
-            <div className="flex items-center justify-between gap-2 min-w-0">
-              {contactsSummary ? (
-                <span
-                  className="min-w-0 truncate text-muted-foreground"
-                  title={contactsSummary}
-                >
-                  {contactsSummary}
-                </span>
-              ) : pendingTotal > 0 ? (
-                <span className="truncate font-medium text-amber-700 dark:text-amber-300">
-                  {i18n.t('{0} 项待处理', [pendingTotal])}
-                </span>
-              ) : (
-                <span className="min-w-0 truncate text-muted-foreground/85">
-                  {fallbackStatusSummary}
-                </span>
-              )}
+          </div>
+        ) : state === 'verify' ? (
+          <div
+            data-slot="verify-callout"
+            data-tone="warn"
+            role="status"
+            className="console-bot-card-callout"
+          >
+            <ShieldAlert aria-hidden="true" />
+            <span className="console-bot-card-callout-text truncate">
+              {endpoint.loginStep?.title
+                ? i18n.t(endpoint.loginStep.title)
+                : i18n.t('等待安全验证 / 扫码登录')}
+            </span>
+          </div>
+        ) : state === 'connecting' ? (
+          <div
+            data-slot="connecting-strip"
+            data-tone="progress"
+            role="status"
+            className="console-bot-card-callout"
+          >
+            <Loader2 className="animate-spin" aria-hidden="true" />
+            <span className="console-bot-card-callout-text truncate">
+              {endpoint.transportLabel?.trim() || i18n.t('正在建立连接…')}
+            </span>
+          </div>
+        ) : (
+          <div
+            data-slot="stopped-note"
+            data-tone="neutral"
+            className="console-bot-card-callout"
+          >
+            <span className="console-bot-card-callout-text truncate">
+              {i18n.t('已手动停用，随时可重新启动')}
+            </span>
+          </div>
+        )}
+      </div>
 
-              {contactsSummary && pendingTotal > 0 ? (
-                <span className="inline-flex shrink-0 items-center rounded-full border border-amber-500/20 bg-amber-500/12 px-1.5 py-0.5 text-[10px] font-medium leading-none text-amber-700 dark:text-amber-300">
-                  {i18n.t('{0} 项待处理', [pendingTotal])}
-                </span>
+      {/* Footer Bar: Hairline top border + 1-line status metadata + contextual primary CTA */}
+      <footer className="console-bot-card-footer">
+        <div className="console-bot-card-footer-meta">
+          <span className="console-bot-card-meta-text" title={footerMetaText}>
+            {footerMetaText}
+          </span>
+          {state === 'online' && pendingTotal > 0 ? (
+            <span className="console-bot-card-pending-chip">
+              {i18n.t('{0} 项待处理', [pendingTotal])}
+            </span>
+          ) : null}
+        </div>
+
+        <div className="console-bot-card-actions">
+          {state === 'online' ? (
+            onOpenChat ? (
+              <Button type="button" size="sm" variant="primary" onClick={onOpenChat}>
+                <span>{i18n.t('进入聊天')}</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+            ) : (
+              <Button asChild size="sm" variant="primary">
+                <Link to={chatHref}>
+                  <span>{i18n.t('进入聊天')}</span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </Button>
+            )
+          ) : state === 'verify' ? (
+            onVerify ? (
+              <Button type="button" size="sm" variant="primary" onClick={onVerify}>
+                {i18n.t('立即验证')}
+              </Button>
+            ) : (
+              <Button asChild size="sm" variant="primary">
+                <Link to={verifyHref}>{i18n.t('立即验证')}</Link>
+              </Button>
+            )
+          ) : state === 'error' ? (
+            <>
+              {retryHandler ? (
+                <Button type="button" size="sm" variant="secondary" onClick={retryHandler}>
+                  <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  {i18n.t('重试')}
+                </Button>
               ) : null}
-            </div>
+              {onEdit ? (
+                <Button type="button" size="sm" variant="primary" onClick={onEdit}>
+                  {i18n.t('修改凭据')}
+                </Button>
+              ) : (
+                <Button asChild size="sm" variant="primary">
+                  <Link to={editHref}>{i18n.t('修改凭据')}</Link>
+                </Button>
+              )}
+            </>
+          ) : state === 'stopped' ? (
+            startHandler ? (
+              <Button type="button" size="sm" variant="secondary" onClick={startHandler}>
+                <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                {i18n.t('启动账号')}
+              </Button>
+            ) : (
+              <Button asChild size="sm" variant="secondary">
+                <Link to={detailHref}>
+                  <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                  {i18n.t('启动账号')}
+                </Link>
+              </Button>
+            )
+          ) : (
+            <Button asChild size="sm" variant="ghost">
+              <Link to={detailHref}>{i18n.t('详情')}</Link>
+            </Button>
           )}
         </div>
-      </div>
-    </Link>
+      </footer>
+    </article>
   )
 }

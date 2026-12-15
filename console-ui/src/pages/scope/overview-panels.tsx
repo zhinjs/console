@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Bot, Cable, ChevronRight, KeyRound, MessageSquare, MessagesSquare, Plus, RefreshCw, Search, SlidersHorizontal } from 'lucide-react'
 import { Badge, Button, Card, cn, HeroCard, Input, Segmented, Skeleton, StatusDot, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tile } from '@zhin.js/console-ui'
 import { useI18n } from '../../i18n'
+import { BotAccountCard } from '../../components/BotAccountCard'
 import { EndpointErrorNotice } from '../../components/EndpointErrorNotice'
 import { readEndpointError } from '../../components/endpoint-error-model.mjs'
 import { StatusState } from '../../components/StatusState'
@@ -268,12 +269,33 @@ export function GlobalOverview() {
               </label>
             </div>
           ) : null}
-          <Card className="overflow-hidden p-0">
-            {accounts.length ? <AccountTable endpoints={accounts} tasks={data.tasks} showAdapter label={i18n.t('聊天账号')} /> : (
+          {accounts.length ? (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
+              {accounts.map((endpoint) => {
+                const hasTask = data.tasks.some(
+                  (task) => task.adapter === endpoint.adapter && task.endpointKey === endpoint.name,
+                )
+                const verifyHref = hasCustomAdapterWorkbench(routes, endpoint.adapter)
+                  ? adapterHref(endpoint.adapter)
+                  : endpointHref(endpoint.adapter, endpoint.name, 'access')
+                return (
+                  <BotAccountCard
+                    key={`${endpoint.adapter}\u0000${endpoint.name}`}
+                    variant="workbench"
+                    endpoint={endpoint}
+                    hasPendingLoginTask={hasTask}
+                    verifyHref={verifyHref}
+                    editHref={adapterHref(endpoint.adapter)}
+                  />
+                )
+              })}
+            </div>
+          ) : (
+            <Card className="overflow-hidden p-0">
               <StatusState kind="empty" compact className="m-3" title={i18n.t('没有符合筛选条件的聊天账号')}
                 actions={<Button size="sm" variant="secondary" onClick={() => { setFilter('all'); setQuery('') }}>{i18n.t('清除筛选')}</Button>} />
-            )}
-          </Card>
+            </Card>
+          )}
         </ObjectSection>
       ) : null}
       <ObjectSection title={i18n.t('适配器')} description={i18n.t('每个适配器一页：账号、连接管理与功能覆盖。')} actions={refresh}>

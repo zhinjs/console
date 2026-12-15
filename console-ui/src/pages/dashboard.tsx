@@ -850,18 +850,34 @@ export default function HomePage() {
                 <div className={accountRows.length === 1 ? 'grid grid-cols-1 gap-4' : 'grid grid-cols-1 gap-4 sm:grid-cols-2'}>
                   {accountRows.map((endpoint) => {
                     const tone = endpointStatusTone(endpoint, accounts.tasks)
-                    const label = endpointStatusLabel(endpoint, i18n.t, accounts.tasks)
+                    const fallbackLabel = endpointStatusLabel(endpoint, i18n.t, accounts.tasks)
+                    const hasTask = accounts.tasks.some(
+                      (task) => task.adapter === endpoint.adapter && task.endpointKey === endpoint.name,
+                    )
                     const cardEndpoint: BotAccountCardEndpoint = {
                       ...endpoint,
                       status: tone === 'ok' ? 'online' : 'offline',
                       pendingLogin: tone === 'warn',
                     }
+                    const verifyHref =
+                      tone === 'warn' && hasCustomAdapterWorkbench(routes, endpoint.adapter)
+                        ? adapterHref(endpoint.adapter)
+                        : undefined
                     return (
                       <BotAccountCard
                         key={`${endpoint.adapter}/${endpoint.name}`}
+                        variant="dashboard"
                         endpoint={cardEndpoint}
-                        href={tone === 'warn' && hasCustomAdapterWorkbench(routes, endpoint.adapter) ? adapterHref(endpoint.adapter) : undefined}
-                        statusLabelOverride={label}
+                        hasPendingLoginTask={hasTask}
+                        verifyHref={verifyHref}
+                        editHref={adapterHref(endpoint.adapter)}
+                        statusLabelOverride={
+                          tone === 'ok' || tone === 'warn' || tone === 'progress' || cardEndpoint.lastError || cardEndpoint.startFailure
+                            ? undefined
+                            : fallbackLabel === i18n.t('离线')
+                              ? undefined
+                              : fallbackLabel
+                        }
                       />
                     )
                   })}

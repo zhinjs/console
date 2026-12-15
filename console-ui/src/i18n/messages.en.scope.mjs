@@ -213,7 +213,6 @@ export const scopeMessages = Object.freeze({
   "超时": "Timeout",
   "进程": "Process",
   "异常": "Error",
-  "{0}：": "{0}: ",
   "连接失败": "Connection failed",
   "正在重启…": "Restarting…",
   "重新启动": "Restart",
