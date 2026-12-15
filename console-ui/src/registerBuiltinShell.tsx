@@ -100,7 +100,7 @@ export function registerBuiltinConsolePages() {
     parent: null,
     icon: 'MessagesSquare',
     element: <AgentSessionsPage />,
-    meta: { group: NAV_GROUPS.WORK, order: 1, fullWidth: true },
+    meta: developerMeta({ group: NAV_GROUPS.WORK, order: 5, fullWidth: true }),
   })
 
   app.addRoute({
@@ -210,6 +210,15 @@ export function registerBuiltinConsolePages() {
     icon: 'Settings',
     element: <ConfigPage />,
     meta: { group: NAV_GROUPS.SETTINGS, order: 0, fullWidth: true, section: 'ops' },
+  })
+
+  app.addRoute({
+    path: P.logs,
+    name: '运行日志',
+    parent: null,
+    icon: 'FileText',
+    element: <LogsPage />,
+    meta: { group: NAV_GROUPS.SETTINGS, order: 1, fullWidth: true, section: 'overview' },
   })
 
   // --- Consolidated AI Hub sub-pages (redirected via LEGACY_ROUTE_REDIRECTS -> /features/ai*) ---
@@ -395,16 +404,7 @@ export function registerBuiltinConsolePages() {
     meta: { group: NAV_GROUPS.OVERVIEW, hideInMenu: true, section: 'overview' },
   })
 
-  // --- Developer Mode routes (5 visible sidebar items: /logs, /introspection, /files, /database, /terminal) ---
-
-  app.addRoute({
-    path: P.logs,
-    name: '运行日志',
-    parent: null,
-    icon: 'FileText',
-    element: <LogsPage />,
-    meta: developerMeta({ group: NAV_GROUPS.DEVELOPER, order: 0, fullWidth: true, section: 'overview' }),
-  })
+  // --- Developer Mode routes (5 visible sidebar items: /introspection, /files, /database, /terminal, /agent/sessions) ---
 
   app.addRoute({
     path: P.introspection,

@@ -50,9 +50,37 @@
 
   .console-sidebar .console-nav-item:focus-visible,
   .console-sidebar-brand:focus-visible,
-  .console-sidebar-collapse:focus-visible {
+  .console-sidebar-collapse:focus-visible,
+  .console-dev-mode-pill:focus-visible {
     outline: var(--console-focus-ring);
     outline-offset: var(--console-focus-ring-offset);
+  }
+
+  .console-dev-mode-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--console-space-1);
+    height: var(--console-control-height-compact, 2rem);
+    padding: 0 var(--console-space-2);
+    border: var(--console-border-hairline) solid hsl(var(--warning) / 0.4);
+    border-radius: var(--console-radius-full);
+    background: hsl(var(--console-tint-5));
+    color: hsl(var(--warning-foreground, var(--console-ink)));
+    font-family: var(--console-font-mono);
+    font-size: var(--console-text-label);
+    font-weight: var(--console-weight-strong);
+    letter-spacing: 0.04em;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition:
+      opacity var(--console-motion-fast) var(--console-ease-out),
+      border-color var(--console-motion-fast) var(--console-ease-out);
+  }
+
+  .console-dev-mode-pill:hover {
+    border-color: hsl(var(--warning) / 0.7);
+    opacity: 0.9;
   }
 
   @media (width < 48rem) {

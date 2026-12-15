@@ -109,7 +109,9 @@ const routes = [
   { path: '/scope', name: '账号与会话', meta: { group: '会话', order: 1 } },
   { path: '/scope/:adapter/:endpoint', name: '聊天账号详情', parent: '/scope', meta: { hideInMenu: true, group: '会话' } },
   { path: '/dashboard', name: '总览', meta: { group: '总览', order: 0 } },
-  { path: '/logs', name: '运行日志', meta: { group: '开发者工具', order: 0, developerOnly: true } },
+  { path: '/agent/sessions', name: '聊天记录', meta: { group: '会话', order: 5, developerOnly: true } },
+  { path: '/logs', name: '运行日志', meta: { group: '设置', order: 1 } },
+  { path: '/introspection', name: '运行时能力', meta: { group: '开发者工具', order: 1, developerOnly: true } },
   { path: '/secret-diagnostic', name: 'Hidden diagnostic', meta: { group: '总览', hideInMenu: true } },
   { path: '/plugins', name: '插件中心', meta: { group: '插件', order: 0 } },
   { path: '/config', name: '系统设置', meta: { group: '设置', order: 0 } },
@@ -132,8 +134,13 @@ test('collapsible sidebar groups follow restored order; developer tools stay hid
     assert.ok(sidebar(tree).props.className.includes('console-sidebar'))
     assert.ok(!sidebar(tree).props.className.includes('is-collapsed'))
     assert.deepEqual(navLinks(tree), ['/dashboard', '/chat', '/scope', '/schedules', '/plugins', '/backup', '/calendar'])
-    assert.ok(nodes(nav(tree, '设置与开发者模式')).some(node => node.type === 'a' && node.props.to === '/config'))
+    assert.deepEqual(
+      nodes(nav(tree, '设置与开发者模式')).filter(node => node.type === 'a').map(node => node.props.to),
+      ['/config', '/logs'],
+      '/logs sits next to /config in the standard sidebar footer',
+    )
     assert.equal(nav(tree, '开发者工具'), undefined, 'developer tools stay hidden in standard mode')
+    assert.equal(nodes(tree).find(node => node.type === 'button' && node.props.className === 'console-dev-mode-pill'), undefined, 'DEV badge stays hidden in standard mode')
     assert.equal(nodes(tree).find(node => node.props?.className === 'console-sidebar-brand').props.to, '/')
     collapseSidebarButton(tree).props.onClick()
     tree = f.render()
@@ -145,9 +152,18 @@ test('collapsible sidebar groups follow restored order; developer tools stay hid
   } finally { f.close() }
   const dev = fixture({ routes, developerMode: true })
   try {
-    const devNav = nav(dev.render(), '开发者工具')
+    let devTree = dev.render()
+    const devNav = nav(devTree, '开发者工具')
     assert.ok(devNav, 'developer mode reveals developer tools nav')
-    assert.deepEqual(nodes(devNav).filter(node => node.type === 'a').map(node => node.props.to), ['/logs'])
+    assert.deepEqual(nodes(devNav).filter(node => node.type === 'a').map(node => node.props.to), ['/introspection', '/agent/sessions'])
+    const devPill = nodes(devTree).find(node => node.type === 'button' && node.props.className === 'console-dev-mode-pill')
+    assert.ok(devPill, 'topbar renders clickable DEV pill when developer mode is on')
+    assert.equal(devPill.props['aria-label'], '开发者模式已开启，点击关闭')
+    assert.equal(devPill.props.title, '开发者模式已开启，点击关闭')
+    assert.ok(text(devPill).includes('DEV'))
+    devPill.props.onClick()
+    devTree = dev.render()
+    assert.equal(nodes(devTree).find(node => node.type === 'button' && node.props.className === 'console-dev-mode-pill'), undefined, 'clicking DEV pill turns developer mode off')
   } finally { dev.close() }
 })
 
@@ -167,8 +183,18 @@ test('a group with no visible page is hidden for restricted principals', () => {
   try {
     const tree = viewer.render()
     assert.deepEqual(navLinks(tree), ['/dashboard', '/chat', '/scope'])
-    assert.equal(nav(tree, '设置与开发者模式').props.children.filter(Boolean).some(n => n?.type === 'a'), false)
+    assert.deepEqual(
+      nodes(nav(tree, '设置与开发者模式')).filter(node => node.type === 'a').map(node => node.props.to),
+      ['/logs'],
+      'a principal with status.view still sees /logs in the footer',
+    )
   } finally { viewer.close() }
+  const endpointOnly = fixture({ routes, access: createConsoleAccess({ permissions: ['endpoint.view'] }) })
+  try {
+    const tree = endpointOnly.render()
+    assert.deepEqual(navLinks(tree), ['/chat', '/scope'])
+    assert.equal(nodes(nav(tree, '设置与开发者模式')).some(n => n?.type === 'a'), false)
+  } finally { endpointOnly.close() }
 })
 
 test('every navigation item is named, and the closed drawer on phones cannot receive focus', () => {

@@ -695,6 +695,25 @@ export default function DashboardLayout() {
           </div>
 
           <div className="console-topbar-actions">
+            {developerMode ? (
+              <Tooltip delayDuration={120}>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    onClick={() => setDeveloperMode(false)}
+                    aria-label={i18n.t("开发者模式已开启，点击关闭")}
+                    title={i18n.t("开发者模式已开启，点击关闭")}
+                    className="console-dev-mode-pill"
+                  >
+                    <Code2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>DEV</span>
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom" sideOffset={8}>
+                  {i18n.t("开发者模式已开启，点击关闭")}
+                </TooltipContent>
+              </Tooltip>
+            ) : null}
             {currentPluginOwner ? (
               <div className="inline-flex items-center gap-1.5 shrink-0">
                 <button

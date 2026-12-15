@@ -101,8 +101,8 @@ test('builtin route grouping preserves deep links, hidden detail ownership and p
   '/ai':'AI','/features/ai':'AI','/features/ai/skills':'AI','/features/ai/ambient':'AI','/features/ai/workrooms':'AI','/features/ai/workrooms/catalog':'AI','/agent/workbench':'AI','/agent/replay':'AI','/agent/usage':'AI',
   '/features':'FEATURES','/features/global/:plugin':'FEATURES',
   '/plugins':'PLUGINS','/plugins/:name':'PLUGINS','/marketplace':'PLUGINS','/use-cases/group-welcome':'PLUGINS',
-  '/config':'SETTINGS','/ops/config':'SETTINGS','/ops/env':'SETTINGS','/ops/self-check':'SETTINGS',
-  '/logs':'DEVELOPER','/introspection':'DEVELOPER','/permissions':'DEVELOPER','/scenario-lab':'DEVELOPER','/ops/instance':'DEVELOPER','/ops/terminal':'DEVELOPER','/ops/database':'DEVELOPER','/ops/files':'DEVELOPER',
+  '/config':'SETTINGS','/logs':'SETTINGS','/ops/config':'SETTINGS','/ops/env':'SETTINGS','/ops/self-check':'SETTINGS',
+  '/introspection':'DEVELOPER','/permissions':'DEVELOPER','/scenario-lab':'DEVELOPER','/ops/instance':'DEVELOPER','/ops/terminal':'DEVELOPER','/ops/database':'DEVELOPER','/ops/files':'DEVELOPER',
   '/access/users':'ACCESS','/access/roles':'ACCESS','/access/tokens':'ACCESS','/access/audit':'ACCESS',
  }
  for (const [path,group] of Object.entries(expected)) assert.equal(byPath.get(path)?.meta?.group,NAV_GROUPS[group],path)
@@ -115,6 +115,8 @@ test('builtin route grouping preserves deep links, hidden detail ownership and p
  assert.deepEqual(byPath.get('/features/ai/skills').requiredPermissions,['skills'])
  assert.deepEqual(byPath.get('/agent/usage').requiredPermissions,['control:read'])
  for (const path of ['/onboarding','/account']) assert.equal(byPath.get(path).meta.hideInMenu,true,path)
+ assert.equal(isDeveloperRoute(byPath.get('/logs')),false,'/logs is visible to normal users by default')
+ assert.equal(isDeveloperRoute(byPath.get('/agent/sessions')),true,'/agent/sessions is developer-only in the sidebar')
  // 访问控制 holds exactly the four ADR 0049 pages.
  assert.deepEqual(routes.filter(route=>!Object.hasOwn(LEGACY_ROUTE_REDIRECTS,route.path) && routeSectionId(route)==='access').map(route=>route.path),['/access/users','/access/roles','/access/tokens','/access/audit'])
 })
