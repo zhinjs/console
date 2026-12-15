@@ -11,9 +11,9 @@ import { useConsoleAccess } from '../hooks/use-console-access'
 import { hasConsolePermission } from '../utils/console-access.mjs'
 import { CHAT_ROLE_COPY, CHAT_ROLE_LABELS } from './chat-roles-model.mjs'
 import {
-  CHAT_IDENTITY_SELF_PERMISSION, CHAT_PRINCIPALS_RPC, LINK_METHOD_LABELS, bindCountdown, bindInstruction, bindLinkStep, grantCandidates, isMissingIdentityRpc, principalName,
+  CHAT_IDENTITY_SELF_PERMISSION, CHAT_PRINCIPALS_RPC, LINK_METHOD_LABELS, bindCountdown, bindInstruction, bindLinkStep, grantCandidates, identityKeysOf, isMissingIdentityRpc, principalName,
   promoteGlobalOwnerRequest, readBindCode, startBindCodePolling, readIdentityMe, readPrincipals, readRecentIdentities, readSimulatedSendersOmitted, recentIdentitiesRequest, principalsListRequest,
-  type ChatGrantCandidate, type ChatIdentityMe, type ChatIdentityView, type ChatPrincipalView,
+  type BindLinkSnapshot, type ChatGrantCandidate, type ChatIdentityMe, type ChatIdentityView, type ChatPrincipalView,
 } from './chat-identity-model.mjs'
 import type { ScopeRef } from './scope-tree.mjs'
 import './chat-roles.css'
@@ -79,24 +79,26 @@ export function MyChatIdentitySection({ highlight = false }: { highlight?: boole
   const [confirmOwner, setConfirmOwner] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const sectionRef = useRef<HTMLDivElement>(null)
-  const linkedBefore = useRef<string | null>(null)
+  const linkedBefore = useRef<BindLinkSnapshot | null>(null)
   const me = state.status === 'ready' ? state.me : null
   // A simulated sender never speaks: 「设为全局 owner」 needs an identity that does (the Host refuses the rest).
   const speaks = !!me?.principal?.identities.some(identity => !identity.simulatedSender)
   const linkedId = me?.principal?.id ?? null
+  // Serialised so the effect below reruns only when the set of identities changes, not on every read.
+  const identityKeys = JSON.stringify(identityKeysOf(me?.principal))
   // While a code is open and the tab is visible, look again every few seconds so 「已绑定」 shows once the chat side used it; stop once it expired.
   useEffect(() => {
     if (!code) return
     return startBindCodePolling({ expiresAt: code.expiresAt, tick: setNow, refresh })
   }, [code, refresh])
   useEffect(() => {
-    const step = bindLinkStep({ previous: linkedBefore.current, status: state.status, linkedId, codeOpen: !!code, pendingCodeExpiresAt: me?.pendingCodeExpiresAt })
+    const step = bindLinkStep({ previous: linkedBefore.current, status: state.status, linkedId, identityKeys: JSON.parse(identityKeys) as string[], codeOpen: !!code, pendingCodeExpiresAt: me?.pendingCodeExpiresAt })
     if (step.linked) {
       setCode(null)
       setNotice(i18n.t('已绑定：聊天身份已链接到你的 Console 账号。'))
     }
     linkedBefore.current = step.previous
-  }, [code, linkedId, state.status, me?.pendingCodeExpiresAt, i18n])
+  }, [code, linkedId, identityKeys, state.status, me?.pendingCodeExpiresAt, i18n])
   useEffect(() => {
     if (highlight && state.status === 'ready') sectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [highlight, state.status])
