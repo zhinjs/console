@@ -7,6 +7,30 @@ export function validateManagementState(state, instanceKey, locale = 'zh-CN') {
   return state;
 }
 export function managementLabel(state, locale = 'zh-CN') { return state ? (statuses[state.status] ? translate(locale, statuses[state.status]) : undefined) ?? translate(locale, "状态未知") : translate(locale, "状态未确认"); }
+export function plainPluginStatus(state, locale = 'zh-CN') {
+  if (!state) return { kind: 'unknown', label: translate(locale, '状态未确认'), description: translate(locale, '暂未获取到插件状态，请刷新重试。'), fix: null };
+  const missingEnv = state.validation?.missingEnv ?? [];
+  const validationErrors = state.validation?.errors ?? [];
+  if (missingEnv.length > 0) {
+    return { kind: 'attention', label: translate(locale, '需要处理'), description: translate(locale, '缺少必需的环境变量，请先补充后即可正常使用。'), fix: 'env' };
+  }
+  if (state.status === 'missing-config' || validationErrors.length > 0) {
+    return { kind: 'attention', label: translate(locale, '需要处理'), description: translate(locale, '配置不完整或有错误，请检查并保存配置。'), fix: state.declared ? 'configure' : 'declare' };
+  }
+  if (state.status === 'degraded' || state.dependencies === 'failed' || state.issues.length > 0) {
+    return { kind: 'attention', label: translate(locale, '需要处理'), description: translate(locale, '插件运行异常，请检查下方问题或查看相关日志。'), fix: state.declared ? 'configure' : null };
+  }
+  if (state.status === 'pending-restart' || state.restartRequired) {
+    return { kind: 'attention', label: translate(locale, '需要处理'), description: translate(locale, '配置已更新，应用变更后即可生效。'), fix: canApplyPlugin(state) ? 'apply' : null };
+  }
+  if (state.disabled) {
+    return { kind: 'inactive', label: translate(locale, '未启用'), description: translate(locale, '当前已停用，需要时可在功能配置中重新开启。'), fix: state.declared ? 'configure' : null };
+  }
+  if (!state.declared || state.status === 'not-installed' || state.status === 'installed' || state.status === 'declared') {
+    return { kind: 'inactive', label: translate(locale, '未启用'), description: translate(locale, '已安装但尚未配置启用。'), fix: state.declared ? 'configure' : 'declare' };
+  }
+  return { kind: 'healthy', label: translate(locale, '运行正常'), description: translate(locale, '插件已正常运行。'), fix: null };
+}
 export function canApplyPlugin(state) { return !!state && state.declared && state.restartRequired && (state.disabled || state.installed && state.plugin && state.dependencies === 'passed' && !['missing-config','degraded'].includes(state.status)); }
 export function canVerifyPlugin(state) { return !!state && state.status === 'enabled' && !state.disabled && state.published && state.verification === 'available' && state.generation !== null; }
 export function captureVerificationPlan(plan, state, locale = 'zh-CN') {

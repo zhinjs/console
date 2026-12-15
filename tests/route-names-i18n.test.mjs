@@ -36,7 +36,7 @@ test('consistent plugin naming across plugin pages, palette and English catalog'
     const text = read(`console-ui/src/${file}`).replace(/keywords: \[[^\]]*\]/g, '')
     assert.doesNotMatch(text, retired, file)
   }
-  assert.match(read('console-ui/src/pages/plugins.tsx'), /\{ key: 'all', label: '已安装' \}/, 'the list filters use state words')
+  assert.match(read('console-ui/src/pages/plugins.tsx'), /\{ key: 'all', label: '全部' \}/, 'the list filters use state words')
   assert.equal(englishMessages['插件'], 'Plugins')
   assert.equal(englishMessages['插件中心'], 'Plugins')
   assert.equal(englishMessages['field\u0004插件'], 'Plugin')

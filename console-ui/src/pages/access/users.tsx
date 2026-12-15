@@ -311,7 +311,7 @@ function CreateUserDialog({ roles, onClose, onCreated }: { roles: readonly IamRo
             </FormField>
           </div>
           <section className="space-y-2">
-            <h3 className="text-sm font-medium">{i18n.t("角色绑定")}</h3>
+            <h3 className="text-sm font-medium">{i18n.t("分配角色")}</h3>
             <BindingsEditor bindings={bindings} roles={roles} onChange={setBindings} disabled={saving} />
           </section>
           {error ? <p role="alert" className="text-sm text-destructive break-words">{error}</p> : null}
@@ -350,7 +350,7 @@ function BindingsDialog({ user, users, roles, onClose, onSaved }: {
       <DialogContent className="max-w-xl">
         <DialogHeader>
           <DialogTitle>{i18n.t("{0} 的角色", [user.username])}</DialogTitle>
-          <DialogDescription>{i18n.t("保存会替换该用户的全部绑定；已建立的长连接（终端、事件流）会按新权限重新授权。")}</DialogDescription>
+          <DialogDescription>{i18n.t("选择该用户的角色，保存后立即生效。")}</DialogDescription>
         </DialogHeader>
         <BindingsEditor bindings={bindings} roles={roles} onChange={setBindings} disabled={saving} />
         {lastOwner ? <p role="note" className="text-sm text-[hsl(var(--warning))]">{i18n.t("这是最后一个所有者：移除其全局所有者绑定会被 Host 拒绝。")}</p> : null}

@@ -54,8 +54,9 @@ async function renderPage(updateItem) {
     'lucide-react': new Proxy({}, { get: () => 'icon' }),
     '../i18n': localeModule,
     '@zhin.js/console-ui': { Alert: 'alert', AlertDescription: 'alert-description', Badge: 'badge', Button: 'button', Card: 'card', CardContent: 'card-content',
-      createPageChromeStore: () => ({}), InlineCode: 'code', PageChromeActions: 'chrome-actions', PageChromeProvider: 'chrome-provider', PageHeader: 'page-header',
+      createPageChromeStore: () => ({}), Disclosure: 'disclosure', InlineCode: 'code', PageChromeActions: 'chrome-actions', PageChromeProvider: 'chrome-provider', PageHeader: 'page-header',
       PageShell: 'main', Skeleton: 'skeleton', useConfirm: () => ({ confirm: async () => false, ConfirmDialog: 'confirm' }), usePageChromeState: () => null },
+    '../hooks/useDeveloperMode': { useDeveloperMode: () => [false, () => {}] },
     '../components/log-panel/LogPanel': { useLogPanel: () => ({}) },
     '../components/StatusState': { StatusState: 'status-state' },
     '../utils/auth': { apiFetch: async path => {
