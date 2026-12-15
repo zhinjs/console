@@ -890,6 +890,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
       {mode === 'account' ? (
         <ConversationSidebar
           adapter={adapter}
+          backHref={endpointHref(adapter, endpointId)}
           loadErr={loadErr}
           onRetryInfo={() => void reloadInfo()}
           listLoading={listLoading}
@@ -927,6 +928,16 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                 {mode === 'account' && onBack ? (
                   <Button variant="ghost" size="icon" className="im-chat-back im-header-icon-button h-9 w-9" onClick={onBack} aria-label={i18n.t("返回会话列表")} title={i18n.t("返回会话列表")}>
                     <ArrowLeft className="h-4 w-4" />
+                  </Button>
+                ) : mode === 'conversation' ? (
+                  <Button variant="ghost" size="icon" className="im-header-icon-button h-8 w-8 shrink-0" asChild>
+                    <Link
+                      to={scopeHref({ adapter, endpoint: endpointId, kind: selection.channelType, id: selection.id })}
+                      aria-label={i18n.t("返回会话概览")}
+                      title={i18n.t("返回会话概览")}
+                    >
+                      <ArrowLeft className="h-4 w-4" />
+                    </Link>
                   </Button>
                 ) : null}
                 <div className="im-chat-avatar shrink-0" aria-hidden>

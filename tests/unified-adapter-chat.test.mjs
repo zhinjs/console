@@ -53,6 +53,93 @@ test('ObjectPageLayout passes width="full" for flushTabs and dashboard flushes s
   assert.match(css, /\.im-right-panel \{[^}]*width: 256px;/)
   assert.match(css, /\.im-right-panel\.is-collapsed \{[^}]*width: 0;/)
   assert.match(css, /\.im-message-main \{[^}]*max-width: min\(84%, 52rem\);/)
+
+  const objectCss = await read('scope/object-page.css')
+  assert.match(objectCss, /\.console-object-page\.is-flush-tab \{[^}]*gap: 0;[^}]*padding: 0;/s)
+  assert.match(objectCss, /\.console-object-page\.is-flush-tab \.console-object-chat \{[^}]*border: 0;[^}]*border-radius: 0;[^}]*background: transparent;[^}]*box-shadow: none;/s)
+})
+
+test('ObjectPageLayout omits header and tablist on flush chat tab while keeping them on non-flush tabs', async () => {
+  const layoutSource = await read('scope/ObjectPageLayout.tsx')
+  const { createConsoleAccess } = await import('../console-ui/src/utils/console-access.mjs')
+  const scopeTree = await import('../console-ui/src/scope/scope-tree.mjs')
+
+  const renderLayout = ({ tab, permissions = ['endpoint.view', 'endpoint.operate', 'feature.view', 'iam.manage', 'agent.view'], panels = {} }) => {
+    const access = createConsoleAccess({ permissions })
+    const searchParams = new URLSearchParams(tab ? `tab=${tab}` : '')
+    const { ObjectPageLayout } = compileTsx(layoutSource, {
+      react: {
+        useCallback: (fn) => fn,
+        useId: () => 'test-id',
+        useState: (initial) => [typeof initial === 'function' ? initial() : initial, () => {}],
+      },
+      'react-router-dom': {
+        useSearchParams: () => [searchParams, () => {}],
+      },
+      'lucide-react': new Proxy({}, { get: (_t, key) => key }),
+      '@zhin.js/console-ui': {
+        Badge: 'Badge',
+        Button: 'Button',
+        PageShell: 'PageShell',
+        Tabs: 'Tabs',
+        TabsContent: 'TabsContent',
+        TabsList: 'TabsList',
+        TabsTrigger: 'TabsTrigger',
+        cn: (...args) => args.filter(Boolean).join(' '),
+      },
+      '../i18n': { useI18n: () => ({ t: (msg) => msg }) },
+      '../components/StatusState': { StatusState: 'StatusState' },
+      '../hooks/use-console-access': { useConsoleAccess: () => access },
+      '../pages/clipboard-copy.mjs': { copyText: async () => true },
+      './ScopeBreadcrumb': { ScopeBreadcrumb: 'ScopeBreadcrumb' },
+      './ScopePicker': { ScopePicker: 'ScopePicker' },
+      './scope-tree.mjs': scopeTree,
+      './object-page.css': {},
+    })
+    return ObjectPageLayout({
+      scope: { level: 'endpoint', adapter: 'icqq', endpoint: '8596238' },
+      title: '8596238',
+      flushTabs: ['chat'],
+      panels: {
+        overview: { type: 'div', props: { className: 'mock-overview' } },
+        chat: { type: 'div', props: { className: 'mock-chat-panel' } },
+        ...panels,
+      },
+    })
+  }
+
+  // Flush tab (?tab=chat): full width, no header, no tablist, renders flush stage with chat panel.
+  const chatTree = renderLayout({ tab: 'chat' })
+  assert.equal(chatTree.props.width, 'full')
+  assert.match(chatTree.props.className, /\bis-flush-tab\b/)
+  const chatNodes = walkNodes(chatTree)
+  assert.equal(chatNodes.some((n) => n.props?.className === 'console-object-header'), false)
+  assert.equal(chatNodes.some((n) => n.props?.className === 'console-object-tablist-scroll'), false)
+  assert.equal(chatNodes.some((n) => n.props?.className === 'console-object-flush-stage'), true)
+  assert.equal(chatNodes.some((n) => n.props?.className === 'mock-chat-panel'), true)
+
+  // Flush tab without permission: still omits header/tablist and renders forbidden StatusState.
+  const deniedChatTree = renderLayout({ tab: 'chat', permissions: [] })
+  const deniedNodes = walkNodes(deniedChatTree)
+  assert.equal(deniedNodes.some((n) => n.props?.className === 'console-object-header'), false)
+  assert.equal(deniedNodes.some((n) => n.props?.className === 'console-object-tablist-scroll'), false)
+  assert.equal(deniedNodes.some((n) => n.type === 'StatusState' && n.props?.kind === 'forbidden'), true)
+
+  // Non-flush tabs (overview, access, features, roles, records): keep header and tablist.
+  for (const nonFlushTab of ['overview', 'access', 'features', 'roles', 'records']) {
+    const tree = renderLayout({ tab: nonFlushTab })
+    assert.equal(tree.props.width, undefined, `${nonFlushTab} uses default PageShell width`)
+    assert.doesNotMatch(tree.props.className, /\bis-flush-tab\b/)
+    const nodes = walkNodes(tree)
+    assert.equal(nodes.some((n) => n.props?.className === 'console-object-header'), true, `${nonFlushTab} keeps header`)
+    assert.equal(nodes.some((n) => n.props?.className === 'console-object-tablist-scroll'), true, `${nonFlushTab} keeps tablist`)
+  }
+})
+
+test('account and conversation chat views provide clean return links to overview', async () => {
+  const detailSource = await read('pages/endpoint-detail/index.tsx')
+  assert.match(detailSource, /backHref=\{endpointHref\(adapter, endpointId\)\}/)
+  assert.match(detailSource, /mode === 'conversation'[\s\S]*?scopeHref\(\{ adapter, endpoint: endpointId, kind: selection\.channelType, id: selection\.id \}\)[\s\S]*?返回会话概览/)
 })
 
 // --- Part 2: Rich image echo & lightbox ---
