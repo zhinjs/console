@@ -132,6 +132,13 @@ test('MessageBody handles both mention and at segments, share/card, and video/au
   for (const tag of imgTags) {
     assert.match(tag, /referrerPolicy="no-referrer"/, `missing referrerPolicy="no-referrer" on ${tag}`)
   }
+
+  // FaceSegment cycles through apng -> png -> gif and falls back to readable text
+  assert.match(source, /function FaceSegment/)
+  assert.match(source, /https:\/\/face\.viki\.moe\/apng\/\$\{id\}\.png/)
+  assert.match(source, /https:\/\/face\.viki\.moe\/png\/\$\{id\}\.png/)
+  assert.match(source, /https:\/\/face\.viki\.moe\/gif\/\$\{id\}\.gif/)
+  assert.match(source, /im-face-fallback/)
 })
 
 // --- 2. Mention autocomplete & canonical mention segment builder ---

@@ -711,6 +711,46 @@ function UnknownSegment({ seg }: { seg: MessageSegment }) {
   )
 }
 
+function FaceSegment({ seg }: { seg: MessageSegment }) {
+  const i18n = useI18n()
+  const d = segmentData(seg)
+  const id = String(d.id ?? d.faceId ?? '').trim()
+  const rawLabel = String(d.name ?? d.text ?? id).trim()
+  const fallbackText = rawLabel
+    ? (rawLabel.startsWith('[') && rawLabel.endsWith(']') ? rawLabel : `[${rawLabel}]`)
+    : `[${i18n.t("表情")}]`
+  const urls = useMemo(
+    () =>
+      id
+        ? [
+            `https://face.viki.moe/apng/${id}.png`,
+            `https://face.viki.moe/png/${id}.png`,
+            `https://face.viki.moe/gif/${id}.gif`,
+          ]
+        : [],
+    [id],
+  )
+  const [urlIndex, setUrlIndex] = useState(0)
+
+  useEffect(() => {
+    setUrlIndex(0)
+  }, [id])
+
+  if (!id || urlIndex >= urls.length) {
+    return <span className="im-face-fallback">{fallbackText}</span>
+  }
+
+  return (
+    <img
+      src={urls[urlIndex]}
+      alt={rawLabel ? i18n.t("表情 {0}", [rawLabel]) : i18n.t("表情")}
+      className="im-face-image"
+      referrerPolicy="no-referrer"
+      onError={() => setUrlIndex((idx) => idx + 1)}
+    />
+  )
+}
+
 function MessageSegmentView({ seg, index }: { seg: MessageSegment; index: number }) {
   const i18n = useI18n()
   const d = segmentData(seg)
@@ -735,20 +775,7 @@ function MessageSegmentView({ seg, index }: { seg: MessageSegment; index: number
   }
 
   if (seg.type === 'face' || seg.type === 'emoji') {
-    const id = String(d.id ?? d.faceId ?? '')
-    const label = String(d.name ?? d.text ?? id)
-    if (!id) return <span className="im-face-fallback">[{label || i18n.t("表情")}]</span>
-    return (
-      <img
-        src={`https://face.viki.moe/apng/${id}.png`}
-        alt={label ? i18n.t("表情 {0}", [label]) : i18n.t("表情")}
-        className="im-face-image"
-        referrerPolicy="no-referrer"
-        onError={(e) => {
-          ;(e.target as HTMLImageElement).style.display = 'none'
-        }}
-      />
-    )
+    return <FaceSegment seg={seg} />
   }
 
   // A media segment history kept without its media (#1250) was never stored: say so instead of a broken
