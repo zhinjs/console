@@ -143,10 +143,7 @@ export const opsMessages = Object.freeze({
   "不是有效的 JSON。": "Not valid JSON.",
   "另一个依赖事务正在进行，请等待它结束": "Another dependency transaction is running; wait for it to finish",
   "安装适配器": "Install adapters",
-  "填写适配器包名，可多个。安装后若需要账号信息，会在下方引导你添加第一个账号。": "Enter one or more adapter package names. If an adapter needs account details after installing, you are guided below to add the first account.",
   "安装 {0}？": "Install {0}?",
-  "网关会备份配置、停止实例、安装依赖并重新启动；失败会自动回滚。": "The gateway backs up the configuration, stops the instance, installs the packages and starts it again; failures roll back automatically.",
-  "适配器已启用。可以到「查看聊天账号」确认账号上线，或继续安装其他平台。": "The adapter is enabled. Open View chat accounts to check that the account comes online, or install another platform.",
   // Bottom log panel (components/log-panel)
   "日志面板": "Log panel",
   "打开日志面板": "Open log panel",

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Download } from 'lucide-react'
 import { useI18n } from '../../i18n'
 import { Button, ConfirmDialog, Input } from '@zhin.js/console-ui'
@@ -10,16 +10,20 @@ import { ConfigurationNeedsPanel } from '../ops/plugin-declare'
 import { useGatewayTransaction } from '../ops/use-gateway'
 
 /**
- * Onboarding step 4 (ADR 0053 §2): install adapter packages through the gateway, then declare
- * each one with its first account (`gateway.plugins.declare`) when the install reports
- * `needsConfiguration`. Plugins whose defaults already satisfy the schema are declared by the
- * install itself.
+ * Installs channel adapter packages through the gateway and prompts for first-account
+ * configuration (`gateway.plugins.declare`) when `needsConfiguration` is returned.
  */
-export function AdapterInstallSection({ onAdapterReady }: { onAdapterReady?: () => void }) {
+export function AdapterInstallSection({
+  selectedPackage,
+  onAdapterReady,
+}: {
+  selectedPackage?: string
+  onAdapterReady?: () => void
+}) {
   const i18n = useI18n()
   const toast = useToast()
   const transaction = useGatewayTransaction()
-  const [specText, setSpecText] = useState('')
+  const [specText, setSpecText] = useState(selectedPackage ?? '')
   const [touched, setTouched] = useState(false)
   const [confirming, setConfirming] = useState<readonly string[] | null>(null)
   const [needs, setNeeds] = useState<readonly GatewayPluginConfigurationNeed[]>([])
@@ -27,6 +31,13 @@ export function AdapterInstallSection({ onAdapterReady }: { onAdapterReady?: () 
   const [unsupported, setUnsupported] = useState<string | null>(null)
   const parsed = parsePackageSpecs(specText, i18n.t)
   const busy = transaction.running || declaring
+
+  useEffect(() => {
+    if (selectedPackage) {
+      setSpecText(selectedPackage)
+      setTouched(false)
+    }
+  }, [selectedPackage])
 
   const install = async (packages: readonly string[]) => {
     setNeeds([])
@@ -54,15 +65,15 @@ export function AdapterInstallSection({ onAdapterReady }: { onAdapterReady?: () 
         setTouched(true)
         if (!parsed.problem) setConfirming(parsed.specs)
       }}>
-        <label htmlFor="onboarding-adapter-specs" className="block text-sm font-medium">{i18n.t("安装适配器")}</label>
+        <label htmlFor="onboarding-adapter-specs" className="block text-sm font-medium">{i18n.t("安装渠道插件")}</label>
         <div className="flex flex-col gap-2 sm:flex-row">
           <Input id="onboarding-adapter-specs" value={specText} disabled={busy} autoComplete="off" spellCheck={false}
             placeholder="@zhin.js/adapter-qq" aria-invalid={touched && parsed.problem ? true : undefined}
             onChange={event => setSpecText(event.target.value)} />
-          <Button type="submit" size="sm" disabled={busy}><Download />{i18n.t("安装")}</Button>
+          <Button type="submit" size="sm" disabled={busy}><Download aria-hidden="true" />{i18n.t("立即安装")}</Button>
         </div>
         {touched && parsed.problem ? <p className="text-xs text-destructive" role="alert">{parsed.problem}</p> : (
-          <p className="text-xs text-muted-foreground">{i18n.t("填写适配器包名，可多个。安装后若需要账号信息，会在下方引导你添加第一个账号。")}</p>
+          <p className="text-xs text-muted-foreground">{i18n.t("点选上方常用渠道自动填入，也可手动输入包名；安装后按提示填账号即可。")}</p>
         )}
       </form>
       {transaction.running || transaction.progress.id || transaction.error
@@ -75,8 +86,8 @@ export function AdapterInstallSection({ onAdapterReady }: { onAdapterReady?: () 
       {confirming ? (
         <ConfirmDialog open onOpenChange={open => { if (!open) setConfirming(null) }}
           title={i18n.t("安装 {0}？", [confirming.join(', ')])}
-          description={i18n.t("网关会备份配置、停止实例、安装依赖并重新启动；失败会自动回滚。")}
-          confirmLabel={i18n.t("安装")}
+          description={i18n.t("将自动备份配置、安装依赖并重启机器人，安装失败会自动恢复。")}
+          confirmLabel={i18n.t("确认安装")}
           onConfirm={() => { const packages = confirming; setConfirming(null); void install(packages) }} />
       ) : null}
     </div>

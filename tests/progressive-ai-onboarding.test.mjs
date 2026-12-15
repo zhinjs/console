@@ -504,13 +504,14 @@ test('ai-hub.tsx hides the 6-item sidebar rail and renders calm activation card 
   }
 })
 
-test('onboarding order puts 聊天平台 before optional AI 助手 and links to /features/ai Quick Setup', async () => {
+test('onboarding renders 3-step progress card linking to /sandbox, /ai, and popular channels', async () => {
   assert.deepEqual(ONBOARDING_FLOW_STEPS, ['adapters', 'ai', 'finish'])
   const fresh = freshOnboarding()
   assert.equal(nextOnboardingStep(fresh), 'adapters')
   assert.equal(nextOnboardingStep(markOnboardingStep(fresh, 'adapters', 'done')), 'ai')
   assert.equal(nextOnboardingStep(markOnboardingStep(markOnboardingStep(fresh, 'adapters', 'done'), 'ai', 'skipped')), 'finish')
 
+  const onboardingModel = await import('../console-ui/src/pages/onboarding/onboarding-model.mjs')
   const runtime = pageRuntime()
   const jsxRuntime = {
     jsx: (type, props, key) => ({ type, props, key }),
@@ -536,16 +537,21 @@ test('onboarding order puts 聊天平台 before optional AI 助手 and links to 
       CardTitle: 'card-title',
       PageHeader: 'page-header',
       PageShell: 'page-shell',
+      StatusBadge: 'status-badge',
+      Tile: 'tile',
     },
     '../../components/StatusState': { StatusState: 'status-state' },
     '../../hooks/use-console-session': { useConsoleSession: () => null },
     '../../hooks/use-console-access': { useConsoleAccess: () => null },
     '../../utils/console-access.mjs': { hasConsolePermission: () => true },
     '../../utils/console-session.mjs': { currentOnboarding: () => fresh },
-    '../../utils/console-auth-model.mjs': { nextOnboardingStep, onboardingComplete: () => false },
     '../../utils/onboarding-store': { markOnboarding: async () => ({ saved: 'host' }) },
-    '../../console-routes.mjs': { CONSOLE_PATHS },
+    '../../utils/auth': { apiFetch: async () => new Response('{}', { status: 404 }) },
+    '../../utils/console-rpc': { requestConsole: async () => [] },
+    '../../contracts/zhin-console': { CONSOLE_REST: { INTROSPECTION: '/api/introspection' }, ENDPOINT_RPC: { LIST: 'endpoint.list' } },
+    '../../console-routes.mjs': { CONSOLE_PATHS, adapterHref: id => `/scope/${id}` },
     './adapter-install': { AdapterInstallSection: 'adapter-install' },
+    './onboarding-model.mjs': onboardingModel,
     './onboarding.css': {},
     '../admin-pages.css': {},
   }
@@ -560,17 +566,14 @@ test('onboarding order puts 聊天平台 before optional AI 助手 and links to 
 
   runtime.mount(() => ({ type: mod.exports.default, props: {} }))
   try {
-    const stepButtons = nodes(runtime.value).filter(n => n.type === 'button' && n.props?.className === 'console-onboarding-step')
-    assert.equal(stepButtons.length, 3)
-    assert.match(text(stepButtons[0]), /第 1 步 · 聊天平台/)
-    assert.match(text(stepButtons[1]), /第 2 步 · AI 助手.*可选/)
-    assert.match(text(stepButtons[2]), /第 3 步 · 完成/)
-    assert.equal(stepButtons[0].props['aria-current'], 'step', 'starts on adapters step')
-
-    // Click step 2 (AI) and verify direct link to P.ai.
-    stepButtons[1].props.onClick()
-    runtime.render()
-    assert.ok(nodes(runtime.value).some(n => n.type === 'link' && n.props?.to === CONSOLE_PATHS.ai))
+    await runtime.settle()
+    const stepItems = nodes(runtime.value).filter(n => n.type === 'li' && n.props?.['data-onboarding-step'])
+    assert.equal(stepItems.length, 3)
+    assert.match(text(stepItems[0]), /先聊一句试试/)
+    assert.match(text(stepItems[1]), /接入 AI 模型/)
+    assert.match(text(stepItems[2]), /连上你的聊天渠道/)
+    assert.ok(nodes(runtime.value).some(n => n.type === 'link' && n.props?.to === CONSOLE_PATHS.sandbox))
+    assert.ok(nodes(runtime.value).some(n => n.type === 'link' && n.props?.to === '/ai'))
   } finally {
     runtime.unmount()
   }

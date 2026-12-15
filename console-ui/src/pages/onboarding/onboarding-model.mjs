@@ -1,0 +1,150 @@
+/**
+ * Pure 3-step onboarding model (ADR 0063 soft-card flow).
+ * No DOM, no fetch — shared by `onboarding/index.tsx` and unit tests.
+ */
+import { CONSOLE_PATHS } from '../../console-routes.mjs'
+
+export const SANDBOX_VISITED_STORAGE_KEY = 'zhin.console.onboarding.sandbox-visited'
+
+export const POPULAR_CHANNELS = Object.freeze([
+  Object.freeze({ id: 'qq', label: 'QQ', packageName: '@zhin.js/adapter-qq', hint: '官方机器人' }),
+  Object.freeze({ id: 'icqq', label: 'ICQQ', packageName: '@zhin.js/adapter-icqq', hint: 'QQ 个人号' }),
+  Object.freeze({ id: 'telegram', label: 'Telegram', packageName: '@zhin.js/adapter-telegram', hint: 'Bot Token' }),
+  Object.freeze({ id: 'discord', label: 'Discord', packageName: '@zhin.js/adapter-discord', hint: '服务器机器人' }),
+  Object.freeze({ id: 'slack', label: 'Slack', packageName: '@zhin.js/adapter-slack', hint: '工作区应用' }),
+  Object.freeze({ id: 'lark', label: '飞书', packageName: '@zhin.js/adapter-lark', hint: '企业自建应用' }),
+  Object.freeze({ id: 'wecom', label: '企微', packageName: '@zhin.js/adapter-wecom', hint: '企业微信应用' }),
+])
+
+const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value)
+
+/**
+ * Inspects an `/api/agent/inference` payload (or bindings count) and returns true
+ * when at least one chat model or model profile is already configured.
+ */
+export function hasConfiguredAiModel(inferencePayload, bindingsPayload) {
+  const data = isRecord(inferencePayload) && isRecord(inferencePayload.data)
+    ? inferencePayload.data
+    : isRecord(inferencePayload)
+      ? inferencePayload
+      : null
+  if (data) {
+    if (isRecord(data.purposes) && isRecord(data.purposes.defaults) && typeof data.purposes.defaults.chat === 'string' && data.purposes.defaults.chat.trim()) {
+      return true
+    }
+    if (isRecord(data.profiles) && Object.keys(data.profiles).length > 0) {
+      return true
+    }
+  }
+  const bindings = isRecord(bindingsPayload) && 'data' in bindingsPayload ? bindingsPayload.data : bindingsPayload
+  if (Array.isArray(bindings) && bindings.length > 0) return true
+  if (isRecord(bindings)) {
+    if (typeof bindings.total === 'number' && bindings.total > 0) return true
+    if (Array.isArray(bindings.items) && bindings.items.length > 0) return true
+  }
+  return false
+}
+
+/**
+ * Summarizes live channel state from `endpoint.list` rows, ignoring the built-in `sandbox`.
+ */
+export function summarizeLiveChannels(endpoints) {
+  if (!Array.isArray(endpoints)) {
+    return { onlineChannelCount: 0, installedAdapters: [] }
+  }
+  let onlineChannelCount = 0
+  const adapters = new Set()
+  for (const item of endpoints) {
+    if (!isRecord(item)) continue
+    const adapter = typeof item.adapter === 'string' ? item.adapter.trim().toLowerCase() : ''
+    if (!adapter || adapter === 'sandbox') continue
+    adapters.add(adapter)
+    if (item.status === 'online' || item.connected === true) {
+      onlineChannelCount += 1
+    }
+  }
+  return {
+    onlineChannelCount,
+    installedAdapters: [...adapters].sort(),
+  }
+}
+
+/**
+ * Builds the 3-step onboarding progress model combining Host/local onboarding state
+ * with live Host status (Sandbox tried, AI model configured, real channel online).
+ */
+export function buildOnboardingSteps(onboardingState, live = {}) {
+  const aiConfigured = Boolean(live.aiConfigured)
+  const onlineChannelCount = typeof live.onlineChannelCount === 'number' && live.onlineChannelCount > 0
+    ? live.onlineChannelCount
+    : 0
+  const sandboxVisited = Boolean(live.sandboxVisited)
+
+  const aiSaved = onboardingState?.steps?.ai
+  const adaptersSaved = onboardingState?.steps?.adapters
+
+  const aiDone = aiConfigured || aiSaved === 'done'
+  const aiSkipped = !aiDone && aiSaved === 'skipped'
+
+  const channelDone = onlineChannelCount > 0 || adaptersSaved === 'done'
+  const channelSkipped = !channelDone && adaptersSaved === 'skipped'
+
+  const sandboxDone = sandboxVisited || (aiDone && channelDone)
+
+  const steps = [
+    {
+      id: 'sandbox',
+      stepNumber: 1,
+      tone: 1,
+      title: '先聊一句试试',
+      description: '在内置体验区发一句「你好」，立刻确认机器人正常回复。',
+      to: CONSOLE_PATHS.sandbox,
+      cta: '打开试聊',
+      done: sandboxDone,
+      skipped: false,
+      optional: false,
+      liveDetected: sandboxVisited,
+    },
+    {
+      id: 'ai',
+      stepNumber: 2,
+      tone: 2,
+      title: '接入 AI 模型',
+      description: '粘贴一个 API Key 并选定默认聊天模型，开启智能对话。',
+      to: '/ai',
+      cta: '前往 AI 中心',
+      done: aiDone,
+      skipped: aiSkipped,
+      optional: true,
+      liveDetected: aiConfigured,
+    },
+    {
+      id: 'channel',
+      stepNumber: 3,
+      tone: 3,
+      title: '连上你的聊天渠道',
+      description: '选一个常用聊天平台安装并登录，让机器人进入群聊或私聊。',
+      to: CONSOLE_PATHS.marketplace,
+      cta: '浏览更多渠道',
+      done: channelDone,
+      skipped: channelSkipped,
+      optional: false,
+      liveDetected: onlineChannelCount > 0,
+      onlineChannelCount,
+    },
+  ]
+
+  const completedCount = steps.filter(step => step.done).length
+  const totalCount = steps.length
+  const progressPercent = Math.round((completedCount / totalCount) * 100)
+  const nextStepId = steps.find(step => !step.done && !step.skipped)?.id ?? null
+
+  return {
+    steps,
+    completedCount,
+    totalCount,
+    progressPercent,
+    allDone: completedCount === totalCount,
+    nextStepId,
+  }
+}
