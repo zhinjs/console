@@ -11,7 +11,7 @@ import { useConsoleAccess } from '../hooks/use-console-access'
 import { hasConsolePermission } from '../utils/console-access.mjs'
 import { CHAT_ROLE_COPY, CHAT_ROLE_LABELS } from './chat-roles-model.mjs'
 import {
-  CHAT_IDENTITY_SELF_PERMISSION, CHAT_PRINCIPALS_RPC, LINK_METHOD_LABELS, bindCountdown, bindInstruction, grantCandidates, isMissingIdentityRpc, principalName,
+  CHAT_IDENTITY_SELF_PERMISSION, CHAT_PRINCIPALS_RPC, LINK_METHOD_LABELS, bindCountdown, bindInstruction, bindLinkStep, grantCandidates, isMissingIdentityRpc, principalName,
   promoteGlobalOwnerRequest, readBindCode, startBindCodePolling, readIdentityMe, readPrincipals, readRecentIdentities, readSimulatedSendersOmitted, recentIdentitiesRequest, principalsListRequest,
   type ChatGrantCandidate, type ChatIdentityMe, type ChatIdentityView, type ChatPrincipalView,
 } from './chat-identity-model.mjs'
@@ -90,12 +90,13 @@ export function MyChatIdentitySection({ highlight = false }: { highlight?: boole
     return startBindCodePolling({ expiresAt: code.expiresAt, tick: setNow, refresh })
   }, [code, refresh])
   useEffect(() => {
-    if (code && linkedId && linkedBefore.current !== linkedId && !me?.pendingCodeExpiresAt) {
+    const step = bindLinkStep({ previous: linkedBefore.current, status: state.status, linkedId, codeOpen: !!code, pendingCodeExpiresAt: me?.pendingCodeExpiresAt })
+    if (step.linked) {
       setCode(null)
       setNotice(i18n.t('已绑定：聊天身份已链接到你的 Console 账号。'))
     }
-    linkedBefore.current = linkedId
-  }, [code, linkedId, me?.pendingCodeExpiresAt, i18n])
+    linkedBefore.current = step.previous
+  }, [code, linkedId, state.status, me?.pendingCodeExpiresAt, i18n])
   useEffect(() => {
     if (highlight && state.status === 'ready') sectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [highlight, state.status])
