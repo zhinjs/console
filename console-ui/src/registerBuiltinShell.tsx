@@ -286,7 +286,7 @@ export function registerBuiltinConsolePages() {
     parent: null,
     icon: 'Bot',
     element: <ScopeObjectRoute />,
-    meta: { group: NAV_GROUPS.WORK, hideInMenu: true },
+    meta: sectionMeta('sessions', { group: NAV_GROUPS.ACCOUNTS, hideInMenu: true }),
   })
 
   app.addRoute({
@@ -294,7 +294,7 @@ export function registerBuiltinConsolePages() {
     name: '适配器详情',
     parent: P.scope,
     element: <ScopeObjectRoute />,
-    meta: { group: NAV_GROUPS.WORK, hideInMenu: true },
+    meta: sectionMeta('sessions', { group: NAV_GROUPS.ACCOUNTS, hideInMenu: true }),
   })
 
   app.addRoute({
@@ -302,7 +302,7 @@ export function registerBuiltinConsolePages() {
     name: '聊天账号详情',
     parent: P.scopeAdapter,
     element: <ScopeObjectRoute />,
-    meta: { group: NAV_GROUPS.WORK, hideInMenu: true, fullWidth: true },
+    meta: sectionMeta('sessions', { group: NAV_GROUPS.ACCOUNTS, hideInMenu: true, fullWidth: true }),
   })
 
   app.addRoute({
@@ -310,7 +310,7 @@ export function registerBuiltinConsolePages() {
     name: '会话详情',
     parent: P.scopeEndpoint,
     element: <ScopeObjectRoute />,
-    meta: { group: NAV_GROUPS.WORK, hideInMenu: true, fullWidth: true },
+    meta: sectionMeta('sessions', { group: NAV_GROUPS.ACCOUNTS, hideInMenu: true, fullWidth: true }),
   })
 
   app.addRoute({

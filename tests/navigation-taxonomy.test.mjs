@@ -22,7 +22,7 @@ const {CONSOLE_PATHS,LEGACY_ROUTE_REDIRECTS} = await import(routesUrl)
 const {routeSectionId} = await import(sectionsUrl)
 
 test('restored navigation taxonomy order and legacy plugin groups stay intact', () => {
- assert.deepEqual([...PRIMARY_NAV_GROUP_ORDER],['总览','会话','聊天账号','AI 中心','插件','访问控制'])
+ assert.deepEqual([...PRIMARY_NAV_GROUP_ORDER],['总览','会话','渠道','AI 中心','插件','访问控制'])
  assert.deepEqual([...FOOTER_NAV_GROUP_ORDER],['设置','运行维护','运维'])
  assert.deepEqual([...NAV_GROUP_ORDER],[...PRIMARY_NAV_GROUP_ORDER,...FOOTER_NAV_GROUP_ORDER])
  assert.deepEqual([...DEVELOPER_NAV_GROUPS],['运行维护','开发者工具','运维'])
@@ -97,7 +97,7 @@ test('builtin route grouping preserves deep links, hidden detail ownership and p
  const byPath = new Map(routes.map(route=>[route.path,route]))
  const expected = {
   '/dashboard':'OVERVIEW','/attention':'OVERVIEW','/onboarding':'OVERVIEW','/account':'OVERVIEW','/:adapter/:endpointId':'OVERVIEW',
-  '/scope':'WORK','/scope/:adapter':'WORK','/scope/:adapter/:endpoint':'WORK','/scope/:adapter/:endpoint/:conversation':'WORK','/agent/sessions':'WORK','/chat-members':'WORK','/schedules':'WORK','/ops/schedules':'WORK',
+  '/scope':'ACCOUNTS','/scope/:adapter':'ACCOUNTS','/scope/:adapter/:endpoint':'ACCOUNTS','/scope/:adapter/:endpoint/:conversation':'ACCOUNTS','/agent/sessions':'WORK','/chat-members':'WORK','/schedules':'WORK','/ops/schedules':'WORK',
   '/ai':'AI','/features/ai':'AI','/features/ai/skills':'AI','/features/ai/ambient':'AI','/features/ai/workrooms':'AI','/features/ai/workrooms/catalog':'AI','/agent/workbench':'AI','/agent/replay':'AI','/agent/usage':'AI',
   '/features':'FEATURES','/features/global/:plugin':'FEATURES',
   '/plugins':'PLUGINS','/plugins/:name':'PLUGINS','/marketplace':'PLUGINS','/use-cases/group-welcome':'PLUGINS',
@@ -114,7 +114,7 @@ test('builtin route grouping preserves deep links, hidden detail ownership and p
  assert.deepEqual(byPath.get('/features/ai/ambient').requiredPermissions,['ambient'])
  assert.deepEqual(byPath.get('/features/ai/skills').requiredPermissions,['skills'])
  assert.deepEqual(byPath.get('/agent/usage').requiredPermissions,['control:read'])
- for (const path of ['/onboarding','/account']) assert.equal(byPath.get(path).meta.hideInMenu,true,path)
+ for (const path of ['/onboarding','/account','/scope']) assert.equal(byPath.get(path).meta.hideInMenu,true,path)
  assert.equal(isDeveloperRoute(byPath.get('/logs')),false,'/logs is visible to normal users by default')
  assert.equal(isDeveloperRoute(byPath.get('/agent/sessions')),true,'/agent/sessions is developer-only in the sidebar')
  // 访问控制 holds exactly the four ADR 0049 pages.

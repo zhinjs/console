@@ -2,7 +2,7 @@ import { routeLabel } from '../i18n/navigation'
 import { useI18n } from '../i18n'
 import { useMemo, useRef, useState, useEffect, useLayoutEffect, useSyncExternalStore } from "react"
 import { Outlet, Link, useLocation, matchPath } from "react-router-dom"
-import { Menu, X, ChevronRight, ChevronDown, PanelLeftClose, PanelLeftOpen, Code2, Pin, PinOff, SlidersHorizontal } from "lucide-react"
+import { Menu, X, ChevronRight, ChevronDown, PanelLeftClose, PanelLeftOpen, Code2, Pin, PinOff, SlidersHorizontal, Radio } from "lucide-react"
 import {
   Button,
   cn,
@@ -50,6 +50,23 @@ const DEFAULT_VISIBLE_UNPINNED_PLUGIN_PAGES = 0
 
 const EXPANDED_GROUPS_KEY = "zhin.console.nav.expanded-groups"
 const SIDEBAR_COLLAPSED_KEY = "zhin.console.nav.collapsed"
+const CHANNELS_SUBMENU_COLLAPSED_KEY = "zhin.console.nav.channels-collapsed"
+
+function readChannelsSubmenuOpen(): boolean {
+  try {
+    return window.localStorage.getItem(CHANNELS_SUBMENU_COLLAPSED_KEY) !== "1"
+  } catch {
+    return true
+  }
+}
+
+function writeChannelsSubmenuOpen(open: boolean): void {
+  try {
+    window.localStorage.setItem(CHANNELS_SUBMENU_COLLAPSED_KEY, open ? "0" : "1")
+  } catch {
+    // Storage may be unavailable (private mode); folding still works for this session.
+  }
+}
 
 function readSidebarOpen(): boolean {
   try {
@@ -115,8 +132,17 @@ export default function DashboardLayout() {
 
   const showLabels = isMobile || desktopSidebarOpen
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(readExpandedGroups)
+  const [channelsSubmenuOpen, setChannelsSubmenuOpen] = useState<boolean>(readChannelsSubmenuOpen)
   const [pluginPagesExpanded, setPluginPagesExpanded] = useState(false)
   const { configured: pinsConfigured, isPinned, togglePin } = usePinnedPluginPages()
+
+  const toggleChannelsSubmenu = () => {
+    setChannelsSubmenuOpen((prev) => {
+      const next = !prev
+      writeChannelsSubmenuOpen(next)
+      return next
+    })
+  }
 
   const toggleGroup = (groupName: string) => {
     setExpandedGroups((prev) => {
@@ -145,11 +171,13 @@ export default function DashboardLayout() {
     () => app.getRoutes(),
   )
 
+  const scopeOverviewPath = (CONSOLE_PATHS as { scope?: string }).scope ?? '/scope'
+
   const menuRoutes = useMemo(() => {
     return routes
-      .filter((r) => !r.meta?.hideInMenu && canSeeRoute(r, access))
+      .filter((r) => !r.meta?.hideInMenu && r.path !== scopeOverviewPath && canSeeRoute(r, access))
       .sort((a, b) => (a.meta?.order ?? 999) - (b.meta?.order ?? 999))
-  }, [routes, access])
+  }, [routes, access, scopeOverviewPath])
 
   const developerRoutes = useMemo(() => {
     return menuRoutes
@@ -177,10 +205,11 @@ export default function DashboardLayout() {
   const adapterWorkbenchRoutes = useMemo(() => {
     const items: ConsoleRouteRecord[] = []
     const seenHref = new Set<string>()
+    const scopeAdapterPath = (CONSOLE_PATHS as { scopeAdapter?: string }).scopeAdapter ?? '/scope/:adapter'
     for (const r of routes) {
       const tab = (r.meta as { pluginTab?: { kind?: string; workbench?: boolean; hidden?: boolean; href?: string } } | undefined)?.pluginTab
-      if (tab?.kind !== 'adapter' || !tab.workbench || tab.hidden || !tab.href) continue
-      if (!canSeeRoute(r, access) || seenHref.has(tab.href)) continue
+      if (tab?.kind !== 'adapter' || tab.hidden || !tab.href) continue
+      if (!canSeeRoute({ ...r, path: scopeAdapterPath }, access) || seenHref.has(tab.href)) continue
       seenHref.add(tab.href)
       items.push(r)
     }
@@ -188,7 +217,7 @@ export default function DashboardLayout() {
       const tab = (wb.route.meta as { pluginTab?: { hidden?: boolean; href?: string } } | undefined)?.pluginTab
       const href = tab?.href ?? `/scope/${encodeURIComponent(wb.adapterKey)}`
       if (tab?.hidden || seenHref.has(href)) continue
-      if (!canSeeRoute({ ...wb.route, path: (CONSOLE_PATHS as { scopeAdapter?: string }).scopeAdapter ?? '/scope/:adapter' }, access)) continue
+      if (!canSeeRoute({ ...wb.route, path: scopeAdapterPath }, access)) continue
       seenHref.add(href)
       items.push(wb.route as ConsoleRouteRecord)
     }
@@ -330,21 +359,29 @@ export default function DashboardLayout() {
     }
   }, [isMobile, mobileNavOpen])
 
-  const renderNavLink = (route: ConsoleRouteRecord, itemKey: string) => {
+  const isOnChannelRoute = useMemo(() => {
+    return adapterWorkbenchRoutes.some((wbRoute) => {
+      const wbHref = (wbRoute.meta as { pluginTab?: { href?: string } } | undefined)?.pluginTab?.href ?? wbRoute.path
+      return location.pathname === wbHref || location.pathname.startsWith(`${wbHref}/`)
+    }) || /^\/scope\/[^/]+/.test(location.pathname)
+  }, [adapterWorkbenchRoutes, location.pathname])
+
+  const renderNavLink = (route: ConsoleRouteRecord, itemKey: string, options?: { isSubitem?: boolean }) => {
     const tabMeta = (route.meta as { pluginTab?: { kind?: string; workbench?: boolean; href?: string } } | undefined)?.pluginTab
     const targetPath = tabMeta?.kind === 'adapter' && tabMeta.href ? tabMeta.href : route.path
     const onPluginTab = pluginTabRoutes.some((tabRoute) => tabRoute.path === navigation.current?.path)
-    const onAdapterWorkbench = adapterWorkbenchRoutes.some((wbRoute) => {
+    const onAdapterChannel = adapterWorkbenchRoutes.some((wbRoute) => {
       const wbHref = (wbRoute.meta as { pluginTab?: { href?: string } } | undefined)?.pluginTab?.href ?? wbRoute.path
       return location.pathname === wbHref || location.pathname.startsWith(`${wbHref}/`)
     })
-    const isWorkbenchActive = tabMeta?.kind === 'adapter' && tabMeta.workbench === true
+    const isChannelActive = tabMeta?.kind === 'adapter' && Boolean(tabMeta.href)
       && (location.pathname === targetPath || location.pathname.startsWith(`${targetPath}/`))
-    const isActive = isWorkbenchActive || (
+    const isActive = isChannelActive || (
       navigation.current?.path === route.path
-      || (navigation.visible?.path === route.path && !onPluginTab && !onAdapterWorkbench)
+      || (navigation.visible?.path === route.path && !onPluginTab && !onAdapterChannel)
     )
     const label = routeLabel(route, i18n.locale)
+    const icon = route.icon ?? (options?.isSubitem ? 'Bot' : undefined)
     const link = (
       <Link
         key={itemKey}
@@ -354,10 +391,10 @@ export default function DashboardLayout() {
         onClick={() => {
           if (isMobile) setMobileNavOpen(false)
         }}
-        className={cn("console-nav-item", isActive && "is-active")}
+        className={cn("console-nav-item", options?.isSubitem && "console-nav-subitem", isActive && "is-active")}
       >
         <span className="console-nav-icon">
-          <SidebarMenuIcon icon={route.icon} />
+          <SidebarMenuIcon icon={icon} />
         </span>
         {showLabels && <span className="truncate">{label}</span>}
       </Link>
@@ -468,6 +505,44 @@ export default function DashboardLayout() {
               {primaryGroups.map((groupName) => {
                 const items = menuByGroup.get(groupName) ?? []
                 if (!items.length) return null
+
+                if (groupName === NAV_GROUPS.ACCOUNTS) {
+                  const channelsOpen = !showLabels || channelsSubmenuOpen || isOnChannelRoute
+                  return (
+                    <div key={i18n.t(groupName)} className="console-nav-group console-nav-submenu">
+                      {showLabels ? (
+                        <button
+                          type="button"
+                          aria-expanded={channelsOpen}
+                          onClick={toggleChannelsSubmenu}
+                          className={cn(
+                            "console-nav-item console-nav-submenu-trigger",
+                            isOnChannelRoute && !channelsOpen && "is-active",
+                          )}
+                        >
+                          <span className="console-nav-icon">
+                            <Radio aria-hidden="true" />
+                          </span>
+                          <span className="min-w-0 flex-1 truncate text-left">{i18n.t(groupName)}</span>
+                          <ChevronRight
+                            className={cn("console-nav-submenu-chevron", channelsOpen && "is-open")}
+                            aria-hidden="true"
+                          />
+                        </button>
+                      ) : (
+                        <div className="console-nav-group-rule" aria-hidden="true" />
+                      )}
+                      {channelsOpen ? (
+                        <div className={cn(showLabels && "console-nav-submenu-list")} role="group" aria-label={i18n.t(groupName)}>
+                          {items.map((route, index) =>
+                            renderNavLink(route, route.path || `channel-item-${index}`, { isSubitem: showLabels }),
+                          )}
+                        </div>
+                      ) : null}
+                    </div>
+                  )
+                }
+
                 const collapsible = COLLAPSED_BY_DEFAULT_NAV_GROUPS.includes(groupName)
                 const open = !collapsible || !showLabels || expandedGroups.has(groupName) || navigation.group === groupName
                 const showGroupLabel = groupName !== NAV_GROUPS.PLUGINS

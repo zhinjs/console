@@ -1,5 +1,41 @@
 /* Workspace navigation shares the shell tokens; secondary footer items and focus styles. */
 @layer components {
+  .console-nav-submenu-trigger {
+    width: 100%;
+    background: transparent;
+    cursor: pointer;
+    font-weight: var(--console-weight-medium);
+  }
+
+  .console-nav-submenu-chevron {
+    width: 0.875rem;
+    height: 0.875rem;
+    flex-shrink: 0;
+    color: hsl(var(--muted-foreground));
+    transition: transform var(--console-motion-base) var(--console-ease-out);
+  }
+
+  .console-nav-submenu-chevron.is-open {
+    transform: rotate(90deg);
+  }
+
+  .console-nav-submenu-list {
+    display: flex;
+    flex-direction: column;
+    /* stylelint-disable-next-line console/scale-values -- compact 2px gap matching .console-nav-group */
+    gap: 0.125rem;
+    margin-left: var(--console-space-4);
+    border-left: var(--console-border-hairline) solid hsl(var(--console-line));
+    padding-left: var(--console-space-2);
+  }
+
+  .console-nav-subitem {
+    /* stylelint-disable-next-line console/scale-values -- compact 30px desktop submenu child item height */
+    min-height: 1.875rem;
+    padding: var(--console-space-1) var(--console-space-2);
+    font-size: var(--console-text-sm, var(--console-text-body));
+  }
+
   .console-sidebar-secondary {
     display: flex;
     flex-shrink: 0;
@@ -84,8 +120,15 @@
   }
 
   @media (width < 48rem) {
-    .console-sidebar-secondary .console-nav-item {
+    .console-sidebar-secondary .console-nav-item,
+    .console-nav-subitem {
       min-height: var(--console-touch-target);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .console-nav-submenu-chevron {
+      transition: none;
     }
   }
 }
