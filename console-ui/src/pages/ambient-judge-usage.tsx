@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight } from 'lucide-react'
-import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@zhin.js/console-ui'
+import { Badge, Button, Disclosure, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@zhin.js/console-ui'
 import { useI18n } from '../i18n'
 import { useConsoleAccess } from '../hooks/use-console-access'
 import { hasConsolePermission } from '../utils/console-access.mjs'
@@ -11,11 +11,12 @@ import { AMBIENT_STATUS_PERMISSION, validateAmbientStatus, type AmbientStatus } 
 import { ambientJudgeDaily } from './inference/ambient-judge-model.mjs'
 
 /**
- * 「机器人状态」的插话判断用量（zhinjs/zhin#1250 第 47 批）：最近 7 天每天判断了几次、失败几次、
+ * 插话判断用量（zhinjs/zhin#1250 第 47 批）：最近 7 天每天判断了几次、失败几次、
  * 切到备用几次、用了多少 token。只给有 `ambient:read` 的身份看；实例不报告 `judgeDaily`
  * （旧版本）或读取失败时整块不显示，不当成「没有判断」。
+ * `embedded` 为 true 时以折叠卡片形式嵌入 Token 用量页，统一展示所有 AI Token 消耗。
  */
-export function AmbientJudgeUsage() {
+export function AmbientJudgeUsage({ embedded = false }: { embedded?: boolean } = {}) {
   const i18n = useI18n()
   const access = useConsoleAccess()
   const allowed = hasConsolePermission(AMBIENT_STATUS_PERMISSION, access)
@@ -31,24 +32,21 @@ export function AmbientJudgeUsage() {
   const daily = allowed ? ambientJudgeDaily(status, i18n.locale) : null
   if (!daily) return null
   const number = (value: number) => value.toLocaleString(i18n.locale === 'en' ? 'en-US' : 'zh-CN')
-  return (
-    <section className="console-dashboard-panel" aria-labelledby="ambient-judge-usage-title" data-ambient-judge-usage="">
-      <div className="console-panel-heading">
-        <div>
-          <h2 id="ambient-judge-usage-title">{i18n.t("插话判断用量")}</h2>
-          <p>
-            {daily.timeZone
-              ? i18n.t("最近 7 天，按实例时区 {0} 的日期统计；实例重启后当天重新计数。", [daily.timeZone])
-              : i18n.t("最近 7 天；实例重启后当天重新计数。")}
-          </p>
-        </div>
-        <Button variant="ghost" size="sm" asChild><Link to={CONSOLE_PATHS.aiAmbient}>{i18n.t("群聊插话")}<ArrowUpRight /></Link></Button>
-      </div>
+  const subtitle = daily.timeZone
+    ? i18n.t("最近 7 天，按实例时区 {0} 的日期统计；实例重启后当天重新计数。", [daily.timeZone])
+    : i18n.t("最近 7 天；实例重启后当天重新计数。")
+  const ambientLink = (
+    <Button variant="ghost" size="sm" asChild>
+      <Link to={CONSOLE_PATHS.aiAmbient}>{i18n.t("群聊插话")}<ArrowUpRight /></Link>
+    </Button>
+  )
+  const body = (
+    <>
       {daily.total.calls === 0 ? (
         <p className="text-sm text-muted-foreground">{i18n.t("最近 7 天还没有插话判断。")}</p>
       ) : (
-        <div className="overflow-hidden rounded-lg border bg-card">
-          <Table>
+        <div className="overflow-hidden rounded-[var(--console-radius-2)] border border-[color:var(--console-border-subtle)] bg-card">
+          <Table density={embedded ? 'compact' : undefined}>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead>{i18n.t("日期")}</TableHead>
@@ -91,6 +89,41 @@ export function AmbientJudgeUsage() {
       {daily.unreported ? (
         <p className="mt-1 text-xs text-muted-foreground" role="note">{i18n.t("部分调用未回报用量，token 合计偏少。")}</p>
       ) : null}
+    </>
+  )
+
+  if (embedded) {
+    return (
+      <div data-ambient-judge-usage="">
+        <Disclosure
+          defaultOpen={false}
+          summary={i18n.t("群聊插话判断明细（内存口径）")}
+          description={subtitle}
+          badge={daily.total.calls > 0 ? (
+            <Badge variant="secondary" size="sm">
+              {i18n.t("{0} 次调用", [number(daily.total.calls)])}
+            </Badge>
+          ) : undefined}
+        >
+          <div className="space-y-3 pt-2">
+            <div className="flex justify-end">{ambientLink}</div>
+            {body}
+          </div>
+        </Disclosure>
+      </div>
+    )
+  }
+
+  return (
+    <section className="console-dashboard-panel" aria-labelledby="ambient-judge-usage-title" data-ambient-judge-usage="">
+      <div className="console-panel-heading">
+        <div>
+          <h2 id="ambient-judge-usage-title">{i18n.t("插话判断用量")}</h2>
+          <p>{subtitle}</p>
+        </div>
+        {ambientLink}
+      </div>
+      {body}
     </section>
   )
 }

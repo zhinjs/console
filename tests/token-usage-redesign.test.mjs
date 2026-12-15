@@ -627,6 +627,7 @@ function pageFixture(rpc, { scheduleList = null, scheduleReadable = true, signed
     'lucide-react': new Proxy({}, { get: () => 'svg' }),
     '../utils/plugin-rpc': { pluginRpc: (plugin, method, input) => { calls.push({ plugin, method, input }); return rpc(input, calls.length) } },
     '@zhin.js/console-ui': new Proxy({}, { get: (_, name) => tag(String(name)) }),
+    './ambient-judge-usage': { AmbientJudgeUsage: 'ambient-judge-usage' },
     './token-usage-report': { UsageBasisHint: 'usage-basis-hint', UsageReport: 'usage-report' },
     './token-usage-model.mjs': usageModel,
     '../utils/console-rpc': { requestConsole: async input => { consoleCalls.push(input); if (!scheduleList) throw new Error('unsupported'); return scheduleList } },
@@ -644,6 +645,8 @@ function pageFixture(rpc, { scheduleList = null, scheduleReadable = true, signed
     signIn() { session = { me: { user: { id: 'u' } }, legacy: false }; runtime.invalidate() },
     async flush() { render(); await settle(); return render() },
     report: () => nodes(tree).find(node => node.type === 'usage-report')?.props ?? null,
+    ambientUsage: () => nodes(tree).find(node => node.type === 'ambient-judge-usage')?.props ?? null,
+    tree: () => tree,
     status: () => nodes(tree).find(node => node.type === 'status-state')?.props ?? null,
     setRange(value) { nodes(tree).find(node => node.props?.['aria-label'] === '时间范围').props.onValueChange(value) },
   }
@@ -781,4 +784,29 @@ test('usage: schedule names map onto schedule:<id> rows only; a real Host name w
   assert.equal(usageModel.usageScheduleNamesAllowed({ me: null, legacy: false }), false, 'not before access is loaded')
   assert.equal(usageModel.usageScheduleNamesAllowed({ me: null, legacy: true }), true)
   assert.equal(usageModel.usageScheduleNamesAllowed({ me: {}, legacy: false }, createConsoleAccess({ permissions: [] })), false)
+})
+
+test('page: embeds AmbientJudgeUsage and hides raw sessionKey wildcard filter behind 「高级筛选」', async () => {
+  const f = pageFixture(async () => v2Stats())
+  await f.flush()
+  // Unified usage view embeds AmbientJudgeUsage in embedded mode.
+  assert.deepEqual(f.ambientUsage(), { embedded: true })
+  // Default filter bar hides the raw sessionKey wildcard input.
+  assert.equal(nodes(f.tree()).find(node => node.props?.['data-usage-advanced-filter'] !== undefined), undefined)
+  const toggle = nodes(f.tree()).find(node => node.type === 'button' && textOf(node).includes('高级筛选'))
+  assert.ok(toggle, 'advanced filter toggle is present')
+  assert.equal(toggle.props['aria-expanded'], false)
+  // Toggling 「高级筛选」 reveals the sessionKey wildcard filter and submits it.
+  toggle.props.onClick()
+  f.render()
+  const panel = nodes(f.tree()).find(node => node.props?.['data-usage-advanced-filter'] !== undefined)
+  assert.ok(panel, 'advanced filter panel opens on toggle')
+  const input = nodes(panel).find(node => node.type === 'input' && node.props?.['aria-label'] === '会话键')
+  assert.ok(input)
+  input.props.onChange({ target: { value: 'icqq:8596238:*' } })
+  f.render()
+  const form = nodes(f.tree()).find(node => node.type === 'form' && node.props?.id === 'usage-session-key')
+  form.props.onSubmit({ preventDefault() {} })
+  await f.flush()
+  assert.equal(f.calls.at(-1).input.session, 'icqq:8596238:*')
 })
