@@ -366,7 +366,6 @@ export default function HomePage() {
   const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(null)
   const [attentionDrawerOpen, setAttentionDrawerOpen] = useState(false)
   const [detailsExpanded, setDetailsExpanded] = useState(developerMode)
-  const [showAllEndpoints, setShowAllEndpoints] = useState(false)
   const requestRef = useRef(0)
   const requestAbortRef = useRef<AbortController | null>(null)
 
@@ -595,7 +594,7 @@ export default function HomePage() {
   const hasDrawerItems = attention.active.length > 0 || hasWaitingLogins
 
   const uptimeText = systemStatus ? formatUptime(systemStatus.uptime, i18n.locale) : null
-  const accountRows = showAllEndpoints ? accounts.endpoints : accounts.endpoints.slice(0, 6)
+  const accountRows = accounts.endpoints
 
   const statusHeadline = !hostAvailable
     ? i18n.t('连接异常')
@@ -830,20 +829,8 @@ export default function HomePage() {
                   id="accounts-title"
                   className="text-[15px] font-semibold tracking-tight text-foreground"
                 >
-                  {i18n.t('在线 Bot 账号')}
+                  {i18n.t('Bot 账号')}
                 </h2>
-                {accounts.endpoints.length > 6 ? (
-                  <button
-                    type="button"
-                    onClick={() => setShowAllEndpoints((prev) => !prev)}
-                    aria-expanded={showAllEndpoints}
-                    className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
-                  >
-                    {showAllEndpoints
-                      ? i18n.t('收起')
-                      : i18n.t('展开全部 ({0})', [accounts.endpoints.length])}
-                  </button>
-                ) : null}
               </div>
 
               {accountRows.length > 0 ? (
