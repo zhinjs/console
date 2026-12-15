@@ -166,10 +166,11 @@ test('opening, closing, switching conversation and widening the window drive the
   assert.equal(runtime.value.memberDrawerIsOpen, false, 'narrowing again does not reopen it')
 })
 
-test('the page renders the entry in the conversation header and keeps the wide column unchanged', async () => {
+test('the page renders the entry in the conversation header and supports collapsing the wide column', async () => {
   const page = await read('pages/endpoint-detail/index.tsx')
   const header = page.slice(page.indexOf('<header className="im-chat-header im-chat-header--channel'), page.indexOf('</header>'))
   assert.match(header, /\{showMemberDrawer && \(\s*<GroupMembersDrawer\s+open=\{memberDrawerIsOpen\}\s+onOpenChange=\{setMemberDrawerIsOpen\}/)
   assert.match(header, /renderMemberPanel\(Title, Description\)/)
-  assert.match(page, /\{showRightPanel && !narrowWorkspace && \(\s*<aside className=\{cn\('im-right-panel im-right-visible'\)\}>\s*\{renderMemberPanel\('h3', 'p'\)\}/)
+  assert.match(header, /\{showRightPanel && !narrowWorkspace && \([\s\S]*?setRightPanelExpanded/)
+  assert.match(page, /\{showRightPanel && !narrowWorkspace && \(\s*<aside[\s\S]*?im-right-panel im-right-visible[\s\S]*?!rightPanelExpanded && 'is-collapsed'[\s\S]*?\{renderMemberPanel\('h3', 'p'\)\}/)
 })

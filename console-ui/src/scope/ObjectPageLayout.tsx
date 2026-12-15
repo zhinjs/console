@@ -89,8 +89,12 @@ export function ObjectPageLayout({
   const [tab, selectTab] = useScopeTab(scope.level)
   const tabs = SCOPE_TABS[scope.level]
   const levelLabel = scope.level === 'conversation' && scope.kind ? i18n.t(CONVERSATION_KIND_LABELS[scope.kind]) : i18n.t(SCOPE_LEVEL_LABELS[scope.level])
+  const isFlushTab = flushTabs.includes(tab)
   return (
-    <PageShell className={cn('console-object-page', aside ? 'has-aside' : undefined)}>
+    <PageShell
+      width={isFlushTab ? 'full' : undefined}
+      className={cn('console-object-page', aside ? 'has-aside' : undefined, isFlushTab && 'is-flush-tab')}
+    >
       <header className="console-object-header">
         {scope.level === 'global' ? null : <ScopeBreadcrumb scope={scope} names={names} />}
         <div className="console-object-heading">

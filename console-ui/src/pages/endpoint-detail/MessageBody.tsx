@@ -1,24 +1,60 @@
 import { translate } from '../../i18n/locale.mjs'
 import { useI18n } from '../../i18n'
-import { useRef, useState, type ReactElement } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import {
   Braces,
+  ChevronRight,
   Download,
   ExternalLink,
   FileText,
-  Forward,
   ImageOff,
   Link as LinkIcon,
+  Loader2,
+  MessagesSquare,
   Music,
   Pause,
   Play,
   Quote,
+  RefreshCw,
   Video,
 } from 'lucide-react'
-import { cn } from '@zhin.js/console-ui'
+import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@zhin.js/console-ui'
 import { MarkdownContent, pickMediaRawUrl, resolveMediaSrc } from '@zhin.js/client'
 import type { ReceivedMessage } from './types'
 import { historyMediaKind, isUnsavedHistoryMedia, pickMessageMediaRaw, unsavedHistoryMediaLabel } from './media-source.mjs'
+import { extractForwardMeta, normalizeForwardResponse, type ForwardEntry } from './forward-history-model.mjs'
+import { requestConsole } from '../../utils/console-rpc'
+
+export interface ForwardViewerContextValue {
+  adapter: string
+  endpointId: string
+  sceneType?: string
+  sceneId?: string
+  cache: Map<string, ForwardEntry[]>
+}
+
+const ForwardViewerContext = createContext<ForwardViewerContextValue | null>(null)
+
+export function ForwardViewerProvider({
+  adapter,
+  endpointId,
+  sceneType,
+  sceneId,
+  children,
+}: {
+  adapter: string
+  endpointId: string
+  sceneType?: string
+  sceneId?: string
+  children: ReactNode
+}) {
+  const cacheRef = useRef<Map<string, ForwardEntry[]>>(new Map())
+  const value = useMemo(
+    () => ({ adapter, endpointId, sceneType, sceneId, cache: cacheRef.current }),
+    [adapter, endpointId, sceneType, sceneId],
+  )
+  return <ForwardViewerContext.Provider value={value}>{children}</ForwardViewerContext.Provider>
+}
 
 type MessageSegment = ReceivedMessage['content'][number]
 
@@ -116,27 +152,80 @@ function ImageSegment({ seg }: { seg: MessageSegment }) {
   const raw = pickMessageMediaRaw(d, pickMediaRawUrl)
   const src = resolveMediaSrc(raw, 'image')
   const label = stringifyValue(d.name ?? d.filename ?? (d.media as { file_name?: unknown } | undefined)?.file_name) || i18n.t("图片")
+  const [failed, setFailed] = useState(false)
+  const [retryKey, setRetryKey] = useState(0)
+  const [lightboxOpen, setLightboxOpen] = useState(false)
+
+  useEffect(() => {
+    setFailed(false)
+  }, [src])
+
   if (!src) return <MediaFallback label={i18n.t("[图片]")} />
 
-  return (
-    <figure className="im-media-card im-image-card">
-      <a href={src} target="_blank" rel="noreferrer" className="im-image-link">
-        <img
-          src={src}
-          alt={label}
-          className="im-image-preview"
-          onError={(e) => {
-            ;(e.target as HTMLImageElement).style.display = 'none'
+  if (failed) {
+    return (
+      <div className="im-image-fallback" role="group" aria-label={label}>
+        <ImageOff className="h-4 w-4 shrink-0" aria-hidden />
+        <span className="truncate">{i18n.t("图片加载失败")}</span>
+        <button
+          type="button"
+          className="im-image-fallback-action"
+          onClick={() => {
+            setFailed(false)
+            setRetryKey((k) => k + 1)
           }}
-        />
-      </a>
-      <figcaption className="im-media-caption">
-        <span className="truncate">{label}</span>
-        <a href={src} target="_blank" rel="noreferrer" title={i18n.t("打开原图")}>
-          <ExternalLink className="h-3.5 w-3.5" />
-        </a>
-      </figcaption>
-    </figure>
+        >
+          <RefreshCw className="h-3 w-3" aria-hidden />
+          {i18n.t("重试")}
+        </button>
+        {/^https?:\/\//i.test(src) ? (
+          <a href={src} target="_blank" rel="noreferrer" className="im-image-fallback-action">
+            <ExternalLink className="h-3 w-3" aria-hidden />
+            {i18n.t("打开原图")}
+          </a>
+        ) : null}
+      </div>
+    )
+  }
+
+  return (
+    <>
+      <figure className="im-media-card im-image-card">
+        <button
+          type="button"
+          className="im-image-trigger"
+          onClick={() => setLightboxOpen(true)}
+          aria-label={i18n.t("放大查看图片：{0}", [label])}
+          title={i18n.t("点击查看大图")}
+        >
+          <img
+            key={retryKey}
+            src={src}
+            alt={label}
+            className="im-image-thumb"
+            onError={() => setFailed(true)}
+          />
+        </button>
+      </figure>
+      <Dialog open={lightboxOpen} onOpenChange={setLightboxOpen}>
+        <DialogContent className="im-lightbox-dialog">
+          <DialogHeader>
+            <DialogTitle className="truncate text-sm">{label}</DialogTitle>
+            <DialogDescription className="sr-only">{i18n.t("图片大图预览")}</DialogDescription>
+          </DialogHeader>
+          <div className="im-lightbox-stage">
+            <img src={src} alt={label} className="im-lightbox-image" />
+          </div>
+          <div className="im-lightbox-footer">
+            <span className="truncate">{label}</span>
+            <a href={src} target="_blank" rel="noreferrer">
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+              {i18n.t("打开原图")}
+            </a>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }
 
@@ -255,20 +344,173 @@ function FileSegment({ seg }: { seg: MessageSegment }) {
   )
 }
 
+function ForwardSegment({ seg }: { seg: MessageSegment }) {
+  const i18n = useI18n()
+  const viewer = useContext(ForwardViewerContext)
+  const d = segmentData(seg)
+  const meta = useMemo(() => extractForwardMeta(d), [d])
+  const [open, setOpen] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [resolvedEntries, setResolvedEntries] = useState<ForwardEntry[] | null>(null)
+
+  const cacheKey = viewer && meta.forwardId ? `${viewer.adapter}:${viewer.endpointId}:${meta.forwardId}` : null
+  const entries = meta.inlineEntries.length > 0 ? meta.inlineEntries : resolvedEntries
+
+  const loadForwardEntries = async () => {
+    if (meta.inlineEntries.length > 0) return
+    if (!meta.forwardId || !viewer) {
+      setError(i18n.t("当前转发消息缺少可解析的记录标识。"))
+      return
+    }
+    if (cacheKey && viewer.cache.has(cacheKey)) {
+      setResolvedEntries(viewer.cache.get(cacheKey)!)
+      setError(null)
+      return
+    }
+    setLoading(true)
+    setError(null)
+    try {
+      const response = await requestConsole<unknown>({
+        type: 'endpoint.resolve_forward',
+        adapter: viewer.adapter,
+        endpointId: viewer.endpointId,
+        endpointKey: viewer.endpointId,
+        forwardId: meta.forwardId,
+        ...(viewer.sceneType ? { sceneType: viewer.sceneType } : {}),
+        ...(viewer.sceneId ? { sceneId: viewer.sceneId } : {}),
+      })
+      const list = normalizeForwardResponse(response)
+      if (cacheKey) viewer.cache.set(cacheKey, list)
+      setResolvedEntries(list)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    setOpen(nextOpen)
+    if (nextOpen && meta.inlineEntries.length === 0 && resolvedEntries === null && !loading) {
+      void loadForwardEntries()
+    }
+  }
+
+  const displayTitle = meta.title === '聊天记录' ? i18n.t("聊天记录") : meta.title
+  const displayCount = entries ? entries.length : meta.count
+
+  return (
+    <>
+      <button
+        type="button"
+        className="im-forward-card"
+        onClick={() => handleOpenChange(true)}
+        aria-label={i18n.t("查看聊天记录：{0}", [displayTitle])}
+      >
+        <div className="im-forward-card-head">
+          <MessagesSquare className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          <span className="truncate">{displayTitle}</span>
+          {displayCount ? (
+            <span className="im-forward-card-count">{i18n.t("{0} 条", [displayCount])}</span>
+          ) : null}
+        </div>
+        {meta.previewLines.length > 0 ? (
+          <div className="im-forward-card-preview">
+            {meta.previewLines.map((line, idx) => (
+              <span key={idx} className="im-forward-card-line">{line}</span>
+            ))}
+          </div>
+        ) : (
+          <div className="im-forward-card-preview">
+            <span className="im-forward-card-line">{i18n.t("点击查看转发的聊天记录")}</span>
+          </div>
+        )}
+        <div className="im-forward-card-foot">
+          <span>{i18n.t("查看聊天记录")}</span>
+          <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+        </div>
+      </button>
+
+      <Dialog open={open} onOpenChange={handleOpenChange}>
+        <DialogContent className="im-forward-dialog">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base">
+              <MessagesSquare className="h-4 w-4 shrink-0" aria-hidden />
+              <span className="truncate">{displayTitle}</span>
+              {displayCount ? (
+                <span className="text-xs font-normal text-muted-foreground">
+                  ({i18n.t("{0} 条", [displayCount])})
+                </span>
+              ) : null}
+            </DialogTitle>
+            <DialogDescription className="sr-only">{i18n.t("合并转发的聊天记录详情")}</DialogDescription>
+          </DialogHeader>
+
+          {loading ? (
+            <div className="im-forward-state">
+              <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
+              <span>{i18n.t("正在加载聊天记录…")}</span>
+            </div>
+          ) : error ? (
+            <div className="im-forward-state">
+              <span>{i18n.t("暂时无法读取转发的聊天记录")}</span>
+              <span className="text-xs opacity-80">{error}</span>
+              {meta.forwardId && viewer ? (
+                <Button type="button" size="sm" variant="secondary" onClick={() => void loadForwardEntries()}>
+                  <RefreshCw className="h-3.5 w-3.5 mr-1" aria-hidden />
+                  {i18n.t("重试")}
+                </Button>
+              ) : null}
+            </div>
+          ) : entries && entries.length > 0 ? (
+            <div className="im-forward-entries">
+              {entries.map((entry) => (
+                <div key={entry.id} className="im-forward-entry">
+                  <div className="im-forward-entry-meta">
+                    <span className="im-forward-entry-sender">{entry.senderName}</span>
+                    {entry.timestamp ? (
+                      <time dateTime={new Date(entry.timestamp).toISOString()}>
+                        {new Date(entry.timestamp).toLocaleString(i18n.locale, {
+                          month: '2-digit',
+                          day: '2-digit',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </time>
+                    ) : null}
+                  </div>
+                  <div className="im-message-text break-words">
+                    <MessageBody content={entry.content} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="im-forward-state">
+              <span>{i18n.t("这条聊天记录暂无可展示的消息")}</span>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}
+
 function ReferenceSegment({ seg, kind }: { seg: MessageSegment; kind: 'quote' | 'forward' }) {
   const i18n = useI18n()
+  if (kind === 'forward') return <ForwardSegment seg={seg} />
   const d = segmentData(seg)
   const title =
     stringifyValue(d.senderName ?? d.sender_name ?? d.sender ?? d.from ?? d.source) ||
-    (kind === 'quote' ? i18n.t("引用消息") : i18n.t("转发消息"))
+    i18n.t("引用消息")
   const summary =
     stringifyValue(d.summary ?? d.text ?? d.preview ?? d.content ?? d.message) ||
-    (kind === 'quote' ? i18n.t("原消息摘要不可用") : i18n.t("转发内容摘要不可用"))
-  const Icon = kind === 'quote' ? Quote : Forward
+    i18n.t("原消息摘要不可用")
 
   return (
-    <div className={cn('im-reference-card', kind === 'forward' && 'im-reference-card--forward')}>
-      <Icon className="h-3.5 w-3.5" />
+    <div className="im-reference-card">
+      <Quote className="h-3.5 w-3.5" />
       <span className="im-reference-main">
         <span className="im-reference-title">{title}</span>
         <span className="im-reference-summary">{summary}</span>

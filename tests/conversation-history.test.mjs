@@ -10,6 +10,7 @@ import * as traceModel from '../console-ui/src/pages/conversation-trace-model.mj
 import { createDiagnosticRequestGate } from '../console-ui/src/pages/endpoint-detail/message-diagnostics.mjs'
 import { createInboxCacheAuthority } from '../console-ui/src/utils/inbox-cache-scope.mjs'
 import * as mediaSource from '../console-ui/src/pages/endpoint-detail/media-source.mjs'
+import * as forwardHistoryModel from '../console-ui/src/pages/endpoint-detail/forward-history-model.mjs'
 
 const require = createRequire(import.meta.url)
 const source = await readFile(new URL('../console-ui/src/pages/ConversationHistory.tsx', import.meta.url), 'utf8')
@@ -23,8 +24,18 @@ const bodyModule = { exports: {} }
 new Function('require', 'exports', 'module', bodyCode)(name => {
   if (name === '../../i18n' || name === '../../i18n/locale.mjs') return localeModule
   if (name === './media-source.mjs') return mediaSource
+  if (name === './forward-history-model.mjs') return forwardHistoryModel
+  if (name === '../../utils/console-rpc') return { requestConsole: async () => ({ entries: [] }) }
   if (name === '@zhin.js/client') return { ...sdkMedia, MarkdownContent: 'markdown-content' }
-  if (name === '@zhin.js/console-ui') return { cn: (...values) => values.filter(Boolean).join(' ') }
+  if (name === '@zhin.js/console-ui') return {
+    cn: (...values) => values.filter(Boolean).join(' '),
+    Button: 'button',
+    Dialog: ({ open, children }) => (open ? children : null),
+    DialogContent: 'div',
+    DialogHeader: 'div',
+    DialogTitle: 'div',
+    DialogDescription: 'div',
+  }
   return require(name)
 }, bodyModule.exports, bodyModule)
 const conversation = { endpoint: { adapter: 'root/icqq', id: 'canonical-account' }, kind: 'channel', id: 'room', parent: { kind: 'channel', id: 'guild' }, threadId: 'topic' }

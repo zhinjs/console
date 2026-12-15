@@ -229,11 +229,16 @@ export default function DashboardLayout() {
     [location.pathname, routes, i18n],
   )
   const contentFullWidth = Boolean(navigation.current?.meta?.fullWidth)
+  const isScopeChatTab =
+    (navigation.current?.path === '/scope/:adapter/:endpoint' ||
+      navigation.current?.path === '/scope/:adapter/:endpoint/:conversation') &&
+    new URLSearchParams(location.search).get('tab') === 'chat'
   const contentFlush =
     navigation.current?.path === '/sandbox' ||
     navigation.current?.path === '/chat' ||
     navigation.current?.path === '/:adapter/:endpointId' ||
-    navigation.current?.path === '/endpoints/:adapter/:endpointId'
+    navigation.current?.path === '/endpoints/:adapter/:endpointId' ||
+    isScopeChatTab
 
   // A page reached by its address (link, bookmark, redirect) that the menu hides for this principal
   // shows the standard 无权限 panel instead of issuing refused reads. Redirects pass through.

@@ -61,6 +61,7 @@ export interface InboxMessageRow {
   platformMessageId: string
   sender: { id: string; name?: string }
   content: unknown
+  segments?: Array<{ type: string; data?: Record<string, unknown> }>
   raw: unknown
   timestamp: number
   channel: { id: string; type: string; parent?: ChannelParentRef }

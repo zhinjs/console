@@ -45,3 +45,19 @@ export function unsavedHistoryMediaLabel(kind, t) {
   if (kind === 'audio') return t("[音频（历史中不可显示）]")
   return t("[文件（历史中不可显示）]")
 }
+
+/**
+ * Normalize a user-entered media URL from the composer media panel.
+ * For images, accepts `https://`, `http://`, `data:image/...`, and `base64://...`.
+ * For video/audio, accepts `https://`, `http://`, `data:...`, and `base64://...`.
+ */
+export function normalizeMediaUrlInput(raw, kind = 'image') {
+  if (typeof raw !== 'string') return null
+  const trimmed = raw.trim()
+  if (!trimmed) return null
+  if (/^https?:\/\/\S+$/i.test(trimmed)) return trimmed
+  if (/^base64:\/\/[A-Za-z0-9+/=_-]+$/i.test(trimmed)) return trimmed
+  if (kind === 'image' && /^data:image\/[A-Za-z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) return trimmed
+  if (kind !== 'image' && /^data:[A-Za-z0-9.+-]+\/[A-Za-z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) return trimmed
+  return null
+}

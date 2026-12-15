@@ -409,7 +409,7 @@ test('full config editor uses revision-checked source RPCs', () => {
 test('released Zhin rich-message renderer is the single Markdown implementation', () => {
   const source = sourceText(join(SOURCE_ROOT, 'pages', 'endpoint-detail', 'MessageBody.tsx'))
   assert.match(source, /import \{ MarkdownContent, pickMediaRawUrl, resolveMediaSrc \} from '@zhin\.js\/client'/)
-  assert.match(source, /import \{ cn \} from '@zhin\.js\/console-ui'/)
+  assert.match(source, /import \{[^}]+\} from '@zhin\.js\/console-ui'/)
   assert.doesNotMatch(source, /function MarkdownContent\(/)
 })
 
