@@ -8,6 +8,7 @@ import { CHAT_PRINCIPALS_RPC, CHAT_PRINCIPALS_RPC_PERMISSIONS, CONSOLE_CHAT_ROLE
 import { statusFromError } from '../components/status-state-model.mjs'
 import { SCOPE_LEVELS, parseScopeKey, scopeKey } from './scope-tree.mjs'
 import { CHAT_ROLES_RPC } from './chat-roles-model.mjs'
+import { startVisiblePolling } from '../hooks/visible-polling.mjs'
 
 export { CHAT_PRINCIPALS_RPC }
 
@@ -127,6 +128,26 @@ export function bindInstruction(code, locale = 'zh-CN') {
 export function bindCountdown(expiresAt, now = Date.now()) {
   const seconds = Math.max(0, Math.ceil((expiresAt - now) / 1000))
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+}
+
+/**
+ * While a bind code is open, look again every `intervalMs` so 「已绑定」 shows once the chat side used it.
+ * Only a visible tab polls (and a tab that becomes visible again looks at once); `tick(now)` moves the
+ * countdown before each look. Once the code has expired it ticks one last time and stops for good.
+ * Returns the function that stops it. `now` and `env` exist for tests.
+ */
+export function startBindCodePolling({ expiresAt, tick, refresh, intervalMs = 4000, now = Date.now, env = globalThis }) {
+  if (now() >= expiresAt) return () => {}
+  let stopped = false
+  const stop = () => { if (!stopped) { stopped = true; stopPolling() } }
+  const stopPolling = startVisiblePolling(() => {
+    if (stopped) return
+    const current = now()
+    tick(current)
+    if (current >= expiresAt) stop()
+    else refresh()
+  }, intervalMs, env)
+  return stop
 }
 
 export function principalName(principal) {
