@@ -1,0 +1,26 @@
+console-ui/src/i18n/messages.en.scope.mjs
+  h_b680f75345178a 27-43
+console-ui/src/pages/features/ScopedFieldGroup.tsx
+  h_b680f75345178a 1-235
+console-ui/src/pages/features/feature-level-panel.css
+  h_b680f75345178a 109-159
+console-ui/src/pages/features/feature-level-panel.tsx
+  h_b680f75345178a 3,10,19,23-24,29,36-39,43,85-88,103,112,142,160,166,170-171,177,179,288,290,296-297,299,305,307-308,311,334-335,352-364,367
+console-ui/src/pages/features/scoped-field-group-model.d.mts
+  h_b680f75345178a 1-29
+console-ui/src/pages/features/scoped-field-group-model.mjs
+  h_b680f75345178a 1-65
+tests/scoped-field-group.test.mjs
+  h_b680f75345178a 1-121
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c1ce251359406570c2510df3843ab67bcaab66bd",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
