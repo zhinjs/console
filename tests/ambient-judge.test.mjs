@@ -341,13 +341,18 @@ test('judge usage across daylight saving changes (America/New_York): one row per
     [['2026-10-27', '无数据'], ['2026-10-28', '无数据'], ['2026-10-29', '无数据'], ['2026-10-30', '无数据'], ['2026-10-31', 1], ['2026-11-01', 0], ['2026-11-02', 2]])
 })
 
-async function judgeUsagePanel(data, locale = 'zh-CN') {
+async function judgeUsagePanel(data, locale = 'zh-CN', props = {}) {
   const runtime = pageRuntime()
   const code = ts.transpileModule(await readFile(new URL('../console-ui/src/pages/ambient-judge-usage.tsx', import.meta.url), 'utf8'),
     { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText
   const deps = {
     react: runtime.api, 'react/jsx-runtime': jsxRuntime, 'react-router-dom': { Link: 'a' }, 'lucide-react': new Proxy({}, { get: () => 'icon' }),
-    '@zhin.js/console-ui': { Button: 'button', Table: 'table', TableBody: 'tbody', TableCell: 'td', TableHead: 'th', TableHeader: 'thead', TableRow: 'tr' },
+    '@zhin.js/console-ui': {
+      Badge: 'badge',
+      Button: 'button',
+      Disclosure: ({ summary, description, badge, children, defaultOpen }) => ({ type: 'disclosure', props: { defaultOpen, children: [summary, description, badge, children] } }),
+      Table: 'table', TableBody: 'tbody', TableCell: 'td', TableHead: 'th', TableHeader: 'thead', TableRow: 'tr',
+    },
     '../i18n': { useI18n: () => ({ locale, t: (m, values) => translate(locale, m, values) }) },
     '../hooks/use-console-access': { useConsoleAccess: () => ({}) },
     '../utils/console-access.mjs': { hasConsolePermission: () => true },
@@ -359,12 +364,17 @@ async function judgeUsagePanel(data, locale = 'zh-CN') {
   }
   const module = { exports: {} }
   new Function('require', 'module', 'exports', code)(name => { assert.ok(name in deps, name); return deps[name] }, module, module.exports)
-  runtime.mount(() => ({ type: module.exports.AmbientJudgeUsage, props: {} }))
+  runtime.mount(() => ({ type: module.exports.AmbientJudgeUsage, props }))
   await runtime.settle()
   const text = node => Array.isArray(node) ? node.map(text).join('') : node && typeof node === 'object' ? text(node.props?.children) : typeof node === 'string' || typeof node === 'number' ? String(node) : ''
   const all = nodes(runtime.value)
   runtime.unmount()
-  return { text: text(runtime.value), unknownRows: all.filter(node => node.props?.['data-judge-day-unknown'] !== undefined), note: all.find(node => node.props?.['data-judge-unknown-note'] !== undefined) }
+  return {
+    text: text(runtime.value),
+    disclosure: all.find(node => node.type === 'disclosure'),
+    unknownRows: all.filter(node => node.props?.['data-judge-day-unknown'] !== undefined),
+    note: all.find(node => node.props?.['data-judge-unknown-note'] !== undefined),
+  }
 }
 
 test('the usage panel shows 「无数据」 rows and their note only for unknown days of a table that is shown (zh-CN and en)', async () => {
@@ -389,6 +399,16 @@ test('the usage panel shows 「无数据」 rows and their note only for unknown
   assert.match(quiet.text, /最近 7 天还没有插话判断。/u)
   assert.deepEqual([quiet.unknownRows.length, quiet.note], [0, undefined])
   assert.doesNotMatch(quiet.text, /实例版本较旧/u)
+  // Embedded mode (inside TokenUsagePage) renders as a collapsed Disclosure in zh-CN and en.
+  const embeddedZh = await judgeUsagePanel(status({ judgeTimeZone: 'Asia/Shanghai', judgeToday: '2026-11-18', judgeDaily: older.judgeDaily }), 'zh-CN', { embedded: true })
+  assert.ok(embeddedZh.disclosure, 'embedded mode uses Disclosure')
+  assert.equal(embeddedZh.disclosure.props.defaultOpen, false)
+  assert.match(embeddedZh.text, /群聊插话判断明细（内存口径）/)
+  assert.match(embeddedZh.text, /7 次调用/)
+  const embeddedEn = await judgeUsagePanel(status({ judgeTimeZone: 'Asia/Shanghai', judgeToday: '2026-11-18', judgeDaily: older.judgeDaily }), 'en', { embedded: true })
+  assert.match(embeddedEn.text, /Interjection judge breakdown \(in-memory\)/)
+  assert.match(embeddedEn.text, /7 calls/)
+  assert.doesNotMatch(embeddedEn.text, CJK)
 })
 
 // ------------------------------------------------------------- the interjection page settings

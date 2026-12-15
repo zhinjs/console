@@ -89,6 +89,9 @@ export const ambientJudgeMessages = Object.freeze({
   "「只观察」保存在插话判断里（AI 与模型 → 用途），对所有开启的群生效。": "“Observe only” is saved in the interjection judge (AI & models → Purposes) and applies to every group that has interjection on.",
   // 机器人状态：插话判断用量
   "插话判断用量": "Interjection judge usage",
+  "群聊插话判断明细（内存口径）": "Interjection judge breakdown (in-memory)",
+  "{0} 次调用": "{0} calls",
+  "高级筛选": "Advanced filters",
   "最近 7 天，按实例时区 {0} 的日期统计；实例重启后当天重新计数。": "Last 7 days, by date in the instance time zone {0}. A restart starts the current day’s count again.",
   "最近 7 天；实例重启后当天重新计数。": "Last 7 days. A restart starts the current day’s count again.",
   "最近 7 天还没有插话判断。": "No interjection judgments in the last 7 days.",

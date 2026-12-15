@@ -47,7 +47,6 @@ export const usageNameMessages = Object.freeze({
   "用途键": "Purpose key",
   "会话键 {0}": "Session key {0}",
   "模型 Token 消耗、分布与周期对比": "Model token consumption, breakdown, and period comparison",
-  "按会话键筛选…": "Filter by session key…",
   "会话 / 群": "Session / group",
   "搜索会话或群": "Search sessions or groups",
   "没有匹配的会话": "No matching session",

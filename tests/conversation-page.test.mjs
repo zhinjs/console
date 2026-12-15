@@ -39,7 +39,7 @@ function fixture(initialKey = 'icqq:bot:group:room', granted = null) {
     useCallback(fn,deps) { const index=cursor++; if (!same(slots[index]?.deps,deps)) slots[index]={fn,deps}; return slots[index].fn },
     useEffect(fn,deps) { const index=cursor++; if (!same(slots[index]?.deps,deps)) { slots[index]?.cleanup?.(); slots[index]={deps}; effects.push(()=>{slots[index].cleanup=fn()}) } },
   }
-  const ui = Object.fromEntries(['Dialog','DialogContent','DialogHeader','DialogFooter','DialogTitle','DialogDescription','DialogClose'].map(name=>[name,name]))
+  const ui = Object.fromEntries(['Dialog','DialogContent','DialogHeader','DialogFooter','DialogTitle','DialogDescription','DialogClose','DropdownMenu','DropdownMenuContent','DropdownMenuItem','DropdownMenuTrigger'].map(name=>[name,name]))
   const module = compile(source, {
     react: hooks,
     './personal-session-model.mjs': personalModels,
@@ -123,9 +123,10 @@ test('direct URL navigation cannot render a previous conversation branch or its 
   assert.ok(!f.calls.some(call=>call.init.method==='POST'));f.close()
 })
 
-test('invalid URL identities show a validation error without requesting either history source',()=>{
+test('invalid URL identities show a plain user-friendly error without requesting either history source',()=>{
   const f=fixture();f.navigate('invalid-key');f.render();f.render()
-  assert.ok(find(f,'error-alert').props.error.includes('会话标识不完整'))
+  assert.equal(find(f,'error-alert').props.error,'无法识别这个会话地址，请从左侧列表重新选择')
+  assert.doesNotMatch(find(f,'error-alert').props.error,/sessionKey|platform:endpointId/)
   assert.equal(find(f,'conversation-history'),undefined)
   assert.ok(!f.calls.some(call=>call.url.endsWith('/tree')||call.init.method==='POST'));f.close()
 })
@@ -263,10 +264,10 @@ test('personal sessions open on the trace tab and explain, without an error, tha
   assert.match(notice.props.description, /仍在原来的聊天里/)
   assert.match(notice.props.description, /平台或沙盒/)
   assert.doesNotMatch(`${notice.props.title}${notice.props.description}`, /没有聊天记录|不保存聊天记录/, 'the chat is kept: never claim it is not')
-  assert.match(notice.props.description, /轨迹/)
-  // 查看轨迹 is the EmptyState's one action (console-ui 1.1).
+  assert.match(notice.props.description, /执行过程/)
+  // 查看执行过程 is the EmptyState's one action (console-ui 1.1).
   const toTrace = notice.props.action
-  assert.equal(toTrace.label, '查看轨迹')
+  assert.equal(toTrace.label, '查看执行过程')
   find(f, 'tabs').props.onValueChange('conversation'); f.render()
   assert.equal(find(f, 'tabs').props.value, 'conversation')
   toTrace.onSelect(); f.render()
@@ -295,8 +296,8 @@ test('scene-task and schedule sessions are listed, selectable by URL, open on th
   assert.deepEqual(find(f, 'session-picker').props.recent.map(row => row.sessionKey), [scene, 'schedule:job-daily'])
   assert.match(text(find(f, 'page-header').props.actions), /2 会话 · 3 轮/)
   for (const [key, title, copy] of [
-    [scene, '这里还不显示这个会话的对话', /还不能把这个会话对应到原来的聊天.*平台查看.*轨迹/],
-    ['schedule:job-daily', '这里不显示定时任务的对话', /定时任务按计划运行.*轨迹/],
+    [scene, '这里还不显示这个会话的对话', /还不能把这个会话对应到原来的聊天.*平台查看.*执行过程/],
+    ['schedule:job-daily', '这里不显示定时任务的对话', /定时任务按计划运行.*执行过程/],
   ]) {
     find(f, 'session-picker').props.onLoad(key); f.render(); f.render()
     assert.equal(find(f, 'tabs').props.value, 'trace', key)
@@ -307,10 +308,36 @@ test('scene-task and schedule sessions are listed, selectable by URL, open on th
     const notice = elements(panel).find(node => node.type === 'empty-state')
     assert.equal(notice.props.title, title)
     assert.match(notice.props.description, copy)
-    assert.equal(notice.props.action.label, '查看轨迹')
+    assert.equal(notice.props.action.label, '查看执行过程')
     assert.equal(elements(panel).find(node => node.type === 'error-alert'), undefined)
     assert.equal(find(f, 'personal-session-panel'), undefined)
   }
+  f.close()
+})
+
+test('scheduled and personal sessions always open directly on 「执行过程」 even after manually viewing 「对话」 on another key-only session', () => {
+  const f = fixture('schedule:job-a'); f.render()
+  assert.equal(find(f, 'tabs').props.value, 'trace')
+  find(f, 'tabs').props.onValueChange('conversation'); f.render()
+  assert.equal(find(f, 'tabs').props.value, 'conversation')
+  f.navigate('schedule:job-b'); f.render()
+  assert.equal(find(f, 'tabs').props.value, 'trace', 'another scheduled job lands directly on trace')
+  f.navigate(`personal-session:v1:${'c'.repeat(64)}`); f.render()
+  assert.equal(find(f, 'tabs').props.value, 'trace', 'personal session lands directly on trace')
+  f.close()
+})
+
+test('primary tabs show 「对话」 and 「执行过程」 only; 「回溯对话」 opens from the overflow menu without raw msg #N jargon', async () => {
+  const f = fixture(); f.render()
+  const triggers = () => elements(f.tree).filter(node => node.type === 'tabs-trigger').map(node => text(node))
+  assert.deepEqual(triggers(), ['对话', '执行过程'])
+  const rewind = elements(f.tree).find(node => node.type === 'DropdownMenuItem' && text(node).includes('回溯对话'))
+  assert.ok(rewind, 'overflow menu contains 回溯对话')
+  rewind.props.onSelect(); f.render()
+  assert.equal(find(f, 'tabs').props.value, 'branches')
+  assert.deepEqual(triggers(), ['对话', '执行过程', '回溯对话'])
+  answerTree(f.calls.find(call => call.url.endsWith('/tree'))); await settle(); f.render()
+  assert.doesNotMatch(text(f.tree), /\bmsg \d+\b/, 'raw msg #N jargon is hidden from branch cards')
   f.close()
 })
 

@@ -7,13 +7,13 @@ import { useConversationTraces } from './useConversationTraces'
 import './conversation-trace.css'
 import type { DiagnosticConversation } from './endpoint-detail/types'
 import './agent-sessions.css'
-import { Alert, AlertDescription, Badge, Button, cn, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState, ErrorAlert, PageHeader, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from '@zhin.js/console-ui'
+import { Alert, AlertDescription, Badge, Button, cn, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, EmptyState, ErrorAlert, PageHeader, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from '@zhin.js/console-ui'
 import { SessionMessageDetails } from './SessionMessageDetails'
 import { useInboxCacheScope } from '../utils/useInboxCacheScope'
 import { isInboxCacheScopeActive } from '../utils/inbox-cache'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { CheckCircle, Loader2, MessageSquare, MessagesSquare, AlertTriangle, X } from 'lucide-react'
+import { CheckCircle, History, Loader2, MessageSquare, MessagesSquare, MoreHorizontal, AlertTriangle, X } from 'lucide-react'
 import { apiFetch } from '../utils/auth'
 import { isLikelySessionKey, parseSessionKeyFromQuery, parseImSessionKey } from '../utils/agent-session'
 import { isKeyOnlySessionKey, scheduleIdOfKey, sessionLabel } from '../utils/session-label.mjs'
@@ -73,11 +73,13 @@ export default function AgentSessionsPage() {
   const personal = isPersonalSessionKey(selectedKey)
   // Hashed keys (个人会话、群聊 scene-task) and `schedule:<id>` carry no conversation address: their
   // turns are read by key, their conversation is not shown here (隐私；Host 还没给出会话对应的聊天).
-  // They open on 「轨迹」; a tab choice only carries over between sessions of the same sort.
+  // They always open directly on 「执行过程」(trace) so users never land on an empty 「对话」 state.
   const keyOnly = isKeyOnlySessionKey(selectedKey)
-  const [viewChoice, setViewChoice] = useState<{ keyOnly: boolean; view: string } | null>(null)
-  const view = viewChoice?.keyOnly === keyOnly ? viewChoice.view : keyOnly ? 'trace' : 'conversation'
-  const setView = (next: string) => setViewChoice({ keyOnly, view: next })
+  const [viewChoice, setViewChoice] = useState<{ keyOnly: boolean; sessionKey: string; view: string } | null>(null)
+  const view = keyOnly
+    ? (viewChoice?.sessionKey === selectedKey ? viewChoice.view : 'trace')
+    : (viewChoice?.keyOnly === false ? viewChoice.view : 'conversation')
+  const setView = (next: string) => setViewChoice({ keyOnly, sessionKey: selectedKey, view: next })
   const traces = useConversationTraces(readOnly ? '' : selectedKey, scope, resolved?.conversation)
   const [traceSelection, setTraceSelection] = useState<{ identity: string; turnId: string } | null>(null)
   const selected = parseImSessionKey(selectedKey)
@@ -141,7 +143,7 @@ export default function AgentSessionsPage() {
         setTree(null)
         setConfirmPoint(null)
         setErrorKind('other')
-        setError(i18n.t('会话标识不完整，请检查平台、账号、类型与会话。'))
+        setError(i18n.t('无法识别这个会话地址，请从左侧列表重新选择'))
         return
       }
       const sequence = ++requestSequence.current
@@ -312,12 +314,7 @@ export default function AgentSessionsPage() {
       if (view === 'branches') void fetchTree(sessionKeyFromUrl)
     } else {
       setErrorKind('other')
-      setError(
-        i18n.t(
-          'sessionKey 格式不正确：「{0}」。应为 platform:endpointId:scope:sceneId（如 icqq:75318:private:userA）',
-          [sessionKeyFromUrl],
-        ),
-      )
+      setError(i18n.t('无法识别这个会话地址，请从左侧列表重新选择'))
     }
   }, [sessionKeyFromUrl, fetchTree, view])
 
@@ -423,16 +420,31 @@ export default function AgentSessionsPage() {
                       {selected ? <p>{selected.platform} · {selected.endpointId}</p> : personal ? <p>{i18n.t('个人会话')}</p> : null}
                     </div>
                     {/* A conversation session can be continued in its chat; anything else is history only. */}
-                    {continueScope ? (
-                      <Button asChild variant="secondary" size="sm">
-                        <Link to={scopeHref(continueScope, 'chat')}><MessageSquare />{i18n.t('在会话中继续聊天')}</Link>
-                      </Button>
-                    ) : <span className="console-session-readonly">{i18n.t('仅可查看')}</span>}
+                    <div className="flex items-center gap-2">
+                      {continueScope ? (
+                        <Button asChild variant="secondary" size="sm">
+                          <Link to={scopeHref(continueScope, 'chat')}><MessageSquare />{i18n.t('在会话中继续聊天')}</Link>
+                        </Button>
+                      ) : <span className="console-session-readonly">{i18n.t('仅可查看')}</span>}
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon" aria-label={i18n.t('更多操作')}>
+                            <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onSelect={() => { if (!switchInFlight.current) { setConfirmPoint(null); setView('branches') } }}>
+                            <History className="h-4 w-4" aria-hidden="true" />
+                            {i18n.t('回溯对话')}
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
                   </header>
                   <TabsList aria-label={i18n.t('记录视图')}>
                     <TabsTrigger value="conversation">{i18n.t('对话')}</TabsTrigger>
-                    <TabsTrigger value="trace">{i18n.t('轨迹')}</TabsTrigger>
-                    <TabsTrigger value="branches">{i18n.t('会话分支')}</TabsTrigger>
+                    <TabsTrigger value="trace">{i18n.t('执行过程')}</TabsTrigger>
+                    {view === 'branches' ? <TabsTrigger value="branches">{i18n.t('回溯对话')}</TabsTrigger> : null}
                   </TabsList>
                 </div>
                 {personal ? <PersonalSessionPanel key={`${scope}:${selectedKey}`} sessionKey={selectedKey} connectionScope={scope} preferredOwnerId={searchParams.get('personalOwner')} /> : null}
@@ -443,17 +455,17 @@ export default function AgentSessionsPage() {
                       illustration="messages"
                       title={scheduleIdOfKey(selectedKey) ? i18n.t('这里不显示定时任务的对话') : i18n.t('这里还不显示这个会话的对话')}
                       description={scheduleIdOfKey(selectedKey)
-                        ? i18n.t('定时任务按计划运行，Console 这里不显示它的对话内容；每一轮的处理过程可在「轨迹」页签查看，任务本身在「定时任务」页。')
-                        : i18n.t('Console 还不能把这个会话对应到原来的聊天，所以这里暂不显示对话内容。对话本身仍在原来的聊天里，请到它所在的平台查看；每一轮的处理过程可在「轨迹」页签查看。')}
-                      action={{ label: i18n.t('查看轨迹'), onSelect: () => setView('trace') }}
+                        ? i18n.t('定时任务按计划运行，Console 这里不显示它的对话内容；每一轮的处理过程可在「执行过程」页签查看，任务本身在「定时任务」页。')
+                        : i18n.t('Console 还不能把这个会话对应到原来的聊天，所以这里暂不显示对话内容。对话本身仍在原来的聊天里，请到它所在的平台查看；每一轮的处理过程可在「执行过程」页签查看。')}
+                      action={{ label: i18n.t('查看执行过程'), onSelect: () => setView('trace') }}
                     />
                   ) : personal ? (
                     <EmptyState
                       compact
                       illustration="messages"
                       title={i18n.t('这里不显示个人会话的对话')}
-                      description={i18n.t('为保护隐私，个人会话的对话内容不在这里显示，Console 也还不能把它对应到原来的聊天。对话本身仍在原来的聊天里：请到它所在的平台或沙盒查看；每一轮的处理过程可在「轨迹」页签查看。')}
-                      action={{ label: i18n.t('查看轨迹'), onSelect: () => setView('trace') }}
+                      description={i18n.t('为保护隐私，个人会话的对话内容不在这里显示，Console 也还不能把它对应到原来的聊天。对话本身仍在原来的聊天里：请到它所在的平台或沙盒查看；每一轮的处理过程可在「执行过程」页签查看。')}
+                      action={{ label: i18n.t('查看执行过程'), onSelect: () => setView('trace') }}
                     />
                   ) : <ConversationHistory
                     key={`${scope}:${selectedKey}`}
@@ -494,8 +506,8 @@ export default function AgentSessionsPage() {
                   {tree && !loading && (
                     <section className="console-session-branches">
                       <div className="space-y-3">
-                        <details className="border-b pb-3 text-xs text-muted-foreground">
-                          <summary className="cursor-pointer">{i18n.t('会话详情')}</summary>
+                        <details className="border-b border-[color:var(--console-border-subtle)] pb-3 text-xs text-muted-foreground">
+                          <summary className="cursor-pointer">{i18n.t('技术详情')}</summary>
                           <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 break-all">
                             <span>
                               {i18n.t('会话：')}
@@ -533,18 +545,12 @@ export default function AgentSessionsPage() {
                                       {point.preview || i18n.t('（无预览）')}
                                     </p>
                                     <div className="flex items-center gap-2 mb-1 min-w-0">
-                                      <Badge variant={isActive ? 'default' : 'outline'} className="shrink-0">
+                                      <Badge variant={isActive ? 'default' : 'outline'} className="shrink-0" title={String(point.messageId)}>
                                         #{point.index}
                                       </Badge>
-                                      <span
-                                        className="text-xs text-muted-foreground font-mono truncate min-w-0"
-                                        title={String(point.messageId)}
-                                      >
-                                        msg {point.messageId}
-                                      </span>
                                       {isActive && (
                                         <Badge variant="default" className="ml-auto">
-                                          {i18n.t('当前活跃')}
+                                          {i18n.t('当前位置')}
                                         </Badge>
                                       )}
                                     </div>
@@ -552,8 +558,8 @@ export default function AgentSessionsPage() {
                                       point.activePath !== undefined) && (
                                       <p className="text-xs text-muted-foreground mb-1">
                                         {point.parentMessageId == null
-                                          ? i18n.t('根消息')
-                                          : i18n.t('承接消息 #{0}', [point.parentMessageId])}
+                                          ? i18n.t('对话起点')
+                                          : i18n.t('承接上文')}
                                         {point.activePath !== undefined &&
                                           ` · ${point.activePath ? i18n.t('当前路径') : i18n.t('其他分支')}`}
                                       </p>
@@ -590,7 +596,7 @@ export default function AgentSessionsPage() {
               </Tabs>
             </>
           ) : sessionKeyFromUrl ? (
-            <ErrorAlert error={i18n.t('会话标识不完整，请检查平台、账号、类型与会话。')} />
+            <ErrorAlert error={i18n.t('无法识别这个会话地址，请从左侧列表重新选择')} />
           ) : (
             <EmptyState compact illustration="messages" title={i18n.t('选择一个对话')} />
           )}

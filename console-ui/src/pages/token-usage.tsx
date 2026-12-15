@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router-dom'
 import { StatusState } from '../components/StatusState'
 import { ScopeFilterBar, useScopeFilter } from './insights/ScopeFilterBar'
 import { usageSessionPattern } from './insights/scope-filter.mjs'
-import { RefreshCw } from 'lucide-react'
+import { RefreshCw, SlidersHorizontal } from 'lucide-react'
 import { pluginRpc } from '../utils/plugin-rpc'
 import { requestConsole } from '../utils/console-rpc'
 import { useConsoleAccess } from '../hooks/use-console-access'
@@ -13,9 +13,10 @@ import { useInboxCacheScope } from '../utils/useInboxCacheScope'
 import { isInboxCacheScopeActive } from '../utils/inbox-cache'
 import { CONSOLE_RPC } from '../contracts/zhin-console'
 import {
-  Button, DateTimeField, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, ErrorAlert, Input, PageHeader, PageShell,
+  Button, DateTimeField, ErrorAlert, Input, PageHeader, PageShell,
   SearchableSelectField, SelectField, Skeleton,
 } from '@zhin.js/console-ui'
+import { AmbientJudgeUsage } from './ambient-judge-usage'
 import { UsageBasisHint, UsageReport, type UsageView } from './token-usage-report'
 import {
   USAGE_BUCKETS,
@@ -74,7 +75,7 @@ export default function TokenUsagePage({ embedded = false }: { embedded?: boolea
     appliedScope.current = scopeFilter.identity
     setSession(usageSessionPattern(scopeFilter.scope))
   }, [scopeFilter.identity]) // eslint-disable-line react-hooks/exhaustive-deps
-  const [keyDialog, setKeyDialog] = useState(false)
+  const [advancedOpen, setAdvancedOpen] = useState(false)
   const [keyDraft, setKeyDraft] = useState('')
   const [refreshTick, setRefreshTick] = useState(0)
   const [hostStats, setStats] = useState<UsageStats | null>(null)
@@ -178,9 +179,6 @@ export default function TokenUsagePage({ embedded = false }: { embedded?: boolea
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-xs text-muted-foreground">{i18n.t("模型 Token 消耗、分布与周期对比")}</p>
           <div className="flex items-center gap-2">
-            <Button variant="ghost" size="sm" onClick={() => { setKeyDraft(session); setKeyDialog(true) }}>
-              {i18n.t("按会话键筛选…")}
-            </Button>
             {refreshAction}
           </div>
         </div>
@@ -189,7 +187,6 @@ export default function TokenUsagePage({ embedded = false }: { embedded?: boolea
           title={i18n.t("Token 用量")}
           description={i18n.t("模型 Token 消耗、分布与周期对比")}
           actions={refreshAction}
-          moreActions={[{ key: 'session-key', label: i18n.t("按会话键筛选…"), onSelect: () => { setKeyDraft(session); setKeyDialog(true) } }]}
         />
       )}
 
@@ -211,8 +208,53 @@ export default function TokenUsagePage({ embedded = false }: { embedded?: boolea
             onValueChange={value => applySession(value === ALL_SESSIONS ? '' : value)} options={sessionChoices}
             searchPlaceholder={i18n.t("搜索会话或群")} emptyText={i18n.t("没有匹配的会话")} />
           </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-expanded={advancedOpen}
+            aria-controls="usage-advanced-filter"
+            onClick={() => {
+              if (!advancedOpen) setKeyDraft(session)
+              setAdvancedOpen(open => !open)
+            }}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+            {i18n.t("高级筛选")}
+          </Button>
           {stats ? <UsageBasisHint stats={stats} /> : null}
         </div>
+        {advancedOpen ? (
+          <div
+            id="usage-advanced-filter"
+            data-usage-advanced-filter=""
+            className="rounded-[var(--console-radius-2)] bg-[hsl(var(--console-sunken))] px-4 py-3 space-y-2"
+          >
+            <div className="space-y-0.5">
+              <p className="text-xs font-medium text-foreground">{i18n.t("按会话键筛选")}</p>
+              <p className="text-xs text-muted-foreground">{i18n.t("输入完整会话键，或用 * 匹配一类会话，如 icqq:8596238:*。")}</p>
+            </div>
+            <form
+              id="usage-session-key"
+              className="flex flex-wrap items-center gap-2"
+              onSubmit={event => { event.preventDefault(); applySession(keyDraft) }}
+            >
+              <Input
+                className="w-72 max-w-full"
+                aria-label={i18n.t("会话键")}
+                placeholder="icqq:8596238:group:123"
+                value={keyDraft}
+                onChange={event => setKeyDraft(event.target.value)}
+              />
+              <Button type="submit" size="sm">{i18n.t("筛选")}</Button>
+              {session ? (
+                <Button type="button" variant="ghost" size="sm" onClick={() => { applySession(''); setKeyDraft('') }}>
+                  {i18n.t("清除会话")}
+                </Button>
+              ) : null}
+            </form>
+          </div>
+        ) : null}
         {built.error ? <p className="text-xs text-destructive">{i18n.t("自定义范围的开始时间必须早于结束时间。")}</p> : null}
 
         {unavailable && !stats ? <StatusState kind="empty" title={i18n.t("还没有用量数据")} description={unavailable} />
@@ -226,24 +268,9 @@ export default function TokenUsagePage({ embedded = false }: { embedded?: boolea
                     {range !== '30d' ? <Button size="sm" variant="secondary" onClick={() => setRange('30d')}>{i18n.t("查看最近 30 天")}</Button> : null}
                     {session ? <Button size="sm" variant="secondary" onClick={() => applySession('')}>{i18n.t("清除会话筛选")}</Button> : null}
                   </>} /> : undefined} />
+              <AmbientJudgeUsage embedded />
             </div> : null}
       </>}
-
-      <Dialog open={keyDialog} onOpenChange={setKeyDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{i18n.t("按会话键筛选")}</DialogTitle>
-            <DialogDescription>{i18n.t("输入完整会话键，或用 * 匹配一类会话，如 icqq:8596238:*。")}</DialogDescription>
-          </DialogHeader>
-          <form id="usage-session-key" onSubmit={event => { event.preventDefault(); applySession(keyDraft); setKeyDialog(false) }}>
-            <Input aria-label={i18n.t("会话键")} placeholder="icqq:8596238:group:123" value={keyDraft} onChange={event => setKeyDraft(event.target.value)} />
-          </form>
-          <DialogFooter>
-            {session ? <Button type="button" variant="ghost" onClick={() => { applySession(''); setKeyDialog(false) }}>{i18n.t("清除会话")}</Button> : null}
-            <Button type="submit" form="usage-session-key">{i18n.t("筛选")}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </>
   )
 
