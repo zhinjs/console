@@ -260,6 +260,7 @@ test('returning to the tab reads once: the focus right after the visibility read
   const realClearTimeout = globalThis.clearTimeout
   const realNow = Date.now
   let now = 1_000_000
+  let failReads = false
   Date.now = () => now
   globalThis.setTimeout = (fn, ms) => { timers.push({ fn, ms }); return timers.length }
   globalThis.clearTimeout = id => { if (timers[id - 1]) timers[id - 1].fn = () => {} }
@@ -284,7 +285,7 @@ test('returning to the tab reads once: the focus right after the visibility read
       }) },
       '../../utils/console-access.mjs': { hasConsolePermission: () => true },
       '../introspection/mcp-status-model.mjs': mcpStatus,
-      '../../utils/console-rpc': { requestConsole: async request => { requests.push(request); return { items: [], generatedAt: new Date(realNow()).toISOString() } } },
+      '../../utils/console-rpc': { requestConsole: async request => { requests.push(request); if (failReads) throw new Error('offline'); return { items: [], generatedAt: new Date(realNow()).toISOString() } } },
       '../../utils/instance-availability.mjs': { onInstanceRecovered: () => () => {} },
       '../../utils/read-error.mjs': { readErrorSummary: () => '' },
       '../dashboard-health': { summarizeOptional: () => ({}) },
@@ -329,6 +330,18 @@ test('returning to the tab reads once: the focus right after the visibility read
     fireDebounce()
     await settle()
     assert.equal(requests.length, 5, 'a push reads')
+
+    // A failed read is not recent: the focus right after it tries again.
+    failReads = true
+    now += 60_000
+    polls[0]()
+    await settle()
+    assert.equal(requests.length, 6)
+    windowListeners.get('focus')()
+    now += model.ATTENTION_PUSH_DEBOUNCE_MS
+    fireDebounce()
+    await settle()
+    assert.equal(requests.length, 7, 'focus retries after a failed read')
     off()
   } finally {
     delete globalThis.window
