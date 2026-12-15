@@ -133,7 +133,7 @@ export function bindCountdown(expiresAt, now = Date.now()) {
 /**
  * While a bind code is open, look again every `intervalMs` so 「已绑定」 shows once the chat side used it.
  * Only a visible tab polls (and a tab that becomes visible again looks at once); `tick(now)` moves the
- * countdown before each look. Once the code has expired it ticks one last time and stops for good.
+ * countdown before each look. Once the code has expired it looks one last time and stops for good.
  * Returns the function that stops it. `now` and `env` exist for tests.
  */
 export function startBindCodePolling({ expiresAt, tick, refresh, intervalMs = 4000, now = Date.now, env = globalThis }) {
@@ -144,8 +144,9 @@ export function startBindCodePolling({ expiresAt, tick, refresh, intervalMs = 40
     if (stopped) return
     const current = now()
     tick(current)
+    // The last look after expiry still catches a code used in the final interval.
     if (current >= expiresAt) stop()
-    else refresh()
+    refresh()
   }, intervalMs, env)
   return stop
 }

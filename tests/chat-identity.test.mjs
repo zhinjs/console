@@ -104,10 +104,22 @@ test('an open bind code is polled only while the tab is visible and stops once i
   showTab('visible')
   assert.equal(refreshes, 2, 'returning to the tab reads at once'); assert.deepEqual(ticks, [5000, 6000])
   clock = 10_000; tickAll()
-  assert.equal(refreshes, 2, 'an expired code is not read again'); assert.deepEqual(ticks, [5000, 6000, 10_000], 'the countdown still reaches 0:00')
+  assert.equal(refreshes, 3, 'one last read catches a code used in the final interval'); assert.deepEqual(ticks, [5000, 6000, 10_000], 'the countdown still reaches 0:00')
   assert.equal(timers.size, 0, 'the timer is cleared'); assert.equal(listeners.size, 0, 'the visibility listener is removed')
   clock = 20_000; tickAll(); showTab('hidden'); showTab('visible')
-  assert.equal(refreshes, 2); stop()
+  assert.equal(refreshes, 3, 'an expired code is not read again'); stop()
+
+  // Replaced or bound before expiry: the effect cleanup stops everything.
+  clock = 1000; refreshes = 0
+  startBindCodePolling({ expiresAt: 10_000, tick: () => {}, refresh: () => { refreshes++ }, now: () => clock, env })()
+  assert.equal(timers.size, 0); assert.equal(listeners.size, 0); tickAll(); assert.equal(refreshes, 0)
+
+  // Hidden across expiry: coming back looks once more and stops.
+  clock = 1000; ticks.length = 0
+  startBindCodePolling({ expiresAt: 10_000, tick: now => ticks.push(now), refresh: () => { refreshes++ }, now: () => clock, env })
+  showTab('hidden'); clock = 30_000; tickAll(); assert.equal(refreshes, 0)
+  showTab('visible')
+  assert.equal(refreshes, 1); assert.deepEqual(ticks, [30_000]); assert.equal(timers.size, 0); assert.equal(listeners.size, 0)
 
   let started = 0
   const expired = startBindCodePolling({ expiresAt: 10_000, tick: () => {}, refresh: () => { started++ }, now: () => 10_000, env: { ...env, setInterval: () => { started++; return 0 } } })
