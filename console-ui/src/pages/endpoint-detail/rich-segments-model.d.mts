@@ -1,0 +1,78 @@
+import type { ReceivedMessage } from './types'
+
+export const MAX_LOCAL_ATTACHMENT_BYTES: number
+
+export type LocalAttachmentKind = 'image' | 'video' | 'audio' | 'file'
+
+export function classifyFileAttachmentType(file: { type?: string; name?: string } | null | undefined): LocalAttachmentKind
+export function isAttachmentTooLarge(file: { size?: number } | null | undefined, maxBytes?: number): boolean
+export function formatFileSize(bytes: number | undefined): string
+export function formatRecordingDuration(seconds: number): string
+
+export interface ActiveMentionQuery {
+  start: number
+  end: number
+  query: string
+}
+
+export function findActiveMentionQuery(text: string, cursorPos?: number): ActiveMentionQuery | null
+
+export interface MentionCandidate {
+  uid: string
+  name: string
+  role: string
+  isAll: boolean
+}
+
+export function filterMentionCandidates(
+  members: ReadonlyArray<{ uid?: string; user_id?: number | string; id?: string; name?: string; nickname?: string; card?: string; role?: string }>,
+  query: string,
+  options?: { includeAll?: boolean; allLabel?: string; limit?: number },
+): MentionCandidate[]
+
+export interface ComposerMention {
+  target: string
+  name: string
+}
+
+export function buildTextAndMentionSegments(
+  text: string,
+  pendingMentions: ReadonlyArray<ComposerMention> | undefined,
+  parseBase: (chunk: string) => Array<{ type: string; data?: Record<string, unknown> }>,
+): Array<{ type: string; data?: Record<string, unknown> }>
+
+export function extractReplyMessageId(data: Record<string, unknown> | undefined): string | null
+
+export interface ResolvedReplyReference {
+  messageId: string | null
+  rowId: string | null
+  found: boolean
+  senderName: string
+  summary: string
+}
+
+export function resolveReplyReference(
+  data: Record<string, unknown> | undefined,
+  messages: ReadonlyArray<ReceivedMessage> | undefined,
+  locale?: 'zh-CN' | 'en',
+  summarize?: (content: ReceivedMessage['content']) => string,
+): ResolvedReplyReference
+
+export function safeExternalUrl(raw: unknown): string | null
+
+export interface CardField {
+  label: string
+  value: string
+}
+
+export interface CardMeta {
+  title: string
+  subtitle: string
+  description: string
+  image: string | null
+  url: string | null
+  source: string
+  fields: CardField[]
+}
+
+export function extractCardMeta(data: Record<string, unknown> | undefined): CardMeta

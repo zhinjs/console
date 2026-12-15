@@ -8,11 +8,14 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ComposerAttachmentMenu } from './ComposerAttachmentMenu'
 import { ComposerEmojiPicker } from './ComposerEmojiPicker'
-import { ForwardViewerProvider } from './MessageBody'
+import { ComposerMentionPopover } from './ComposerMentionPopover'
+import { ComposerVoiceRecorder } from './ComposerVoiceRecorder'
+import { ForwardViewerProvider, ReplyProvider } from './MessageBody'
 import { normalizeMediaUrlInput } from './media-source.mjs'
 import { resolveMediaSrc } from '@zhin.js/client'
 import {
   ArrowLeft,
+  AtSign,
   Bell,
   Check,
   Code2,
@@ -68,6 +71,17 @@ import { MessageDiagnosticsAction, MessageDiagnosticsProvider } from './MessageD
 import { canShowReadEmpty } from './endpoint-request.mjs'
 import { NoticeReadAction, PendingRequestActions } from './side-event-actions'
 import { useEndpointConsole, type EndpointWorkspaceTarget } from './useEndpointConsole'
+import { useToast } from '../../components/toast'
+import {
+  buildTextAndMentionSegments,
+  classifyFileAttachmentType,
+  filterMentionCandidates,
+  findActiveMentionQuery,
+  formatFileSize,
+  isAttachmentTooLarge,
+  type ComposerMention,
+  type MentionCandidate,
+} from './rich-segments-model.mjs'
 import {
   hasRenderableComposerSegments,
   parseComposerToSegments,
@@ -82,6 +96,7 @@ import {
   clearSentComposerExtras,
   conversationSelectionKey,
   isEmptyComposerExtras,
+  isImeComposing,
   readComposerDraft,
   shouldSubmitOnEnter,
   writeComposerDraft,
@@ -95,6 +110,7 @@ type ComposerAttachment = {
   type: 'image' | 'video' | 'audio' | 'file'
   url: string
   name: string
+  size?: number
   source: 'local' | 'url'
 }
 
@@ -165,6 +181,7 @@ export function EndpointWorkspaceView({ target, mode = 'account', onSelectionCha
 
 function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack }: EndpointWorkspaceProps = {}) {
   const i18n = useI18n()
+  const toast = useToast()
   const ctx = useEndpointConsole(target)
   // Sending names the account (adapter + endpointKey), so an account- or adapter-scoped binding counts.
   const readOnly = !hasConsolePermission('endpoint.operate', undefined, target?.adapter && target.endpointId
@@ -292,7 +309,27 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
   const { confirm, ConfirmDialog: ConfirmDialogHost } = useConfirm()
   const muteMinutesRef = useRef(String(DEFAULT_MUTE_MINUTES))
   const imageFileRef = useRef<HTMLInputElement>(null)
+  const videoFileRef = useRef<HTMLInputElement>(null)
+  const audioFileRef = useRef<HTMLInputElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const messageStackRef = useRef<HTMLDivElement>(null)
+  const [highlightedRowId, setHighlightedRowId] = useState<string | null>(null)
+  const highlightTimerRef = useRef<number | null>(null)
+  const [mentionsDrafts, setMentionsDrafts] = useState<Record<string, readonly ComposerMention[]>>({})
+  const pendingMentions = readComposerDraft<readonly ComposerMention[]>(mentionsDrafts, draftKey, [])
+  const [mentionTrigger, setMentionTrigger] = useState<{ start: number; end: number; query: string } | null>(null)
+  const [mentionActiveIndex, setMentionActiveIndex] = useState(0)
+
+  useEffect(() => {
+    setMentionTrigger(null)
+    setMentionActiveIndex(0)
+  }, [draftKey])
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current != null) window.clearTimeout(highlightTimerRef.current)
+    }
+  }, [])
 
   const handleDeleteFriend = async () => {
     if (selection?.type !== 'channel' || selection.channelType !== 'private') return
@@ -386,8 +423,90 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
     })
   }
 
-  const readFileAsAttachment = (file: File, kind?: 'image' | 'file') => {
-    const resolvedType: 'image' | 'file' = kind ?? (file.type.startsWith('image/') ? 'image' : 'file')
+  const insertMention = (mention: ComposerMention, replaceRange?: { start: number; end: number }) => {
+    const cleanTarget = mention.target.trim()
+    const cleanName = mention.name.trim()
+    if (!cleanTarget || !cleanName) return
+    setMentionsDrafts((prev) => {
+      const current = readComposerDraft<readonly ComposerMention[]>(prev, draftKey, [])
+      const next = [...current.filter((m) => m.name !== cleanName), { target: cleanTarget, name: cleanName }]
+      return writeComposerDraft<readonly ComposerMention[]>(prev, draftKey, next, (list) => list.length === 0)
+    })
+    const token = `@${cleanName} `
+    const el = textareaRef.current
+    if (replaceRange) {
+      const nextText = msgContent.slice(0, replaceRange.start) + token + msgContent.slice(replaceRange.end)
+      setMsgContent(nextText)
+      const nextPos = replaceRange.start + token.length
+      setMentionTrigger(null)
+      setMentionActiveIndex(0)
+      if (el) {
+        window.requestAnimationFrame(() => {
+          el.focus()
+          el.setSelectionRange(nextPos, nextPos)
+        })
+      }
+      return
+    }
+    setMentionTrigger(null)
+    setMentionActiveIndex(0)
+    insertAtCursor(token)
+  }
+
+  const updateMentionTrigger = (text: string, cursorPos: number | null) => {
+    if (composerMode === 'markdown' || selection?.type !== 'channel' || selection.channelType === 'private') {
+      setMentionTrigger(null)
+      return
+    }
+    const trigger = findActiveMentionQuery(text, cursorPos ?? text.length)
+    setMentionTrigger(trigger)
+    setMentionActiveIndex(0)
+  }
+
+  const handleJumpToMessage = (targetMessageId: string) => {
+    const matched = channelMessages.find((m) => m.id === targetMessageId || m.messageId === targetMessageId)
+    const container = messageStackRef.current
+    let targetEl: HTMLElement | null = null
+    if (container) {
+      const rows = container.querySelectorAll<HTMLElement>('[data-row-id], [data-message-id]')
+      for (const row of rows) {
+        if (
+          (matched && row.dataset.rowId === matched.id) ||
+          row.dataset.messageId === targetMessageId ||
+          row.dataset.rowId === targetMessageId
+        ) {
+          targetEl = row
+          break
+        }
+      }
+    }
+    if (!targetEl) {
+      toast.info(i18n.t("未在当前已加载的消息中找到该引用消息"))
+      return
+    }
+    targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    setHighlightedRowId(matched?.id ?? targetMessageId)
+    if (highlightTimerRef.current != null) window.clearTimeout(highlightTimerRef.current)
+    highlightTimerRef.current = window.setTimeout(() => {
+      setHighlightedRowId(null)
+      highlightTimerRef.current = null
+    }, 1800)
+  }
+
+  const readFileAsAttachment = (file: File, kind?: ComposerAttachment['type']) => {
+    if (isAttachmentTooLarge(file)) {
+      toast.error(i18n.t("附件大小不能超过 25 MB"))
+      return
+    }
+    const resolvedType: ComposerAttachment['type'] = kind ?? classifyFileAttachmentType(file)
+    const fallbackName =
+      resolvedType === 'image'
+        ? i18n.t("本地图片")
+        : resolvedType === 'video'
+          ? i18n.t("本地视频")
+          : resolvedType === 'audio'
+            ? i18n.t("本地音频")
+            : i18n.t("本地文件")
     const reader = new FileReader()
     reader.onload = () => {
       const dataUrl = String(reader.result || '')
@@ -398,7 +517,8 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
           id: createAttachmentId(resolvedType),
           type: resolvedType,
           url: dataUrl,
-          name: file.name || (resolvedType === 'image' ? i18n.t("本地图片") : i18n.t("本地文件")),
+          name: file.name || fallbackName,
+          size: file.size,
           source: 'local',
         },
       ])
@@ -431,11 +551,25 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
     readFileAsAttachment(f, 'image')
   }
 
+  const onPickVideoFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0]
+    e.target.value = ''
+    if (!f) return
+    readFileAsAttachment(f, 'video')
+  }
+
+  const onPickAudioFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0]
+    e.target.value = ''
+    if (!f) return
+    readFileAsAttachment(f, 'audio')
+  }
+
   const onPickFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0]
     e.target.value = ''
     if (!f) return
-    readFileAsAttachment(f, f.type.startsWith('image/') ? 'image' : 'file')
+    readFileAsAttachment(f)
   }
 
   const onPasteComposer = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
@@ -495,13 +629,17 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
   }
 
   const buildComposerSegments = (): MessageContent => {
+    const parsedPlain =
+      composerMode === 'plain'
+        ? buildTextAndMentionSegments(msgContent, pendingMentions, parseComposerToSegments)
+        : []
     const baseSegments: MessageContent =
       composerMode === 'markdown'
         ? msgContent.trim()
           ? [{ type: 'markdown', data: { text: msgContent } }]
           : []
-        : hasRenderableComposerSegments(parseComposerToSegments(msgContent))
-          ? parseComposerToSegments(msgContent)
+        : hasRenderableComposerSegments(parsedPlain)
+          ? parsedPlain
           : []
 
     const attachmentSegments: MessageContent = composerAttachments.map((item) => ({
@@ -509,6 +647,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
       data: {
         url: item.url,
         name: item.name,
+        ...(item.size != null ? { size: item.size } : {}),
         source: item.source,
       },
     }))
@@ -536,6 +675,8 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
           clearSentComposerExtras(readComposerDraft<Extras>(prev, sentKey, EMPTY_COMPOSER_EXTRAS), sentExtras), isEmptyComposerExtras)
         if (sentStoreKey) updateDraftStore<Record<string, Extras>>(sentStoreKey, 'extras', clear)
         setExtrasDrafts(clear)
+        setMentionsDrafts((prev) => writeComposerDraft<readonly ComposerMention[]>(prev, sentKey, [], (list) => list.length === 0))
+        setMentionTrigger(null)
       },
     })
   }
@@ -555,6 +696,14 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
     const role = memberRoleOf(record)
     return { raw: m, uid, name, role, index: i }
   })
+  const mentionCandidates: MentionCandidate[] =
+    mentionTrigger && selection?.type === 'channel' && selection.channelType !== 'private'
+      ? filterMentionCandidates(normalizedMembers, mentionTrigger.query, {
+          includeAll: true,
+          allLabel: i18n.t("全体成员"),
+        })
+      : []
+  const safeMentionIndex = mentionCandidates.length > 0 ? Math.min(mentionActiveIndex, mentionCandidates.length - 1) : 0
   const roleFilterValue = (role: string): 'owner' | 'admin' | 'member' => {
     if (role === 'owner' || role === 'leader') return 'owner'
     if (role === 'admin' || role === 'administrator') return 'admin'
@@ -662,36 +811,52 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                   <span className="im-member-id" title={uid}>{uid}</span>
                 </span>
               </div>
-              {/* The group owner cannot be kicked, muted or demoted by the bot. */}
-              {!readOnly && roleKind !== 'owner' && (
+              {/* @mention is available for every member; moderation actions remain disabled for the group owner. */}
+              {!readOnly && (
                 <div className="im-member-actions">
                   <button
                     type="button"
                     className="im-member-action-btn"
-                    title={i18n.t("禁言")}
-                    aria-label={i18n.t("禁言")}
-                    onClick={() => void handleGroupAction(ENDPOINT_RPC.GROUP_MUTE, uid, item.name)}
+                    title={i18n.t("提及此人")}
+                    aria-label={i18n.t("提及 {0}", [item.name])}
+                    onClick={() => {
+                      insertMention({ target: uid, name: item.name })
+                      setMemberDrawerIsOpen(false)
+                    }}
                   >
-                    <VolumeX className="h-3.5 w-3.5" aria-hidden />
+                    <AtSign className="h-3.5 w-3.5" aria-hidden />
                   </button>
-                  <button
-                    type="button"
-                    className="im-member-action-btn"
-                    title={roleKind === 'admin' ? i18n.t("取消管理") : i18n.t("设为管理")}
-                    aria-label={roleKind === 'admin' ? i18n.t("取消管理") : i18n.t("设为管理")}
-                    onClick={() => void handleGroupAction(ENDPOINT_RPC.GROUP_ADMIN, uid, item.name, { enable: roleKind !== 'admin' })}
-                  >
-                    {roleKind === 'admin' ? <ShieldOff className="h-3.5 w-3.5" aria-hidden /> : <Shield className="h-3.5 w-3.5" aria-hidden />}
-                  </button>
-                  <button
-                    type="button"
-                    className="im-member-action-btn im-member-danger"
-                    title={i18n.t("踢出群成员")}
-                    aria-label={i18n.t("踢")}
-                    onClick={() => void handleGroupAction(ENDPOINT_RPC.GROUP_KICK, uid, item.name)}
-                  >
-                    <UserMinus className="h-3.5 w-3.5" aria-hidden />
-                  </button>
+                  {roleKind !== 'owner' ? (
+                    <>
+                      <button
+                        type="button"
+                        className="im-member-action-btn"
+                        title={i18n.t("禁言")}
+                        aria-label={i18n.t("禁言")}
+                        onClick={() => void handleGroupAction(ENDPOINT_RPC.GROUP_MUTE, uid, item.name)}
+                      >
+                        <VolumeX className="h-3.5 w-3.5" aria-hidden />
+                      </button>
+                      <button
+                        type="button"
+                        className="im-member-action-btn"
+                        title={roleKind === 'admin' ? i18n.t("取消管理") : i18n.t("设为管理")}
+                        aria-label={roleKind === 'admin' ? i18n.t("取消管理") : i18n.t("设为管理")}
+                        onClick={() => void handleGroupAction(ENDPOINT_RPC.GROUP_ADMIN, uid, item.name, { enable: roleKind !== 'admin' })}
+                      >
+                        {roleKind === 'admin' ? <ShieldOff className="h-3.5 w-3.5" aria-hidden /> : <Shield className="h-3.5 w-3.5" aria-hidden />}
+                      </button>
+                      <button
+                        type="button"
+                        className="im-member-action-btn im-member-danger"
+                        title={i18n.t("踢出群成员")}
+                        aria-label={i18n.t("踢")}
+                        onClick={() => void handleGroupAction(ENDPOINT_RPC.GROUP_KICK, uid, item.name)}
+                      >
+                        <UserMinus className="h-3.5 w-3.5" aria-hidden />
+                      </button>
+                    </>
+                  ) : null}
                 </div>
               )}
             </div>
@@ -837,6 +1002,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                 sceneType={selection.channelType}
                 sceneId={selection.id}
               >
+              <ReplyProvider messages={channelMessages} onJumpToMessage={handleJumpToMessage}>
               <ChatScrollArea
                 conversationKey={draftKey}
                 rows={channelMessages}
@@ -856,7 +1022,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                     </span>
                   </div>
                 ) : (
-                  <div className="im-message-stack">
+                  <div ref={messageStackRef} className="im-message-stack">
                     {channelMessages.map((m, index) => {
                       const dk = dayKey(m.timestamp)
                       const showDate = dk !== lastDay
@@ -867,9 +1033,11 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                           <ChatMessageRow
                             message={m}
                             continued={continued[index] && !showDate}
+                            highlighted={highlightedRowId != null && (m.id === highlightedRowId || m.messageId === highlightedRowId)}
                             onDismiss={dismissLocal}
                             onRestore={restoreLocal}
                             nativeQuote={nativeQuote}
+                            onMention={!readOnly && selection.channelType !== 'private' ? (mention) => insertMention(mention) : undefined}
                             onQuote={(ref) => {
                               setQuoteDraft(ref)
                               setForwardDraft(null)
@@ -885,6 +1053,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                   </div>
                 )}
               </ChatScrollArea>
+              </ReplyProvider>
               </ForwardViewerProvider>
 
               {availability.mode === 'notice' ? (
@@ -910,6 +1079,20 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                   accept="image/*"
                   className="hidden"
                   onChange={onPickImageFile}
+                />
+                <input
+                  ref={videoFileRef}
+                  type="file"
+                  accept="video/*"
+                  className="hidden"
+                  onChange={onPickVideoFile}
+                />
+                <input
+                  ref={audioFileRef}
+                  type="file"
+                  accept="audio/*"
+                  className="hidden"
+                  onChange={onPickAudioFile}
                 />
                 <input
                   ref={fileInputRef}
@@ -956,8 +1139,26 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                   <ComposerAttachmentMenu
                     disabled={sending}
                     onImage={() => imageFileRef.current?.click()}
+                    onVideo={() => videoFileRef.current?.click()}
+                    onAudio={() => audioFileRef.current?.click()}
                     onFile={() => fileInputRef.current?.click()}
                     onMedia={(type) => setMediaPanel(type)}
+                  />
+                  <ComposerVoiceRecorder
+                    disabled={sending}
+                    onRecorded={(audio) => {
+                      setComposerAttachments((prev) => [
+                        ...prev,
+                        {
+                          id: createAttachmentId('audio'),
+                          type: 'audio',
+                          url: audio.url,
+                          name: audio.name,
+                          size: audio.size,
+                          source: 'local',
+                        },
+                      ])
+                    }}
                   />
                 </div>
                 {mediaPanel && (
@@ -999,7 +1200,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                       if (item.type === 'image' && thumbSrc) {
                         return (
                           <div key={item.id} className="im-attachment-thumb-card" title={item.name}>
-                            <img src={thumbSrc} alt={item.name} className="im-attachment-thumb-img" />
+                            <img src={thumbSrc} alt={item.name} className="im-attachment-thumb-img" referrerPolicy="no-referrer" />
                             <button
                               type="button"
                               className="im-attachment-thumb-remove"
@@ -1027,7 +1228,15 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                           <span className="im-attachment-main">
                             <span className="im-attachment-name">{item.name}</span>
                             <span className="im-attachment-meta">
-                              {item.source === 'local' ? i18n.t("本地附件") : i18n.t("URL 附件")} · {item.type}
+                              {item.source === 'local' ? i18n.t("本地附件") : i18n.t("URL 附件")} · {
+                                item.type === 'video'
+                                  ? i18n.t("视频")
+                                  : item.type === 'audio'
+                                    ? i18n.t("语音")
+                                    : item.type === 'image'
+                                      ? i18n.t("图片")
+                                      : i18n.t("文件")
+                              }{item.size != null ? ` · ${formatFileSize(item.size)}` : ''}
                             </span>
                           </span>
                           <button type="button" onClick={() => removeAttachment(item.id)} aria-label={i18n.t("移除附件")}>
@@ -1038,6 +1247,20 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                     })}
                   </div>
                 )}
+                <div className="im-composer-row-wrap">
+                  {mentionTrigger && mentionCandidates.length > 0 ? (
+                    <ComposerMentionPopover
+                      candidates={mentionCandidates}
+                      activeIndex={safeMentionIndex}
+                      onHoverIndex={setMentionActiveIndex}
+                      onSelect={(candidate) => {
+                        insertMention(
+                          { target: candidate.uid, name: candidate.isAll ? i18n.t("全体成员") : candidate.name },
+                          { start: mentionTrigger.start, end: mentionTrigger.end },
+                        )
+                      }}
+                    />
+                  ) : null}
                 <div className="im-composer-row flex gap-2 items-end">
                   <Textarea
                     ref={textareaRef}
@@ -1048,9 +1271,47 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                     }
                     aria-label={i18n.t('消息内容')}
                     value={msgContent}
-                    onChange={(e) => setMsgContent(e.target.value)}
+                    onChange={(e) => {
+                      const nextVal = e.target.value
+                      setMsgContent(nextVal)
+                      updateMentionTrigger(nextVal, e.target.selectionStart)
+                    }}
+                    onClick={(e) => {
+                      updateMentionTrigger(e.currentTarget.value, e.currentTarget.selectionStart)
+                    }}
+                    onBlur={() => {
+                      setMentionTrigger(null)
+                    }}
                     onPaste={onPasteComposer}
                     onKeyDown={(e) => {
+                      if (mentionTrigger && mentionCandidates.length > 0 && !isImeComposing(e)) {
+                        if (e.key === 'ArrowDown') {
+                          e.preventDefault()
+                          setMentionActiveIndex((idx) => (idx + 1) % mentionCandidates.length)
+                          return
+                        }
+                        if (e.key === 'ArrowUp') {
+                          e.preventDefault()
+                          setMentionActiveIndex((idx) => (idx - 1 + mentionCandidates.length) % mentionCandidates.length)
+                          return
+                        }
+                        if (e.key === 'Enter' || e.key === 'Tab') {
+                          e.preventDefault()
+                          const picked = mentionCandidates[safeMentionIndex]
+                          if (picked) {
+                            insertMention(
+                              { target: picked.uid, name: picked.isAll ? i18n.t("全体成员") : picked.name },
+                              { start: mentionTrigger.start, end: mentionTrigger.end },
+                            )
+                          }
+                          return
+                        }
+                        if (e.key === 'Escape') {
+                          e.preventDefault()
+                          setMentionTrigger(null)
+                          return
+                        }
+                      }
                       // Enter that confirms an IME candidate (pinyin etc.) must not send the message.
                       if (shouldSubmitOnEnter(e)) {
                         e.preventDefault()
@@ -1070,6 +1331,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                     {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                     {i18n.t('发送')}
                   </Button>
+                </div>
                 </div>
                 <p className="im-composer-hint text-xs text-muted-foreground">
                   {i18n.t('Enter 发送 · Shift+Enter 换行')}{composerMode === 'markdown' && <span> · Markdown</span>}

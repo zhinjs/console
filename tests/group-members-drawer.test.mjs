@@ -129,8 +129,8 @@ test('opening, closing, switching conversation and widening the window drive the
   const runtime = hooks()
   let ctx, narrow = true
   const EndpointWorkspace = await workspaceLifecycle({
-    ...runtime.api, ...draftModel, ...panelModel, useMediaQuery: query => { assert.equal(query, GROUP_PANEL_DRAWER_QUERY); return narrow },
-    useI18n: () => ({ t: value => value }), useEndpointConsole: () => ctx, hasConsolePermission: () => true,
+    ...runtime.api, ...draftModel, ...panelModel, useEffect: () => {}, useMediaQuery: query => { assert.equal(query, GROUP_PANEL_DRAWER_QUERY); return narrow },
+    useI18n: () => ({ t: value => value }), useToast: () => ({ info() {}, error() {}, success() {} }), useEndpointConsole: () => ctx, hasConsolePermission: () => true,
     useConfirm: () => ({ confirm: async () => true, ConfirmDialog: null }), DEFAULT_MUTE_MINUTES: 10,
     readDraftStore: () => undefined,
   })

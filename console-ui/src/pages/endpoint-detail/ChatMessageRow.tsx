@@ -1,6 +1,6 @@
 import { translate } from '../../i18n/locale.mjs'
 import { useI18n } from '../../i18n'
-import { AlertTriangle, Check, CircleHelp, Copy, Forward, Loader2, Quote, Undo2, X } from 'lucide-react'
+import { AlertTriangle, AtSign, Check, CircleHelp, Copy, Forward, Loader2, Quote, Undo2, X } from 'lucide-react'
 import { cn } from '@zhin.js/console-ui'
 import type { ChatRow } from './types'
 import { RenderingDiagnostics } from './RenderingDiagnostics'
@@ -32,6 +32,10 @@ interface ChatMessageRowProps {
   onDismiss?: (id: string) => void
   /** Put an unknown send's text back into the box. */
   onRestore?: (id: string) => void
+  /** Briefly highlight this row when jumped to from a reply quote. */
+  highlighted?: boolean
+  /** Insert an @mention for this message's sender into the composer. */
+  onMention?: (mention: { target: string; name: string }) => void
 }
 
 const DELIVERY_ICONS: Record<DeliveryState, typeof Check> = { sending: Loader2, sent: Check, accepted: Check, unknown: CircleHelp, failed: AlertTriangle }
@@ -81,7 +85,7 @@ export function toDraftReference(message: ChatRow, locale: 'zh-CN' | 'en' = 'zh-
   }
 }
 
-export function ChatMessageRow({ message, onQuote, nativeQuote = false, onForward, continued = false, onDismiss, onRestore }: ChatMessageRowProps) {
+export function ChatMessageRow({ message, onQuote, nativeQuote = false, onForward, continued = false, onDismiss, onRestore, highlighted = false, onMention }: ChatMessageRowProps) {
   const i18n = useI18n()
   const toast = useToast()
   const out = message.outgoing === true
@@ -107,7 +111,17 @@ export function ChatMessageRow({ message, onQuote, nativeQuote = false, onForwar
 
   return (
     // tabIndex -1: tapping a message on a phone focuses it, which reveals its actions (see im-workspace.css).
-    <article tabIndex={-1} className={cn('im-message-row', out && 'im-message-row--out', continued && 'im-message-row--continued')}>
+    <article
+      tabIndex={-1}
+      data-row-id={message.id}
+      data-message-id={message.messageId || message.id}
+      className={cn(
+        'im-message-row',
+        out && 'im-message-row--out',
+        continued && 'im-message-row--continued',
+        highlighted && 'is-jump-highlight',
+      )}
+    >
       <div className="im-message-main">
         {continued ? null : (
           <div className="im-meta">
@@ -126,6 +140,16 @@ export function ChatMessageRow({ message, onQuote, nativeQuote = false, onForwar
       </div>
       <div className="im-message-actions" aria-label={i18n.t("消息操作")}>
         {!out && !message.local && <MessageDiagnosticsAction message={message} />}
+        {!out && onMention && message.sender?.id ? (
+          <button
+            type="button"
+            title={i18n.t("提及此人")}
+            aria-label={i18n.t("提及此人")}
+            onClick={() => onMention({ target: String(message.sender.id), name: senderName })}
+          >
+            <AtSign className="size-4" />
+          </button>
+        ) : null}
         {/* A native quote-reply where the Host says this kind has one and the row has a platform id; text otherwise (see message-reference-model). */}
         {quoteReply
           ? <button type="button" title={i18n.t("引用回复：发送时用平台原生的引用回复这条消息")} aria-label={i18n.t("引用回复")} onClick={() => onQuote({ ...draftRef, native: true })}><Quote className="size-4" /></button>

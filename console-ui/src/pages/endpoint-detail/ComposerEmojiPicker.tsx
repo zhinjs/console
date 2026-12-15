@@ -111,6 +111,7 @@ export function ComposerEmojiPicker({
                   src={`https://face.viki.moe/apng/${face.id}.png`}
                   alt={face.label}
                   className="im-emoji-face-img"
+                  referrerPolicy="no-referrer"
                 />
               </button>
             ))}
