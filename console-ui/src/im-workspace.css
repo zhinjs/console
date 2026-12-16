@@ -48,7 +48,7 @@
 .im-conversation-row[data-state=open]:not(.active) { background: hsl(var(--im-row-hover)); }
 .im-conversation-pin { flex-shrink: 0; width: 12px; height: 12px; color: hsl(var(--muted-foreground)); }
 /* The open conversation is a quiet grey row (desktop IM clients), not a coloured outline. */
-.im-conversation-row.active, .im-system-row.active { border-color: transparent; background: hsl(var(--im-row-active)); color: hsl(var(--foreground)); box-shadow: none; }
+.im-conversation-row.active, .im-system-row.active { border-color: transparent; background: hsl(var(--zc-chat-row-active)); color: hsl(var(--foreground)); box-shadow: none; }
 .im-conversation-row.active .im-conversation-preview, .im-conversation-row.active .im-conversation-time, .im-system-row.active .im-system-desc { color: hsl(var(--muted-foreground)); }
 .im-conversation-avatar { width: 44px; height: 44px; }
 .im-conversation-body { display: flex; flex-direction: column; gap: var(--console-space-1); min-width: 0; }
@@ -330,18 +330,17 @@
 .im-attachment-chip button { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: var(--console-radius-1); background: transparent; color: hsl(var(--muted-foreground)); cursor: pointer; }
 .im-attachment-chip button:hover { background: hsl(var(--accent)); }
 .im-media-input { border-color: hsl(var(--input)); border-radius: var(--console-radius-2); background: hsl(var(--card)); color: hsl(var(--foreground)); }
-/* QQ desktop: the text box is the composer itself, no box of its own; focus marks the composer's top edge.
+/* QQ desktop: the text box is the composer itself, no box of its own; keyboard focus still draws the ring.
    (Outranks client/style.css's .console-field border and halo, which load later.) */
 .im-composer .im-composer-textarea, .im-composer .im-composer-textarea:hover { border-color: transparent; border-radius: var(--console-radius-2); background: transparent; color: hsl(var(--foreground)); box-shadow: none; }
-.im-composer:focus-within { border-top-color: hsl(var(--ring)); }
 .im-composer-textarea:not(.font-mono) { font-family: var(--console-font-sans); }
 .im-composer-textarea { padding: var(--console-space-3) var(--console-space-3); }
 .im-media-input:focus-visible, .im-composer-textarea:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
-.im-composer .im-composer-textarea:focus-visible { border-color: transparent; outline: none; box-shadow: none; }
+.im-composer .im-composer-textarea:focus-visible { border-color: transparent; outline: 2px solid hsl(var(--ring)); outline-offset: 0; box-shadow: none; }
 /* Send is the composer's one primary action (soft cards: solid black / white); --primary-action is the sunken secondary fill now. */
 .im-insert-button, .im-send-button { background: hsl(var(--console-primary)); color: hsl(var(--console-on-primary)); box-shadow: none; }
 .im-insert-button:hover:not(:disabled), .im-send-button:hover:not(:disabled) { background: hsl(var(--console-primary-hover)); }
-.im-composer-hint { font-size: var(--console-text-xs); color: hsl(var(--muted-foreground) / 0.8); }
+.im-composer-hint { font-size: var(--console-text-xs); color: hsl(var(--muted-foreground)); }
 .im-composer-row-wrap { position: relative; }
 .im-mention-popover { position: absolute; left: 0; right: 0; bottom: calc(100% + var(--console-space-2)); z-index: 20; max-width: 22rem; overflow: hidden; border: var(--console-border-hairline) solid hsl(var(--border)); border-radius: var(--console-radius-2); background: hsl(var(--card)); box-shadow: var(--console-elevation-2); }
 .im-mention-popover-head { display: flex; align-items: center; gap: var(--console-space-1); padding: var(--console-space-2) var(--console-space-3); border-bottom: var(--console-border-hairline) solid hsl(var(--border)); color: hsl(var(--muted-foreground)); font-size: var(--console-text-label); font-weight: var(--console-weight-medium); }

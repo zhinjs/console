@@ -309,7 +309,7 @@
   --im-bubble-in: 0 0% 100%;
   --im-bubble-out: 194 86% 88%;
   --im-bubble-out-fg: var(--console-ink);
-  --im-row-active: 216 14% 89%;
+  --zc-chat-row-active: 216 16% 91%;
   --im-at: 187 88% 26%;
 
   --console-shadow-color: 215 35% 15%;
@@ -430,7 +430,7 @@
   --im-bubble-in: 211 26% 15%;
   --im-bubble-out: 197 52% 25%;
   --im-bubble-out-fg: 0 0% 97%;
-  --im-row-active: 210 22% 17%;
+  --zc-chat-row-active: 210 22% 17%;
   --im-at: 187 92% 65%;
 
   --console-shadow-color: 210 50% 3%;
@@ -532,7 +532,7 @@
     --im-bubble-in: 211 26% 15%;
     --im-bubble-out: 197 52% 25%;
     --im-bubble-out-fg: 0 0% 97%;
-    --im-row-active: 210 22% 17%;
+    --zc-chat-row-active: 210 22% 17%;
     --im-at: 187 92% 65%;
 
     --console-shadow-color: 210 50% 3%;
