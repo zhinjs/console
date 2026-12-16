@@ -4,7 +4,8 @@ import { AlertTriangle, AtSign, Check, CircleHelp, Code, Copy, Forward, Loader2,
 import { cn } from '@zhin.js/console-ui'
 import type { ChatRow } from './types'
 import { RenderingDiagnostics } from './RenderingDiagnostics'
-import { MessageBody, messageContentSummary, messageCopyText } from './MessageBody'
+import { MessageBody, messageContentSummary, messageCopyMedia, messageCopyText, messageCopyTextWithoutMedia } from './MessageBody'
+import { rememberCopiedMessage } from './message-clipboard-model.mjs'
 import { MessageDiagnosticsAction, RawMessageDataAction } from './MessageDiagnostics'
 import { useToast } from '../../components/toast'
 import { TEXT_REFERENCE_SUMMARY_LIMIT, copyMessageSummary } from './message-reference-model.mjs'
@@ -138,11 +139,14 @@ export function ChatMessageRow({ message, onQuote, nativeQuote = false, onForwar
 
   // 「复制」 copies the whole message as text (line breaks kept, media as placeholders), not the 96-character reference summary.
   const copyText = async () => {
+    const text = messageCopyText(message.content, i18n.locale)
     const result = await copyMessageSummary(
-      messageCopyText(message.content, i18n.locale),
+      text,
       typeof navigator === 'undefined' ? undefined : navigator.clipboard,
       typeof document === 'undefined' ? undefined : document,
     )
+    // Pasting this text into the composer brings the pictures back (message-clipboard-model).
+    if (result === 'copied') rememberCopiedMessage(text, messageCopyTextWithoutMedia(message.content, i18n.locale), messageCopyMedia(message.content))
     if (result === 'copied') toast.success(i18n.t("已复制"))
     else if (result === 'unavailable') toast.error(i18n.t("当前浏览器无法访问剪贴板，请选中消息文本手动复制。"))
     else toast.error(i18n.t("复制失败，请选中消息文本手动复制。"))

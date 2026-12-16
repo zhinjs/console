@@ -55,6 +55,8 @@ const chatHistory = {
     { sender: { id: 'self', name: 'Zhin' }, at: 12 * MINUTE, direction: 'outbound', text: '账号已连接，定时任务在 10:00 正常执行过一次。' },
     { sender: { id: 'self', name: 'Zhin' }, at: 11.5 * MINUTE, direction: 'outbound', text: '运行记录也已检查，没有失败的回合。' },
     { sender: { id: '10002', name: '测试同学' }, at: 4 * MINUTE, direction: 'inbound', text: '好的，那我这边开始回归。有问题在群里说。' },
+    // A picture message (an inline SVG, so screenshots need no network): 「复制」 then paste brings it back.
+    { sender: { id: '10002', name: '测试同学' }, at: 3 * MINUTE, direction: 'inbound', text: '[图片]', image: `data:image/svg+xml;base64,${Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="96"><rect width="160" height="96" rx="10" fill="#0f766e"/><text x="80" y="56" font-size="22" text-anchor="middle" fill="#fff">回归截图</text></svg>').toString('base64')}` },
   ],
   // A group the account has left: history only (not in endpoint.groups).
   'group:20009': [
@@ -1045,7 +1047,7 @@ const server = createServer(async (request, response) => {
       json(envelope({ inboxEnabled: true, messages: rows.map((row, index) => ({
         id: index + 1, platformMessageId: `preview-${channel.type}-${channel.id}-${index + 1}`, endpoint: endpoint.endpoint, channel,
         conversation: { endpoint: endpoint.endpoint, kind: channel.type, id: channel.id },
-        sender: row.sender, timestamp: now - row.at, direction: row.direction, content: [{ type: 'text', data: { text: row.text } }],
+        sender: row.sender, timestamp: now - row.at, direction: row.direction, content: row.image ? [{ type: 'image', data: { url: row.image } }] : [{ type: 'text', data: { text: row.text } }],
       })) })); return
     }
     if (type === 'inbox.requests') { json(envelope({ inboxEnabled: true, requests: [] })); return }
