@@ -141,7 +141,7 @@ export function FirstRunChecklist({
         className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-foreground/[0.06] dark:bg-white/[0.08]"
       >
         <div
-          className="h-full rounded-full bg-gradient-to-r from-[#06B6D4] to-[#10B981] shadow-[0_0_12px_rgba(6,182,212,0.28)] transition-[width] duration-300 ease-out dark:from-[#22D3EE] dark:to-[#34D399]"
+          className="h-full rounded-full bg-gradient-to-r from-[hsl(var(--console-chart-1))] to-[hsl(var(--console-chart-2))] transition-[width] duration-300 ease-out"
           style={{ width: `${progressPercent}%` }}
         />
       </div>

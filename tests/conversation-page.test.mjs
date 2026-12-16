@@ -49,6 +49,7 @@ function fixture(initialKey = 'icqq:bot:group:room', granted = null) {
     '../utils/agent-session': sessions, '../utils/session-label.mjs': sessionLabels,
     '../utils/agent-session-history': {loadAgentSessionHistory:()=>[],pushAgentSessionHistory:key=>[key]},
     '../utils/useInboxCacheScope':{useInboxCacheScope:()=>scope},
+    '../hooks/useDeveloperMode':{useDeveloperMode:()=>[false,()=>{}]},
     '../utils/inbox-cache':{isInboxCacheScopeActive:expected=>expected===scope},
     '../utils/auth':{apiFetch:(url,init={})=>new Promise(resolve=>calls.push({url,init,resolve}))},
     '@zhin.js/console-ui': { cn:(...parts)=>parts.filter(Boolean).join(' '), PageHeader:'page-header', ErrorAlert:'error-alert', EmptyState:'empty-state', Alert:'alert', AlertDescription:'alert-description', Badge:'badge', Button:'button', Skeleton:'skeleton', Tabs:'tabs', TabsList:'tabs-list', TabsTrigger:'tabs-trigger', TabsContent:'tabs-content', ...(ui), StatCard:'stat-card', StatGrid:'stat-grid' }, '../components/AgentSessionPicker':{AgentSessionPicker:'session-picker'},

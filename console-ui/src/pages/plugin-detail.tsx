@@ -565,11 +565,11 @@ export default function PluginDetailPage({ plugin: pluginName, tab }: PluginDeta
                 <AlertDescription>{actionError}{actionErrorDetail && <details className="mt-2 text-xs"><summary className="cursor-pointer">{i18n.t("错误详情")}</summary><p className="mt-2 break-all">{actionErrorDetail}</p></details>}{actionUnconfirmed && plugin && <Button variant="secondary" size="sm" disabled={loading} aria-busy={loading} onClick={() => void fetchPluginDetail(plugin.instanceKey)}><RefreshCw className={loading ? 'animate-spin' : ''} />{i18n.t("刷新核对状态")}</Button>}</AlertDescription>
               </Alert>
             )}
-            {writable || verificationPlan || verificationResult || verificationInvalidated || diagnostic != null ? (
+            {developerMode && (writable || verificationPlan || verificationResult || verificationInvalidated || diagnostic != null) ? (
               <Disclosure
                 summary={i18n.t("开发者诊断")}
                 description={i18n.t("运行代应用、业务检查、配置诊断与运行时能力")}
-                defaultOpen={developerMode || Boolean(verificationPlan || verificationResult || verificationInvalidated || diagnostic != null)}
+                defaultOpen
               >
                 <div className="space-y-3">
                   {writable ? (

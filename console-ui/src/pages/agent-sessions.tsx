@@ -32,6 +32,7 @@ import { groupNamesFromCatalog } from './ambient-group-picker-model.mjs'
 import { sessionConversationScope, sessionKeyInScope } from './scope/records-model.mjs'
 import { readScopeFilterParams } from './insights/scope-filter.mjs'
 import { scopeHref, scopeIdentity } from '../scope/scope-tree.mjs'
+import { useDeveloperMode } from '../hooks/useDeveloperMode'
 
 const RECENT_SESSIONS_PATH = '/api/agent/trace-archive/sessions'
 
@@ -53,6 +54,7 @@ interface SessionTree {
 
 export default function AgentSessionsPage() {
   const i18n = useI18n()
+  const [developerMode] = useDeveloperMode()
   const readOnly = !hasConsolePermission('endpoint.operate')
   // 「从这里继续」 sends POST /agent/sessions/<key>/leaf: allowed exactly when the Host allows it
   // (agent.configure in protocol 1.10), not by endpoint.operate (#64 session-leaf-permission-mismatch).
@@ -506,24 +508,26 @@ export default function AgentSessionsPage() {
                   {tree && !loading && (
                     <section className="console-session-branches">
                       <div className="space-y-3">
-                        <details className="border-b border-[color:var(--console-border-subtle)] pb-3 text-xs text-muted-foreground">
-                          <summary className="cursor-pointer">{i18n.t('技术详情')}</summary>
-                          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 break-all">
-                            <span>
-                              {i18n.t('会话：')}
-                              <code className="text-foreground">{tree.sessionKey}</code>
-                            </span>
-                            <span>
-                              sessionId: <code className="text-foreground">{tree.sessionId}</code>
-                            </span>
-                            <span>
-                              {i18n.t('活跃叶节点:')}{' '}
-                              <Badge variant="secondary">
-                                {tree.activeLeafMessageId ?? i18n.t('默认（最后一条）')}
-                              </Badge>
-                            </span>
-                          </div>
-                        </details>
+                        {developerMode ? (
+                          <details className="border-b border-[color:var(--console-border-subtle)] pb-3 text-xs text-muted-foreground">
+                            <summary className="cursor-pointer">{i18n.t('技术详情')}</summary>
+                            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 break-all">
+                              <span>
+                                {i18n.t('会话：')}
+                                <code className="text-foreground">{tree.sessionKey}</code>
+                              </span>
+                              <span>
+                                sessionId: <code className="text-foreground">{tree.sessionId}</code>
+                              </span>
+                              <span>
+                                {i18n.t('活跃叶节点:')}{' '}
+                                <Badge variant="secondary">
+                                  {tree.activeLeafMessageId ?? i18n.t('默认（最后一条）')}
+                                </Badge>
+                              </span>
+                            </div>
+                          </details>
+                        ) : null}
 
                         {tree.points.length > 0 && !canSwitchLeaf ? (
                           <p className="px-4 pt-3 text-xs text-muted-foreground" role="note">

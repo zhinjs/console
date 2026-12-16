@@ -6,15 +6,13 @@
     justify-content: space-between;
     gap: var(--console-space-3);
     padding: var(--console-space-2) var(--console-space-3);
-    border: var(--console-border-hairline) solid #e2ebf0;
+    border: var(--console-border-hairline) solid var(--console-border-subtle);
     border-radius: var(--console-radius-3);
-    background: #ffffff;
+    background: hsl(var(--console-surface));
     box-shadow: var(--console-card-elevation);
   }
 
   .dark .console-cron-toolbar {
-    border-color: rgba(255, 255, 255, 0.08);
-    background: #111922;
     box-shadow: var(--console-elevation-0);
   }
 
@@ -51,11 +49,7 @@
   }
 
   .console-cron-memory-item:hover {
-    background: #f6f9fb;
-  }
-
-  .dark .console-cron-memory-item:hover {
-    background: #141e29;
+    background: hsl(var(--console-sunken));
   }
 
   .console-cron-item-heading {

@@ -82,18 +82,11 @@
   }
 
   .console-settings-nav-item[aria-current='page'] {
-    color: #0e7490;
-    background: #ecfeff;
-    border-color: #cffafe;
+    color: hsl(var(--console-brand-text));
+    background: hsl(var(--console-primary-soft));
+    border-color: hsl(var(--console-primary-line));
     box-shadow: var(--console-elevation-0);
     font-weight: var(--console-weight-strong);
-  }
-
-  .dark .console-settings-nav-item[aria-current='page'] {
-    color: #2dd4bf;
-    background: rgba(20, 184, 166, 0.16);
-    border-color: rgba(45, 212, 191, 0.24);
-    box-shadow: var(--console-elevation-0);
   }
 
   .console-settings-nav-item:focus-visible,
@@ -195,30 +188,19 @@
     gap: var(--console-space-3);
     min-width: 0;
     padding: var(--console-space-4-5);
-    border: var(--console-border-hairline) solid #e2ebf0;
+    border: var(--console-border-hairline) solid var(--console-border-subtle);
     border-radius: var(--console-radius-4);
-    background: #ffffff;
+    background: hsl(var(--console-surface));
     box-shadow: var(--console-card-elevation);
     text-align: left;
     transition: transform var(--console-motion-fast) var(--console-ease-out), background-color var(--console-motion-fast) var(--console-ease-out), border-color var(--console-motion-fast) var(--console-ease-out), box-shadow var(--console-motion-fast) var(--console-ease-out);
   }
 
-  .dark .console-settings-entry {
-    border-color: rgba(255, 255, 255, 0.08);
-    background: #111922;
-    box-shadow: var(--console-card-elevation);
-  }
-
   .console-settings-entry:hover {
     transform: translateY(-2px);
-    background: #ffffff;
-    border-color: #bae6fd;
+    background: hsl(var(--console-raised));
+    border-color: hsl(var(--console-primary-line));
     box-shadow: var(--console-card-hover-elevation);
-  }
-
-  .dark .console-settings-entry:hover {
-    background: #15202c;
-    border-color: rgba(34, 211, 238, 0.24);
   }
 
   .console-settings-entry-head {
@@ -238,20 +220,14 @@
     border: var(--console-border-hairline) solid rgba(255, 255, 255, 0.7);
   }
 
-  .console-settings-entry-icon.is-sky { background: rgba(6, 182, 212, 0.13); color: #0891b2; }
-  .console-settings-entry-icon.is-indigo { background: rgba(13, 148, 136, 0.13); color: #0d9488; }
-  .console-settings-entry-icon.is-violet { background: rgba(225, 29, 72, 0.13); color: #e11d48; }
-  .console-settings-entry-icon.is-emerald { background: rgba(16, 185, 129, 0.13); color: #059669; }
-  .console-settings-entry-icon.is-amber { background: rgba(245, 158, 11, 0.14); color: #d97706; }
-  .console-settings-entry-icon.is-cyan { background: rgba(6, 182, 212, 0.13); color: #0e7490; }
+  .console-settings-entry-icon.is-sky { background: hsl(var(--console-tint-1)); color: hsl(var(--console-accent-1)); }
+  .console-settings-entry-icon.is-indigo { background: hsl(var(--console-tint-4)); color: hsl(var(--console-accent-4)); }
+  .console-settings-entry-icon.is-violet { background: hsl(var(--console-danger-bg)); color: hsl(var(--console-danger)); }
+  .console-settings-entry-icon.is-emerald { background: hsl(var(--console-ok-bg)); color: hsl(var(--console-ok)); }
+  .console-settings-entry-icon.is-amber { background: hsl(var(--console-warn-bg)); color: hsl(var(--console-warn)); }
+  .console-settings-entry-icon.is-cyan { background: hsl(var(--console-tint-3)); color: hsl(var(--console-accent-3)); }
 
   .dark .console-settings-entry-icon { border-color: rgba(255, 255, 255, 0.08); }
-  .dark .console-settings-entry-icon.is-sky { background: rgba(34, 211, 238, 0.16); color: #22d3ee; }
-  .dark .console-settings-entry-icon.is-indigo { background: rgba(45, 212, 191, 0.16); color: #2dd4bf; }
-  .dark .console-settings-entry-icon.is-violet { background: rgba(244, 63, 94, 0.18); color: #fda4af; }
-  .dark .console-settings-entry-icon.is-emerald { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; }
-  .dark .console-settings-entry-icon.is-amber { background: rgba(245, 158, 11, 0.18); color: #fcd34d; }
-  .dark .console-settings-entry-icon.is-cyan { background: rgba(34, 211, 238, 0.16); color: #67e8f9; }
 
   .console-settings-entry-icon svg {
     width: 1.125rem;

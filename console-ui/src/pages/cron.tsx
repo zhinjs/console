@@ -545,7 +545,7 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
           <DialogHeader>
             <DialogTitle>{i18n.t("新建定时任务")}</DialogTitle>
             <DialogDescription>
-              {i18n.t("创建一个持久化定时任务，到点时会将 Prompt 发送给 AI 执行。")}</DialogDescription>
+              {i18n.t("创建一个持久化定时任务，到点时会将执行说明发送给 AI 执行。")}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div>
@@ -595,7 +595,7 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
               {newAgentMissing ? <p id="cron-new-agent-missing" className="text-xs text-destructive mt-1">{i18n.t("所选 Agent「{0}」不存在，请改选可用的 Agent 或默认 Agent。", [newCron.agent])}</p> : null}
             </div>}
             <div>
-              <label htmlFor={`${fieldId}-prompt`} className="text-sm font-medium mb-2 block">Prompt</label>
+              <label htmlFor={`${fieldId}-prompt`} className="text-sm font-medium mb-2 block">{i18n.t("执行说明")}</label>
               <Textarea
                 id={`${fieldId}-prompt`}
                 placeholder={i18n.t("触发时发送给 AI 的指令...")}

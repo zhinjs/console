@@ -37,7 +37,7 @@ export interface SystemRingGaugesProps {
 }
 
 const SURFACE_CARD =
-  'rounded-2xl border border-[#E2EBF0] bg-white dark:border-white/[0.08] dark:bg-[#111922]'
+  'rounded-2xl border border-[color:var(--console-border-subtle)] bg-[hsl(var(--console-surface))]'
 
 const RING_SIZE = 86
 const RING_CENTER = RING_SIZE / 2
@@ -60,23 +60,25 @@ const CHART_PAD_BOTTOM = 6
 type RingPaletteKey = 'cpu' | 'ram' | 'node'
 
 const RING_GRADIENTS: Record<RingPaletteKey, readonly [string, string]> = {
-  cpu: ['#06B6D4', '#0891B2'],
-  ram: ['#FB7185', '#E11D48'],
-  node: ['#34D399', '#059669'],
+  cpu: ['hsl(var(--console-chart-1))', 'hsl(var(--console-primary))'],
+  ram: ['hsl(var(--console-chart-5))', 'hsl(var(--console-danger))'],
+  node: ['hsl(var(--console-chart-2))', 'hsl(var(--console-ok))'],
 }
 
 function resolveRingGradient(
   percent: number | null,
   palette: RingPaletteKey,
 ): readonly [string, string] {
-  if (palette !== 'node' && percent !== null && percent >= 96) return ['#FB7185', '#E11D48']
+  if (palette !== 'node' && percent !== null && percent >= 96) {
+    return ['hsl(var(--console-chart-5))', 'hsl(var(--console-danger))']
+  }
   return RING_GRADIENTS[palette]
 }
 
 function resolveDiskGradient(percent: number): readonly [string, string] {
-  if (percent >= 92) return ['#FB7185', '#E11D48']
-  if (percent >= 80) return ['#F59E0B', '#D97706']
-  return ['#06B6D4', '#10B981']
+  if (percent >= 92) return ['hsl(var(--console-chart-5))', 'hsl(var(--console-danger))']
+  if (percent >= 80) return ['hsl(var(--console-chart-4))', 'hsl(var(--console-warn))']
+  return ['hsl(var(--console-chart-1))', 'hsl(var(--console-chart-2))']
 }
 
 function formatPlatformLabel(platform?: string, arch?: string): string {
@@ -196,10 +198,10 @@ function RingMetricCard({
 
   const badgeClass =
     palette === 'cpu'
-      ? 'bg-[#ECFEFF] text-[#0E7490] dark:bg-[#0891B2]/15 dark:text-cyan-300'
+      ? 'bg-[hsl(var(--console-primary-soft))] text-[hsl(var(--console-brand-text))]'
       : palette === 'ram'
-        ? 'bg-[#FFF1F2] text-[#BE123C] dark:bg-rose-500/15 dark:text-rose-300'
-        : 'bg-[#ECFDF5] text-[#047857] dark:bg-emerald-500/15 dark:text-emerald-300'
+        ? 'bg-[hsl(var(--console-danger-bg))] text-[hsl(var(--console-danger))]'
+        : 'bg-[hsl(var(--console-ok-bg))] text-[hsl(var(--console-ok))]'
 
   return (
     <div
@@ -271,7 +273,7 @@ function RingMetricCard({
         </div>
       </div>
 
-      <div className="space-y-0.5 border-t border-[#E2EBF0]/80 pt-2.5 text-center dark:border-white/[0.06]">
+      <div className="space-y-0.5 border-t border-[color:var(--console-border-subtle)] pt-2.5 text-center">
         <div className="truncate text-[11px] font-medium tabular-nums text-foreground/90">
           {primaryLine}
         </div>
@@ -543,7 +545,7 @@ export function SystemRingGauges({
           title={hostname ? `${platformDisplay} · ${hostname}` : platformDisplay}
         >
           <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-            <Monitor className="h-3.5 w-3.5 shrink-0 text-[#0891B2]" aria-hidden="true" />
+            <Monitor className="h-3.5 w-3.5 shrink-0 text-[hsl(var(--console-primary))]" aria-hidden="true" />
             <span className="truncate">{i18n.t('系统')}</span>
           </div>
           <div className="mt-1.5 truncate text-xs font-semibold tabular-nums text-foreground">
@@ -562,7 +564,7 @@ export function SystemRingGauges({
           title={`${nodeVersionText} · ${runtimeSubtext}`}
         >
           <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-            <Terminal className="h-3.5 w-3.5 shrink-0 text-[#059669]" aria-hidden="true" />
+            <Terminal className="h-3.5 w-3.5 shrink-0 text-[hsl(var(--console-ok))]" aria-hidden="true" />
             <span className="truncate">{i18n.t('运行环境')}</span>
           </div>
           <div className="mt-1.5 truncate text-xs font-semibold tabular-nums text-foreground">
@@ -579,7 +581,7 @@ export function SystemRingGauges({
         >
           <div className="flex items-center justify-between gap-1 text-[11px] font-medium text-muted-foreground">
             <span className="inline-flex min-w-0 items-center gap-1.5">
-              <Clock className="h-3.5 w-3.5 shrink-0 text-[#0D9488]" aria-hidden="true" />
+              <Clock className="h-3.5 w-3.5 shrink-0 text-[hsl(var(--console-chart-6))]" aria-hidden="true" />
               <span className="truncate">{i18n.t('运行时长')}</span>
             </span>
             <span
@@ -600,7 +602,7 @@ export function SystemRingGauges({
           title={`${pluginHeadline} · ${capabilitySubtext}`}
         >
           <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-            <Blocks className="h-3.5 w-3.5 shrink-0 text-[#0891B2]" aria-hidden="true" />
+            <Blocks className="h-3.5 w-3.5 shrink-0 text-[hsl(var(--console-primary))]" aria-hidden="true" />
             <span className="truncate">{i18n.t('核心能力')}</span>
           </div>
           <div className="mt-1.5 truncate text-xs font-semibold tabular-nums text-foreground">
@@ -717,11 +719,11 @@ export function SystemRingGauges({
           <div className="min-w-0 flex-1 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-1.5">
-                <HardDrive className="h-3.5 w-3.5 shrink-0 text-[#0891B2]" aria-hidden="true" />
+                <HardDrive className="h-3.5 w-3.5 shrink-0 text-[hsl(var(--console-primary))]" aria-hidden="true" />
                 <span className="shrink-0 text-xs font-semibold text-foreground">
                   {i18n.t('磁盘存储')}
                 </span>
-                <span className="truncate rounded-md border border-[#E2EBF0] bg-[#F4F9FB] px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground dark:border-white/[0.08] dark:bg-white/[0.04]">
+                <span className="truncate rounded-md border border-[color:var(--console-border-subtle)] bg-[hsl(var(--console-sunken))] px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground">
                   {diskMount}
                 </span>
               </div>
@@ -737,16 +739,16 @@ export function SystemRingGauges({
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuetext={`${diskSummaryText} (${diskPercent}%)`}
-              className="h-2 w-full overflow-hidden rounded-full bg-[#EDF3F6] dark:bg-white/[0.08]"
+              className="h-2 w-full overflow-hidden rounded-full bg-[hsl(var(--console-sunken))]"
             >
               <div
                 className={cn(
                   'h-full rounded-full transition-[width] duration-500 ease-out',
                   diskPercent >= 92
-                    ? 'bg-gradient-to-r from-[#E11D48] to-[#FB7185]'
+                    ? 'bg-gradient-to-r from-[hsl(var(--console-danger))] to-[hsl(var(--console-chart-5))]'
                     : diskPercent >= 80
-                      ? 'bg-gradient-to-r from-[#D97706] to-[#F59E0B]'
-                      : 'bg-gradient-to-r from-[#06B6D4] to-[#10B981]',
+                      ? 'bg-gradient-to-r from-[hsl(var(--console-warn))] to-[hsl(var(--console-chart-4))]'
+                      : 'bg-gradient-to-r from-[hsl(var(--console-chart-1))] to-[hsl(var(--console-chart-2))]',
                 )}
                 style={{ width: `${diskPercent}%` }}
               />
@@ -764,18 +766,18 @@ export function SystemRingGauges({
       <div className={cn(SURFACE_CARD, 'p-4')}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
-            <Cpu className="h-3.5 w-3.5 text-[#0891B2]" aria-hidden="true" />
+            <Cpu className="h-3.5 w-3.5 text-[hsl(var(--console-chart-1))]" aria-hidden="true" />
             <span className="text-xs font-semibold text-foreground">
               {i18n.t('内存与负载趋势')}
             </span>
           </div>
           <div className="flex items-center gap-1.5 text-[11px] tabular-nums">
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFEFF] px-2 py-0.5 font-medium text-[#0E7490] dark:bg-[#0891B2]/20 dark:text-cyan-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#0891B2]" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1 rounded-full bg-[hsl(var(--console-tint-1))] px-2 py-0.5 font-medium text-[hsl(var(--console-accent-1))]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[hsl(var(--console-chart-1))]" aria-hidden="true" />
               RSS {currentRssMb} MB
             </span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] px-2 py-0.5 font-medium text-[#047857] dark:bg-[#0F9D7A]/20 dark:text-emerald-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#0F9D7A]" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1 rounded-full bg-[hsl(var(--console-ok-bg))] px-2 py-0.5 font-medium text-[hsl(var(--console-ok))]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[hsl(var(--console-chart-2))]" aria-hidden="true" />
               Heap {currentHeapMb} MB
             </span>
           </div>
@@ -790,12 +792,12 @@ export function SystemRingGauges({
           >
             <defs>
               <linearGradient id={rssFillId} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#0891B2" stopOpacity="0.22" />
-                <stop offset="100%" stopColor="#0891B2" stopOpacity="0.01" />
+                <stop offset="0%" stopColor="hsl(var(--console-chart-1))" stopOpacity="0.22" />
+                <stop offset="100%" stopColor="hsl(var(--console-chart-1))" stopOpacity="0.01" />
               </linearGradient>
               <linearGradient id={heapFillId} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#0F9D7A" stopOpacity="0.22" />
-                <stop offset="100%" stopColor="#0F9D7A" stopOpacity="0.01" />
+                <stop offset="0%" stopColor="hsl(var(--console-chart-2))" stopOpacity="0.22" />
+                <stop offset="100%" stopColor="hsl(var(--console-chart-2))" stopOpacity="0.01" />
               </linearGradient>
             </defs>
 
@@ -825,7 +827,7 @@ export function SystemRingGauges({
             <path
               d={rssLinePath}
               fill="none"
-              stroke="#0891B2"
+              stroke="hsl(var(--console-chart-1))"
               strokeWidth="2"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -833,7 +835,7 @@ export function SystemRingGauges({
             <path
               d={heapLinePath}
               fill="none"
-              stroke="#0F9D7A"
+              stroke="hsl(var(--console-chart-2))"
               strokeWidth="2"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -845,8 +847,8 @@ export function SystemRingGauges({
                 cx={lastRssPoint.x}
                 cy={lastRssPoint.y}
                 r="3"
-                fill="#0891B2"
-                stroke="#FFFFFF"
+                fill="hsl(var(--console-chart-1))"
+                stroke="hsl(var(--console-surface))"
                 strokeWidth="1.5"
               />
             ) : null}
@@ -855,8 +857,8 @@ export function SystemRingGauges({
                 cx={lastHeapPoint.x}
                 cy={lastHeapPoint.y}
                 r="3"
-                fill="#0F9D7A"
-                stroke="#FFFFFF"
+                fill="hsl(var(--console-chart-2))"
+                stroke="hsl(var(--console-surface))"
                 strokeWidth="1.5"
               />
             ) : null}
@@ -868,7 +870,7 @@ export function SystemRingGauges({
             <span>{i18n.t('现在')}</span>
           </div>
 
-          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#E2EBF0]/80 pt-2.5 text-[11px] tabular-nums text-muted-foreground dark:border-white/[0.06]">
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[color:var(--console-border-subtle)] pt-2.5 text-[11px] tabular-nums text-muted-foreground">
             <span>
               {i18n.t('峰值 RSS {0} MB · 峰值 Heap {1} MB', [peakRssMb, peakHeapMb])}
             </span>

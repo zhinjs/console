@@ -197,7 +197,7 @@ export default function TaskCenterPage() {
           if (!owned()) return
           if (response.status === 409 || response.status === 404) setCatalogReadable(false)
           sessionStorage.removeItem(pendingStorageKey()); pendingRef.current = null; setPending(null); setNotice(null)
-          throw new Error(response.status === 409 ? i18n.t("运行代或任务修订已变化，草稿已保留。请先刷新核对，再明确采用最新版本；未自动重发。{0}", [businessError ?? '']) : businessError ?? (response.status === 403 ? i18n.t("当前身份没有任务管理权限，操作未获准。") : i18n.t("Host 拒绝此任务操作，请检查提供方、参数和当前状态。")))
+          throw new Error(response.status === 409 ? i18n.t("状态已更新，草稿已保留。请先刷新核对，再重新提交。{0}", [businessError ?? '']) : businessError ?? (response.status === 403 ? i18n.t("当前身份没有任务管理权限，操作未获准。") : i18n.t("Host 拒绝此任务操作，请检查提供方、参数和当前状态。")))
         }
         throw new Error(i18n.t("操作回执不确定，请先只读刷新核对，勿再次提交。"))
       }
@@ -253,7 +253,7 @@ export default function TaskCenterPage() {
           {provider && <p className="text-sm text-muted-foreground">{provider.description}</p>}
         </CardContent></Card>
         {base && <Card className="console-task-form"><CardHeader><CardTitle>{editTask ? i18n.t("修改任务参数") : i18n.t("配置管理员任务")}</CardTitle></CardHeader><CardContent className="space-y-4">
-          {stale && <Alert><AlertDescription>{i18n.t("草稿基于旧运行代或旧修订，不能直接提交；刷新不会为旧草稿背书。")}</AlertDescription></Alert>}
+          {stale && <Alert><AlertDescription>{i18n.t("状态已更新，当前草稿已过期，请刷新后重新核对再提交。")}</AlertDescription></Alert>}
           {!editTask ? <fieldset className="space-y-3"><legend className="font-medium text-sm">{i18n.t("投递目标")}</legend><Button variant="secondary" size="sm" disabled={disabled} onClick={() => void loadEndpoints()}>{i18n.t("读取账号列表")}</Button>
             {endpointError && <p className="text-xs text-destructive">{endpointError}</p>}
             <SelectField aria-label={i18n.t("投递账号")} value={endpointKey} disabled={disabled} onValueChange={value => { setEndpointKey(value); setTargetFields(emptyTarget) }} options={[{ value: '', label: i18n.t("请选择账号") }, ...endpoints.map(item => ({ value: JSON.stringify(item.endpoint), label: <>{item.name} · {item.endpoint.adapter} · {item.connected ? i18n.t("已连接") : i18n.t("未连接")}</> }))]} />

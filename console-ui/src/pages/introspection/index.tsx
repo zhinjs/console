@@ -237,7 +237,7 @@ export default function IntrospectionPage() {
               <TabsTrigger
                 key={key}
                 value={key}
-                className="shrink-0 justify-start gap-2 rounded-lg px-2.5 py-2 text-[13px] font-medium text-muted-foreground data-[state=active]:bg-[#ECFEFF] data-[state=active]:text-[#0891B2] data-[state=active]:shadow-none data-[state=active]:ring-1 data-[state=active]:ring-[#0891B2]/20 dark:data-[state=active]:bg-cyan-400/15 dark:data-[state=active]:text-cyan-300 dark:data-[state=active]:ring-cyan-400/25"
+                className="shrink-0 justify-start gap-2 rounded-lg px-2.5 py-2 text-[13px] font-medium text-muted-foreground data-[state=active]:bg-[hsl(var(--console-primary-soft))] data-[state=active]:text-[hsl(var(--console-brand-text))] data-[state=active]:shadow-none data-[state=active]:ring-1 data-[state=active]:ring-[hsl(var(--console-primary-line))]"
               >
                 <Icon className="h-4 w-4 shrink-0" />
                 <span>{copy[key].label}</span>
