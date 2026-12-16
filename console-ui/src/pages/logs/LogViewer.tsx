@@ -12,7 +12,7 @@ import { LogPanelWorkbench } from './LogPanelWorkbench'
 import { ScopeFilterBar } from '../insights/ScopeFilterBar'
 import { clearScopeFilter, logScopeTokens, logServerQuery, matchesLogScope, readScopeFilter } from '../insights/scope-filter.mjs'
 
-import { historyQuery, historyParams, changeHistoryFilter, isCurrentHistoryRequest, validateHistoryResponse, type HistoryPayload } from './history-model.mjs'
+import { historyQuery, historyParams, changeHistoryFilter, filterLogsByLevel, isCurrentHistoryRequest, validateHistoryResponse, type HistoryPayload } from './history-model.mjs'
 
 const LOG_STATS_TIMEOUT_MS = 8_000
 
@@ -214,6 +214,7 @@ export function LogViewer({ params, onParamsChange, variant = 'page' }: LogViewe
   }
 
   const scopedLogs = scopeTokens.length ? logs.filter(log => matchesLogScope(log, scopeTokens)) : logs
+  const visibleLogs = filterLogsByLevel(scopedLogs, levelFilter)
 
   const access = logReadState({ readOnly, loaded: logsLoaded && loadedKeyRef.current === requestKey, error, statsError, stats })
 
@@ -279,7 +280,7 @@ export function LogViewer({ params, onParamsChange, variant = 'page' }: LogViewe
     void fetchStats()
   }
 
-  const workbenchState: LogWorkbenchState = { logs: loadedKeyRef.current === requestKey ? scopedLogs : [], stats, level: levelFilter, query: textFilter, autoScroll, error: error ?? statsError, readOnly, logsKnown: access.logsKnown, canManage: access.canManage, loading, source: sourceFilter, page, pageSize, total: history?.total ?? null, totalPages: history?.totalPages ?? null, sources: loadedKeyRef.current === requestKey ? history?.sources ?? [] : [] }
+  const workbenchState: LogWorkbenchState = { logs: loadedKeyRef.current === requestKey ? visibleLogs : [], stats, level: levelFilter, query: textFilter, autoScroll, error: error ?? statsError, readOnly, logsKnown: access.logsKnown, canManage: access.canManage, loading, source: sourceFilter, page, pageSize, total: history?.total ?? null, totalPages: history?.totalPages ?? null, sources: loadedKeyRef.current === requestKey ? history?.sources ?? [] : [] }
   const workbenchActions: LogWorkbenchActions = {
     selectLevel,
     selectSource: value => changeFilter('source',value),

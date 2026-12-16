@@ -19,7 +19,7 @@ import {
   XCircle,
 } from 'lucide-react'
 import { selectedHistoryEntry } from './history-model.mjs'
-import { Badge, Button, Checkbox, cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, EmptyState, ErrorAlert, Input, ListItemButton, SelectField, StatCard, StatGrid } from '@zhin.js/console-ui'
+import { Badge, Button, Checkbox, cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, EmptyState, ErrorAlert, Input, ListItemButton, SelectField } from '@zhin.js/console-ui'
 import './disclosure.css'
 
 export interface LogEntry {
@@ -82,7 +82,6 @@ const LEVEL_META = {
 } as const
 
 type KnownLogLevel = keyof typeof LEVEL_META
-const OVERVIEW_LEVELS = ['info', 'warn', 'error'] as const
 
 export function getLevelMeta(level: string) {
   return LEVEL_META[level as KnownLogLevel] ?? {
@@ -109,7 +108,7 @@ export function LogWorkbench({ state, actions, endRef }: LogWorkbenchProps) {
   const levelCount = (level: KnownLogLevel) => state.stats?.byLevel[level] ?? 0
   const visibleTotal = state.logs.length
   const visibleLevels: KnownLogLevel[] = developerMode || state.level === 'debug'
-    ? ['debug', 'info', 'warn', 'error']
+    ? ['info', 'warn', 'error', 'debug']
     : ['info', 'warn', 'error']
 
   const handleCopyRecentLogs = async () => {
@@ -157,7 +156,7 @@ export function LogWorkbench({ state, actions, endRef }: LogWorkbenchProps) {
             aria-pressed={state.level === 'all'}
             className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer tabular-nums ${
               state.level === 'all'
-                ? 'border-[#0891B2]/40 bg-[#ECFEFF] text-[#0891B2] dark:border-cyan-400/40 dark:bg-cyan-400/15 dark:text-cyan-300'
+                ? 'border-[hsl(var(--console-primary-line))] bg-[hsl(var(--console-primary-soft))] text-[hsl(var(--console-brand-text))]'
                 : 'border-border/80 bg-card text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -165,7 +164,7 @@ export function LogWorkbench({ state, actions, endRef }: LogWorkbenchProps) {
             <span>{i18n.t("总日志")}</span>
             <strong className="font-semibold">{state.stats?.total ?? '—'}</strong>
           </button>
-          {OVERVIEW_LEVELS.map((level) => {
+          {visibleLevels.map((level) => {
             const meta = LEVEL_META[level]
             const Icon = meta.icon
             const count = levelCount(level)
@@ -176,10 +175,10 @@ export function LogWorkbench({ state, actions, endRef }: LogWorkbenchProps) {
                 : 'border-destructive/25 bg-card text-destructive hover:bg-destructive/5'
               : level === 'warn' && count > 0
                 ? active
-                  ? 'border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300'
-                  : 'border-amber-500/25 bg-card text-amber-700 dark:text-amber-300 hover:bg-amber-500/5'
+                  ? 'border-[hsl(var(--console-warn)/0.5)] bg-[hsl(var(--console-warn-bg))] text-[hsl(var(--console-warn))]'
+                  : 'border-[hsl(var(--console-warn)/0.25)] bg-card text-[hsl(var(--console-warn))] hover:bg-[hsl(var(--console-warn-bg)/0.5)]'
                 : active
-                  ? 'border-[#0891B2]/40 bg-[#ECFEFF] text-[#0891B2] dark:border-cyan-400/40 dark:bg-cyan-400/15 dark:text-cyan-300'
+                  ? 'border-[hsl(var(--console-primary-line))] bg-[hsl(var(--console-primary-soft))] text-[hsl(var(--console-brand-text))]'
                   : 'border-border/80 bg-card text-muted-foreground hover:text-foreground'
             return (
               <button
@@ -207,8 +206,6 @@ export function LogWorkbench({ state, actions, endRef }: LogWorkbenchProps) {
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input type="search" aria-label={i18n.t("搜索日志消息或来源")} placeholder={i18n.t("搜索消息、来源…")} value={state.query} onChange={(event) => actions.changeQuery(event.target.value)} className="pl-10" />
           </div>
-          <SelectField value={state.level} onValueChange={actions.selectLevel} className="w-32" aria-label={i18n.t("日志级别")}
-            options={[{ value: 'all', label: i18n.t("所有级别") }, ...visibleLevels.map(value => ({ value, label: LEVEL_META[value].label }))]} />
           <label className="console-log-autoscroll">
             <Checkbox checked={state.autoScroll} onCheckedChange={(checked) => actions.changeAutoScroll(checked === true)} />
             <span>{i18n.t("跟随最新")}</span>

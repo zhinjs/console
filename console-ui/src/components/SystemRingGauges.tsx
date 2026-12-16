@@ -206,12 +206,12 @@ function RingMetricCard({
       className={cn(SURFACE_CARD, 'flex min-w-0 flex-col justify-between p-3.5')}
       title={tooltip ?? primaryLine}
     >
-      <div className="flex items-center justify-between gap-1.5">
-        <span className="truncate text-xs font-semibold text-foreground">{title}</span>
+      <div className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1">
+        <span className="shrink-0 whitespace-nowrap text-xs font-semibold text-foreground">{title}</span>
         {badge ? (
           <span
             className={cn(
-              'shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium tabular-nums leading-none',
+              'min-w-0 max-w-full truncate rounded-full px-1.5 py-0.5 text-[10px] font-medium tabular-nums leading-none',
               badgeClass,
             )}
           >

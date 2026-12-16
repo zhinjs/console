@@ -94,8 +94,11 @@ test('LogWorkbench gates DEBUG level filter and technical inspector details behi
   ]
   const normal = await renderLogWorkbench({ developerMode: false, logs: sampleLogs })
   let tree = normal.render()
-  const levelSelect = nodes(tree).find(n => n.type === 'SelectField' && n.props['aria-label'] === '日志级别')
-  assert.deepEqual(levelSelect.props.options.map(o => o.value), ['all', 'info', 'warn', 'error'], 'DEBUG filter is hidden in normal mode')
+  assert.equal(nodes(tree).some(n => n.type === 'SelectField' && n.props['aria-label'] === '日志级别'), false, 'redundant level dropdown is removed in favor of the pill bar')
+  const normalPillBar = nodes(tree).find(n => n.props?.role === 'group' && n.props['aria-label'] === '日志概况')
+  const normalPills = nodes(normalPillBar).filter(n => n.type === 'button').map(n => text(n))
+  assert.equal(normalPills.some(label => label.includes('Debug')), false, 'DEBUG pill is hidden in normal mode')
+  assert.ok(normalPills.some(label => label.includes('Warn')), 'Warn pill is visible in normal mode')
   assert.ok(nodes(tree).some(n => n.type === 'Button' && text(n).includes('复制最近日志')), 'normal users can copy recent logs')
   assert.ok(nodes(tree).some(n => n.type === 'Button' && text(n).includes('导出日志')), 'normal users can export logs')
 
@@ -105,8 +108,10 @@ test('LogWorkbench gates DEBUG level filter and technical inspector details behi
 
   const dev = await renderLogWorkbench({ developerMode: true, logs: sampleLogs })
   tree = dev.render()
-  const devSelect = nodes(tree).find(n => n.type === 'SelectField' && n.props['aria-label'] === '日志级别')
-  assert.deepEqual(devSelect.props.options.map(o => o.value), ['all', 'debug', 'info', 'warn', 'error'], 'DEBUG filter is available in developer mode')
+  assert.equal(nodes(tree).some(n => n.type === 'SelectField' && n.props['aria-label'] === '日志级别'), false, 'redundant level dropdown stays removed in developer mode')
+  const devPillBar = nodes(tree).find(n => n.props?.role === 'group' && n.props['aria-label'] === '日志概况')
+  const devPills = nodes(devPillBar).filter(n => n.type === 'button').map(n => text(n))
+  assert.ok(devPills.some(label => label.includes('Debug')), 'DEBUG pill is available in developer mode')
 
   const inspectorDev = dev.mod.LogInspector({ log: sampleLogs[0], offPage: false, developerMode: true, onFilterSource() {}, onClose() {} })
   assert.ok(text(inspectorDev).includes('技术字段'), 'technical fields appear in developer mode')
