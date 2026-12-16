@@ -19,7 +19,7 @@ const read = path => readFileSync(new URL(`../console-ui/src/${path}`, import.me
 test('the gateway model names the gateway RPCs of ADR 0054 §4–§5', () => {
   assert.deepEqual(Object.values(GATEWAY_RPC).sort(), [
     'gateway.instance.logs', 'gateway.instance.restart', 'gateway.instance.start', 'gateway.instance.status', 'gateway.instance.stop',
-    'gateway.packages.install', 'gateway.packages.list', 'gateway.packages.plan', 'gateway.packages.uninstall', 'gateway.packages.update',
+    'gateway.packages.install', 'gateway.packages.list', 'gateway.packages.plan', 'gateway.packages.reinstall', 'gateway.packages.uninstall', 'gateway.packages.update',
     'gateway.plugins.declare', 'gateway.plugins.disable', 'gateway.plugins.enable', 'gateway.version.check',
   ])
   assert.match(read('contracts/gateway.ts'), /from '@zhin\.js\/console-protocol'/u, 'constants come from the protocol package')
