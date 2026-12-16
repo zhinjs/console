@@ -80,6 +80,15 @@ export function useGatewayRead<T>(
   return { ...state, refresh: load, set }
 }
 
+/**
+ * Keeps `hmr:reload` / `system:restarting` from reloading the page until the release is called.
+ * Older `@zhin.js/client` builds have no `holdReload`: nothing is held there.
+ */
+function holdPageReload(): () => void {
+  const transport = getConsoleTransport() as ReturnType<typeof getConsoleTransport> & { holdReload?: () => () => void }
+  return typeof transport.holdReload === 'function' ? transport.holdReload() : () => undefined
+}
+
 /** `gateway.packages.progress` events from the Console event stream. */
 export function subscribePackageProgress(listener: (event: unknown) => void): () => void {
   return getConsoleTransport().onConsoleEvent(GATEWAY_PACKAGES_PROGRESS, envelope => listener(envelope.data))
@@ -105,9 +114,18 @@ export function useGatewayTransaction() {
   const [progress, setProgress] = useState<PackageProgressState>(EMPTY_PROGRESS)
   const [error, setError] = useState<string | null>(null)
   const active = useRef(false)
+  const releaseReload = useRef<(() => void) | null>(null)
+  const release = useCallback(() => { releaseReload.current?.(); releaseReload.current = null }, [])
+  // Leaving the page lets a reload the transaction deferred happen.
+  useEffect(() => release, [release])
   const run = useCallback(async (type: string, data: Record<string, unknown>, options: { keepInvalidInput?: boolean } = {}): Promise<GatewayTransactionOutcome> => {
     if (active.current) return { result: null, error: new GatewayRequestError(i18n.t('另一个依赖事务正在进行，请等待它结束'), { status: 409, code: 'conflict' }) }
     active.current = true
+    // The transaction restarts the instance, whose new generation asks the page to reload: the page
+    // stays until the result is dismissed (`reset`), or the receipt and failure reason are lost.
+    const held = releaseReload.current
+    releaseReload.current = holdPageReload()
+    held?.()
     setRunning(true)
     setError(null)
     setProgress(EMPTY_PROGRESS)
@@ -128,6 +146,6 @@ export function useGatewayTransaction() {
       setRunning(false)
     }
   }, [i18n])
-  const reset = useCallback(() => { setProgress(EMPTY_PROGRESS); setError(null) }, [])
+  const reset = useCallback(() => { setProgress(EMPTY_PROGRESS); setError(null); if (!active.current) release() }, [release])
   return { running, progress, error, run, reset }
 }
