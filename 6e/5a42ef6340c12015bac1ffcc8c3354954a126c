@@ -1,0 +1,58 @@
+console-ui/src/components/EmptyState.tsx
+  h_b680f75345178a 33,40
+console-ui/src/components/FirstRunChecklist.tsx
+  h_b680f75345178a 144
+console-ui/src/components/SystemRingGauges.tsx
+  h_b680f75345178a 40,63-65,72-74,79-81,201,203-204,276,548,567,584,605,722,726,742,748,750-751,769,775-776,779-780,795-796,799-800,830,838,850-851,860-861,873
+console-ui/src/components/UnderlineTabs.tsx
+  h_b680f75345178a 23,39,61,72,82
+console-ui/src/i18n/messages.en.mjs
+  h_b680f75345178a 846,878,1043,1230,1719,2085
+console-ui/src/pages/PluginManagementSummary.tsx
+  h_b680f75345178a 126-151,153-154
+console-ui/src/pages/WelcomeFlowContext.tsx
+  h_b680f75345178a 39
+console-ui/src/pages/agent-sessions.tsx
+  h_b680f75345178a 35,57,511-530
+console-ui/src/pages/cron.tsx
+  h_b680f75345178a 548,598
+console-ui/src/pages/files/files-page.tsx
+  h_b680f75345178a 319,350
+console-ui/src/pages/introspection/index.tsx
+  h_b680f75345178a 240
+console-ui/src/pages/logs/LogWorkbench.tsx
+  h_b680f75345178a 299,306
+console-ui/src/pages/plugin-detail.tsx
+  h_b680f75345178a 568,572
+console-ui/src/pages/schedules.css
+  h_b680f75345178a 9,11,52
+console-ui/src/pages/schedules.tsx
+  h_b680f75345178a 1099,1101,1103-1104
+console-ui/src/pages/task-center-model.mjs
+  h_b680f75345178a 146
+console-ui/src/pages/task-center.tsx
+  h_b680f75345178a 200,256
+console-ui/src/settings.css
+  h_b680f75345178a 85-87,191,193,201-202,223-228
+tests/console-contract.test.mjs
+  h_b680f75345178a 198
+tests/conversation-page.test.mjs
+  h_b680f75345178a 52
+tests/plugins-and-access-internal-ux.test.mjs
+  h_b680f75345178a 93,97,102
+tests/residual-hex-and-jargon-sweep.test.mjs
+  h_b680f75345178a 1-62
+tests/visual-direction-125.test.mjs
+  h_b680f75345178a 43-44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6e5a42ef6340c12015bac1ffcc8c3354954a126c",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
