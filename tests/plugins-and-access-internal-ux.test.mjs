@@ -49,6 +49,10 @@ test('auditActionLabel reads the rpc:-prefixed and auth.tokens.* codes the Host 
     ['rpc:config:patch', '配置变更', 'Configuration change'],
     ['rpc:config:replace-source', '配置变更', 'Configuration change'],
     ['rpc:config:get-source', '读取配置', 'Read configuration'],
+    ['rpc:config:get-project', '读取配置', 'Read configuration'],
+    ['rpc:config:get', '读取配置', 'Read configuration'],
+    ['rpc:config:explain', '读取配置', 'Read configuration'],
+    ['iam.users.enable', '停用/启用用户', 'Disable/enable user'],
   ]
   for (const [code, zh, en] of cases) {
     assert.equal(auditActionLabel(code, tZh), zh, `${code} zh-CN`)

@@ -410,6 +410,7 @@ export function auditActionLabel(action, t) {
     [IAM_RPC.USERS_CREATE]: t('创建用户'),
     [IAM_RPC.USERS_UPDATE]: t('修改用户信息'),
     [IAM_RPC.USERS_DISABLE]: t('停用/启用用户'),
+    'iam.users.enable': t('停用/启用用户'),
     [IAM_RPC.USERS_DELETE]: t('删除用户'),
     [IAM_RPC.USERS_RESET_PASSWORD]: t('重置用户密码'),
     // `zhin console passwd` (local admin) spells it this way.
@@ -423,9 +424,6 @@ export function auditActionLabel(action, t) {
     [IAM_RPC.TOKENS_CREATE]: t('创建 API 令牌'),
     [IAM_RPC.TOKENS_REVOKE]: t('吊销 API 令牌'),
     [IAM_RPC.AUDIT_LIST]: t('查看审计日志'),
-    'config:get': t('读取配置'),
-    'config:get-all': t('读取配置'),
-    'config:get-source': t('读取配置'),
     'config:explain': t('读取配置'),
     'config.read': t('读取配置'),
     'config.write': t('修改配置'),
@@ -442,6 +440,8 @@ export function auditActionLabel(action, t) {
   if (action.startsWith('iam.users.')) return t('用户管理')
   if (action.startsWith('iam.roles.')) return t('角色管理')
   if (action.startsWith('iam.tokens.')) return t('令牌管理')
+  // `config:get` / `config:get-*` are reads (audited only when refused); other `config:` RPCs write.
+  if (action === 'config:get' || action.startsWith('config:get-')) return t('读取配置')
   if (action.startsWith('config.') || action.startsWith('config:')) return t('配置变更')
   return null
 }
