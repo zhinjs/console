@@ -241,12 +241,14 @@ export function BotAccountCard({
             </span>
           ) : null}
 
-          <StatusBadge
-            status={STATE_TO_STATUS_TONE[state]}
-            className="console-bot-card-status-pill shrink-0 tabular-nums whitespace-nowrap"
-          >
-            {statusPillText}
-          </StatusBadge>
+          <span className="console-bot-card-status-wrap">
+            <StatusBadge
+              status={STATE_TO_STATUS_TONE[state]}
+              className="border-0 bg-transparent p-0 shadow-none shrink-0 tabular-nums whitespace-nowrap"
+            >
+              {statusPillText}
+            </StatusBadge>
+          </span>
 
           {toggle ? (
             <Switch
@@ -352,13 +354,13 @@ export function BotAccountCard({
               loading="lazy"
               referrerPolicy="no-referrer"
               onError={() => setImgFailed(true)}
-              className="console-bot-card-avatar-img"
+              className="console-bot-card-avatar-img rounded-full ring-4 ring-[var(--console-surface-raised)]"
             />
           ) : (
             <div
               aria-hidden="true"
               data-tone={platformBadge.tone}
-              className="console-bot-card-avatar-fallback"
+              className="console-bot-card-avatar-fallback rounded-full ring-4 ring-[var(--console-surface-raised)]"
             >
               {monogram ?? <Bot className="h-6 w-6" />}
             </div>
@@ -369,7 +371,7 @@ export function BotAccountCard({
             title={endpoint.adapter}
             data-tone={platformBadge.tone}
             data-code={platformBadge.code}
-            className="console-bot-card-platform-badge"
+            className="console-bot-card-platform-badge rounded-full ring-2 ring-[var(--console-surface-raised)]"
           >
             <PlatformGlyph icon={platformBadge.icon} className="console-bot-card-platform-svg" />
           </span>
@@ -472,7 +474,7 @@ export function BotAccountCard({
                 type="button"
                 size="sm"
                 variant="primary"
-                className="console-bot-card-pill-btn console-bot-card-chat-btn"
+                className="console-bot-card-chat-btn rounded-full bg-foreground px-4 text-background hover:bg-foreground/90"
                 onClick={onOpenChat}
               >
                 <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
@@ -480,7 +482,12 @@ export function BotAccountCard({
                 <ArrowRight className="console-bot-card-chat-arrow h-3.5 w-3.5" aria-hidden="true" />
               </Button>
             ) : (
-              <Button asChild size="sm" variant="primary" className="console-bot-card-pill-btn console-bot-card-chat-btn">
+              <Button
+                asChild
+                size="sm"
+                variant="primary"
+                className="console-bot-card-chat-btn rounded-full bg-foreground px-4 text-background hover:bg-foreground/90"
+              >
                 <Link to={chatHref}>
                   <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{i18n.t('进入聊天')}</span>
@@ -490,39 +497,50 @@ export function BotAccountCard({
             )
           ) : state === 'verify' ? (
             onVerify ? (
-              <Button type="button" size="sm" variant="secondary" className="console-bot-card-pill-btn" onClick={onVerify}>
+              <Button type="button" size="sm" variant="secondary" className="rounded-full px-4" onClick={onVerify}>
                 {i18n.t('立即验证')}
               </Button>
             ) : (
-              <Button asChild size="sm" variant="secondary" className="console-bot-card-pill-btn">
+              <Button asChild size="sm" variant="secondary" className="rounded-full px-4">
                 <Link to={verifyHref}>{i18n.t('立即验证')}</Link>
               </Button>
             )
           ) : state === 'error' ? (
             <>
               {retryHandler ? (
-                <Button type="button" size="sm" variant="secondary" className="console-bot-card-pill-btn" onClick={retryHandler}>
+                <Button type="button" size="sm" variant="secondary" className="rounded-full px-3.5" onClick={retryHandler}>
                   {i18n.t('重试')}
                 </Button>
               ) : null}
               {onEdit ? (
-                <Button type="button" size="sm" variant="primary" className="console-bot-card-pill-btn" onClick={onEdit}>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="primary"
+                  className="rounded-full bg-foreground px-4 text-background hover:bg-foreground/90"
+                  onClick={onEdit}
+                >
                   {i18n.t('修改凭据')}
                 </Button>
               ) : (
-                <Button asChild size="sm" variant="primary" className="console-bot-card-pill-btn">
+                <Button
+                  asChild
+                  size="sm"
+                  variant="primary"
+                  className="rounded-full bg-foreground px-4 text-background hover:bg-foreground/90"
+                >
                   <Link to={editHref}>{i18n.t('修改凭据')}</Link>
                 </Button>
               )}
             </>
           ) : state === 'stopped' ? (
             startHandler ? (
-              <Button type="button" size="sm" variant="secondary" className="console-bot-card-pill-btn" onClick={startHandler}>
+              <Button type="button" size="sm" variant="secondary" className="rounded-full px-4" onClick={startHandler}>
                 <Play className="h-3.5 w-3.5" aria-hidden="true" />
                 {i18n.t('启动账号')}
               </Button>
             ) : (
-              <Button asChild size="sm" variant="secondary" className="console-bot-card-pill-btn">
+              <Button asChild size="sm" variant="secondary" className="rounded-full px-4">
                 <Link to={detailHref}>
                   <Play className="h-3.5 w-3.5" aria-hidden="true" />
                   {i18n.t('启动账号')}
@@ -530,7 +548,7 @@ export function BotAccountCard({
               </Button>
             )
           ) : (
-            <Button asChild size="sm" variant="ghost" className="console-bot-card-pill-btn">
+            <Button asChild size="sm" variant="ghost" className="rounded-full px-3.5">
               <Link to={detailHref}>{i18n.t('详情')}</Link>
             </Button>
           )}
