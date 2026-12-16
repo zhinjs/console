@@ -54,4 +54,22 @@ export function sanitizeAvatarUrl(url?: string): string | null
 
 export function monogramOf(label?: string): string | null
 
-export function resolvePlatformMicroBadge(adapter?: string): { code: string; tone: 1 | 2 | 3 | 4 | 5 }
+export type BotPlatformIconId =
+  | 'qq'
+  | 'telegram'
+  | 'discord'
+  | 'slack'
+  | 'github'
+  | 'feishu'
+  | 'dingtalk'
+  | 'wechat'
+  | 'kook'
+  | 'email'
+  | 'sandbox'
+  | 'generic'
+
+export function resolvePlatformMicroBadge(adapter?: string): {
+  code: string
+  tone: 1 | 2 | 3 | 4 | 5
+  icon: BotPlatformIconId
+}

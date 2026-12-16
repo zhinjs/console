@@ -144,41 +144,44 @@ export function monogramOf(label) {
 }
 
 /**
- * Subtle platform micro-badge shown on the bottom-right corner of the avatar in `dashboard` density.
+ * Platform micro-badge metadata (code, category tint 1..5, and vector icon id).
  * Uses the 5 soft-card category tints (`tone: 1..5`, ADR 0063 D34).
  */
 export function resolvePlatformMicroBadge(adapter) {
   const key = String(adapter ?? '').trim().toLowerCase()
   if (key.includes('icqq') || key === 'qq' || key.includes('qq-') || key.includes('onebot') || key.includes('napcat')) {
-    return { code: 'QQ', tone: 1 }
+    return { code: 'QQ', tone: 1, icon: 'qq' }
   }
   if (key.includes('telegram') || key === 'tg') {
-    return { code: 'TG', tone: 4 }
+    return { code: 'TG', tone: 4, icon: 'telegram' }
   }
   if (key.includes('discord')) {
-    return { code: 'DC', tone: 2 }
+    return { code: 'DC', tone: 2, icon: 'discord' }
   }
   if (key.includes('slack')) {
-    return { code: 'SL', tone: 2 }
+    return { code: 'SL', tone: 2, icon: 'slack' }
   }
   if (key.includes('github')) {
-    return { code: 'GH', tone: 1 }
+    return { code: 'GH', tone: 1, icon: 'github' }
   }
   if (key.includes('lark') || key.includes('feishu')) {
-    return { code: 'FS', tone: 4 }
+    return { code: 'FS', tone: 4, icon: 'feishu' }
   }
   if (key.includes('dingtalk')) {
-    return { code: 'DT', tone: 4 }
+    return { code: 'DT', tone: 4, icon: 'dingtalk' }
   }
-  if (key.includes('wecom') || key.includes('wechat') || key.includes('weixin') || key.includes('kook')) {
-    return { code: key.includes('kook') ? 'KK' : 'WX', tone: 3 }
+  if (key.includes('kook')) {
+    return { code: 'KK', tone: 3, icon: 'kook' }
+  }
+  if (key.includes('wecom') || key.includes('wechat') || key.includes('weixin')) {
+    return { code: 'WX', tone: 3, icon: 'wechat' }
   }
   if (key.includes('email') || key.includes('mail')) {
-    return { code: '@', tone: 5 }
+    return { code: '@', tone: 5, icon: 'email' }
   }
   if (key.includes('sandbox')) {
-    return { code: 'SB', tone: 4 }
+    return { code: 'SB', tone: 4, icon: 'sandbox' }
   }
   const letters = key.replace(/[^a-z0-9]/gi, '').slice(0, 2).toUpperCase() || 'IM'
-  return { code: letters, tone: 1 }
+  return { code: letters, tone: 1, icon: 'generic' }
 }
