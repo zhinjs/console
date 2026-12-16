@@ -142,26 +142,39 @@ export function OneScreenConfig({ connectionScope, onOpenAdvanced }: OneScreenCo
     const next = structuredClone(view.purposes)
     mutate(next)
     const support = ambientJudgeSupport({ view, judge: judgeRead?.judge, judgeError: judgeRead?.error })
-    const useMergedAmbient = support === 'merged' && options?.ambientProfile !== undefined
-    let ambientJudge: { entry: NonNullable<Purposes['ambient']> } | undefined
-    if (useMergedAmbient) {
-      const basePolicy = judgeRead?.judge?.policy ?? view.purposes.ambient ?? {}
-      const entry = {
-        ...basePolicy,
-        ...(Array.isArray(basePolicy.fallbacks) ? { fallbacks: [...basePolicy.fallbacks] } : {}),
+    let ambientJudge: { entry: NonNullable<Purposes['ambient']> | undefined } | undefined
+    if (support === 'merged') {
+      if (options?.ambientProfile !== undefined) {
+        const basePolicy = judgeRead?.judge?.policy ?? view.purposes.ambient ?? {}
+        const entry = {
+          ...basePolicy,
+          ...(Array.isArray(basePolicy.fallbacks) ? { fallbacks: [...basePolicy.fallbacks] } : {}),
+        }
+        if (options.ambientProfile) {
+          entry.profile = options.ambientProfile
+          if (Array.isArray(entry.fallbacks)) {
+            const cleaned = cleanFallbacks(options.ambientProfile, entry.fallbacks)
+            if (cleaned.length > 0) entry.fallbacks = cleaned
+            else delete entry.fallbacks
+          }
+          if (entry.compare === options.ambientProfile) delete entry.compare
+        } else {
+          delete entry.profile
+          delete entry.fallbacks
+        }
+        ambientJudge = { entry }
+      } else {
+        ambientJudge = { entry: undefined }
       }
-      if (options.ambientProfile) entry.profile = options.ambientProfile
-      else delete entry.profile
-      ambientJudge = { entry }
     } else if (options?.ambientProfile !== undefined) {
       if (options.ambientProfile) next.defaults.ambient = options.ambientProfile
       else delete next.defaults.ambient
     }
-    const plan = purposePlan(next, view.purposes, {
+    const purposes = purposePlan(next, view.purposes, {
       fallbacks: supportsPurposeFallbacks(view),
       ambientJudge,
     })
-    const ok = await m.savePlan(plan, { source: m.source })
+    const ok = await m.savePlan({ version: 1, purposes }, { source: m.source })
     if (ok && options?.successMessage) {
       toast.success(options.successMessage)
     }
