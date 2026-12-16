@@ -10,8 +10,8 @@ export declare function readChatRequest(params: URLSearchParams | null | undefin
 export declare function chatRequestKey(value: { type: string; channelType?: string; id?: string } | null | undefined): string | null
 export declare function writeChatRequest(params: URLSearchParams | null | undefined, value: { type: string; channelType?: string; id?: string } | null | undefined): URLSearchParams
 export declare function chatPane(mode: 'account' | 'conversation', selection: unknown): 'list' | 'chat'
-export type ComposerNoticeReason = 'read-only' | 'offline'
-export declare function composerAvailability(input: { canOperate: boolean; connected?: boolean | null }): { mode: 'compose' } | { mode: 'notice'; reason: ComposerNoticeReason }
+export type ComposerNoticeReason = 'read-only' | 'offline' | 'left-group'
+export declare function composerAvailability(input: { canOperate: boolean; connected?: boolean | null; leftGroup?: boolean }): { mode: 'compose' } | { mode: 'notice'; reason: ComposerNoticeReason }
 export declare const COMPOSER_NOTICE_COPY: Readonly<Record<ComposerNoticeReason, string>>
 export declare const CONTINUATION_WINDOW_MS: number
 export declare function continuationFlags(

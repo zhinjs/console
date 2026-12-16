@@ -61,9 +61,11 @@ export function chatPane(mode, selection) {
  * known to be offline, there is no input at all (only the reason); an unknown connection state does
  * not block, the Host answers the send.
  */
-export function composerAvailability({ canOperate, connected }) {
+export function composerAvailability({ canOperate, connected, leftGroup = false }) {
   if (!canOperate) return { mode: 'notice', reason: 'read-only' }
   if (connected === false) return { mode: 'notice', reason: 'offline' }
+  // The account's group list no longer has this group (left or removed): only its history remains.
+  if (leftGroup) return { mode: 'notice', reason: 'left-group' }
   return { mode: 'compose' }
 }
 
@@ -71,6 +73,7 @@ export function composerAvailability({ canOperate, connected }) {
 export const COMPOSER_NOTICE_COPY = Object.freeze({
   'read-only': '当前身份只能读取消息记录，不提供消息编辑器。',
   offline: '账号离线，暂时不能发送消息。账号恢复在线后输入框会出现。',
+  'left-group': '账号已不在这个群里（已退出或被移出），只能查看历史消息，不能再发消息。',
 })
 
 /** Messages closer than this (3 minutes), from the same sender and direction, share one header & avatar. */

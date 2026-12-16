@@ -565,6 +565,7 @@ export function useEndpointConsole(target?: EndpointWorkspaceTarget) {
     // channel manager
     listLoading: channelMgr.listLoading,
     listNotice: channelMgr.listNotice,
+    groupRoster: channelMgr.groupRoster,
     selection: channelMgr.selection,
     setSelection: channelMgr.setSelection,
     listSearch: channelMgr.listSearch,

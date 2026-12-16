@@ -84,6 +84,7 @@ function renderRow({ toasts, onQuote = () => {}, onForward = () => {}, message: 
     './ChatAvatar': { ChatAvatar: 'chat-avatar' },
     './ChatContextMenu': { ChatContextMenu: 'chat-context-menu' },
     '../../utils/console-access.mjs': { hasConsolePermission: () => true },
+    './ReactionPickerDialog': { ReactionPickerDialog: () => null },
     './rich-segments-model.mjs': { isImageOnlyContent: () => false },
   }
   new Function('require', 'module', 'exports', compiled)(name => Object.hasOwn(mocks, name) ? mocks[name] : require(name), module, module.exports)
@@ -116,6 +117,20 @@ test('message actions are named after what they really send', () => {
   actions[0].onSelect(); actions[1].onSelect()
   assert.deepEqual(quoted, [{ id: 'platform-1', platformId: 'platform-1', senderName: '甲', summary: '你好' }])
   assert.deepEqual(forwarded, quoted)
+})
+
+test('回应 and 撤回 appear only where the page offers them, never on a pending bubble', () => {
+  const plain = menu(renderRow({ toasts: [] })).map(item => item.key)
+  assert.ok(!plain.includes('react') && !plain.includes('recall'), 'no Host facts: neither is offered')
+  const recalled = []
+  const items = menu(renderRow({ toasts: [], reactions: [{ value: '76', label: '赞' }], onReact() {}, onRecall: () => recalled.push(1) }))
+  assert.deepEqual(items.map(item => item.label), ['复制', '引用文本', '以文本转发', '回应', '撤回', '诊断这条入站消息'])
+  assert.equal(typeof items[3].dialog, 'function', '回应 opens the picker')
+  assert.equal(items[4].separated, true)
+  items[4].onSelect()
+  assert.deepEqual(recalled, [1])
+  const pending = menu(renderRow({ toasts: [], message: { outgoing: true, local: true, delivery: 'sending' }, reactions: [], onReact() {}, onRecall() {} })).map(item => item.key)
+  assert.ok(!pending.includes('react') && !pending.includes('recall'))
 })
 
 async function clickCopy(clipboard, document) {

@@ -8,7 +8,8 @@ const port = Number(process.argv[2] ?? process.env.UI_PREVIEW_PORT ?? 18087)
 configureLoginFixture({ port })
 const origins = new Set(['http://localhost:9000', 'http://127.0.0.1:9000', 'http://localhost:5173', 'http://127.0.0.1:5173', ...(process.env.UI_PREVIEW_ORIGIN ? [process.env.UI_PREVIEW_ORIGIN] : [])])
 const endpoints = [
-  { name: 'preview-community', adapter: 'icqq', connected: true, status: 'online', transportState: 'open', phase: 'ready', endpoint: { adapter: 'icqq', id: 'preview-community' }, managementCapabilities: ['listFriends', 'listGroups', 'listChannels', 'listGroupMembers'], pendingRequestCount: 0, pendingNoticeCount: 0 },
+  { name: 'preview-community', adapter: 'icqq', connected: true, status: 'online', transportState: 'open', phase: 'ready', endpoint: { adapter: 'icqq', id: 'preview-community' }, managementCapabilities: ['listFriends', 'listGroups', 'listChannels', 'listGroupMembers'], pendingRequestCount: 0, pendingNoticeCount: 0,
+    kinds: { private: { quote: true, recall: { timeLimitSeconds: 120 } }, group: { quote: true, recall: { timeLimitSeconds: 120 }, reaction: { emojis: [{ value: '76', label: '赞' }, { value: '66', label: '爱心' }, { value: '124', label: 'OK' }, { value: '99', label: '鼓掌' }, { value: '182', label: '笑哭' }, { value: '271', label: '吃瓜' }] } }, channel: { quote: false } } },
   { name: 'preview-support', adapter: 'telegram', connected: false, status: 'offline', transportState: 'stopped', phase: 'stopped', endpoint: { adapter: 'telegram', id: 'preview-support' }, managementCapabilities: [], pendingRequestCount: 0, pendingNoticeCount: 0 },
 ]
 const logs = [
@@ -55,6 +56,10 @@ const chatHistory = {
     { sender: { id: 'self', name: 'Zhin' }, at: 11.5 * MINUTE, direction: 'outbound', text: '运行记录也已检查，没有失败的回合。' },
     { sender: { id: '10002', name: '测试同学' }, at: 4 * MINUTE, direction: 'inbound', text: '好的，那我这边开始回归。有问题在群里说。' },
   ],
+  // A group the account has left: history only (not in endpoint.groups).
+  'group:20009': [
+    { sender: { id: '10002', name: '测试同学' }, at: 3 * 24 * 60 * MINUTE, direction: 'inbound', text: '这个群下周解散，大家移步新群。' },
+  ],
   'private:10001': [
     { sender: { id: '10001', name: '演示用户' }, at: 30 * MINUTE, direction: 'inbound', text: '你好，帮我看看今天的提醒有没有发出去？' },
     { sender: { id: 'self', name: 'Zhin' }, at: 29 * MINUTE, direction: 'outbound', text: '已发送：今天 9:00 的站会提醒。' },
@@ -65,6 +70,8 @@ const groupMembers = [
   { user_id: 10001, nickname: '演示同事', role: 'admin' },
   { user_id: 10002, nickname: '测试同学', role: 'member' },
   { user_id: 10005, nickname: '新同学', role: 'member' },
+  // The preview account itself (its endpoint key is its uid, as on QQ): an admin, so 撤回 shows on members' messages.
+  { user_id: 'preview-community', nickname: 'Zhin', role: 'admin' },
 ]
 const traceSessions = [
   { session_key: 'icqq:preview-community:group:20001', turns: 18, last_started_at: Date.now() - 12 * MINUTE, last_status: 'completed' },
@@ -1023,6 +1030,7 @@ const server = createServer(async (request, response) => {
     if (type === 'endpoint.channels') { json(envelope({ channels: [] })); return }
     if (type === 'endpoint.group_members' || type === 'endpoint.groupMembers') { json(envelope({ members: groupMembers })); return }
     // Synthetic send receipts for screenshots: text with #ok "succeeds", #timeout is a gateway timeout, anything else is refused.
+    if (type === 'endpoint.recall_message' || type === 'endpoint.react_message') { json(envelope({ success: true })); return }
     if (type === 'endpoint.send_message') {
       const text = JSON.stringify(body.content ?? '')
       if (text.includes('#ok')) { json(envelope({ messageId: `preview-sent-${++sentCount}` })); return }

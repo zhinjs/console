@@ -5,7 +5,13 @@ export interface EndpointInfo {
   connected: boolean
   status: 'online' | 'offline'
   /** Per conversation kind (`ConsoleEndpointSummary.kinds`); absent on older Hosts. */
-  kinds?: Partial<Record<'private' | 'group' | 'channel', { quote?: boolean }>>
+  kinds?: Partial<Record<'private' | 'group' | 'channel', {
+    quote?: boolean
+    /** `endpoint.recall_message` works here; `timeLimitSeconds`: a plain member's window for own messages. */
+    recall?: { timeLimitSeconds?: number }
+    /** `endpoint.react_message` works here; `emojis` is the vocabulary (empty: any emoji). */
+    reaction?: { emojis?: ReadonlyArray<{ value: string; label?: string }> }
+  }>>
   /** Stable capability ids advertised by `endpoint.list` / `endpoint.info`. */
   managementCapabilities?: readonly string[]
   /** Classified reason of the last failed start while offline. */
