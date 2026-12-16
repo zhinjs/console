@@ -42,7 +42,7 @@ export function ConversationRow({ entry, active, onSelect, adapter, menu = [] }:
     >
       <ChatAvatar
         name={entry.name}
-        src={adapter ? conversationAvatarUrl(adapter, entry.channelType, entry.id) : null}
+        src={adapter ? conversationAvatarUrl(adapter, entry.channelType, entry.id, entry.avatar) : (entry.avatar ?? null)}
         className="im-conversation-avatar shrink-0"
         style={conversationAvatarStyle(`${entry.channelType}:${entry.id}`, entry.channelType)}
       />

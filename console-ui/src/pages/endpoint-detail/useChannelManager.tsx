@@ -62,6 +62,8 @@ interface ChannelEntry {
   name: string
   channelType: ConversationChannelType
   parent?: ChannelParentRef
+  /** Picture the Host listed for this conversation. */
+  avatar?: string
 }
 
 function normalizeList<T>(items: unknown[], map: (raw: Record<string, unknown>) => T): T[] {
@@ -383,6 +385,7 @@ export function useChannelManager(params: {
       name: string,
       channelType: ConversationChannelType,
       parent?: ChannelParentRef,
+      avatar?: string,
     ): ConversationEntry => {
       const key = conversationKey(channelType, id)
       const meta = metaIndex.get(key)
@@ -392,6 +395,7 @@ export function useChannelManager(params: {
         name: displayName,
         channelType,
         ...(parent ? { parent } : {}),
+        ...(avatar ? { avatar } : {}),
         lastMessagePreview: meta?.lastMessagePreview,
         lastMessageAt: meta?.lastMessageAt,
         unreadCount: unreadCountForConversation(adapter, endpointId, channelType, id, meta),
@@ -409,6 +413,7 @@ export function useChannelManager(params: {
         id,
         name: resolveDisplayName('private', id, f.nickname || f.remark || id),
         channelType: 'private',
+        ...(f.avatar ? { avatar: f.avatar } : {}),
       })
     })
     groups.forEach((g) => {
@@ -417,6 +422,7 @@ export function useChannelManager(params: {
         id,
         name: resolveDisplayName('group', id, g.name),
         channelType: 'group',
+        ...(g.avatar ? { avatar: g.avatar } : {}),
       })
     })
     channelList.forEach((c) => {
@@ -425,6 +431,7 @@ export function useChannelManager(params: {
         name: resolveDisplayName('channel', c.id, c.name),
         channelType: 'channel',
         parent: c.parent,
+        ...(c.avatar ? { avatar: c.avatar } : {}),
       })
     })
     return list
@@ -445,18 +452,20 @@ export function useChannelManager(params: {
           String(f.user_id),
           f.nickname || f.remark || f.user_id,
           'private',
+          undefined,
+          f.avatar,
         ),
       ),
     ).filter(filterEntry)
 
     const groupEntries = sortEntries(
       groups.map((g) =>
-        buildEntry(String(g.group_id), g.name, 'group'),
+        buildEntry(String(g.group_id), g.name, 'group', undefined, g.avatar),
       ),
     ).filter(filterEntry)
 
     const channelEntries = sortEntries(
-      channelList.map((c) => buildEntry(c.id, c.name, 'channel', c.parent)),
+      channelList.map((c) => buildEntry(c.id, c.name, 'channel', c.parent, c.avatar)),
     ).filter(filterEntry)
 
     const showPrivate = (canListFriends && !unsupportedLists.has('private')) || privateEntries.length > 0

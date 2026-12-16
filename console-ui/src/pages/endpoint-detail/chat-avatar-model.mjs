@@ -2,10 +2,11 @@
  * Avatar addresses for the chat workspace (QQ-style: every message, member and conversation shows
  * a picture, falling back to initials).
  *
- * The Host does not send sender avatars yet. QQ personal-number adapters (ICQQ, Milky, OneBot 11 /
- * NapCat / Lagrange) address users and groups by QQ number, and QQ serves their public avatars at
- * stable qlogo addresses, so those are derived here. Other platforms (and QQ official bots, whose
- * ids are openids) get no derived address: the initials are shown instead.
+ * An address the Host sends always wins: message senders (`sender.avatar`, live and in history),
+ * member rows (`avatar`), friends / groups / channels (`avatar`). Without one, QQ personal-number
+ * adapters (ICQQ, Milky, OneBot 11 / NapCat / Lagrange) address users and groups by QQ number, and
+ * QQ serves their public avatars at stable qlogo addresses, so those are derived here. Otherwise
+ * the initials are shown.
  */
 
 const QQ_NUMBER = /^[1-9]\d{4,11}$/u
@@ -36,15 +37,43 @@ export function userAvatarUrl(adapter, userId, given) {
 }
 
 /** Avatar of a group conversation. */
-export function groupAvatarUrl(adapter, groupId) {
+export function groupAvatarUrl(adapter, groupId, given) {
+  const explicit = safeAvatarUrl(given)
+  if (explicit) return explicit
   const id = String(groupId ?? '').trim()
   if (!usesQqNumbers(adapter) || !QQ_NUMBER.test(id)) return null
   return `https://p.qlogo.cn/gh/${id}/${id}/100`
 }
 
 /** Avatar of a conversation row / chat header: private chats show the peer, groups the group. */
-export function conversationAvatarUrl(adapter, channelType, id) {
-  if (channelType === 'private') return userAvatarUrl(adapter, id)
-  if (channelType === 'group') return groupAvatarUrl(adapter, id)
-  return null
+export function conversationAvatarUrl(adapter, channelType, id, given) {
+  if (channelType === 'private') return userAvatarUrl(adapter, id, given)
+  if (channelType === 'group') return groupAvatarUrl(adapter, id, given)
+  return safeAvatarUrl(given)
+}
+
+/** The Host-given picture of a member row (`avatar`, or Satori-shaped `user.avatar`). */
+export function memberAvatarOf(member) {
+  if (!member || typeof member !== 'object') return null
+  return safeAvatarUrl(member.avatar) ?? safeAvatarUrl(member.user?.avatar)
+}
+
+/**
+ * `userId -> picture` from what the Host sent: member rows first, then message senders (latest
+ * wins). A sender's messages from before their avatar was known (a profile looked up after their
+ * first message) then show it too.
+ */
+export function knownAvatarIndex(members, messages) {
+  const index = new Map()
+  for (const member of Array.isArray(members) ? members : []) {
+    const id = String(member?.user_id ?? member?.id ?? member?.user?.id ?? '').trim()
+    const avatar = memberAvatarOf(member)
+    if (id && avatar) index.set(id, avatar)
+  }
+  for (const message of Array.isArray(messages) ? messages : []) {
+    const id = String(message?.sender?.id ?? '').trim()
+    const avatar = safeAvatarUrl(message?.sender?.avatar)
+    if (id && avatar) index.set(id, avatar)
+  }
+  return index
 }

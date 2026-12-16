@@ -5,13 +5,14 @@ import ts from 'typescript'
 import * as locale from '../console-ui/src/i18n/locale.mjs'
 import { listUnsupported, conversationListNotice } from '../console-ui/src/pages/endpoint-detail/conversation-list-notice.mjs'
 import { deliveryFailureText } from '../console-ui/src/pages/endpoint-detail/chat-workspace-model.mjs'
+import * as chatAvatarModel from '../console-ui/src/pages/endpoint-detail/chat-avatar-model.mjs'
 
 const root = new URL('../console-ui/src/pages/endpoint-detail/', import.meta.url)
 const read = name => readFileSync(new URL(name, root), 'utf8')
 
 function loadLabels() {
   const { outputText } = ts.transpileModule(read('conversation-labels.ts'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } })
-  const deps = { '../../i18n/locale.mjs': locale, '../../contracts/zhin-console': { ENDPOINT_RPC: { CHANNELS: 'endpoint.channels' } } }
+  const deps = { '../../i18n/locale.mjs': locale, '../../contracts/zhin-console': { ENDPOINT_RPC: { CHANNELS: 'endpoint.channels' } }, './chat-avatar-model.mjs': chatAvatarModel }
   const module = { exports: {} }
   new Function('require', 'module', 'exports', outputText)(name => { assert.ok(name in deps, name); return deps[name] }, module, module.exports)
   return module.exports
@@ -64,4 +65,13 @@ test('the send path shows the translated failure on the bubble and in the toast'
   assert.match(history, /const failure = deliveryFailureText\(e, i18n\.locale\)\n\s*updateLocal\(\{ delivery, failure \}\)/)
   assert.match(history, /toastError\(failure, i18n\.t\("发送到 \{0\} 失败"/)
   assert.doesNotMatch(history, /failure: \(e as Error\)\.message/)
+})
+
+test('listed friends, groups and channels keep their http(s) picture', () => {
+  const { normalizeFriendRecord, normalizeGroupRecord, normalizeChannelRecord } = loadLabels()
+  assert.deepEqual(normalizeFriendRecord({ user_id: 'U1', nickname: 'Alice', avatar: 'https://cdn.example/u1.png' }),
+    { user_id: 'U1', nickname: 'Alice', remark: '', avatar: 'https://cdn.example/u1.png' })
+  assert.deepEqual(normalizeGroupRecord({ group_id: 'G1', name: 'Team', avatar: 'javascript:x' }), { group_id: 'G1', name: 'Team' })
+  assert.deepEqual(normalizeChannelRecord({ id: 'C1', name: 'general', parent: { type: 'guild', id: 'g1', name: 'Guild' }, avatar: 'https://cdn.example/g1.png' }),
+    { id: 'C1', name: 'Guild / general', parent: { type: 'guild', id: 'g1', name: 'Guild' }, avatar: 'https://cdn.example/g1.png' })
 })

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { conversationAvatarUrl, groupAvatarUrl, safeAvatarUrl, userAvatarUrl, usesQqNumbers } from '../console-ui/src/pages/endpoint-detail/chat-avatar-model.mjs'
+import { conversationAvatarUrl, groupAvatarUrl, knownAvatarIndex, memberAvatarOf, safeAvatarUrl, userAvatarUrl, usesQqNumbers } from '../console-ui/src/pages/endpoint-detail/chat-avatar-model.mjs'
 
 test('QQ-number adapters get qlogo pictures for users and groups', () => {
   for (const adapter of ['icqq', '@zhin.js/adapter-icqq', 'milky', 'onebot11', 'napcat']) assert.equal(usesQqNumbers(adapter), true, adapter)
@@ -25,4 +25,25 @@ test('a picture the Host sends wins, and only http(s) addresses are used', () =>
   assert.equal(userAvatarUrl('icqq', '10001', 'javascript:alert(1)'), 'https://q1.qlogo.cn/g?b=qq&nk=10001&s=100')
   assert.equal(safeAvatarUrl('data:image/png;base64,AAAA'), null)
   assert.equal(safeAvatarUrl(' http://a.example/x.png '), 'http://a.example/x.png')
+})
+
+test('Host-listed conversation pictures win over derived ones, channels included', () => {
+  assert.equal(groupAvatarUrl('discord', 'g1', 'https://cdn.discordapp.com/icons/g1/x.png'), 'https://cdn.discordapp.com/icons/g1/x.png')
+  assert.equal(groupAvatarUrl('icqq', '10001', 'https://cdn.example/g.png'), 'https://cdn.example/g.png')
+  assert.equal(conversationAvatarUrl('kook', 'channel', 'c1', 'https://img.kookapp.cn/g.png'), 'https://img.kookapp.cn/g.png')
+  assert.equal(conversationAvatarUrl('slack', 'private', 'U1', 'https://avatars.slack-edge.com/u.png'), 'https://avatars.slack-edge.com/u.png')
+  assert.equal(conversationAvatarUrl('kook', 'channel', 'c1', 'javascript:x'), null)
+})
+
+test('member rows and message senders feed one userId -> picture index', () => {
+  assert.equal(memberAvatarOf({ user: { id: 'u1', avatar: 'https://cdn.example/u1.png' } }), 'https://cdn.example/u1.png')
+  assert.equal(memberAvatarOf({ id: 'u2', avatar: 'ftp://x' }), null)
+  const index = knownAvatarIndex(
+    [{ id: 'u1', avatar: 'https://cdn.example/m1.png' }, { user: { id: 'u3', avatar: 'https://cdn.example/m3.png' } }],
+    [{ sender: { id: 'u1', avatar: 'https://cdn.example/s1.png' } }, { sender: { id: 'u2' } }, { sender: { id: 'u4', avatar: 'https://cdn.example/s4.png' } }],
+  )
+  assert.equal(index.get('u1'), 'https://cdn.example/s1.png', 'latest message picture wins')
+  assert.equal(index.get('u2'), undefined)
+  assert.equal(index.get('u3'), 'https://cdn.example/m3.png')
+  assert.equal(index.get('u4'), 'https://cdn.example/s4.png')
 })

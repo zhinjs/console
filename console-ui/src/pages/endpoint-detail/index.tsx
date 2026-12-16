@@ -89,7 +89,7 @@ import { ChatMessageRow, type MessageDraftReference } from './ChatMessageRow'
 import { ChatAvatar } from './ChatAvatar'
 import { ChatContextMenu, type ChatMenuItem } from './ChatContextMenu'
 import { ConversationSettingsSheet } from './ConversationSettingsSheet'
-import { conversationAvatarUrl, userAvatarUrl } from './chat-avatar-model.mjs'
+import { conversationAvatarUrl, knownAvatarIndex, userAvatarUrl } from './chat-avatar-model.mjs'
 import { nativeQuoteAvailable, referenceSendOptions } from './message-reference-model.mjs'
 import { ChatScrollArea } from './ChatScrollArea'
 import { MessageDiagnosticsProvider } from './MessageDiagnostics'
@@ -782,6 +782,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
     const role = memberRoleOf(record)
     return { raw: m, uid, name, role, index: i }
   })
+  const avatarByUid = useMemo(() => knownAvatarIndex(members, channelMessages), [members, channelMessages])
   const mentionCandidates: MentionCandidate[] =
     mentionTrigger && selection?.type === 'channel' && selection.channelType !== 'private'
       ? filterMentionCandidates(normalizedMembers, mentionTrigger.query, {
@@ -876,7 +877,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                   onDoubleClick={readOnly ? undefined : () => { insertMention({ target: uid, name: item.name }); setMemberDrawerIsOpen(false) }}
                 >
                   <div className="im-member-card-main">
-                    <ChatAvatar name={item.name} src={userAvatarUrl(adapter, uid)} className="im-member-avatar" />
+                    <ChatAvatar name={item.name} src={userAvatarUrl(adapter, uid, avatarByUid.get(uid))} className="im-member-avatar" />
                     <span className="im-member-identity">
                       <span className="im-member-name-row">
                         <span className="im-member-name" title={item.name}>{item.name}</span>
@@ -913,9 +914,15 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
   let lastDay = ''
   const continued = continuationFlags(channelMessages)
   const availability = composerAvailability({ canOperate: !readOnly, connected: info?.connected })
-  const selectedName = selection?.type === 'channel'
-    ? channels.find((entry) => entry.channelType === selection.channelType && entry.id === selection.id)?.name ?? selection.name
-    : ''
+  const selectedEntry = selection?.type === 'channel'
+    ? channels.find((entry) => entry.channelType === selection.channelType && entry.id === selection.id)
+    : undefined
+  const selectedName = selection?.type === 'channel' ? selectedEntry?.name ?? selection.name : ''
+  // A private chat with no listed picture shows the peer's picture from their messages.
+  const selectedAvatar = selection?.type === 'channel'
+    ? conversationAvatarUrl(adapter, selection.channelType, selection.id,
+      selectedEntry?.avatar ?? (selection.channelType === 'private' ? avatarByUid.get(selection.id) : undefined))
+    : null
 
   return (
     <MessageDiagnosticsProvider>
@@ -972,7 +979,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                     {getChannelIcon(selection.channelType)}
                   </div>
                 ) : (
-                  <ChatAvatar name={selectedName} src={conversationAvatarUrl(adapter, selection.channelType, selection.id)} className="im-chat-avatar shrink-0" />
+                  <ChatAvatar name={selectedName} src={selectedAvatar} className="im-chat-avatar shrink-0" />
                 )}
                 <div className="im-chat-title">
                   <h2 title={selectedName}>
@@ -1028,7 +1035,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                     endpoint={info?.endpoint}
                     selection={selection}
                     name={selectedName}
-                    avatarSrc={selection.channelType === 'channel' ? null : conversationAvatarUrl(adapter, selection.channelType, selection.id)}
+                    avatarSrc={selectedAvatar}
                     memberCount={memberCounts.total}
                     mode={mode}
                     side={isMobile ? 'bottom' : 'right'}
@@ -1107,7 +1114,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                           ) : null}
                           <ChatMessageRow
                             message={m}
-                            avatars={{ sender: userAvatarUrl(adapter, senderId, m.sender?.avatar), self: selfAvatar, selfName: selfName }}
+                            avatars={{ sender: userAvatarUrl(adapter, senderId, m.sender?.avatar ?? avatarByUid.get(String(senderId))), self: selfAvatar, selfName: selfName }}
                             showSenderName={selection.channelType !== 'private'}
                             memberMenu={!m.outgoing && selection.channelType === 'group' && senderId ? memberMenuItems(senderId, senderLabel, senderRoleKind ?? 'unknown') : undefined}
                             developerMode={developerMode}
