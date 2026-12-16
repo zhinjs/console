@@ -96,6 +96,9 @@ export function useChannelManager(params: {
 
   const [friends, setFriends] = useState<FriendsEntry[]>([])
   const [groups, setGroups] = useState<GroupsEntry[]>([])
+  // Group ids the account's own group list returned (null: not read, unsupported or failed). A group
+  // only known from history and absent here was left: the chat shows its history without a composer.
+  const [groupRoster, setGroupRoster] = useState<ReadonlySet<string> | null>(null)
   const [channelList, setChannelList] = useState<ChannelsEntry[]>([])
   const [listLoading, setListLoading] = useState(false)
   // What the last list read found; the notice is worded from it and the account's connection state, so a
@@ -138,7 +141,7 @@ export function useChannelManager(params: {
     if (previousCacheScope.current !== cacheScope) setSelection(null)
     previousCacheScope.current = cacheScope
     setListOutcome(null)
-    setFriends([]); setGroups([]); setChannelList([]); setMetaIndex(new Map()); setNameIndex(new Map())
+    setFriends([]); setGroups([]); setGroupRoster(null); setChannelList([]); setMetaIndex(new Map()); setNameIndex(new Map())
   }, [cacheScope])
 
   const [listSearch, setListSearch] = useState('')
@@ -284,6 +287,7 @@ export function useChannelManager(params: {
     }
     let nextFriends: FriendsEntry[] = []
     let nextGroups: GroupsEntry[] = []
+    let nextRoster: ReadonlySet<string> | null = null
     let nextChannels: ChannelsEntry[] = []
     let usedInboxFallback = false
     let inboxMergedCount = 0
@@ -312,6 +316,8 @@ export function useChannelManager(params: {
           nextGroups = normalizeList(g.groups ?? [], normalizeGroupRecord).filter(
             (x) => x.group_id !== '',
           )
+          // An empty list (an account still syncing answers one) proves nothing about a single group.
+          if (nextGroups.length > 0) nextRoster = new Set(nextGroups.map((x) => String(x.group_id)))
         } catch (e) {
           failed('group', "群列表：{0}", e)
         }
@@ -343,6 +349,7 @@ export function useChannelManager(params: {
       if (!isInboxCacheScopeActive(cacheScope)) return
       setFriends(nextFriends)
       setGroups(nextGroups)
+      setGroupRoster(nextRoster)
       setChannelList(nextChannels)
       setUnsupportedLists(unsupported)
       await refreshMetadata()
@@ -658,6 +665,7 @@ export function useChannelManager(params: {
     getChannelIcon,
     setFriends,
     setGroups,
+    groupRoster,
     setChannelList,
     removeFriend,
   }

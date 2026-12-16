@@ -77,7 +77,7 @@ import {
   continuationFlags,
 } from './chat-workspace-model.mjs'
 import { readDraftStore, updateDraftStore, writeDraftStore } from './chat-draft-store.mjs'
-import type { ConversationEntry, SidebarSelection } from './types'
+import type { ChatRow, ConversationEntry, SidebarSelection } from './types'
 import {
   GROUP_PANEL_DRAWER_QUERY,
   memberDrawerAvailable,
@@ -89,7 +89,7 @@ import { ChatMessageRow, type MessageDraftReference } from './ChatMessageRow'
 import { ChatAvatar } from './ChatAvatar'
 import { ChatContextMenu, type ChatMenuItem } from './ChatContextMenu'
 import { ConversationSettingsSheet } from './ConversationSettingsSheet'
-import { conversationAvatarUrl, userAvatarUrl } from './chat-avatar-model.mjs'
+import { conversationAvatarUrl, userAvatarUrl, usesQqNumbers } from './chat-avatar-model.mjs'
 import { nativeQuoteAvailable, referenceSendOptions } from './message-reference-model.mjs'
 import { ChatScrollArea } from './ChatScrollArea'
 import { MessageDiagnosticsProvider } from './MessageDiagnostics'
@@ -115,7 +115,10 @@ import {
   type MessageContent,
 } from '../../utils/parseComposerContent'
 import { dayKey, dayLabel } from './date-utils'
-import { ENDPOINT_RPC } from '../../contracts/zhin-console'
+import { toRpcChannelParent } from './conversation-labels'
+import { CONSOLE_RPC, ENDPOINT_RPC } from '../../contracts/zhin-console'
+import { requestConsole } from '../../utils/console-rpc'
+import { canRecallMessage, messagePlatformId, reactionOptions, recallFacts } from './message-actions-model.mjs'
 import { hasConsolePermission } from '../../utils/console-access.mjs'
 import type { GroupAction } from './useGroupActions'
 import {
@@ -228,6 +231,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
     info,
     loadErr,
     reloadInfo,
+    groupRoster,
     msgContent,
     setMsgContent,
     sending,
@@ -392,6 +396,8 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
   // The conversation settings sheet also opens from a row's 「会话设置」 (after selecting that row).
   // Keyed by conversation, so a sheet left open never pops up again on another conversation.
   const [settingsFor, setSettingsFor] = useState<string | null>(null)
+  // Messages this Console recalled (platform ids): shown as QQ's 「你撤回了一条消息」 line until reload.
+  const [recalledIds, setRecalledIds] = useState<ReadonlySet<string>>(() => new Set())
   /** QQ-style right-click (long-press) menu of a conversation row. */
   const conversationMenu = (entry: ConversationEntry): ChatMenuItem[] => {
     const group = entry.channelType === 'group'
@@ -742,6 +748,54 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
   }
 
   const nativeQuote = nativeQuoteAvailable(info?.kinds, selection?.type === 'channel' ? selection.channelType : undefined)
+  const openKind = selection?.type === 'channel' ? selection.channelType : undefined
+  // The account's group list was read and no longer has the open group: history only.
+  const leftGroup = selection?.type === 'channel' && selection.channelType === 'group' && info?.connected === true
+    && groupRoster != null && !groupRoster.has(selection.id)
+  const recallKind = readOnly || leftGroup ? null : recallFacts(info?.kinds, openKind)
+  const reactionKind = readOnly || leftGroup ? null : reactionOptions(info?.kinds, openKind)
+
+  /** The conversation address of `endpoint.recall_message` / `endpoint.react_message` (as a send names it). */
+  const messageAddress = () => selection?.type === 'channel'
+    ? {
+        adapter, endpointKey: endpointId, channelType: selection.channelType, channelId: selection.id,
+        ...(selection.parent ? { parent: toRpcChannelParent(selection.parent) } : {}),
+      }
+    : null
+
+  const recallMessage = async (message: ChatRow, own: boolean, senderName: string) => {
+    const address = messageAddress()
+    const messageId = messagePlatformId(message)
+    if (!address || !messageId) return
+    // Recalling someone else's message is a moderation step: confirm it, as QQ asks for 撤回 on others.
+    if (!own) {
+      const ok = await confirm({
+        title: i18n.t('撤回消息'),
+        description: i18n.t('确定撤回「{0}」的这条消息？', [senderName]),
+        confirmLabel: i18n.t('撤回'),
+        variant: 'destructive',
+      })
+      if (!ok) return
+    }
+    try {
+      await requestConsole({ type: CONSOLE_RPC.MESSAGE_RECALL, ...address, messageId })
+      setRecalledIds(previous => new Set(previous).add(messageId))
+    } catch (error) {
+      toast.error((error as Error).message, i18n.t('撤回失败'))
+    }
+  }
+
+  const reactToMessage = async (message: ChatRow, emoji: string) => {
+    const address = messageAddress()
+    const messageId = messagePlatformId(message)
+    if (!address || !messageId) return
+    try {
+      await requestConsole({ type: CONSOLE_RPC.MESSAGE_REACT, ...address, messageId, emoji })
+      toast.success(i18n.t('已回应'))
+    } catch (error) {
+      toast.error((error as Error).message, i18n.t('回应失败'))
+    }
+  }
 
   const handleSendWithDrafts = () => {
     const overrideSegments = buildComposerSegments()
@@ -912,7 +966,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
 
   let lastDay = ''
   const continued = continuationFlags(channelMessages)
-  const availability = composerAvailability({ canOperate: !readOnly, connected: info?.connected })
+  const availability = composerAvailability({ canOperate: !readOnly, connected: info?.connected, leftGroup })
   const selectedName = selection?.type === 'channel'
     ? channels.find((entry) => entry.channelType === selection.channelType && entry.id === selection.id)?.name ?? selection.name
     : ''
@@ -1097,6 +1151,25 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                         : undefined
                       const senderRole = senderRoleKind === 'owner' || senderRoleKind === 'admin' ? senderRoleKind : undefined
                       const senderLabel = m.sender?.name || senderId
+                      const platformId = messagePlatformId(m)
+                      // The account's own messages: sent from here, or by the account elsewhere (QQ numbers: endpoint key = own uid).
+                      const own = m.outgoing === true || (senderId !== '' && senderId === String(endpointId))
+                      const recallable = recallKind !== null && platformId !== '' && canRecallMessage({
+                        own,
+                        timestamp: m.timestamp,
+                        now: Date.now(),
+                        channelType: selection.channelType,
+                        selfRole: selection.channelType === 'group' ? memberRoleByUid.get(String(endpointId)) : undefined,
+                        senderRole: senderRoleKind,
+                        timeLimitSeconds: recallKind.timeLimitSeconds,
+                      })
+                      if (platformId && recalledIds.has(platformId)) {
+                        return (
+                          <div key={m.id} className="im-date-pill im-recalled-line" role="status">
+                            {own ? i18n.t('你撤回了一条消息') : i18n.t('你撤回了「{0}」的一条消息', [senderLabel])}
+                          </div>
+                        )
+                      }
                       return (
                         <Fragment key={m.id}>
                           {showDate || showTime ? (
@@ -1119,6 +1192,10 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                                 m.platformMessageId === highlightedRowId)
                             }
                             senderRole={senderRole}
+                            reactions={reactionKind !== null && platformId ? reactionKind : undefined}
+                            qqFaces={usesQqNumbers(adapter)}
+                            onReact={(emoji) => void reactToMessage(m, emoji)}
+                            onRecall={recallable ? () => void recallMessage(m, own, senderLabel) : undefined}
                             onDismiss={dismissLocal}
                             onRestore={restoreLocal}
                             nativeQuote={nativeQuote}

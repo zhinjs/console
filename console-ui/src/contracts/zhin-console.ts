@@ -25,6 +25,12 @@ export const CONSOLE_RPC = {
   CRON_PAUSE: 'cron:pause',
   CRON_RESUME: 'cron:resume',
   CRON_SET_AGENT: 'cron:set-agent',
+  /**
+   * 撤回 / 回应 one chat message (`endpoint.operate`). Declared here until the published contract
+   * lists them (`ENDPOINT_RPC.RECALL_MESSAGE` / `REACT_MESSAGE`); older Hosts answer "Unknown RPC type".
+   */
+  MESSAGE_RECALL: 'endpoint.recall_message',
+  MESSAGE_REACT: 'endpoint.react_message',
 } as const
 
 /** Layered feature configuration (ADR 0050 §8 / ADR 0055). Older Hosts answer "Unknown RPC type". */

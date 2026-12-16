@@ -1,6 +1,6 @@
 import { translate } from '../../i18n/locale.mjs'
 import { useI18n } from '../../i18n'
-import { AlertTriangle, AtSign, Check, CircleHelp, Code, Copy, Forward, Loader2, Quote, Stethoscope, Undo2, X } from 'lucide-react'
+import { AlertTriangle, AtSign, Check, CircleHelp, Code, Copy, Forward, Loader2, Quote, RotateCcw, SmilePlus, Stethoscope, Undo2, X } from 'lucide-react'
 import { cn } from '@zhin.js/console-ui'
 import type { ChatRow } from './types'
 import { RenderingDiagnostics } from './RenderingDiagnostics'
@@ -13,6 +13,8 @@ import { ChatAvatar } from './ChatAvatar'
 import { ChatContextMenu, type ChatMenuItem } from './ChatContextMenu'
 import { hasConsolePermission } from '../../utils/console-access.mjs'
 import { isImageOnlyContent } from './rich-segments-model.mjs'
+import { ReactionPickerDialog } from './ReactionPickerDialog'
+import type { ReactionOption } from './message-actions-model.mjs'
 
 export interface MessageDraftReference {
   id: string
@@ -50,6 +52,13 @@ interface ChatMessageRowProps {
   showSenderName?: boolean
   /** Right-click menu of the sender's avatar (group member actions). */
   memberMenu?: readonly ChatMenuItem[]
+  /** 回应: the reaction vocabulary (empty = any emoji); absent where the account cannot react here. */
+  reactions?: readonly ReactionOption[]
+  /** Reaction values are QQ face ids (drawn as the face). */
+  qqFaces?: boolean
+  onReact?: (emoji: string) => void
+  /** 撤回: present only where the account may recall this message (platform, role, time window). */
+  onRecall?: () => void
 }
 
 const DELIVERY_ICONS: Record<DeliveryState, typeof Check> = { sending: Loader2, sent: Check, accepted: Check, unknown: CircleHelp, failed: AlertTriangle }
@@ -108,7 +117,7 @@ export interface ChatMessageRowAvatars {
   selfName?: string
 }
 
-export function ChatMessageRow({ message, onQuote, nativeQuote = false, onForward, continued = false, onDismiss, onRestore, highlighted = false, onMention, senderRole, developerMode = false, avatars, showSenderName = true, memberMenu }: ChatMessageRowProps) {
+export function ChatMessageRow({ message, onQuote, nativeQuote = false, onForward, continued = false, onDismiss, onRestore, highlighted = false, onMention, senderRole, developerMode = false, avatars, showSenderName = true, memberMenu, reactions, qqFaces = false, onReact, onRecall }: ChatMessageRowProps) {
   const i18n = useI18n()
   const toast = useToast()
   const out = message.outgoing === true
@@ -142,7 +151,7 @@ export function ChatMessageRow({ message, onQuote, nativeQuote = false, onForwar
   const mention = !out && onMention && message.sender?.id
     ? () => onMention({ target: String(message.sender.id), name: senderName })
     : undefined
-  // QQ order: copy, reply, forward, @; then the inspection entries.
+  // QQ order: copy, reply, forward, @, react; then recall; then the inspection entries.
   const items: ChatMenuItem[] = [
     { key: 'copy', label: i18n.t("复制"), icon: Copy, onSelect: () => { void copyText() } },
     // A native quote-reply where the Host says this kind has one and the row has a platform id; text otherwise (see message-reference-model).
@@ -151,6 +160,11 @@ export function ChatMessageRow({ message, onQuote, nativeQuote = false, onForwar
       : { key: 'quote', label: i18n.t("引用文本"), title: i18n.t("引用文本：把消息摘要作为文字放进输入框上方，发送时以纯文本发出"), icon: Quote, onSelect: () => onQuote(draftRef) },
     { key: 'forward', label: i18n.t("以文本转发"), title: i18n.t("以文本转发：把消息摘要作为文字放进输入框上方，发送时以纯文本发出，不是原样转发"), icon: Forward, onSelect: () => onForward(draftRef) },
     ...(mention ? [{ key: 'mention', label: i18n.t("提及此人"), icon: AtSign, onSelect: mention }] : []),
+    ...(reactions && onReact && !pending ? [{
+      key: 'react', label: i18n.t("回应"), icon: SmilePlus,
+      dialog: ({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) => <ReactionPickerDialog open={open} onOpenChange={onOpenChange} options={reactions} qqFaces={qqFaces} onPick={onReact} />,
+    }] : []),
+    ...(onRecall && !pending ? [{ key: 'recall', label: i18n.t("撤回"), icon: RotateCcw, separated: true, onSelect: onRecall }] : []),
     ...(canDiagnose ? [{
       key: 'diagnose', label: i18n.t("诊断这条入站消息"), icon: Stethoscope, separated: true,
       disabled: !hasConsolePermission('status.view'),

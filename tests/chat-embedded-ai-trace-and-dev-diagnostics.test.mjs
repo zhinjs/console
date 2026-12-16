@@ -90,6 +90,7 @@ const { ChatMessageRow } = compileTsx(chatRowSrc, {
   './ChatAvatar': { ChatAvatar: ({ name }) => createElement('span', { className: 'im-avatar' }, name.slice(0, 1)) },
   './ChatContextMenu': { ChatContextMenu: MockContextMenu },
   '../../utils/console-access.mjs': { hasConsolePermission: () => true },
+  './ReactionPickerDialog': { ReactionPickerDialog: () => null },
   './rich-segments-model.mjs': {
     isImageOnlyContent: (content) => content.length === 1 && content[0]?.type === 'image',
   },
