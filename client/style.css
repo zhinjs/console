@@ -304,7 +304,12 @@
   --console-chart-8: 144 64% 34%;
   --console-chart-other: 214 16% 52%;
 
-  --im-bubble-out: 186 85% 94%;
+  /* Chat (QQ desktop): incoming bubbles white on a grey canvas, own bubbles a light brand tint with dark text. */
+  --im-chat-bg: 216 18% 95%;
+  --im-bubble-in: 0 0% 100%;
+  --im-bubble-out: 194 86% 88%;
+  --im-bubble-out-fg: var(--console-ink);
+  --im-row-active: 216 14% 89%;
   --im-at: 187 88% 26%;
 
   --console-shadow-color: 215 35% 15%;
@@ -421,7 +426,11 @@
   --console-chart-8: 144 62% 52%;
   --console-chart-other: 214 18% 48%;
 
-  --im-bubble-out: 192 52% 16%;
+  --im-chat-bg: var(--console-bg);
+  --im-bubble-in: 211 26% 15%;
+  --im-bubble-out: 197 52% 25%;
+  --im-bubble-out-fg: 0 0% 97%;
+  --im-row-active: 210 22% 17%;
   --im-at: 187 92% 65%;
 
   --console-shadow-color: 210 50% 3%;
@@ -519,7 +528,11 @@
     --console-chart-8: 144 62% 52%;
     --console-chart-other: 214 18% 48%;
 
-    --im-bubble-out: 192 52% 16%;
+    --im-chat-bg: var(--console-bg);
+    --im-bubble-in: 211 26% 15%;
+    --im-bubble-out: 197 52% 25%;
+    --im-bubble-out-fg: 0 0% 97%;
+    --im-row-active: 210 22% 17%;
     --im-at: 187 92% 65%;
 
     --console-shadow-color: 210 50% 3%;

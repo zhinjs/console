@@ -52,7 +52,7 @@ test('ObjectPageLayout passes width="full" for flushTabs and dashboard flushes s
   assert.match(css, /\.im-layout > \.channel-sidebar, \.im-sidebar\.channel-sidebar \{[^}]*width: 240px;/)
   assert.match(css, /\.im-right-panel \{[^}]*width: 256px;/)
   assert.match(css, /\.im-right-panel\.is-collapsed \{[^}]*width: 0;/)
-  assert.match(css, /\.im-message-main \{[^}]*max-width: min\(84%, 52rem\);/)
+  assert.match(css, /\.im-message-main \{[^}]*max-width: min\(72%, 40rem\);/)
 
   const objectCss = await read('scope/object-page.css')
   assert.match(objectCss, /\.console-object-page\.is-flush-tab \{[^}]*gap: 0;[^}]*padding: 0;/s)
