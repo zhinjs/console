@@ -30,14 +30,14 @@ export function EmptyState({
     <div
       role="status"
       className={cn(
-        'flex flex-col items-center justify-center rounded-[14px] border border-[#E2EBF0] bg-white text-center dark:border-white/[0.08] dark:bg-[#111922]',
+        'flex flex-col items-center justify-center rounded-[14px] border border-[color:var(--console-border-subtle)] bg-[hsl(var(--console-surface))] text-center',
         compact ? 'min-h-[180px] gap-2.5 px-6 py-7' : 'min-h-[240px] gap-3 px-6 py-10',
         className,
       )}
     >
       <span
         aria-hidden="true"
-        className="inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-[#E2EBF0] bg-[#F6F9FB] text-[#0891B2] dark:border-white/[0.08] dark:bg-[#16212C] dark:text-[#22D3EE]"
+        className="inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-[color:var(--console-border-subtle)] bg-[hsl(var(--console-sunken))] text-[hsl(var(--console-primary))]"
       >
         <Icon className="h-5 w-5" />
       </span>

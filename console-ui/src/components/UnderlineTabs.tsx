@@ -20,7 +20,7 @@ export interface UnderlineTabsProps<T extends string = string> {
 }
 
 /**
- * Primary-level underline line tabs (no background pill box, 2px cyan active indicator).
+ * Primary-level underline line tabs (no background pill box, 2px primary active indicator).
  */
 export function UnderlineTabs<T extends string = string>({
   items,
@@ -36,7 +36,7 @@ export function UnderlineTabs<T extends string = string>({
     <div
       ref={rootRef}
       className={cn(
-        'console-underline-tabs flex items-center justify-between gap-4 border-b border-[#E2EBF0] dark:border-white/[0.08]',
+        'console-underline-tabs flex items-center justify-between gap-4 border-b border-[color:var(--console-border-subtle)]',
         sticky && 'is-sticky',
         className,
       )}
@@ -58,7 +58,7 @@ export function UnderlineTabs<T extends string = string>({
               className={cn(
                 'relative inline-flex shrink-0 items-center gap-1.5 pb-2.5 pt-1 text-sm transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-t',
                 active
-                  ? 'font-semibold text-[#0891B2] dark:text-[#22D3EE]'
+                  ? 'font-semibold text-[hsl(var(--console-primary))]'
                   : 'font-medium text-muted-foreground hover:text-foreground',
               )}
             >
@@ -69,7 +69,7 @@ export function UnderlineTabs<T extends string = string>({
                   className={cn(
                     'inline-flex h-5 min-w-5 items-center justify-center rounded-md px-1.5 text-[11px] font-medium tabular-nums',
                     active
-                      ? 'bg-[#ECFEFF] text-[#0891B2] dark:bg-cyan-400/15 dark:text-cyan-300'
+                      ? 'bg-[hsl(var(--console-primary-soft))] text-[hsl(var(--console-brand-text))]'
                       : 'bg-muted text-muted-foreground',
                   )}
                 >
@@ -79,7 +79,7 @@ export function UnderlineTabs<T extends string = string>({
               {active ? (
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 -bottom-[1px] h-[2px] rounded-full bg-[#0891B2] dark:bg-[#22D3EE]"
+                  className="pointer-events-none absolute inset-x-0 -bottom-[1px] h-[2px] rounded-full bg-[hsl(var(--console-primary))]"
                 />
               ) : null}
             </button>

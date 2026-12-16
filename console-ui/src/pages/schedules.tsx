@@ -1096,12 +1096,12 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
           {kpiCards.map((item) => {
             const Icon = item.icon
             const iconBoxClass = item.tone === 'coral'
-              ? 'bg-[#ECFEFF] text-[#0E7490] dark:bg-[#06B6D4]/15 dark:text-cyan-300'
+              ? 'bg-[hsl(var(--console-primary-soft))] text-[hsl(var(--console-brand-text))]'
               : item.tone === 'active'
-                ? 'bg-[#ECFDF5] text-[#047857] dark:bg-[#10B981]/15 dark:text-emerald-300'
+                ? 'bg-[hsl(var(--console-ok-bg))] text-[hsl(var(--console-ok))]'
                 : item.tone === 'amber'
-                  ? 'bg-[#FFFBEB] text-[#B45309] dark:bg-[#F59E0B]/15 dark:text-amber-300'
-                  : 'bg-[#FFF1F2] text-[#E11D48] dark:bg-[#F43F5E]/15 dark:text-rose-300'
+                  ? 'bg-[hsl(var(--console-warn-bg))] text-[hsl(var(--console-warn))]'
+                  : 'bg-[hsl(var(--console-danger-bg))] text-[hsl(var(--console-danger))]'
             const valueClass = item.tone === 'destructive'
               ? 'text-2xl font-semibold tracking-tight tabular-nums text-destructive'
               : 'text-2xl font-semibold tracking-tight tabular-nums text-foreground'

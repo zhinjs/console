@@ -316,7 +316,7 @@ function FileManageSession() {
                 />
               ) : (
                 <div className="flex h-full flex-col items-center justify-center p-8 text-center">
-                  <span className="mb-3 inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#E2EBF0] bg-[#F6F9FB] text-[#0891B2] dark:border-white/[0.08] dark:bg-[#16212C] dark:text-[#22D3EE]">
+                  <span className="mb-3 inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[color:var(--console-border-subtle)] bg-[hsl(var(--console-sunken))] text-[hsl(var(--console-primary))]">
                     <FolderOpen className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <h3 className="text-[15px] font-semibold text-foreground">
@@ -347,7 +347,7 @@ function FileManageSession() {
                             key={node.path}
                             type="button"
                             onClick={() => selectFile(node.path)}
-                            className="flex items-center gap-2.5 rounded-[10px] border border-[#E2EBF0] bg-white px-3.5 py-2.5 text-left transition-colors hover:border-[#0891B2]/40 hover:bg-[#ECFEFF]/40 cursor-pointer dark:border-white/[0.08] dark:bg-[#16212C]/60 dark:hover:border-cyan-400/40"
+                            className="flex items-center gap-2.5 rounded-[10px] border border-[color:var(--console-border-subtle)] bg-[hsl(var(--console-surface))] px-3.5 py-2.5 text-left transition-colors hover:border-[hsl(var(--console-primary-line))] hover:bg-[hsl(var(--console-primary-soft)/0.5)] cursor-pointer"
                           >
                             {getFileIcon(node.name)}
                             <span className="min-w-0 flex-1">

@@ -143,7 +143,7 @@ export function taskActionDescription(action, locale = 'zh-CN') {
 }
 export function taskMutationBody({ generation, provider, requestId, target, parameters, id, action }, locale = 'zh-CN') {
   if (!Number.isSafeInteger(generation) || generation < 0 || !string(provider?.owner) || !string(provider?.revision)
-    || typeof requestId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(requestId)) throw new Error(translate(locale, "缺少当前代、修订或操作身份，请刷新核对。"))
+    || typeof requestId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(requestId)) throw new Error(translate(locale, "状态信息不完整，请刷新后重试。"))
   const base = { generation, owner: provider.owner, requestId, expectedRevision: provider.revision }
   if (action) {
     if (!string(id) || !actions.has(action)) throw new Error(translate(locale, "任务操作无效"))

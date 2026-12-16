@@ -195,7 +195,7 @@ test('operations pages form a URL-addressable diagnostic loop', () => {
   assert.match(logs, /historyQuery\(params\)/)
   assert.match(logs, /paramsRef/)
   assert.match(logs, /LogWorkbench/)
-  assert.match(workbench, /事件 Inspector/)
+  assert.match(workbench, /日志详情/)
   assert.match(workbench, /全部历史来源/)
   assert.match(workbench, /历史事件/)
   assert.match(workbench, /\/introspection\?tab=/)

@@ -296,14 +296,14 @@ export function LogInspector({ log, offPage, developerMode = false, onFilterSour
   const i18n = useI18n()
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
   if (!log) {
-    return <aside className="console-log-inspector is-empty" aria-label={i18n.t("事件 Inspector")}><EmptyState compact illustration="record" title={i18n.t("选择一条事件")} description={i18n.t("完整时间、来源与诊断动作会显示在这里。")} /></aside>
+    return <aside className="console-log-inspector is-empty" aria-label={i18n.t("日志详情")}><EmptyState compact illustration="record" title={i18n.t("选择一条事件")} description={i18n.t("完整时间、来源与诊断动作会显示在这里。")} /></aside>
   }
   const meta = getLevelMeta(log.level)
   const Icon = meta.icon
   const line = formatLogLine(log)
   const runtimeFilter = encodeURIComponent(log.source || log.message.slice(0, 80))
   return (
-    <aside className="console-log-inspector" aria-label={i18n.t("事件 Inspector")}>
+    <aside className="console-log-inspector" aria-label={i18n.t("日志详情")}>
       <header>
         <div className="flex items-center justify-between gap-2"><span className="console-eyebrow">{i18n.t("事件详情")}</span><Button variant="ghost" size="sm" aria-label={i18n.t("关闭事件详情")} onClick={onClose}><X /></Button></div>
         <div><span className={cn('console-log-inspector-level', meta.className)}><Icon />{meta.label}</span><time>{formatLogTime(log.timestamp, true, i18n.locale)}</time></div>

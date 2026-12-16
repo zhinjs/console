@@ -90,16 +90,16 @@ test('Plugin Center toolbar is streamlined to status pills, search, and compact 
   assert.match(plugins, /developerMode \? <Button variant="text" size="sm" asChild><Link to=\{CONSOLE_PATHS\.introspection\}/)
 })
 
-test('PluginManagementSummary and plugin-detail gate runtime diagnostics behind collapsed 开发者诊断 disclosure', () => {
+test('PluginManagementSummary and plugin-detail gate runtime diagnostics strictly behind developerMode', () => {
   const summary = read('console-ui/src/pages/PluginManagementSummary.tsx')
   assert.match(summary, /useDeveloperMode\(\)/)
   assert.match(summary, /plainPluginStatus\(state, i18n\.locale\)/)
-  assert.match(summary, /<Disclosure[\s\S]*summary=\{i18n\.t\('开发者诊断'\)\}[\s\S]*defaultOpen=\{developerMode\}/)
+  assert.match(summary, /\{developerMode \? \(\s*<Disclosure[\s\S]*summary=\{i18n\.t\('开发者诊断'\)\}/)
   assert.doesNotMatch(summary, /amber-500|amber-700/, 'no hardcoded Tailwind color scale in PluginManagementSummary')
 
   const detail = read('console-ui/src/pages/plugin-detail.tsx')
   assert.match(detail, /useDeveloperMode\(\)/)
-  assert.match(detail, /<Disclosure[\s\S]*summary=\{i18n\.t\("开发者诊断"\)\}/)
+  assert.match(detail, /\{developerMode && \([\s\S]*<Disclosure[\s\S]*summary=\{i18n\.t\("开发者诊断"\)\}/)
   assert.match(detail, /原始权限目录（read \/ operate \/ manage）/)
   assert.match(detail, /developerMode \? <Button size="sm" variant="secondary" asChild><Link to=\{`\$\{CONSOLE_PATHS\.introspection\}/)
   assert.match(detail, /developerMode && tab \? <Link/)

@@ -40,8 +40,8 @@ test('one brand mark (the favicon shape) and one product name replace the letter
 
 test('received / sent use chart colors, and short activity drops the leading empty hours', () => {
   const gauges = read('console-ui/src/components/SystemRingGauges.tsx')
-  assert.match(gauges, /stroke="#0891B2"/)
-  assert.match(gauges, /stroke="#0F9D7A"/)
+  assert.match(gauges, /stroke="hsl\(var\(--console-chart-1\)\)"/)
+  assert.match(gauges, /stroke="hsl\(var\(--console-chart-2\)\)"/)
   // console-ui 1.3.0: chart-1 apricot (received), chart-2 peacock teal (sent) — chart-3 is rose, too near apricot.
   assert.match(read('console-ui/src/design-system.css'), /--zc-chart-inbound: var\(--console-chart-1\);\s*--zc-chart-outbound: var\(--console-chart-2\);/)
   const hours = Array.from({ length: 24 }, (_, index) => ({ start: index, inbound: 0, outbound: 0 }))
