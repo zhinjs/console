@@ -1,0 +1,32 @@
+console-ui/src/components/PluginConfigForm/ConfigurationLiveStatus.tsx
+  h_b680f75345178a 23-24
+console-ui/src/components/PluginConfigForm/SchemaFieldEditor.tsx
+  h_b680f75345178a 4,8,21,67,70,96,130,132,135-136,138,141-142,149-157,159,161,203,230-232,242,246,254,261,289-290,292
+console-ui/src/components/PluginConfigForm/index.tsx
+  h_b680f75345178a 22,61,241-242,246,248-249
+console-ui/src/components/PluginConfigForm/schema-model.d.mts
+  h_b680f75345178a 18-23
+console-ui/src/components/PluginConfigForm/schema-model.mjs
+  h_b680f75345178a 165-225
+console-ui/src/i18n/messages.en.mjs
+  h_b680f75345178a 643-644
+console-ui/src/settings.css
+  h_b680f75345178a 301-491,605-617,623-624
+tests/config-connection-scope.test.mjs
+  h_b680f75345178a 97,858,860,921
+tests/config-form-polish.test.mjs
+  h_b680f75345178a 1-66
+tests/conversation-scope-ui.test.mjs
+  h_b680f75345178a 59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b34da82f1c1e2ec1c965952a9800879227ef3d42",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
