@@ -1289,6 +1289,27 @@ export function messageCopyText(content: ReceivedMessage['content'], locale: 'zh
   }).join('').trim()
 }
 
+const COPY_MEDIA_TYPES: Readonly<Record<string, 'image' | 'video' | 'audio'>> = { image: 'image', video: 'video', audio: 'audio', record: 'audio', voice: 'audio' }
+
+/** The pictures / videos / voices of a message that 「复制」 can paste back (fetchable addresses only). */
+export function messageCopyMedia(content: ReceivedMessage['content']): Array<{ type: 'image' | 'video' | 'audio'; url: string; name: string }> {
+  const out: Array<{ type: 'image' | 'video' | 'audio'; url: string; name: string }> = []
+  for (const seg of content) {
+    const type = COPY_MEDIA_TYPES[seg.type]
+    if (!type) continue
+    const d = segmentData(seg)
+    const raw = stringifyValue(pickMessageMediaRaw(d, pickMediaRawUrl)).trim()
+    if (!/^(?:https?:\/\/|data:)/iu.test(raw)) continue
+    out.push({ type, url: raw, name: stringifyValue(d.name ?? d.filename) || type })
+  }
+  return out
+}
+
+/** 「复制」 text without the media placeholders (the media are pasted back as attachments). */
+export function messageCopyTextWithoutMedia(content: ReceivedMessage['content'], locale: 'zh-CN' | 'en' = 'zh-CN'): string {
+  return messageCopyText(content.filter((seg) => !COPY_MEDIA_TYPES[seg.type]), locale)
+}
+
 function isInlineSegment(seg: MessageSegment): boolean {
   const d = segmentData(seg)
   if (seg.type === 'text') return d.text != null

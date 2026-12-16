@@ -98,6 +98,7 @@ import { NoticeReadAction, PendingRequestActions } from './side-event-actions'
 import { useEndpointConsole, type EndpointWorkspaceTarget } from './useEndpointConsole'
 import { useToast } from '../../components/toast'
 import { copyText } from '../clipboard-copy.mjs'
+import { copiedMessageFor } from './message-clipboard-model.mjs'
 import {
   buildMemberNameMap,
   buildTextAndMentionSegments,
@@ -665,6 +666,23 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
   }
 
   const onPasteComposer = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    // A message copied from this chat with pictures: its text plus the pictures as attachments.
+    const copied = copiedMessageFor(e.clipboardData?.getData('text/plain') ?? '')
+    if (copied) {
+      e.preventDefault()
+      if (copied.plainText) insertAtCursor(copied.plainText)
+      setComposerAttachments((prev) => [
+        ...prev,
+        ...copied.media.map((item) => ({
+          id: createAttachmentId(item.type),
+          type: item.type,
+          url: item.url,
+          name: item.type === 'image' ? i18n.t("图片") : item.type === 'video' ? i18n.t("视频") : i18n.t("语音"),
+          source: item.url.startsWith('data:') ? 'local' as const : 'url' as const,
+        })),
+      ])
+      return
+    }
     const items = Array.from(e.clipboardData?.items ?? [])
     const imageFiles: File[] = []
     for (const item of items) {

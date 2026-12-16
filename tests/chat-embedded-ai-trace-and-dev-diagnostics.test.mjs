@@ -79,7 +79,10 @@ const { ChatMessageRow } = compileTsx(chatRowSrc, {
     MessageBody: ({ content }) => createElement('span', { className: 'mock-body' }, content.map((s) => s.data?.text ?? `[${s.type}]`).join('')),
     messageContentSummary: (content) => content.map((s) => s.data?.text ?? `[${s.type}]`).join(''),
     messageCopyText: (content) => content.map((s) => s.data?.text ?? `[${s.type}]`).join(''),
+    messageCopyTextWithoutMedia: (content) => content.map((s) => s.data?.text ?? '').join(''),
+    messageCopyMedia: () => [],
   },
+  './message-clipboard-model.mjs': { rememberCopiedMessage() {} },
   './MessageDiagnostics': {
     MessageDiagnosticsAction: () => createElement('button', { type: 'button', 'aria-label': '诊断这条入站消息' }),
     RawMessageDataAction,

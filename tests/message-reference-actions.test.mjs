@@ -9,6 +9,7 @@ import * as chatModel from '../console-ui/src/pages/endpoint-detail/chat-workspa
 // Loaded lazily so the page tests below fail on behaviour, not on a missing import, against old code.
 const referenceModel = await import('../console-ui/src/pages/endpoint-detail/message-reference-model.mjs').catch(() => ({}))
 const require = createRequire(import.meta.url)
+const clipboardModel = await import('../console-ui/src/pages/endpoint-detail/message-clipboard-model.mjs')
 const t = (message, values) => translate('zh-CN', message, values)
 
 test('quote and forward drafts are sent as an honest plain-text prefix', () => {
@@ -76,7 +77,8 @@ function renderRow({ toasts, onQuote = () => {}, onForward = () => {}, message: 
     'lucide-react': new Proxy({}, { get: (_object, key) => key }),
     '@zhin.js/client': { cn: (...values) => values.filter(Boolean).join(' ') }, '@zhin.js/console-ui': { cn: (...values) => values.filter(Boolean).join(' ') },
     './RenderingDiagnostics': { RenderingDiagnostics: 'rendering-diagnostics' },
-    './MessageBody': { MessageBody: 'message-body', messageContentSummary: content => content.map(seg => seg.data?.text ?? '').join(' '), messageCopyText: content => content.map(seg => seg.data?.text ?? '').join('') },
+    './MessageBody': { MessageBody: 'message-body', messageContentSummary: content => content.map(seg => seg.data?.text ?? '').join(' '), messageCopyText: content => content.map(seg => seg.data?.text ?? `[${seg.type}]`).join(''), messageCopyTextWithoutMedia: content => content.filter(seg => seg.type !== 'image').map(seg => seg.data?.text ?? '').join(''), messageCopyMedia: content => content.filter(seg => seg.type === 'image').map(seg => ({ type: 'image', url: seg.data.url, name: 'image' })) },
+    './message-clipboard-model.mjs': clipboardModel,
     './MessageDiagnostics': { MessageDiagnosticsAction: 'message-diagnostics-action' },
     '../../components/toast': { useToast: () => ({ success: record('success'), error: record('error'), toast() {}, warning() {}, info() {} }) },
     './message-reference-model.mjs': referenceModel,
@@ -149,6 +151,21 @@ async function clickCopy(clipboard, document) {
   }
   return toasts
 }
+
+test('copying a picture message remembers its picture for pasting back into the composer', async () => {
+  clipboardModel.forgetCopiedMessage()
+  const toasts = []
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  Object.defineProperty(globalThis, 'navigator', { value: { clipboard: { writeText: async () => {} } }, configurable: true })
+  try {
+    const copy = menu(renderRow({ toasts, message: { content: [{ type: 'text', data: { text: '看' } }, { type: 'image', data: { url: 'https://example.invalid/a.png' } }] } })).find(item => item.key === 'copy')
+    copy.onSelect()
+    for (let i = 0; i < 10 && !toasts.length; i++) await new Promise(resolve => setImmediate(resolve))
+  } finally {
+    if (previous) Object.defineProperty(globalThis, 'navigator', previous); else delete globalThis.navigator
+  }
+  assert.deepEqual(clipboardModel.copiedMessageFor('看[image]'), { plainText: '看', media: [{ type: 'image', url: 'https://example.invalid/a.png', name: 'image' }] })
+})
 
 test('copying a summary always tells the user whether it worked', async () => {
   const copied = []
