@@ -38,3 +38,21 @@ export function selectedHistoryEntry(rows, selected) {
 export function isCurrentHistoryRequest(current,controller,key) {
   return !controller.signal.aborted && current?.controller === controller && current.key === key
 }
+
+export function normalizeLogLevel(level) {
+  const normalized = String(level ?? '').trim().toLowerCase()
+  if (normalized === 'warning') return 'warn'
+  if (normalized === 'fatal') return 'error'
+  if (normalized === 'trace') return 'debug'
+  return normalized
+}
+
+export function matchesLogLevel(entryLevel, filterLevel) {
+  if (!filterLevel || filterLevel === 'all') return true
+  return normalizeLogLevel(entryLevel) === normalizeLogLevel(filterLevel)
+}
+
+export function filterLogsByLevel(rows, filterLevel) {
+  if (!filterLevel || filterLevel === 'all') return rows
+  return rows.filter(row => matchesLogLevel(row?.level, filterLevel))
+}

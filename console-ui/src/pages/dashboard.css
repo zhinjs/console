@@ -6,6 +6,10 @@
     gap: var(--console-section-gap);
   }
 
+  .console-overview-page .console-banner {
+    padding: var(--console-space-2) var(--console-chip-padding-inline);
+  }
+
   .console-soft-badge {
     display: inline-flex;
     align-items: center;

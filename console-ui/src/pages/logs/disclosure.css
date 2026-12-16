@@ -32,6 +32,7 @@
 .console-log-autoscroll { font-size: var(--log-caption); min-height: var(--log-control); }
 .console-log-stream > header { min-height: 0; padding: var(--console-space-3) var(--console-space-4); }
 .console-log-stream > header h2 { font-size: var(--console-text-section); line-height: 1.4; }
+.console-log-workbench .console-log-stream-body { max-height: none; overflow-y: visible; }
 .console-log-pagination { display: grid; grid-template-columns: auto minmax(0,1fr) auto auto; align-items: center; gap: var(--console-space-3); padding: var(--console-space-3) var(--console-space-4); border-top: var(--console-border-hairline) solid hsl(var(--border) / .6); font-size: var(--log-caption); line-height: 1.4; background: hsl(var(--card)); }
 .console-log-page-summary { text-align: center; }
 .console-log-pagination button { height: var(--log-control); min-height: var(--log-control); font-size: inherit; }

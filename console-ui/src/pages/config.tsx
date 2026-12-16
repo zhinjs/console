@@ -442,7 +442,7 @@ function EditableConfigSession({ connectionScope }: { connectionScope: string })
               </Alert>
             ) : null}
 
-            {!isEnvSection ? (
+            {!isEnvSection && (showEmptyAgentsPreset || !activeEntry?.writable) ? (
               <ConfigurationLiveStatus
                 result={snapshot}
                 revision={snapshot?.revision}

@@ -807,14 +807,14 @@ export default function HomePage() {
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(420px,1fr)]">
         {/* Left Column: Quick Launch + Online Bot Accounts + Recent Activity */}
         <div className="min-w-0 space-y-5">
-          <nav aria-label={i18n.t('快捷入口')} className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          <nav aria-label={i18n.t('快捷入口')} className="flex flex-wrap gap-2.5">
             {quickLaunchItems.map((item) => {
               const Icon = item.icon
               return (
                 <Link
                   key={item.path}
                   to={item.path}
-                  className="group flex min-w-0 items-center gap-2.5 rounded-[var(--console-card-radius)] bg-[hsl(var(--console-surface))] px-3.5 py-2.5 text-foreground no-underline shadow-sm transition-all hover:bg-[hsl(var(--console-sunken))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="group flex min-w-fit flex-1 items-center gap-2 rounded-[var(--console-card-radius)] bg-[hsl(var(--console-surface))] px-3 py-2.5 text-foreground no-underline shadow-sm transition-all hover:bg-[hsl(var(--console-sunken))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <Tile
                     tone={item.tone}
@@ -823,11 +823,11 @@ export default function HomePage() {
                   >
                     <Icon className="h-3.5 w-3.5" />
                   </Tile>
-                  <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
+                  <span className="whitespace-nowrap text-xs font-medium text-foreground">
                     {item.title}
                   </span>
                   <ArrowRight
-                    className="h-3 w-3 shrink-0 text-muted-foreground/60 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-foreground"
+                    className="ml-auto h-3 w-3 shrink-0 text-muted-foreground/60 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-foreground"
                     aria-hidden="true"
                   />
                 </Link>

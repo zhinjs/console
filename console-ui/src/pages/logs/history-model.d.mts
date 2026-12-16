@@ -8,3 +8,6 @@ export function validateHistoryResponse(payload:unknown, locale?: 'zh-CN' | 'en'
 export function selectedHistoryEntry(rows:LogEntry[],selected:LogEntry|null):LogEntry|null
 
 export function isCurrentHistoryRequest(current:{controller:AbortController;key:string}|null,controller:AbortController,key:string):boolean
+export function normalizeLogLevel(level:string|null|undefined):string
+export function matchesLogLevel(entryLevel:string|null|undefined,filterLevel:string|null|undefined):boolean
+export function filterLogsByLevel<T extends {level:string}>(rows:T[],filterLevel:string|null|undefined):T[]
