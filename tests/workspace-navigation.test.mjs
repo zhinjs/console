@@ -74,6 +74,14 @@ function fixture({ routes, path = '/chat', mobile = false, locale = 'zh-CN', com
     '../i18n': { useI18n: () => i18n }, '../i18n/locale.mjs': { translate }, '../i18n/navigation': navigation,
     '../navigation-taxonomy': taxonomy, '../navigation-location.mjs': { resolveNavigationLocation },
     '../components/sidebarMenuIcons': { getSidebarLucideIcon: () => 'icon' }, './sidebarMenuIcons': { getSidebarLucideIcon: () => 'icon' },
+    '../components/PlatformGlyph': { PlatformGlyph: 'platform-glyph' },
+    '../components/bot-account-card-model.mjs': {
+      resolvePlatformMicroBadge: (adapter) => {
+        const key = String(adapter ?? '').toLowerCase()
+        if (key.includes('qq')) return { code: 'QQ', tone: 1, icon: 'qq' }
+        return { code: 'IM', tone: 1, icon: 'generic' }
+      },
+    },
     '../components/LanguageSelect': { LanguageSelect: 'language-select' }, '../components/UserMenu': { UserMenu: 'user-menu' },
     '@zhin.js/console-ui': { cn: (...values) => values.filter(Boolean).join(' '), BrandMark: 'brand-mark', CONSOLE_PRODUCT_NAME: 'Zhin Console', ListItemButton: 'button', Button: 'button', buttonVariants: () => '', ScrollArea: 'scroll-area', ...(ui(['Tooltip', 'TooltipTrigger', 'TooltipContent'])), ...(ui(['DropdownMenu', 'DropdownMenuTrigger', 'DropdownMenuContent', 'DropdownMenuGroup', 'DropdownMenuItem', 'DropdownMenuLabel'])), ...(ui(['Dialog', 'DialogContent', 'DialogDescription', 'DialogTitle'])), ...(ui(['Aurora', 'Chip', 'IconButton', 'NavIcon', 'NavPill', 'Segmented', 'StatusDot', 'TabBar', 'TabBarItem'])) }, './command-center-model.mjs': commandCenterModel,
     '../utils/auth': { notifyAuthRequired() {}, apiFetch: async () => ({ ok: false, json: async () => null }) },

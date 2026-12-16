@@ -183,6 +183,14 @@ test('sidebar mounts installed adapters under 渠道 2-level submenu linking to 
     '../navigation-taxonomy': taxonomy,
     '../navigation-location.mjs': { resolveNavigationLocation },
     '../components/sidebarMenuIcons': { getSidebarLucideIcon: () => 'icon' },
+    '../components/PlatformGlyph': { PlatformGlyph: 'platform-glyph' },
+    '../components/bot-account-card-model.mjs': {
+      resolvePlatformMicroBadge: (adapter) => {
+        const key = String(adapter ?? '').toLowerCase()
+        if (key.includes('qq')) return { code: 'QQ', tone: 1, icon: 'qq' }
+        return { code: 'IM', tone: 1, icon: 'generic' }
+      },
+    },
     '../components/LanguageSelect': { LanguageSelect: 'language-select' },
     '../components/UserMenu': { UserMenu: 'user-menu' },
     '@zhin.js/console-ui': { cn: (...v) => v.filter(Boolean).join(' '), BrandMark: 'brand-mark', CONSOLE_PRODUCT_NAME: 'Zhin Console', ListItemButton: 'button', Button: 'button', buttonVariants: () => '', ScrollArea: 'scroll-area', ...(ui(['Tooltip', 'TooltipTrigger', 'TooltipContent', 'DropdownMenu', 'DropdownMenuTrigger', 'DropdownMenuContent', 'DropdownMenuGroup', 'DropdownMenuItem', 'DropdownMenuLabel', 'Dialog', 'DialogContent', 'DialogDescription', 'DialogTitle', 'Aurora', 'Chip', 'IconButton', 'NavIcon', 'NavPill', 'Segmented', 'StatusDot', 'TabBar', 'TabBarItem'])) },

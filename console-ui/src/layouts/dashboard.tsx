@@ -16,6 +16,8 @@ import { type ConsoleRouteRecord } from "@zhin.js/client"
 import { useConsoleConnected } from "../hooks/use-console-connected"
 import { app } from "../utils/console-client"
 import { getSidebarLucideIcon } from "../components/sidebarMenuIcons"
+import { PlatformGlyph } from "../components/PlatformGlyph"
+import { resolvePlatformMicroBadge } from "../components/bot-account-card-model.mjs"
 import { UserMenu } from "../components/UserMenu"
 import { signOut } from "../utils/console-auth-api"
 import { principalLabel } from "../utils/console-auth-model.mjs"
@@ -454,7 +456,14 @@ export default function DashboardLayout() {
       || (navigation.visible?.path === route.path && !onPluginTab && !onAdapterChannel)
     )
     const label = routeLabel(route, i18n.locale)
-    const icon = route.icon ?? (options?.isSubitem ? 'Bot' : undefined)
+    const adapterScopeMatch = targetPath.match(/^\/scope\/([^/]+)/)
+    const adapterKey = tabMeta?.kind === 'adapter'
+      ? (adapterScopeMatch ? decodeURIComponent(adapterScopeMatch[1]) : route.path.replace(/^\/+/, ''))
+      : null
+    const platformIcon = adapterKey ? resolvePlatformMicroBadge(adapterKey).icon : null
+    const icon = platformIcon && platformIcon !== 'generic'
+      ? <PlatformGlyph icon={platformIcon} className="h-4 w-4" />
+      : (route.icon ?? (options?.isSubitem ? 'Bot' : undefined))
     const hasPin = Boolean(options?.pinControl && showLabels)
     const link = (
       <Link

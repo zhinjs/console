@@ -80,6 +80,9 @@ function compileBotAccountCard(locale = 'zh-CN') {
       }),
     },
     './endpoint-error-model.mjs': { readEndpointError },
+    './PlatformGlyph': {
+      PlatformGlyph: ({ icon, className }) => React.createElement('svg', { 'data-platform-icon': icon, className }),
+    },
     './bot-account-card.css': {},
     './bot-account-card-model.mjs': {
       buildOnlineTelemetryCells,
