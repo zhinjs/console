@@ -772,6 +772,58 @@ export function purposeProfileChoices(view, kind, locale = 'zh-CN') {
 }
 
 /**
+ * Format model selector labels as `服务商 · 模型名` (`${serviceLabel} · ${modelName}`).
+ * Falls back to `profile.label || profile.id` when `modelName` is missing, or bare `modelName`
+ * when `serviceLabel` is missing. Appends ` (${accountLabel})` ONLY when two or more profiles
+ * share the exact same base label and have distinct account labels.
+ */
+export function profileSelectorLabels(view) {
+  const profiles = Object.values(view?.profiles ?? {})
+  const entries = profiles.map((profile) => {
+    const account = view?.accounts?.[profile.accountId]
+    const service = account ? view?.services?.[account.serviceId] : undefined
+    const driver = service?.driver && Array.isArray(view?.drivers) ? serviceDriver(view, service.id) : undefined
+    const serviceLabel = (
+      service?.label?.trim()
+      || (driver ? driverLabel(driver, view.drivers).trim() : '')
+      || service?.id?.trim()
+      || ''
+    )
+    const modelName = typeof profile.model === 'string' ? profile.model.trim() : ''
+    const baseLabel = modelName
+      ? (serviceLabel ? `${serviceLabel} · ${modelName}` : modelName)
+      : (profile.label?.trim() || profile.id)
+    const accountLabel = typeof account?.label === 'string' ? account.label.trim() : ''
+    return { id: profile.id, baseLabel, accountLabel }
+  })
+
+  const byBase = new Map()
+  for (const entry of entries) {
+    const list = byBase.get(entry.baseLabel)
+    if (list) list.push(entry)
+    else byBase.set(entry.baseLabel, [entry])
+  }
+
+  const labels = {}
+  for (const group of byBase.values()) {
+    const distinctAccounts = group.length > 1 ? new Set(group.map((item) => item.accountLabel)) : null
+    const disambiguate = Boolean(distinctAccounts && distinctAccounts.size > 1)
+    for (const item of group) {
+      labels[item.id] = disambiguate && item.accountLabel
+        ? `${item.baseLabel} (${item.accountLabel})`
+        : item.baseLabel
+    }
+  }
+  return labels
+}
+
+/** Single-profile lookup backed by `profileSelectorLabels(view)`. */
+export function profileSelectorLabel(view, profileId, labels) {
+  const map = labels ?? profileSelectorLabels(view)
+  return map[profileId] ?? profileId
+}
+
+/**
  * Whether this Console caller may type a Host environment reference (`env://NAME`, `${NAME}`).
  * Hosts before #1250 send no `environmentReferences`: keep their Host-administrator rule.
  */

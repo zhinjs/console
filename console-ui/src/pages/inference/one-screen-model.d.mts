@@ -1,5 +1,7 @@
 import type { AmbientJudgePolicy, Purposes, View } from './model.mjs'
 
+export { profileSelectorLabel, profileSelectorLabels } from './model.mjs'
+
 export const FOLLOW_CHAT_VALUE: '__follow_chat__'
 export const UNSET_VALUE: '__unset__'
 

@@ -1,5 +1,7 @@
 import { translate } from '../../i18n/locale.mjs'
-import { profileAvailability } from './model.mjs'
+import { profileAvailability, profileSelectorLabel, profileSelectorLabels } from './model.mjs'
+
+export { profileSelectorLabel, profileSelectorLabels }
 
 export const FOLLOW_CHAT_VALUE = '__follow_chat__'
 export const UNSET_VALUE = '__unset__'

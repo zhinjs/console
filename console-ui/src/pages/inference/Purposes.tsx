@@ -35,6 +35,8 @@ import {
 import { supportLabel } from './SupportInfo'
 import {
   purposePlan,
+  profileSelectorLabel,
+  profileSelectorLabels,
   profileSupport,
   purposeProfileChoices,
   inferenceError,
@@ -201,11 +203,12 @@ export function Purposes({ management: m, focus, onDirtyChange }: { management: 
     }
   }, [view.rootId])
   // Searchable and grouped by service; profiles only Agents use form their own 「Agent 绑定」 group (#1250).
+  const selectorLabels = profileSelectorLabels(view)
   const choices = (kind: Kind, inherit = i18n.t("未设置")): SearchableSelectOption[] => [
     { value: '', label: inherit },
     ...purposeProfileChoices(view, kind, i18n.locale).map((choice) => ({
       value: choice.value,
-      label: supportLabel(choice.profile.label ?? choice.profile.model, profileSupport(view, choice.profile)),
+      label: supportLabel(profileSelectorLabel(view, choice.value, selectorLabels), profileSupport(view, choice.profile)),
       group: choice.group,
       description: choice.description,
       keywords: choice.keywords,
@@ -921,9 +924,10 @@ function AmbientJudgeSection({
     )
     return () => { alive = false }
   }, [view.rootId, i18n.locale, canReadStatus])
+  const selectorLabels = profileSelectorLabels(view)
   const options: SearchableSelectOption[] = ambientJudgeChoices(view, i18n.locale).map((choice) => ({
     value: choice.value,
-    label: supportLabel(choice.profile.label ?? choice.profile.model, profileSupport(view, choice.profile)),
+    label: supportLabel(profileSelectorLabel(view, choice.value, selectorLabels), profileSupport(view, choice.profile)),
     group: choice.group,
     description: choice.description,
     keywords: `${choice.keywords} ${ambientJudgeKindLabel(choice.kind, i18n.locale)}`,
