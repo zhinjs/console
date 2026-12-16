@@ -375,3 +375,27 @@ test('without 记住此连接 the note says the sign-in holds for this tab only'
     assert.doesNotMatch(all, /本次浏览器会话/, initialMode)
   }
 })
+
+test('reveal toggle sits inside the full-width input and its aria-label does not collide with field labels', () => {
+  for (const [initialMode, inputId, fieldLabel] of [['password', 'console-login-password', '密码'], ['token', 'console-login-token', '访问令牌']]) {
+    const f = fixture({ props: { initialMode } }).mount()
+    const wrapper = f.all().find(node => node.type === 'div' && node.props?.className === 'console-login-token')
+    assert.ok(wrapper, `${initialMode} wrapper`)
+    const field = elements(wrapper).find(node => node.type === 'input' && node.props.id === inputId)
+    const toggle = elements(wrapper).find(node => node.type === 'button')
+    assert.ok(field && toggle, `${initialMode} input and toggle`)
+    assert.match(String(field.props.className ?? ''), /\bpr-12\b/, `${initialMode} input reserves space for the inline toggle`)
+    assert.equal(toggle.props.size, 'icon-sm')
+    assert.equal(toggle.props['aria-pressed'], false)
+    assert.equal(toggle.props['aria-label'], '显示输入内容')
+    assert.ok(!toggle.props['aria-label'].includes(fieldLabel), 'toggle label must not overlap the input label')
+    toggle.props.onClick(); f.r.render()
+    const toggledWrapper = f.all().find(node => node.type === 'div' && node.props?.className === 'console-login-token')
+    const toggledField = elements(toggledWrapper).find(node => node.type === 'input' && node.props.id === inputId)
+    const toggledButton = elements(toggledWrapper).find(node => node.type === 'button')
+    assert.equal(toggledField.props.type, 'text')
+    assert.equal(toggledButton.props['aria-pressed'], true)
+    assert.equal(toggledButton.props['aria-label'], '隐藏输入内容')
+    assert.ok(!toggledButton.props['aria-label'].includes(fieldLabel), 'hidden toggle label must not overlap the input label')
+  }
+})

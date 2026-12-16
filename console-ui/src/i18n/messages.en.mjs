@@ -255,8 +255,6 @@ export const englishMessages = Object.freeze({
   "Host 地址": "Host address",
   "填写机器人启动日志中的地址。": "Use the address shown in your bot's startup logs.",
   "访问令牌": "Access token",
-  "隐藏令牌": "Hide token",
-  "显示令牌": "Show token",
   "无法连接？": "Trouble connecting?",
   "最终尝试：输入 {0} / 输出 {1} tokens": "Final attempt: input {0} / output {1} tokens",
   "最终尝试耗时：{0} 秒": "Final attempt duration: {0} s",
