@@ -1,14 +1,16 @@
 /*
- * Universal <BotAccountCard> v4 — Bot Profile Banner Card (ADR 0063 D34–D41 soft-card tokens).
- * Uses --console-* scale and semantic roles so light and dark themes follow automatically.
+ * Universal <BotAccountCard> v5 — Yunzai / Yenai-inspired Bot Status Card.
+ * Squircle ambient-halo avatar + 3-layer structured info flow + translucent stats bar.
+ * Built strictly on @zhin.js/console-ui soft-card tokens (ADR 0063 D34–D41).
  */
 @layer components {
   .console-bot-card {
     position: relative;
     display: flex;
-    overflow: hidden;
     flex-direction: column;
     justify-content: space-between;
+    gap: var(--console-space-3);
+    padding: var(--console-space-4);
     border: 0;
     border-radius: var(--console-card-radius);
     background: var(--console-surface-raised);
@@ -33,169 +35,70 @@
     background: hsl(var(--console-surface));
   }
 
-  .console-bot-card[data-state="stopped"] .console-bot-card-profile {
-    opacity: 0.78;
+  .console-bot-card[data-state="stopped"] .console-bot-card-main {
+    opacity: 0.76;
   }
 
-  /* Top soft pastel atmosphere banner — distinct gentle platform tones */
-  .console-bot-card-banner {
-    display: flex;
-    height: 3.75rem;
-    align-items: flex-start;
-    justify-content: flex-end;
-    padding: var(--console-space-3) var(--console-space-4) 0;
-    background: linear-gradient(
-      115deg,
-      hsl(var(--console-tint-1)) 0%,
-      hsl(var(--console-tint-4)) 100%
-    );
-  }
-
-  .console-bot-card[data-variant="workbench"] .console-bot-card-banner {
-    height: 4rem;
-  }
-
-  .console-bot-card-banner[data-state="online"][data-tone="1"] {
-    background: linear-gradient(
-      115deg,
-      hsl(var(--console-ok) / 0.14) 0%,
-      hsl(var(--console-tint-1)) 55%,
-      hsl(var(--console-chart-1) / 0.12) 100%
-    );
-  }
-
-  .console-bot-card-banner[data-state="online"][data-tone="2"] {
-    background: linear-gradient(
-      115deg,
-      hsl(var(--console-progress) / 0.16) 0%,
-      hsl(var(--console-tint-2)) 58%,
-      hsl(var(--console-chart-2) / 0.14) 100%
-    );
-  }
-
-  .console-bot-card-banner[data-state="online"][data-tone="3"] {
-    background: linear-gradient(
-      115deg,
-      hsl(var(--console-ok) / 0.16) 0%,
-      hsl(var(--console-tint-3)) 55%,
-      hsl(var(--console-warn) / 0.10) 100%
-    );
-  }
-
-  .console-bot-card-banner[data-state="online"][data-tone="4"] {
-    background: linear-gradient(
-      115deg,
-      hsl(var(--console-chart-1) / 0.16) 0%,
-      hsl(var(--console-tint-4)) 55%,
-      hsl(var(--console-progress) / 0.12) 100%
-    );
-  }
-
-  .console-bot-card-banner[data-state="online"][data-tone="5"] {
-    background: linear-gradient(
-      115deg,
-      hsl(var(--console-warn) / 0.15) 0%,
-      hsl(var(--console-tint-5)) 60%,
-      hsl(var(--console-tint-1)) 100%
-    );
-  }
-
-  .console-bot-card-banner[data-state="connecting"] {
-    background: linear-gradient(
-      115deg,
-      hsl(var(--console-progress) / 0.14) 0%,
-      hsl(var(--console-tint-4)) 100%
-    );
-  }
-
-  .console-bot-card-banner[data-state="verify"] {
-    background: linear-gradient(
-      115deg,
-      hsl(var(--console-warn-bg)) 0%,
-      hsl(var(--console-tint-5)) 100%
-    );
-  }
-
-  .console-bot-card-banner[data-state="error"] {
-    background: linear-gradient(
-      115deg,
-      hsl(var(--console-danger-bg)) 0%,
-      hsl(var(--console-danger) / 0.06) 100%
-    );
-  }
-
-  .console-bot-card-banner[data-state="stopped"] {
-    background: linear-gradient(
-      115deg,
-      hsl(var(--console-sunken)) 0%,
-      hsl(var(--console-surface)) 100%
-    );
-  }
-
-  .console-bot-card-banner-actions {
-    display: flex;
-    align-items: center;
-    gap: var(--console-space-2);
-  }
-
-  .console-bot-card-status-wrap {
-    display: inline-flex;
-    align-items: center;
-    padding: var(--console-space-1) var(--console-space-3);
-    border: var(--console-border-hairline) solid hsl(var(--console-surface) / 0.9);
-    border-radius: var(--console-radius-full);
-    background: hsl(var(--console-surface) / 0.86);
-    box-shadow: var(--console-elevation-1);
-    backdrop-filter: blur(8px);
-  }
-
-  .console-bot-card-pending-chip {
-    display: inline-flex;
-    flex-shrink: 0;
-    align-items: center;
-    padding: 0 var(--console-space-2);
-    border-radius: var(--console-radius-full);
-    background: hsl(var(--console-warn-bg));
-    color: hsl(var(--console-warn));
-    font-size: var(--console-text-xs);
-    font-weight: var(--console-weight-medium);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-
-  .console-bot-card-more-btn {
-    border-radius: var(--console-radius-full);
-    color: hsl(var(--console-muted));
-  }
-
-  .console-bot-card-more-btn:hover {
-    background: hsl(var(--console-surface) / 0.72);
-    color: hsl(var(--console-ink));
-  }
-
-  /* Profile Row: Overlapping Circular Avatar + Clean Name & Subtitle */
-  .console-bot-card-profile {
+  /* Main Row: Left Squircle Avatar + Right 2-Layer Info */
+  .console-bot-card-main {
     display: flex;
     min-width: 0;
-    align-items: flex-end;
+    align-items: center;
     gap: var(--console-space-4);
-    padding: 0 var(--console-space-5) var(--console-space-4);
   }
 
+  /* Squircle Avatar with Ambient Soft Halo (inspired by yenai-plugin _bot-info.scss) */
   .console-bot-card-avatar-wrap {
     position: relative;
-    z-index: 2;
-    width: 4rem;
-    height: 4rem;
+    z-index: 1;
+    width: 4.25rem;
+    height: 4.25rem;
     flex-shrink: 0;
-    margin-top: calc(var(--console-space-8) * -1);
+  }
+
+  .console-bot-card-avatar-wrap::before {
+    position: absolute;
+    z-index: -1;
+    inset: -0.35rem;
+    /* stylelint-disable-next-line console/scale-values -- squircle halo inherits exact 25% geometry */
+    border-radius: 25%;
+    content: "";
+    opacity: 0;
+    filter: blur(10px);
+    pointer-events: none;
+    transition: opacity var(--console-motion-base) var(--console-ease-out);
+  }
+
+  .console-bot-card-avatar-wrap[data-state="online"]::before {
+    opacity: 0.9;
+    background:
+      radial-gradient(circle at 20% 20%, hsl(var(--console-ok) / 0.42) 0%, transparent 55%),
+      radial-gradient(circle at 80% 25%, hsl(var(--console-chart-1) / 0.36) 0%, transparent 55%),
+      radial-gradient(circle at 50% 85%, hsl(var(--console-chart-2) / 0.34) 0%, transparent 60%);
+  }
+
+  .console-bot-card-avatar-wrap[data-state="connecting"]::before {
+    opacity: 0.8;
+    background: radial-gradient(circle, hsl(var(--console-progress) / 0.42) 0%, transparent 70%);
+  }
+
+  .console-bot-card-avatar-wrap[data-state="verify"]::before {
+    opacity: 0.85;
+    background: radial-gradient(circle, hsl(var(--console-warn) / 0.42) 0%, transparent 70%);
+  }
+
+  .console-bot-card-avatar-wrap[data-state="error"]::before {
+    opacity: 0.85;
+    background: radial-gradient(circle, hsl(var(--console-danger) / 0.42) 0%, transparent 70%);
   }
 
   .console-bot-card-avatar-img,
   .console-bot-card-avatar-fallback {
     width: 100%;
     height: 100%;
-    border-radius: var(--console-radius-full);
+    border: var(--console-border-focus) solid var(--console-surface-raised);
+    /* stylelint-disable-next-line console/scale-values -- squircle avatar (25%) per Yunzai/Yenai aesthetic */
+    border-radius: 25%;
     box-shadow: var(--console-elevation-1);
   }
 
@@ -256,33 +159,26 @@
   }
 
   .console-bot-card[data-state="error"] .console-bot-card-avatar-fallback {
-    background: linear-gradient(
-      145deg,
-      hsl(var(--console-danger-bg)) 0%,
-      hsl(var(--console-danger) / 0.2) 100%
-    );
+    background: hsl(var(--console-danger-bg));
     color: hsl(var(--console-danger));
   }
 
   .console-bot-card[data-state="verify"] .console-bot-card-avatar-fallback {
-    background: linear-gradient(
-      145deg,
-      hsl(var(--console-warn-bg)) 0%,
-      hsl(var(--console-warn) / 0.2) 100%
-    );
+    background: hsl(var(--console-warn-bg));
     color: hsl(var(--console-warn));
   }
 
   /* Circular Platform Vector Badge at Bottom-Right of Avatar */
   .console-bot-card-platform-badge {
     position: absolute;
-    right: -0.125rem;
-    bottom: -0.125rem;
+    right: -0.25rem;
+    bottom: -0.25rem;
     display: inline-flex;
     width: 1.5rem;
     height: 1.5rem;
     align-items: center;
     justify-content: center;
+    border: var(--console-border-focus) solid var(--console-surface-raised);
     border-radius: var(--console-radius-full);
     background: hsl(var(--console-tint-1));
     color: hsl(var(--console-ink));
@@ -306,17 +202,35 @@
   }
 
   .console-bot-card-platform-svg {
-    width: 0.75rem;
-    height: 0.75rem;
+    width: 0.8125rem;
+    height: 0.8125rem;
   }
 
-  .console-bot-card-title-col {
+  /* Right Info Column */
+  .console-bot-card-info {
     display: flex;
     min-width: 0;
     flex: 1;
     flex-direction: column;
-    gap: var(--console-space-1);
-    padding-top: var(--console-space-2);
+  }
+
+  /* Layer 1: Nickname + Status + Lightweight Chat Link */
+  .console-bot-card-head {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--console-space-2);
+    padding-bottom: var(--console-space-2);
+    border-bottom: var(--console-border-hairline) solid var(--console-border-subtle);
+  }
+
+  .console-bot-card-title-group {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    align-items: center;
+    gap: var(--console-space-2);
   }
 
   .console-bot-card-name {
@@ -341,129 +255,217 @@
     outline-offset: 2px;
   }
 
-  .console-bot-card-sub {
-    margin: 0;
-    overflow: hidden;
-    color: hsl(var(--console-muted));
-    font-family: var(--console-font-mono);
+  .console-bot-card-pending-chip {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    padding: 0 var(--console-space-2);
+    border-radius: var(--console-radius-full);
+    background: hsl(var(--console-warn-bg));
+    color: hsl(var(--console-warn));
     font-size: var(--console-text-xs);
+    font-weight: var(--console-weight-medium);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .console-bot-card-head-actions {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: var(--console-space-1);
+  }
+
+  .console-bot-card-chat-link {
+    color: hsl(var(--console-muted));
+  }
+
+  .console-bot-card-chat-link:hover {
+    color: hsl(var(--console-ink));
+  }
+
+  .console-bot-card-more-btn {
+    color: hsl(var(--console-muted));
+  }
+
+  .console-bot-card-more-btn:hover {
+    color: hsl(var(--console-ink));
+  }
+
+  /* Layer 2: Structured Meta Columns (Protocol | Account | Uptime) */
+  .console-bot-card-meta {
+    display: flex;
+    min-width: 0;
+    padding-top: var(--console-space-2);
+  }
+
+  .console-bot-card-meta-item {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--console-space-1);
+    padding-inline: var(--console-space-3);
+  }
+
+  .console-bot-card-meta-item:first-child {
+    padding-left: 0;
+  }
+
+  .console-bot-card-meta-item:last-child {
+    padding-right: 0;
+  }
+
+  .console-bot-card-meta-item + .console-bot-card-meta-item {
+    border-left: var(--console-border-hairline) solid var(--console-border-subtle);
+  }
+
+  .console-bot-card-meta-heading {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--console-space-1);
+    color: hsl(var(--console-muted));
+    font-size: var(--console-text-xs);
+    line-height: var(--console-leading-xs);
+    white-space: nowrap;
+  }
+
+  .console-bot-card-meta-icon {
+    width: 0.75rem;
+    height: 0.75rem;
+    flex-shrink: 0;
+    opacity: 0.8;
+  }
+
+  .console-bot-card-meta-value {
+    overflow: hidden;
+    color: hsl(var(--console-ink));
+    font-size: var(--console-text-sm);
+    font-weight: var(--console-weight-medium);
     line-height: var(--console-leading-xs);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  /* Bottom Row: Hairline Divider + Open Metrics / Inline Status (left) + Pill CTA (right) */
-  .console-bot-card-bottom {
-    display: flex;
-    min-width: 0;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--console-space-4);
-    padding: var(--console-space-3) var(--console-space-5) var(--console-space-4);
-    border-top: var(--console-border-hairline) solid var(--console-border-subtle);
-  }
-
-  .console-bot-card-bottom-main {
-    min-width: 0;
-    flex: 1;
-  }
-
-  /* Open, borderless, crisp typography telemetry strip */
-  .console-bot-card-telemetry {
-    display: grid;
-    width: fit-content;
-    max-width: 100%;
-    align-items: center;
-    gap: var(--console-space-5);
+  .console-bot-card-meta-mono {
+    font-family: var(--console-font-mono);
     font-variant-numeric: tabular-nums;
   }
 
-  .console-bot-card-telemetry-cell {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
+  /* Layer 3: Translucent Grouped Stats Bar (online) */
+  .console-bot-card-stats {
+    display: grid;
     align-items: center;
-    gap: var(--console-space-1);
-    text-align: center;
+    padding: var(--console-space-2) var(--console-space-3);
+    border: var(--console-border-hairline) solid var(--console-border-subtle);
+    border-radius: var(--console-radius-3);
+    background: hsl(var(--console-sunken) / 0.72);
+    font-variant-numeric: tabular-nums;
   }
 
-  .console-bot-card-telemetry-value {
+  .console-bot-card-stat-cell {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: center;
+    gap: var(--console-space-1);
+    padding: var(--console-space-1) var(--console-space-2);
+    white-space: nowrap;
+  }
+
+  .console-bot-card-stat-cell[data-group-break="true"] {
+    border-left: var(--console-border-hairline) solid var(--console-border-subtle);
+  }
+
+  .console-bot-card-stat-icon {
+    width: 0.8125rem;
+    height: 0.8125rem;
+    flex-shrink: 0;
+    color: hsl(var(--console-muted));
+  }
+
+  .console-bot-card-stat-icon[data-dir="sent"] {
+    color: hsl(var(--console-chart-2));
+  }
+
+  .console-bot-card-stat-icon[data-dir="received"] {
+    color: hsl(var(--console-chart-1));
+  }
+
+  .console-bot-card-stat-value {
     color: hsl(var(--console-ink));
-    font-size: var(--console-text-xl);
+    font-size: var(--console-text-sm);
     font-weight: var(--console-weight-strong);
     line-height: var(--console-leading-xs);
   }
 
-  .console-bot-card-telemetry-cell[data-dir="sent"]:hover .console-bot-card-telemetry-value {
-    color: hsl(var(--console-chart-2));
-  }
-
-  .console-bot-card-telemetry-cell[data-dir="received"]:hover .console-bot-card-telemetry-value {
-    color: hsl(var(--console-chart-1));
-  }
-
-  .console-bot-card-telemetry-label {
+  .console-bot-card-stat-label {
     color: hsl(var(--console-muted));
     font-size: var(--console-text-xs);
     line-height: var(--console-leading-xs);
-    white-space: nowrap;
   }
 
-  /* Clean single-line inline status for non-online states */
-  .console-bot-card-inline-status {
+  /* Layer 3 (non-online): Clean Inline Status Bar + Actions */
+  .console-bot-card-callout {
     display: flex;
     min-width: 0;
     align-items: center;
-    gap: var(--console-space-2);
+    justify-content: space-between;
+    gap: var(--console-space-3);
+    padding: var(--console-space-2) var(--console-space-3);
+    border-radius: var(--console-radius-3);
     font-size: var(--console-text-xs);
     line-height: var(--console-leading-sm);
   }
 
-  .console-bot-card-inline-status[data-tone="danger"] {
+  .console-bot-card-callout[data-tone="danger"] {
+    background: hsl(var(--console-danger-bg));
     color: hsl(var(--console-danger));
     font-weight: var(--console-weight-medium);
   }
 
-  .console-bot-card-inline-status[data-tone="warn"] {
+  .console-bot-card-callout[data-tone="warn"] {
+    background: hsl(var(--console-warn-bg));
     color: hsl(var(--console-warn));
     font-weight: var(--console-weight-medium);
   }
 
-  .console-bot-card-inline-status[data-tone="progress"] {
-    color: hsl(var(--console-progress));
+  .console-bot-card-callout[data-tone="progress"] {
+    background: hsl(var(--console-tint-1));
+    color: hsl(var(--console-ink));
     font-weight: var(--console-weight-medium);
   }
 
-  .console-bot-card-inline-status[data-tone="neutral"] {
+  .console-bot-card-callout[data-tone="neutral"] {
+    background: hsl(var(--console-sunken));
     color: hsl(var(--console-muted));
   }
 
-  .console-bot-card-inline-icon {
+  .console-bot-card-callout-body {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    align-items: center;
+    gap: var(--console-space-2);
+  }
+
+  .console-bot-card-callout-icon {
     width: 0.9375rem;
     height: 0.9375rem;
     flex-shrink: 0;
   }
 
-  .console-bot-card-inline-text {
+  .console-bot-card-callout-text {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  /* Rounded-full Pill CTA buttons */
-  .console-bot-card-actions {
+  .console-bot-card-callout-actions {
     display: flex;
     flex-shrink: 0;
     align-items: center;
     gap: var(--console-space-2);
-  }
-
-  .console-bot-card-chat-arrow {
-    transition: transform var(--console-motion-fast) var(--console-ease-out);
-  }
-
-  .console-bot-card-chat-btn:hover .console-bot-card-chat-arrow {
-    transform: translateX(2px);
   }
 }
