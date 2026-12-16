@@ -1,0 +1,36 @@
+console-ui/src/components/SystemRingGauges.tsx
+  h_b680f75345178a 209-210,214
+console-ui/src/pages/config.tsx
+  h_b680f75345178a 445
+console-ui/src/pages/dashboard.css
+  h_b680f75345178a 9-12
+console-ui/src/pages/dashboard.tsx
+  h_b680f75345178a 810,817,826,830
+console-ui/src/pages/logs/LogViewer.tsx
+  h_b680f75345178a 15,217,283
+console-ui/src/pages/logs/LogWorkbench.tsx
+  h_b680f75345178a 22,111,159,167,178-179,181
+console-ui/src/pages/logs/disclosure.css
+  h_b680f75345178a 35
+console-ui/src/pages/logs/history-model.d.mts
+  h_b680f75345178a 11-13
+console-ui/src/pages/logs/history-model.mjs
+  h_b680f75345178a 41-58
+console-ui/src/pages/plugins.css
+  h_b680f75345178a 7-10
+tests/developer-mode-sidebar-d1.test.mjs
+  h_b680f75345178a 97-101,111-114
+tests/live-qa-dashboard-config-logs-polish.test.mjs
+  h_b680f75345178a 1-55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "60620a8276c9386db8127b4d0ce060c9f7b59b42",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
