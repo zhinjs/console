@@ -83,7 +83,7 @@ export function EndpointAccessPanel({ scope, data, onRestart, restarting = false
   const configSection = (
     <ObjectSection title={i18n.t('配置')} description={i18n.t('账号的连接参数（Token、地址、登录方式）在适配器的连接管理里修改；按账号的功能设置在「功能」页签。')}>
       <Card className="console-scope-links p-4">
-        <Link to={adapterManageHref(adapter, name)} className="console-scope-link-card">
+        <Link to={adapterManageHref(adapter, customWorkbench ? undefined : name)} className="console-scope-link-card">
           <Cable aria-hidden="true" />
           <span><span className="font-medium">{i18n.t('连接管理')}</span><span className="console-scope-row-sub">{canManage ? i18n.t('在适配器 {0} 页面编辑、停用或移除这个账号', [adapter]) : i18n.t('需要 endpoint.manage 权限才能修改')}</span></span>
         </Link>
@@ -121,7 +121,7 @@ export function EndpointAccessPanel({ scope, data, onRestart, restarting = false
   return (
     <>
       <ObjectSection title={i18n.t('连接')} description={i18n.t('账号与平台之间的连接状态。测试连接只读取状态，不会发送消息。')} actions={refresh}>
-        <EndpointErrorNotice endpoint={endpoint} onRestart={onRestart} restarting={restarting} configHref={adapterManageHref(adapter, name)} />
+        <EndpointErrorNotice endpoint={endpoint} onRestart={onRestart} restarting={restarting} configHref={adapterManageHref(adapter, customWorkbench ? undefined : name)} />
         <ObjectFacts items={[
           { label: i18n.t('连接'), value: <Badge variant={endpoint.connected ? 'outline' : 'warning'} size="sm">{endpoint.connected ? i18n.t('已连接') : i18n.t('未连接')}</Badge> },
           { label: i18n.t('运行状态'), value: i18n.t(endpointLifecycleLabel(endpoint)) },
