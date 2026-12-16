@@ -108,7 +108,13 @@ export interface GatewayTransactionOutcome {
  * `keepInvalidInput`, a 400 `invalid_input` refusal (nothing was touched) is returned to the
  * caller only, so a form can show it inline.
  */
-export function useGatewayTransaction() {
+export function useGatewayTransaction({ keepPageUntilReset = false }: {
+  /**
+   * The page shows the result until `reset` (a receipt): a reload the transaction deferred waits
+   * for it. Otherwise the reload may happen as soon as the transaction ends.
+   */
+  keepPageUntilReset?: boolean
+} = {}) {
   const i18n = useI18n()
   const [running, setRunning] = useState(false)
   const [progress, setProgress] = useState<PackageProgressState>(EMPTY_PROGRESS)
@@ -122,7 +128,7 @@ export function useGatewayTransaction() {
     if (active.current) return { result: null, error: new GatewayRequestError(i18n.t('另一个依赖事务正在进行，请等待它结束'), { status: 409, code: 'conflict' }) }
     active.current = true
     // The transaction restarts the instance, whose new generation asks the page to reload: the page
-    // stays until the result is dismissed (`reset`), or the receipt and failure reason are lost.
+    // stays while it runs (and, for a receipt, until the result is dismissed), or the result is lost.
     const held = releaseReload.current
     releaseReload.current = holdPageReload()
     held?.()
@@ -144,8 +150,9 @@ export function useGatewayTransaction() {
       unsubscribe()
       active.current = false
       setRunning(false)
+      if (!keepPageUntilReset) release()
     }
-  }, [i18n])
+  }, [i18n, keepPageUntilReset, release])
   const reset = useCallback(() => { setProgress(EMPTY_PROGRESS); setError(null); if (!active.current) release() }, [release])
   return { running, progress, error, run, reset }
 }

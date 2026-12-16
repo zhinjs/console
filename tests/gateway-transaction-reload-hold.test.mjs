@@ -9,7 +9,7 @@ import { runtime, compileView } from './helpers/database-view-fixture.mjs'
 const url = new URL('../console-ui/src/pages/ops/use-gateway.ts', import.meta.url)
 const source = readFileSync(url, 'utf8')
 
-function mount({ holdReload, reply }) {
+function mount({ holdReload, reply, keep = true }) {
   const r = runtime()
   const holds = []
   const transport = {
@@ -35,7 +35,7 @@ function mount({ holdReload, reply }) {
     },
   }, url)
   let hook
-  r.mount(() => { hook = module.useGatewayTransaction(); return null })
+  r.mount(() => { hook = module.useGatewayTransaction(keep ? { keepPageUntilReset: true } : undefined); return null })
   return { r, holds, get hook() { return hook } }
 }
 
@@ -55,13 +55,24 @@ test('a transaction holds the page reload until its result is dismissed', async 
 test('a second transaction takes its hold before releasing the first', async () => {
   const view = mount({ reply: () => ({ data: { id: 't', operation: 'install', status: 'succeeded' } }) })
   await view.hook.run('gateway.packages.install', { packages: ['x'] })
-  let releasedBeforeSecondHold
   const second = view.hook.run('gateway.packages.install', { packages: ['y'] })
-  releasedBeforeSecondHold = view.holds.length === 2 ? view.holds[0].released : -1
+  const releasedBeforeSecondHold = view.holds.length === 2 ? view.holds[0].released : -1
   await second
   assert.equal(releasedBeforeSecondHold, 1)
   assert.equal(view.holds.length, 2)
   assert.equal(view.holds[1].released, 0)
+})
+
+test('without a receipt the hold ends with the transaction', async () => {
+  const view = mount({ keep: false, reply: () => ({ data: { id: 't', operation: 'reinstall', status: 'succeeded' } }) })
+  const pending = view.hook.run('gateway.packages.reinstall', {})
+  assert.equal(view.holds[0].released, 0, 'held while the transaction runs')
+  await pending
+  assert.equal(view.holds[0].released, 1)
+})
+
+test('the plugin package receipt keeps the page until dismissed', () => {
+  assert.match(readFileSync(new URL('../console-ui/src/pages/PackageAction.tsx', import.meta.url), 'utf8'), /useGatewayTransaction\(\{ keepPageUntilReset: true \}\)/u)
 })
 
 test('an older client without holdReload still runs transactions', async () => {
