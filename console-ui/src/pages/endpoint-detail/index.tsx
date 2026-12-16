@@ -93,7 +93,6 @@ import { useEndpointConsole, type EndpointWorkspaceTarget } from './useEndpointC
 import { useToast } from '../../components/toast'
 import {
   buildMemberNameMap,
-  buildMemberRoleMap,
   buildTextAndMentionSegments,
   classifyFileAttachmentType,
   filterMentionCandidates,
@@ -884,11 +883,10 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
   const selfName = info?.nickname || endpointId || i18n.t("我")
   const selfAvatar = userAvatarUrl(adapter, endpointId, info?.avatarUrl)
 
-  const loadedMemberIds = new Set(normalizedMembers.map((member) => String(member.uid)))
-  const memberRoleKnown = (uid: string) => loadedMemberIds.has(uid)
+  // One role source for the member list, the badges above bubbles and the sender-picture menu.
+  const memberRoleByUid = new Map(normalizedMembers.map((member) => [String(member.uid), roleFilterValue(member.role)] as const))
 
   const memberNameMap = useMemo(() => buildMemberNameMap(members, channelMessages), [members, channelMessages])
-  const memberRoleMap = useMemo(() => buildMemberRoleMap(members), [members])
 
   let lastDay = ''
   const continued = continuationFlags(channelMessages)
@@ -1077,9 +1075,10 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                       const previous = index > 0 ? channelMessages[index - 1] : undefined
                       const showTime = !showDate && previous !== undefined && m.timestamp - previous.timestamp > TIME_SEPARATOR_GAP_MS
                       const senderId = m.sender?.id ? String(m.sender.id) : ''
-                      const senderRole = !m.outgoing && selection.channelType === 'group' && senderId
-                        ? memberRoleMap.get(senderId)
+                      const senderRoleKind = !m.outgoing && selection.channelType === 'group' && senderId
+                        ? memberRoleByUid.get(senderId)
                         : undefined
+                      const senderRole = senderRoleKind === 'owner' || senderRoleKind === 'admin' ? senderRoleKind : undefined
                       const senderLabel = m.sender?.name || senderId
                       return (
                         <Fragment key={m.id}>
@@ -1093,7 +1092,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                             message={m}
                             avatars={{ sender: userAvatarUrl(adapter, senderId, m.sender?.avatar), self: selfAvatar, selfName: selfName }}
                             showSenderName={selection.channelType !== 'private'}
-                            memberMenu={!m.outgoing && selection.channelType === 'group' && senderId ? memberMenuItems(senderId, senderLabel, senderRole ?? (memberRoleKnown(senderId) ? 'member' : 'unknown')) : undefined}
+                            memberMenu={!m.outgoing && selection.channelType === 'group' && senderId ? memberMenuItems(senderId, senderLabel, senderRoleKind ?? 'unknown') : undefined}
                             developerMode={developerMode}
                             continued={continued[index] && !showDate}
                             highlighted={

@@ -4,7 +4,7 @@ import { AlertTriangle, AtSign, Check, CircleHelp, Code, Copy, Forward, Loader2,
 import { cn } from '@zhin.js/console-ui'
 import type { ChatRow } from './types'
 import { RenderingDiagnostics } from './RenderingDiagnostics'
-import { MessageBody, messageContentSummary } from './MessageBody'
+import { MessageBody, messageContentSummary, messageCopyText } from './MessageBody'
 import { MessageDiagnosticsAction, RawMessageDataAction } from './MessageDiagnostics'
 import { useToast } from '../../components/toast'
 import { TEXT_REFERENCE_SUMMARY_LIMIT, copyMessageSummary } from './message-reference-model.mjs'
@@ -127,10 +127,10 @@ export function ChatMessageRow({ message, onQuote, nativeQuote = false, onForwar
   // QQ: group messages carry the sender's name (and role) above the bubble; own and private ones do not.
   const showMeta = Boolean(message.directionUnknown) || (!continued && !out && (showSenderName || Boolean(senderRole)))
 
-  // 「复制」 copies the whole message as text (media as placeholders), not the 96-character reference summary.
+  // 「复制」 copies the whole message as text (line breaks kept, media as placeholders), not the 96-character reference summary.
   const copyText = async () => {
     const result = await copyMessageSummary(
-      messageContentSummary(message.content, Number.MAX_SAFE_INTEGER, i18n.locale),
+      messageCopyText(message.content, i18n.locale),
       typeof navigator === 'undefined' ? undefined : navigator.clipboard,
       typeof document === 'undefined' ? undefined : document,
     )
@@ -196,6 +196,15 @@ export function ChatMessageRow({ message, onQuote, nativeQuote = false, onForwar
             highlighted && 'is-jump-highlight im-message-row--highlighted',
           )}
           aria-label={`${senderName} ${timeLabel}`}
+          // The menu key / Shift+F10 on the focused row opens the bubble's menu, as a right click there would.
+          onContextMenu={(event) => {
+            if (event.target !== event.currentTarget) return
+            const region = event.currentTarget.querySelector<HTMLElement>('.im-message-main')
+            if (!region) return
+            event.preventDefault()
+            const box = region.getBoundingClientRect()
+            region.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: box.left + 16, clientY: box.top + 16 }))
+          }}
         >
           {avatar}
           <Trigger asChild>

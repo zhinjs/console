@@ -76,7 +76,7 @@ function renderRow({ toasts, onQuote = () => {}, onForward = () => {}, message: 
     'lucide-react': new Proxy({}, { get: (_object, key) => key }),
     '@zhin.js/client': { cn: (...values) => values.filter(Boolean).join(' ') }, '@zhin.js/console-ui': { cn: (...values) => values.filter(Boolean).join(' ') },
     './RenderingDiagnostics': { RenderingDiagnostics: 'rendering-diagnostics' },
-    './MessageBody': { MessageBody: 'message-body', messageContentSummary: content => content.map(seg => seg.data?.text ?? '').join(' ') },
+    './MessageBody': { MessageBody: 'message-body', messageContentSummary: content => content.map(seg => seg.data?.text ?? '').join(' '), messageCopyText: content => content.map(seg => seg.data?.text ?? '').join('') },
     './MessageDiagnostics': { MessageDiagnosticsAction: 'message-diagnostics-action' },
     '../../components/toast': { useToast: () => ({ success: record('success'), error: record('error'), toast() {}, warning() {}, info() {} }) },
     './message-reference-model.mjs': referenceModel,

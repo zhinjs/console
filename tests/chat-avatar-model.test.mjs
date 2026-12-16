@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { conversationAvatarUrl, groupAvatarUrl, safeAvatarUrl, userAvatarUrl, usesQqNumbers } from '../console-ui/src/pages/endpoint-detail/chat-avatar-model.mjs'
 
 test('QQ-number adapters get qlogo pictures for users and groups', () => {
-  for (const adapter of ['icqq', '@zhin.js/adapter-icqq', 'onebot11', 'napcat']) assert.equal(usesQqNumbers(adapter), true, adapter)
+  for (const adapter of ['icqq', '@zhin.js/adapter-icqq', 'milky', 'onebot11', 'napcat']) assert.equal(usesQqNumbers(adapter), true, adapter)
   assert.equal(userAvatarUrl('icqq', '1659488338'), 'https://q1.qlogo.cn/g?b=qq&nk=1659488338&s=100')
   assert.equal(groupAvatarUrl('icqq', 123456789), 'https://p.qlogo.cn/gh/123456789/123456789/100')
   assert.equal(conversationAvatarUrl('icqq', 'private', '10001'), 'https://q1.qlogo.cn/g?b=qq&nk=10001&s=100')

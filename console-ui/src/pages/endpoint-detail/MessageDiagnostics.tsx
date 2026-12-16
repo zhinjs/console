@@ -94,7 +94,7 @@ export function MessageDiagnosticsAction({ message, endpoint, selection, open: c
     <Dialog open={open} onOpenChange={value => { if (!value) close() }}>
       <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
         <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{i18n.t("只读查看实际处理阶段，不发送或重放消息。")}{i18n.t(DIAGNOSTIC_RETENTION)}</DialogDescription></DialogHeader>
-        {reason ? <p role="status" className="text-sm text-muted-foreground">{reason} {i18n.t(" 可从会话的「更多」里查看“最近诊断”。")}</p>
+        {reason ? <p role="status" className="text-sm text-muted-foreground">{reason}{message ? i18n.t(" 可从会话的「更多」里查看“最近诊断”。") : null}</p>
           // Opened from a menu, the dialog says why nothing can be read instead of staying blank.
           : denied ? <p role="status" className="text-sm text-muted-foreground">{i18n.t("当前身份无权查看消息诊断")}</p>
           : !isInboxCacheScopeActive(scope) ? <p role="status" className="text-sm text-muted-foreground">{i18n.t("请先连接 Host")}</p>
