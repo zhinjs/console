@@ -1,0 +1,18 @@
+console-ui/src/components/BotAccountCard.tsx
+  h_b680f75345178a 244-251,357,363,374,477,485-490,500,504,511,516-522,526-531,538,543,551
+console-ui/src/components/bot-account-card.css
+  h_b680f75345178a 40,43,48,55,62-63,70-72,79-81,88-90,97-98,141-145,147-148,188-189,191,282-283,377,392
+console-ui/src/pages/dashboard.tsx
+  h_b680f75345178a 850
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b19175c7f3a1a1a2562a4aea0a8ed2a6fbce420a",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
