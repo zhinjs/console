@@ -94,6 +94,7 @@ function fixture(query = '', options = {}) {
     '@zhin.js/console-ui': { Input: 'input', Textarea: 'textarea', Switch: 'switch', SelectField: 'select-field', Select: 'select-root', SelectContent: 'select-content', SelectItem: 'option', SelectTrigger: 'select-trigger', SelectValue: 'select-value', RadioGroup: 'radio-group', RadioGroupItem: 'radio', Checkbox: 'checkbox', Card: 'article', Badge: 'span', Button: 'button', Table: 'table', TableHeader: 'thead', TableBody: 'tbody', TableRow: 'tr', TableHead: 'th', TableCell: 'td', Alert: 'aside', AlertDescription: 'p', CardContent: 'section', ListItemButton: 'button', Tabs: 'tabs', TabsList: 'tabs-list', TabsTrigger: 'tabs-trigger', TabsContent: 'tabs-content', Skeleton: 'div', Separator: 'hr', PageHeader: 'header', PageShell: 'main' }, '../../pages/files/code-editor': { CodeEditor: 'code-editor' }, './files/code-editor': { CodeEditor: 'code-editor' },
     './settings-tree.css': {},
     '../hooks/useDeveloperMode': { useDeveloperMode: () => [developerMode, next => { developerMode = Boolean(next); runtime.invalidate() }] },
+    '../../hooks/useDeveloperMode': { useDeveloperMode: () => [developerMode, next => { developerMode = Boolean(next); runtime.invalidate() }] },
     './config-evidence-model.mjs': configEvidenceModel,
     './config-live-status.mjs': configLiveStatus,
     './exclude-fields-model.mjs': excludeFieldsModel,
@@ -854,9 +855,9 @@ test('explicitly unsetting and re-adding an optional object cannot revive its di
   object.runtime.mount(() => object.editor.ObjectValueEditor(props()))
   const raw = () => elements(object.runtime.value).find(item => item.type === object.editor.SchemaFieldEditor && item.props.name === 'raw').props
   json.runtime.mount(() => json.editor.JsonValueEditor(raw())); elements(json.runtime.value).find(item => item.type === 'code-editor').props.onChange('{'); await json.runtime.settle()
-  button(object.editor.SchemaFieldEditor(props()), '清空').props.onClick(); object.runtime.render(); json.runtime.unmount()
+  button(object.editor.SchemaFieldEditor(props()), '重置').props.onClick(); object.runtime.render(); json.runtime.unmount()
   assert.equal(value, undefined)
-  button(object.runtime.value, '添加对象配置').props.onClick(); object.runtime.render(); assert.deepEqual(value, { raw: null })
+  button(object.runtime.value, '配置此项').props.onClick(); object.runtime.render(); assert.deepEqual(value, { raw: null })
   json.runtime.remount(() => json.editor.JsonValueEditor(raw())); await json.runtime.settle()
   assert.equal(elements(json.runtime.value).find(item => item.type === 'code-editor').props.value, 'null'); assert.equal(flags.at(-1).invalid, false)
   json.runtime.unmount(); object.runtime.unmount()
@@ -917,7 +918,7 @@ test('撤销 restores the first-seen value and 清空 leaves the key unset', () 
   assert.equal(button(tree, '撤销'), undefined)
   tree = f.editor.SchemaFieldEditor(props('edited'))
   button(tree, '撤销').props.onClick(); assert.deepEqual(changes, ['saved'])
-  button(tree, '清空').props.onClick(); assert.deepEqual(changes, ['saved', undefined])
+  button(tree, '重置').props.onClick(); assert.deepEqual(changes, ['saved', undefined])
   assert.equal(elements(tree).find(item => item.type === 'input').props.placeholder.includes('${ENV_NAME}'), true)
 })
 

@@ -20,8 +20,8 @@ export function ConfigurationLiveStatus({ result, revision, onRefresh, onApply, 
         </p>
       </div>
       {(onRefresh || onApply) ? <div className="console-live-status-actions">
-        {onRefresh ? <Button type="button" size="sm" variant="outline" className="h-7 px-2.5 text-xs" onClick={onRefresh}>{i18n.t('刷新')}</Button> : null}
-        {onApply ? <Button type="button" size="sm" variant={synced ? 'ghost' : 'secondary'} className={synced ? 'h-7 px-2 text-xs text-muted-foreground' : 'h-7 px-2.5 text-xs'} disabled={disabled} aria-busy={applying} onClick={onApply}>{i18n.t(applying ? '应用中…' : '应用配置')}</Button> : null}
+        {onRefresh ? <Button type="button" size="sm" variant="ghost" className="h-7 px-2.5 text-xs" onClick={onRefresh}>{i18n.t('刷新')}</Button> : null}
+        {onApply ? <Button type="button" size="sm" variant={synced ? 'ghost' : 'secondary'} className={synced ? 'h-7 px-2.5 text-xs text-muted-foreground' : 'h-7 px-2.5 text-xs'} disabled={disabled} aria-busy={applying} onClick={onApply}>{i18n.t(applying ? '应用中…' : '应用配置')}</Button> : null}
       </div> : null}
     </div>
     {actionError ? <p role="alert" className="text-xs text-destructive">{actionError}</p> : null}

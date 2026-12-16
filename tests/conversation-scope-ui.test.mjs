@@ -56,6 +56,7 @@ test('SchemaFieldEditor wires custom scope before generic lists and suppresses b
  const implementation=await componentSource('SchemaFieldEditor.tsx',['SchemaFieldEditor','actionList','renderFieldShell','keepGroupState'])
  const module=await load(`import {useId} from ${JSON.stringify(import.meta.resolve('react'))};
  import {isConversationScopeField} from ${JSON.stringify(new URL(base+'conversation-scope-model.mjs',import.meta.url).href)};
+ import {formatSchemaFieldPresentation} from ${JSON.stringify(new URL(base+'schema-model.mjs',import.meta.url).href)};
  const ConversationScopeEditor=()=> <span>精确会话控件</span>;
  const numericFieldIssue=()=>null;
  const Button=({children,...props})=><button {...props}>{children}</button>;

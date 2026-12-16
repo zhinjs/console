@@ -19,6 +19,7 @@ import { outcomeFromConfigSave, readBackMismatch, schemaSecretAt } from '../appl
 import { configurationSupportsApply } from './config-live-status.mjs'
 import { filterExcludedValidation, preserveExcludedFields, resolveExcludedFields, shouldAutoApplyConfig } from './exclude-fields-model.mjs'
 import { SaveButton, useSaveFeedback } from '../SaveButton'
+import { useDeveloperMode } from '../../hooks/useDeveloperMode'
 
 interface ConfigValidation { valid: boolean; schemaAvailable?: boolean; errors: Array<{ path: string; message: string }>; missingEnv: string[] }
 
@@ -57,6 +58,7 @@ export function PluginConfigForm(props: EditableConfigProps) {
 
 function PluginConfigFormSession({ pluginName, onSuccess, onDirtyChange, sourceRevision, fieldNames, excludedFieldNames, excludeFields, excludeAdapterEndpoints = false, autoApply = false, adapterContext = 'config-page', displayTitle, embedded, connectionScope }: EditableConfigProps & { connectionScope: string }) {
   const i18n = useI18n()
+  const [developerMode] = useDeveloperMode()
   const form = usePluginConfigDraft(pluginName)
   const fields = objectFields(form.schema)
   const isAdapterPlugin = Object.hasOwn(fields, 'endpoints')
@@ -236,13 +238,13 @@ function PluginConfigFormSession({ pluginName, onSuccess, onDirtyChange, sourceR
     {hasInvalidFields && <p role="alert" className="text-sm text-destructive">{i18n.t("有字段 JSON 草稿格式错误，修正后才能保存。")}</p>}
     <fieldset key={draftVersion} disabled={saving || form.loading} className="console-config-fieldset">{unavailableCategory ? <div role="alert"><p>{i18n.t("此分类暂时无法编辑。")}</p><Link className="text-sm underline" to="/ops/files">{i18n.t("打开文件管理")}</Link></div> : adapterWithoutGlobalFields ? <p className="text-sm text-muted-foreground">{i18n.t("此适配器没有额外的全局默认参数，账号请在「概览 / 账号工作台」标签页管理。")}</p> : rootObject ? <>{configFieldLayout(categoryFields).map(group => <section key={group.title ?? ''} className="console-config-group" aria-label={group.title ?? undefined}>
       {group.title ? <h4 className="console-config-group-title">{group.title}</h4> : null}
-      <div className="console-config-grid">{group.fields.map(([name, field]) => <div key={name} className={isWideConfigField(field) || (pluginName === 'ai' && name === 'agents') ? 'console-config-cell is-wide' : 'console-config-cell'}>{pluginName === 'ai' && name === 'agents' ? <AgentPresetsEditor value={objectConfig[name]} field={field} ai={objectConfig} onChange={value => change(name, value)} drafts={editorDrafts.current} onValidityChange={fieldValidity} /> : <SchemaFieldEditor path={`$/${JSON.stringify(name)}`} drafts={editorDrafts.current} onValidityChange={fieldValidity} name={name} useDeclaredDefaults={scoped} field={form.schema?.secret ? { ...field, secret: true } : field} value={objectConfig[name]} onChange={value => change(name, value)} />}</div>)}</div>
-    </section>)}{(!Object.keys(fields).length && !Object.keys(objectConfig).length && !form.schema.additional) ? <p className="text-sm text-muted-foreground">{i18n.t("此项无需配置。")}</p> : null}{!filtersRootFields && (form.schema.additional || Object.keys(objectConfig).some(key => !Object.hasOwn(fields, key))) ? <div className="console-config-cell is-wide"><SchemaFieldEditor name={i18n.t("其他字段")} path="$/additional" drafts={editorDrafts.current} onValidityChange={fieldValidity} reservedKeys={Object.keys(fields)} field={{ type: 'object', object: {}, additional: form.schema.additional, secret: form.schema.secret }} value={Object.fromEntries(Object.entries(objectConfig).filter(([key]) => !Object.hasOwn(fields, key)))} onChange={value => {
+      <div className="console-config-grid">{group.fields.map(([name, field]) => <div key={name} className={isWideConfigField(field) || (pluginName === 'ai' && name === 'agents') ? 'console-config-cell is-wide' : 'console-config-cell'}>{pluginName === 'ai' && name === 'agents' ? <AgentPresetsEditor value={objectConfig[name]} field={field} ai={objectConfig} onChange={value => change(name, value)} drafts={editorDrafts.current} onValidityChange={fieldValidity} /> : <SchemaFieldEditor path={`$/${JSON.stringify(name)}`} drafts={editorDrafts.current} onValidityChange={fieldValidity} name={name} useDeclaredDefaults={scoped} developerMode={developerMode} field={form.schema?.secret ? { ...field, secret: true } : field} value={objectConfig[name]} onChange={value => change(name, value)} />}</div>)}</div>
+    </section>)}{(!Object.keys(fields).length && !Object.keys(objectConfig).length && !form.schema.additional) ? <p className="text-sm text-muted-foreground">{i18n.t("此项无需配置。")}</p> : null}{!filtersRootFields && (form.schema.additional || Object.keys(objectConfig).some(key => !Object.hasOwn(fields, key))) ? <div className="console-config-cell is-wide"><SchemaFieldEditor name={i18n.t("其他字段")} path="$/additional" drafts={editorDrafts.current} onValidityChange={fieldValidity} reservedKeys={Object.keys(fields)} developerMode={developerMode} field={{ type: 'object', object: {}, additional: form.schema.additional, secret: form.schema.secret }} value={Object.fromEntries(Object.entries(objectConfig).filter(([key]) => !Object.hasOwn(fields, key)))} onChange={value => {
       const next = Object.fromEntries(Object.entries(objectConfig).filter(([key]) => Object.hasOwn(fields, key)))
       if (value && typeof value === 'object' && !Array.isArray(value)) for (const [key, child] of Object.entries(value)) if (!Object.hasOwn(fields, key)) Object.defineProperty(next, key, { value: child, enumerable: true, configurable: true, writable: true })
       changeValue(next)
-    }} /></div> : null}</> : <SchemaFieldEditor name={displayTitle ?? pluginName} field={form.schema} value={localConfig} useDeclaredDefaults={scoped} onChange={changeValue} drafts={editorDrafts.current} onValidityChange={fieldValidity} />}</fieldset>
+    }} /></div> : null}</> : <SchemaFieldEditor name={displayTitle ?? pluginName} field={form.schema} value={localConfig} useDeclaredDefaults={scoped} developerMode={developerMode} onChange={changeValue} drafts={editorDrafts.current} onValidityChange={fieldValidity} />}</fieldset>
   </>
-  if (embedded) return <div className="console-config-form is-embedded space-y-3">{body}</div>
-  return <Card className="console-config-form mt-0 p-4 pt-0 space-y-4">{body}</Card>
+  if (embedded) return <div className="console-config-form is-embedded">{body}</div>
+  return <Card className="console-config-form mt-0">{body}</Card>
 }

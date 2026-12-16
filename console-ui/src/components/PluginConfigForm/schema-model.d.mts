@@ -15,3 +15,9 @@ export function configFieldLayout<T extends readonly [string, SchemaField]>(entr
 export function isMillisecondField(name: string | undefined, field: SchemaField | undefined): boolean
 export function secondsText(value: unknown): string
 export function millisecondsFromSecondsText(text: string): string | number | undefined
+export function formatSchemaFieldPresentation(
+  name: string,
+  field: SchemaField | undefined,
+  developerMode?: boolean,
+  labelOverride?: string,
+): { title: string; description: string | undefined; codeKey: string | undefined; keyHint: string | undefined }
