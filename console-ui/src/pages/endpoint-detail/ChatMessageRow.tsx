@@ -16,6 +16,7 @@ import { hasConsolePermission } from '../../utils/console-access.mjs'
 import { isImageOnlyContent } from './rich-segments-model.mjs'
 import { ReactionPickerDialog } from './ReactionPickerDialog'
 import type { ReactionOption } from './message-actions-model.mjs'
+import type { MessageReactionChip } from './message-reactions-model.mjs'
 
 export interface MessageDraftReference {
   id: string
@@ -58,8 +59,49 @@ interface ChatMessageRowProps {
   /** Reaction values are QQ face ids (drawn as the face). */
   qqFaces?: boolean
   onReact?: (emoji: string) => void
+  /** Reactions under the bubble (QQ: face and count, the account's own highlighted). */
+  reactionCounts?: readonly MessageReactionChip[]
   /** 撤回: present only where the account may recall this message (platform, role, time window). */
   onRecall?: () => void
+}
+
+/** QQ-style reaction chips: clicking one you have not chosen adds the same reaction. */
+function ReactionChips({ chips, options, qqFaces, onReact }: {
+  chips: readonly MessageReactionChip[]
+  options?: readonly ReactionOption[]
+  qqFaces: boolean
+  onReact?: (emoji: string) => void
+}) {
+  const i18n = useI18n()
+  return (
+    <div className="im-reactions" role="group" aria-label={i18n.t('回应')}>
+      {chips.map((chip) => {
+        const label = options?.find((option) => option.value === chip.emoji)?.label || chip.emoji
+        const who = chip.mine ? [i18n.t('我'), ...chip.names] : chip.names
+        const title = who.length
+          ? i18n.t('{0} 回应了 {1}', [who.join(i18n.t('、')), label])
+          : i18n.t('{0} 人回应了 {1}', [String(chip.count), label])
+        const canAdd = Boolean(onReact) && !chip.mine
+        return (
+          <button
+            key={chip.emoji}
+            type="button"
+            className={cn('im-reaction-chip', chip.mine && 'is-mine')}
+            title={title}
+            aria-label={title}
+            aria-pressed={chip.mine}
+            disabled={!canAdd}
+            onClick={canAdd ? () => onReact!(chip.emoji) : undefined}
+          >
+            {qqFaces && /^\d+$/u.test(chip.emoji)
+              ? <img src={`https://face.viki.moe/apng/${chip.emoji}.png`} alt={label} className="im-reaction-face" referrerPolicy="no-referrer" />
+              : <span className="im-reaction-emoji">{chip.emoji}</span>}
+            <span className="im-reaction-count">{chip.count}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
 }
 
 const DELIVERY_ICONS: Record<DeliveryState, typeof Check> = { sending: Loader2, sent: Check, accepted: Check, unknown: CircleHelp, failed: AlertTriangle }
@@ -118,7 +160,7 @@ export interface ChatMessageRowAvatars {
   selfName?: string
 }
 
-export function ChatMessageRow({ message, onQuote, nativeQuote = false, onForward, continued = false, onDismiss, onRestore, highlighted = false, onMention, senderRole, developerMode = false, avatars, showSenderName = true, memberMenu, reactions, qqFaces = false, onReact, onRecall }: ChatMessageRowProps) {
+export function ChatMessageRow({ message, onQuote, nativeQuote = false, onForward, continued = false, onDismiss, onRestore, highlighted = false, onMention, senderRole, developerMode = false, avatars, showSenderName = true, memberMenu, reactions, qqFaces = false, onReact, reactionCounts, onRecall }: ChatMessageRowProps) {
   const i18n = useI18n()
   const toast = useToast()
   const out = message.outgoing === true
@@ -258,6 +300,9 @@ export function ChatMessageRow({ message, onQuote, nativeQuote = false, onForwar
                 )}
               </div>
             </div>
+            {reactionCounts?.length && !pending ? (
+              <ReactionChips chips={reactionCounts} options={reactions} qqFaces={qqFaces} onReact={reactions ? onReact : undefined} />
+            ) : null}
             {message.local || message.delivery === 'failed' ? <DeliveryStatus message={message} onDismiss={onDismiss} onRestore={onRestore} /> : null}
           </div>
           </Trigger>

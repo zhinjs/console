@@ -135,6 +135,26 @@ test('回应 and 撤回 appear only where the page offers them, never on a pendi
   assert.ok(!pending.includes('react') && !pending.includes('recall'))
 })
 
+test('reactions show under the bubble; clicking one the account has not chosen adds it', () => {
+  const all = node => node && typeof node === 'object' ? [node, ...[node.props?.children].flat(Infinity).flatMap(all)] : []
+  const chipsOf = tree => { const node = all(article(tree)).find(item => typeof item.type === 'function' && item.type.name === 'ReactionChips'); return node ? node.type(node.props) : null }
+  assert.equal(chipsOf(renderRow({ toasts: [] })), null, 'no reactions, nothing drawn')
+  const reacted = []
+  const chips = chipsOf(renderRow({
+    toasts: [], reactions: [{ value: '76', label: '赞' }], onReact: emoji => reacted.push(emoji),
+    reactionCounts: [{ emoji: '76', count: 2, mine: true, names: ['乙'] }, { emoji: '66', count: 1, mine: false, names: ['丙'] }],
+  }))
+  const [mine, other] = buttons(chips)
+  assert.equal(mine['aria-pressed'], true)
+  assert.equal(mine.disabled, true, 'the account already reacted with it')
+  assert.match(mine.title, /赞/)
+  assert.equal(other.disabled, false)
+  other.onClick()
+  assert.deepEqual(reacted, ['66'])
+  const readOnly = chipsOf(renderRow({ toasts: [], reactionCounts: [{ emoji: '66', count: 1, mine: false, names: [] }] }))
+  assert.equal(buttons(readOnly)[0].disabled, true, 'without 回应 the chips only show')
+})
+
 async function clickCopy(clipboard, document) {
   const toasts = []
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'navigator')

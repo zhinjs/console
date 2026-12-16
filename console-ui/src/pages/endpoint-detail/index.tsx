@@ -120,6 +120,8 @@ import { toRpcChannelParent } from './conversation-labels'
 import { CONSOLE_RPC, ENDPOINT_RPC } from '../../contracts/zhin-console'
 import { requestConsole } from '../../utils/console-rpc'
 import { canRecallMessage, messagePlatformId, reactionOptions, recallFacts } from './message-actions-model.mjs'
+import { reactionChips } from './message-reactions-model.mjs'
+import { useMessageReactions } from './useMessageReactions'
 import { hasConsolePermission } from '../../utils/console-access.mjs'
 import type { GroupAction } from './useGroupActions'
 import {
@@ -307,6 +309,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
   } = ctx
 
   const [composerMode, setComposerMode] = useState<ComposerMode>('plain')
+  const { reactionsFor, applyReaction } = useMessageReactions({ adapter, endpointId, selection, inboxMessages })
   // Attachments, quote/forward and the half-typed media URL are kept per conversation, like the
   // message text: another chat never shows (or sends) this chat's draft.
   const draftKey = conversationSelectionKey(selection)
@@ -811,6 +814,8 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
     if (!address || !messageId) return
     try {
       await requestConsole({ type: CONSOLE_RPC.MESSAGE_REACT, ...address, messageId, emoji })
+      // Shown at once; the Host records it under the account's endpoint key, so its push changes nothing.
+      applyReaction(messageId, { reaction: emoji, operation: 'added', actor: { id: String(endpointId) } })
       toast.success(i18n.t('已回应'))
     } catch (error) {
       toast.error((error as Error).message, i18n.t('回应失败'))
@@ -1219,6 +1224,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                             }
                             senderRole={senderRole}
                             reactions={reactionKind !== null && platformId ? reactionKind : undefined}
+                            reactionCounts={reactionChips(reactionsFor(platformId), endpointId)}
                             qqFaces={usesQqNumbers(adapter)}
                             onReact={(emoji) => void reactToMessage(m, emoji)}
                             onRecall={recallable ? () => void recallMessage(m, own, senderLabel) : undefined}

@@ -131,7 +131,7 @@ test('opening, closing, switching conversation and widening the window drive the
   const EndpointWorkspace = await workspaceLifecycle({
     ...runtime.api, ...draftModel, ...panelModel, useDeveloperMode: () => [false, () => {}], useEffect: () => {}, useMediaQuery: query => { assert.equal(query, GROUP_PANEL_DRAWER_QUERY); return narrow },
     useI18n: () => ({ t: value => value }), useToast: () => ({ info() {}, error() {}, success() {} }), useEndpointConsole: () => ctx, hasConsolePermission: () => true,
-    useConfirm: () => ({ confirm: async () => true, ConfirmDialog: null }), DEFAULT_MUTE_MINUTES: 10,
+    useConfirm: () => ({ confirm: async () => true, ConfirmDialog: null }), DEFAULT_MUTE_MINUTES: 10, useMessageReactions: () => ({ reactionsFor: () => undefined, applyReaction() {} }), 
     readDraftStore: () => undefined,
   })
   const group = id => ({ valid: true, selection: { type: 'channel', channelType: 'group', id, name: id }, showRightPanel: true, membersGroupKey: `group:${id}` })
