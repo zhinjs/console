@@ -162,3 +162,64 @@ export function millisecondsFromSecondsText(text) {
   const draft = numericDraft(text.trim())
   return typeof draft === 'number' ? Math.round(draft * 1000) : draft
 }
+
+function stripTrailingPunctuation(text) {
+  return text.trim().replace(/[。.;；:：,，]+$/u, '').trim()
+}
+
+function cleanParentheticalHint(raw) {
+  const parts = raw
+    .split(/[，,、;；]/u)
+    .map(part => part.trim())
+    .filter(Boolean)
+    .filter(part => !/^(?:默认(?:\s|[:：]|$)|default\b)/iu.test(part))
+  return parts.join('，')
+}
+
+/**
+ * Derive human-readable Settings presentation from a JSON Schema field.
+ * Extracts a concise title from `description` when `title` is absent, deduplicates
+ * the helper text, and keeps raw camelCase keys for developer mode / tooltip only.
+ */
+export function formatSchemaFieldPresentation(name, field, developerMode = false, labelOverride) {
+  const rawKey = typeof field?.key === 'string' && field.key.trim() ? field.key.trim() : name
+  const rawDesc = typeof field?.description === 'string' ? field.description.trim() : ''
+  const explicitTitle = typeof labelOverride === 'string' && labelOverride.trim()
+    ? labelOverride.trim()
+    : typeof field?.title === 'string' && field.title.trim()
+      ? field.title.trim()
+      : null
+
+  let title = explicitTitle ?? rawKey
+  let description = rawDesc || undefined
+
+  if (explicitTitle) {
+    if (rawDesc && stripTrailingPunctuation(rawDesc) === stripTrailingPunctuation(explicitTitle)) {
+      description = undefined
+    }
+  } else if (rawDesc) {
+    const firstSentenceMatch = /^([^。；;\n]+?)(?:[。；;\n]+([\s\S]*))?$/u.exec(rawDesc)
+    const firstSentence = (firstSentenceMatch?.[1] ?? rawDesc).trim()
+    const restSentence = (firstSentenceMatch?.[2] ?? '').trim()
+    const parenMatch = /^(.*?)[（(]([^）)]+)[）)]\s*$/u.exec(firstSentence)
+    let lead = stripTrailingPunctuation(parenMatch ? parenMatch[1] : firstSentence)
+    const paren = parenMatch ? parenMatch[2].trim() : ''
+
+    if (lead.startsWith('是否') && lead.length > 2) {
+      lead = lead.slice(2).trim()
+    }
+
+    if (lead.length >= 2 && lead.length <= 28) {
+      title = lead
+      const cleanedParen = paren ? cleanParentheticalHint(paren) : ''
+      const combined = [cleanedParen, restSentence].filter(Boolean).join('。')
+      description = combined && stripTrailingPunctuation(combined) !== stripTrailingPunctuation(title)
+        ? combined
+        : undefined
+    }
+  }
+
+  const keyHint = rawKey && rawKey !== title ? rawKey : undefined
+  const codeKey = developerMode ? keyHint : undefined
+  return { title, description, codeKey, keyHint }
+}
