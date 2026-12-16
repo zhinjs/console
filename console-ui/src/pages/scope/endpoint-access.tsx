@@ -5,7 +5,7 @@ import { useI18n } from '../../i18n'
 import { Badge, Button, Card, Skeleton } from '@zhin.js/console-ui'
 import { EndpointErrorNotice } from '../../components/EndpointErrorNotice'
 import { StatusState } from '../../components/StatusState'
-import { adapterHref, endpointHref } from '../../console-routes.mjs'
+import { adapterHref, adapterManageHref, endpointHref } from '../../console-routes.mjs'
 import { ENDPOINT_RPC } from '../../contracts/zhin-console'
 import { useConsoleAccess } from '../../hooks/use-console-access'
 import { getAdapterWorkbenchRevision, hasCustomAdapterWorkbench, subscribeAdapterWorkbenches } from '../../plugin-pages.mjs'
@@ -72,11 +72,18 @@ export function EndpointAccessPanel({ scope, data, onRestart, restarting = false
   // An adapter / account-scoped operator may answer this account's login (ADR 0058 §8).
   const canOperate = hasConsolePermission('endpoint.operate', access, scopePermissionTarget(scope))
   const canManage = hasConsolePermission('endpoint.manage', access)
+  // Hooks stay above the early returns below: the panel renders loading first, then the account (React #310).
+  const routes = useSyncExternalStore(app.subscribe, () => app.getRoutes(), () => app.getRoutes())
+  const workbenchRevision = useSyncExternalStore(subscribeAdapterWorkbenches, getAdapterWorkbenchRevision, getAdapterWorkbenchRevision)
+  const customWorkbench = useMemo(
+    () => hasCustomAdapterWorkbench(routes, adapter),
+    [routes, adapter, workbenchRevision],
+  )
   const refresh = <Button variant="secondary" size="sm" onClick={data.refresh} disabled={data.loading}><RefreshCw className={data.loading ? 'animate-spin' : ''} />{i18n.t('刷新')}</Button>
   const configSection = (
     <ObjectSection title={i18n.t('配置')} description={i18n.t('账号的连接参数（Token、地址、登录方式）在适配器的连接管理里修改；按账号的功能设置在「功能」页签。')}>
       <Card className="console-scope-links p-4">
-        <Link to={adapterHref(adapter)} className="console-scope-link-card">
+        <Link to={adapterManageHref(adapter, name)} className="console-scope-link-card">
           <Cable aria-hidden="true" />
           <span><span className="font-medium">{i18n.t('连接管理')}</span><span className="console-scope-row-sub">{canManage ? i18n.t('在适配器 {0} 页面编辑、停用或移除这个账号', [adapter]) : i18n.t('需要 endpoint.manage 权限才能修改')}</span></span>
         </Link>
@@ -111,16 +118,10 @@ export function EndpointAccessPanel({ scope, data, onRestart, restarting = false
   const endpoint = state.endpoint
   const pending = (endpoint.pendingRequestCount ?? 0) + (endpoint.pendingNoticeCount ?? 0)
   const transport = endpointTransportText(endpoint, i18n.locale)
-  const routes = useSyncExternalStore(app.subscribe, () => app.getRoutes(), () => app.getRoutes())
-  const workbenchRevision = useSyncExternalStore(subscribeAdapterWorkbenches, getAdapterWorkbenchRevision, getAdapterWorkbenchRevision)
-  const customWorkbench = useMemo(
-    () => hasCustomAdapterWorkbench(routes, endpoint.adapter),
-    [routes, endpoint.adapter, workbenchRevision],
-  )
   return (
     <>
       <ObjectSection title={i18n.t('连接')} description={i18n.t('账号与平台之间的连接状态。测试连接只读取状态，不会发送消息。')} actions={refresh}>
-        <EndpointErrorNotice endpoint={endpoint} onRestart={onRestart} restarting={restarting} configHref={adapterHref(adapter)} />
+        <EndpointErrorNotice endpoint={endpoint} onRestart={onRestart} restarting={restarting} configHref={adapterManageHref(adapter, name)} />
         <ObjectFacts items={[
           { label: i18n.t('连接'), value: <Badge variant={endpoint.connected ? 'outline' : 'warning'} size="sm">{endpoint.connected ? i18n.t('已连接') : i18n.t('未连接')}</Badge> },
           { label: i18n.t('运行状态'), value: i18n.t(endpointLifecycleLabel(endpoint)) },
@@ -141,7 +142,7 @@ export function EndpointAccessPanel({ scope, data, onRestart, restarting = false
             description={i18n.t('{0} 提供了专属工作台来处理扫码、短信、滑块和账号登录。', [i18n.t(platformLabel(endpoint.adapter))])}
             actions={
               <Button asChild size="sm" variant="primary">
-                <Link to={adapterHref(endpoint.adapter)}><Cable />{i18n.t('前往工作台登录')}</Link>
+                <Link to={adapterManageHref(endpoint.adapter)}><Cable />{i18n.t('前往工作台登录')}</Link>
               </Button>
             }
           />
