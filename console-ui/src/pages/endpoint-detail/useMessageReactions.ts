@@ -9,9 +9,14 @@ import {
 } from './message-reactions-model.mjs'
 import type { InboxMessageRow, SidebarSelection } from './types'
 
+/** Changes kept per message on top of the history (oldest dropped first). */
+const MAX_CHANGES_PER_MESSAGE = 50
+
 /**
- * Reactions of the open conversation's messages: the Host's history set, plus live
- * `message.reaction` pushes and the account's own reactions applied on top.
+ * Reactions of the open conversation's messages: the Host's history set with the live
+ * `message.reaction` pushes and the account's own reactions replayed on top. Only the changes
+ * are kept, so a reloaded or newly paged history is always the base; replaying a change the
+ * history already holds changes nothing (each emoji keeps who reacted).
  */
 export function useMessageReactions({ adapter, endpointId, selection, inboxMessages }: {
   adapter: string | undefined
@@ -21,9 +26,10 @@ export function useMessageReactions({ adapter, endpointId, selection, inboxMessa
 }) {
   const channelType = selection?.type === 'channel' ? selection.channelType : undefined
   const channelId = selection?.type === 'channel' ? selection.id : undefined
-  const [live, setLive] = useState<ReadonlyMap<string, MessageReaction[]>>(() => new Map())
+  const parentId = selection?.type === 'channel' ? selection.parent?.id ?? '' : ''
+  const [changes, setChanges] = useState<ReadonlyMap<string, readonly MessageReactionChange[]>>(() => new Map())
 
-  useEffect(() => { setLive(new Map()) }, [adapter, endpointId, channelType, channelId])
+  useEffect(() => { setChanges(new Map()) }, [adapter, endpointId, channelType, channelId, parentId])
 
   const history = useMemo(() => {
     const map = new Map<string, MessageReaction[]>()
@@ -33,32 +39,31 @@ export function useMessageReactions({ adapter, endpointId, selection, inboxMessa
     return map
   }, [inboxMessages])
 
-  const apply = useCallback((messageId: string, change: MessageReactionChange) => {
-    setLive((prev) => {
-      const base = prev.get(messageId) ?? history.get(messageId)
-      const next = applyReactionChange(base, change)
-      if (next === base && prev.has(messageId)) return prev
+  const applyReaction = useCallback((messageId: string, change: MessageReactionChange) => {
+    setChanges((prev) => {
       const map = new Map(prev)
-      map.set(messageId, next)
+      map.set(messageId, [...(prev.get(messageId) ?? []), change].slice(-MAX_CHANGES_PER_MESSAGE))
       return map
     })
-  }, [history])
+  }, [])
 
   useEffect(() => {
     if (!adapter || !endpointId || !channelType || !channelId) return
     return getConsoleTransport().onConsoleEvent(CONSOLE_PUSH.MESSAGE_REACTION, (event) => {
       const push = readReactionPush(event.data)
       if (!push || push.adapter !== adapter || push.endpointKey !== endpointId
-        || push.channelType !== channelType || push.channelId !== channelId) return
-      apply(push.messageId, push)
+        || push.channelType !== channelType || push.channelId !== channelId
+        || (push.parent?.id ?? '') !== parentId) return
+      applyReaction(push.messageId, { reaction: push.reaction, operation: push.operation, ...(push.actor ? { actor: push.actor } : {}) })
     })
-  }, [adapter, endpointId, channelType, channelId, apply])
+  }, [adapter, endpointId, channelType, channelId, parentId, applyReaction])
 
-  const reactionsFor = useCallback(
-    (messageId: string | undefined): readonly MessageReaction[] | undefined =>
-      messageId ? live.get(messageId) ?? history.get(messageId) : undefined,
-    [live, history],
-  )
+  const reactionsFor = useCallback((messageId: string | undefined): readonly MessageReaction[] | undefined => {
+    if (!messageId) return undefined
+    const base = history.get(messageId)
+    const pending = changes.get(messageId)
+    return pending ? pending.reduce<MessageReaction[]>((list, change) => applyReactionChange(list, change), base ?? []) : base
+  }, [history, changes])
 
-  return { reactionsFor, applyReaction: apply }
+  return { reactionsFor, applyReaction }
 }
