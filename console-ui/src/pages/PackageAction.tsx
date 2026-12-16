@@ -56,7 +56,8 @@ export interface PackageAction {
  */
 export function usePackageAction({ onSettled }: { onSettled?: (state: ActionReceiptState, result: TransactionResult | null) => void } = {}): PackageAction {
   const i18n = useI18n()
-  const transaction = useGatewayTransaction()
+  // The receipt stays on screen until dismissed: a reload the restarted instance asked for waits for it.
+  const transaction = useGatewayTransaction({ keepPageUntilReset: true })
   const [planning, setPlanning] = useState(false)
   const [planError, setPlanError] = useState<unknown>(null)
   const [needs, setNeeds] = useState<readonly GatewayPluginConfigurationNeed[]>([])

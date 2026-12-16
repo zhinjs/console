@@ -80,6 +80,15 @@ export function useGatewayRead<T>(
   return { ...state, refresh: load, set }
 }
 
+/**
+ * Keeps `hmr:reload` / `system:restarting` from reloading the page until the release is called.
+ * Older `@zhin.js/client` builds have no `holdReload`: nothing is held there.
+ */
+function holdPageReload(): () => void {
+  const transport = getConsoleTransport() as ReturnType<typeof getConsoleTransport> & { holdReload?: () => () => void }
+  return typeof transport.holdReload === 'function' ? transport.holdReload() : () => undefined
+}
+
 /** `gateway.packages.progress` events from the Console event stream. */
 export function subscribePackageProgress(listener: (event: unknown) => void): () => void {
   return getConsoleTransport().onConsoleEvent(GATEWAY_PACKAGES_PROGRESS, envelope => listener(envelope.data))
@@ -99,15 +108,30 @@ export interface GatewayTransactionOutcome {
  * `keepInvalidInput`, a 400 `invalid_input` refusal (nothing was touched) is returned to the
  * caller only, so a form can show it inline.
  */
-export function useGatewayTransaction() {
+export function useGatewayTransaction({ keepPageUntilReset = false }: {
+  /**
+   * The page shows the result until `reset` (a receipt): a reload the transaction deferred waits
+   * for it. Otherwise the reload may happen as soon as the transaction ends.
+   */
+  keepPageUntilReset?: boolean
+} = {}) {
   const i18n = useI18n()
   const [running, setRunning] = useState(false)
   const [progress, setProgress] = useState<PackageProgressState>(EMPTY_PROGRESS)
   const [error, setError] = useState<string | null>(null)
   const active = useRef(false)
+  const releaseReload = useRef<(() => void) | null>(null)
+  const release = useCallback(() => { releaseReload.current?.(); releaseReload.current = null }, [])
+  // Leaving the page lets a reload the transaction deferred happen.
+  useEffect(() => release, [release])
   const run = useCallback(async (type: string, data: Record<string, unknown>, options: { keepInvalidInput?: boolean } = {}): Promise<GatewayTransactionOutcome> => {
     if (active.current) return { result: null, error: new GatewayRequestError(i18n.t('另一个依赖事务正在进行，请等待它结束'), { status: 409, code: 'conflict' }) }
     active.current = true
+    // The transaction restarts the instance, whose new generation asks the page to reload: the page
+    // stays while it runs (and, for a receipt, until the result is dismissed), or the result is lost.
+    const held = releaseReload.current
+    releaseReload.current = holdPageReload()
+    held?.()
     setRunning(true)
     setError(null)
     setProgress(EMPTY_PROGRESS)
@@ -126,8 +150,9 @@ export function useGatewayTransaction() {
       unsubscribe()
       active.current = false
       setRunning(false)
+      if (!keepPageUntilReset) release()
     }
-  }, [i18n])
-  const reset = useCallback(() => { setProgress(EMPTY_PROGRESS); setError(null) }, [])
+  }, [i18n, keepPageUntilReset, release])
+  const reset = useCallback(() => { setProgress(EMPTY_PROGRESS); setError(null); if (!active.current) release() }, [release])
   return { running, progress, error, run, reset }
 }

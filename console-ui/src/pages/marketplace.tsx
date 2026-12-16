@@ -543,7 +543,12 @@ function MarketplaceSession({ scope, embedded = false }: { scope?: string; embed
       )}
 
       {/* Detail Dialog */}
-      <Dialog open={detailOpen} onOpenChange={(open) => { if (!open && packageAction.inFlight) return; if (!open) detailRequest.current++; setDetailOpen(open) }}>
+      <Dialog open={detailOpen} onOpenChange={(open) => {
+        if (!open && packageAction.inFlight) return
+        // Closing dismisses the receipt, so a reload the transaction deferred (new plugin pages) happens now.
+        if (!open) { detailRequest.current++; resetAction() }
+        setDetailOpen(open)
+      }}>
         <DialogContent className="w-[calc(100%-2rem)] max-w-2xl max-h-[85vh] overflow-hidden flex flex-col">
           {detailLoading ? (
             <div className="space-y-3 p-1">
