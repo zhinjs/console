@@ -33,7 +33,7 @@ export function ReactionPickerDialog({ open, onOpenChange, options, qqFaces = fa
           <DialogTitle>{i18n.t('回应')}</DialogTitle>
           <DialogDescription>{i18n.t('选一个表情回应这条消息。')}</DialogDescription>
         </DialogHeader>
-        <div className="im-emoji-grid im-reaction-grid">
+        <div className="im-emoji-grid">
           {shown.map((option) => {
             const name = option.label || option.value
             const face = qqFaces && /^\d+$/u.test(option.value)

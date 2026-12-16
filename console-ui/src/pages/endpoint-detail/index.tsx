@@ -749,9 +749,11 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
 
   const nativeQuote = nativeQuoteAvailable(info?.kinds, selection?.type === 'channel' ? selection.channelType : undefined)
   const openKind = selection?.type === 'channel' ? selection.channelType : undefined
-  // The account's group list was read and no longer has the open group: history only.
+  // The account's group list was read and no longer has the open group: history only. A group with a
+  // message newer than that read was joined since (the list is not re-read on joins), so it stays open.
   const leftGroup = selection?.type === 'channel' && selection.channelType === 'group' && info?.connected === true
-    && groupRoster != null && !groupRoster.has(selection.id)
+    && groupRoster != null && !groupRoster.ids.has(selection.id)
+    && channelMessages.every((message) => message.timestamp < groupRoster.at)
   const recallKind = readOnly || leftGroup ? null : recallFacts(info?.kinds, openKind)
   const reactionKind = readOnly || leftGroup ? null : reactionOptions(info?.kinds, openKind)
 
@@ -1163,13 +1165,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                         senderRole: senderRoleKind,
                         timeLimitSeconds: recallKind.timeLimitSeconds,
                       })
-                      if (platformId && recalledIds.has(platformId)) {
-                        return (
-                          <div key={m.id} className="im-date-pill im-recalled-line" role="status">
-                            {own ? i18n.t('你撤回了一条消息') : i18n.t('你撤回了「{0}」的一条消息', [senderLabel])}
-                          </div>
-                        )
-                      }
+                      const recalled = platformId !== '' && recalledIds.has(platformId)
                       return (
                         <Fragment key={m.id}>
                           {showDate || showTime ? (
@@ -1178,6 +1174,11 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                               {new Date(m.timestamp).toLocaleTimeString(i18n.locale, { hour: '2-digit', minute: '2-digit' })}
                             </div>
                           ) : null}
+                          {recalled ? (
+                            <div className="im-date-pill" role="status">
+                              {own ? i18n.t('你撤回了一条消息') : i18n.t('你撤回了「{0}」的一条消息', [senderLabel])}
+                            </div>
+                          ) : (
                           <ChatMessageRow
                             message={m}
                             avatars={{ sender: userAvatarUrl(adapter, senderId, m.sender?.avatar), self: selfAvatar, selfName: selfName }}
@@ -1209,6 +1210,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                               setQuoteDraft(null)
                             }}
                           />
+                          )}
                         </Fragment>
                       )
                     })}
