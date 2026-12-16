@@ -1,0 +1,20 @@
+console-ui/src/i18n/messages.en.auth.mjs
+  h_b680f75345178a 10-11
+console-ui/src/pages/login.css
+  h_b680f75345178a 2,5-6,15,18-20,23-24,28-30,33,35,39-40
+console-ui/src/pages/login.tsx
+  h_b680f75345178a 294,297-298,306,311-312
+tests/login-page.test.mjs
+  h_b680f75345178a 378-401
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8416f7f986a6e6c47db52df6a647c95e637563f0",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
