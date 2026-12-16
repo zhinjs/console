@@ -1,4 +1,4 @@
-import { useState, type ComponentType, type ReactElement, type ReactNode } from 'react'
+import { forwardRef, useState, type ComponentPropsWithoutRef, type ComponentType, type ElementRef, type ReactElement, type ReactNode } from 'react'
 import * as Radix from 'radix-ui'
 import { Copy, MoreHorizontal } from 'lucide-react'
 import { cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@zhin.js/console-ui'
@@ -7,6 +7,44 @@ import { useToast } from '../../components/toast'
 import { copyMessageSummary } from './message-reference-model.mjs'
 
 const ContextMenu = Radix.ContextMenu
+
+// The element a menu was last opened from: 「复制选中内容」 only offers text selected inside that region.
+let lastMenuTarget: EventTarget | null = null
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  const remember = (event: Event) => { lastMenuTarget = event.target }
+  document.addEventListener('pointerdown', remember, true)
+  document.addEventListener('contextmenu', remember, true)
+}
+
+function selectionInsideMenuRegion(): string {
+  if (typeof window === 'undefined') return ''
+  const selection = window.getSelection?.()
+  const text = selection?.toString().trim() ?? ''
+  if (!text || !selection?.rangeCount) return ''
+  const region = lastMenuTarget instanceof Element ? lastMenuTarget.closest('[data-chat-menu-region]') : null
+  return region?.contains(selection.getRangeAt(0).commonAncestorContainer) ? text : ''
+}
+
+/**
+ * The right-clickable region of a {@link ChatContextMenu} (use with `asChild`). Regions never nest:
+ * Radix starts a long-press timer in every trigger the touch passes through.
+ */
+export const ChatMenuTrigger = forwardRef<ElementRef<typeof ContextMenu.Trigger>, ComponentPropsWithoutRef<typeof ContextMenu.Trigger>>(
+  (props, ref) => <ContextMenu.Trigger ref={ref} data-chat-menu-region="" {...props} />,
+)
+ChatMenuTrigger.displayName = 'ChatMenuTrigger'
+
+export interface ChatContextMenuParts {
+  /** Keyboard entry to the same menu; place it outside the trigger region. */
+  menuButton: ReactNode
+  /** Wrap the right-clickable region in it (`asChild`). */
+  Trigger: typeof ChatMenuTrigger
+}
+
+/** No menu: the region renders as it is. */
+function PassThroughTrigger({ children }: { children?: ReactNode; asChild?: boolean }) {
+  return <>{children}</>
+}
 
 /** One entry of a chat right-click menu (message, member, avatar). */
 export interface ChatMenuItem {
@@ -50,14 +88,14 @@ function renderItems(items: readonly ChatMenuItem[], Item: ItemPrimitive, Separa
 
 /**
  * QQ-style actions: nothing is drawn on the target; a right click (a long press on touch screens)
- * opens the menu. Keyboard users reach the same menu through the 「更多」 button handed to
- * `children`, which stays visually hidden until it is focused.
+ * on the region wrapped in `Trigger` opens the menu. Keyboard users reach the same menu through
+ * `menuButton`, which stays visually hidden until it is focused.
  */
 export function ChatContextMenu({ items, label, children }: {
   items: readonly ChatMenuItem[]
   /** Accessible name of the menu and of its keyboard button. */
   label: string
-  children: (menuButton: ReactNode) => ReactElement
+  children: (parts: ChatContextMenuParts) => ReactElement
 }) {
   const i18n = useI18n()
   const toast = useToast()
@@ -85,18 +123,14 @@ export function ChatContextMenu({ items, label, children }: {
       </DropdownMenuContent>
     </DropdownMenu>
   ) : null
-  if (!items.length) return <>{children(null)}</>
+  if (!items.length) return <>{children({ menuButton: null, Trigger: PassThroughTrigger as unknown as typeof ChatMenuTrigger })}</>
   return (
     <>
       <ContextMenu.Root
         modal={false}
-        onOpenChange={(open) => {
-          if (!open) return
-          const text = typeof window !== 'undefined' ? window.getSelection?.()?.toString().trim() ?? '' : ''
-          setSelection(text)
-        }}
+        onOpenChange={(open) => { if (open) setSelection(selectionInsideMenuRegion()) }}
       >
-        <ContextMenu.Trigger asChild>{children(menuButton)}</ContextMenu.Trigger>
+        {children({ menuButton, Trigger: ChatMenuTrigger })}
         <ContextMenu.Portal>
           <ContextMenu.Content data-slot="popover" aria-label={label} className={cn('console-popover im-context-menu min-w-44')}>
             {renderItems(all, ContextMenu.Item as unknown as ItemPrimitive, ContextMenu.Separator, setDialog)}

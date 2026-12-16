@@ -2,7 +2,7 @@
  * Avatar addresses for the chat workspace (QQ-style: every message, member and conversation shows
  * a picture, falling back to initials).
  *
- * The Host does not send sender avatars yet. QQ personal-number adapters (ICQQ, OneBot 11 /
+ * The Host does not send sender avatars yet. QQ personal-number adapters (ICQQ, Milky, OneBot 11 /
  * NapCat / Lagrange) address users and groups by QQ number, and QQ serves their public avatars at
  * stable qlogo addresses, so those are derived here. Other platforms (and QQ official bots, whose
  * ids are openids) get no derived address: the initials are shown instead.
@@ -14,8 +14,8 @@ const QQ_NUMBER = /^[1-9]\d{4,11}$/u
 export function usesQqNumbers(adapter) {
   const key = String(adapter ?? '').trim().toLowerCase().replace(/^@zhin\.js\//u, '').replace(/^adapter-/u, '')
   if (!key) return false
-  return key === 'icqq' || key.endsWith('/icqq') || key.includes('adapter-icqq')
-    || key === 'napcat' || key === 'lagrange'
+  return key === 'icqq' || key.endsWith('/icqq')
+    || key === 'milky' || key === 'napcat' || key === 'lagrange'
     || key === 'onebot11' || key === 'onebot-11' || key === 'onebot' || key === 'onebot-v11'
 }
 

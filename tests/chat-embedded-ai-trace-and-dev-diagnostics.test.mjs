@@ -65,7 +65,7 @@ const { RawMessageDataAction } = compileTsx(messageDiagSrc, {
 
 // The right-click menu is drawn as its keyboard button plus every entry, with each dialog entry open.
 const MockContextMenu = ({ items, children }) => createElement(React.Fragment, null,
-  children(createElement('menu', { 'data-menu': 'true' }, items.map((item) => createElement('button', { key: item.key, type: 'button', 'aria-label': item.label }, item.icon ? createElement(item.icon) : null, item.label)))),
+  children({ Trigger: ({ children: region }) => region, menuButton: createElement('menu', { 'data-menu': 'true' }, items.map((item) => createElement('button', { key: item.key, type: 'button', 'aria-label': item.label }, item.icon ? createElement(item.icon) : null, item.label))) }),
   ...items.filter((item) => item.dialog).map((item) => createElement(React.Fragment, { key: item.key }, item.dialog({ open: true, onOpenChange() {} }))))
 
 const chatRowSrc = await read('pages/endpoint-detail/ChatMessageRow.tsx')

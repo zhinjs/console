@@ -430,12 +430,13 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
   }
 
   /** QQ's member menu (right click on a member or on a sender's picture): @, then moderation; the owner cannot be moderated. */
-  const memberMenuItems = (uid: string, name: string, roleKind: 'owner' | 'admin' | 'member'): ChatMenuItem[] => {
+  const memberMenuItems = (uid: string, name: string, roleKind: 'owner' | 'admin' | 'member' | 'unknown'): ChatMenuItem[] => {
     if (readOnly) return []
     const items: ChatMenuItem[] = [
       { key: 'mention', label: i18n.t("提及此人"), icon: AtSign, onSelect: () => { insertMention({ target: uid, name }); setMemberDrawerIsOpen(false) } },
     ]
-    if (roleKind === 'owner') return items
+    // The owner cannot be moderated; an unknown role (members not loaded yet) offers nothing that depends on it.
+    if (roleKind === 'owner' || roleKind === 'unknown') return items
     if (capabilities.muteGroupMember) items.push({ key: 'mute', label: i18n.t("禁言"), icon: VolumeX, separated: true, onSelect: () => void handleGroupAction(ENDPOINT_RPC.GROUP_MUTE, uid, name) })
     if (capabilities.setGroupAdmin) items.push({
       key: 'admin', label: roleKind === 'admin' ? i18n.t("取消管理") : i18n.t("设为管理"), icon: roleKind === 'admin' ? ShieldOff : Shield,
@@ -845,7 +846,9 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
           const roleKind = roleFilterValue(item.role)
           return (
             <ChatContextMenu key={`${uid}-${item.index}`} items={memberMenuItems(uid, item.name, roleKind)} label={i18n.t("{0} 的操作", [item.name])}>
-              {(menuButton) => (
+              {({ menuButton, Trigger }) => (
+                <div className="im-member-card-wrap">
+                <Trigger asChild>
                 <div
                   tabIndex={-1}
                   className={cn('im-member-card text-xs', `im-member-card--${roleKind}`)}
@@ -866,7 +869,9 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                       <span className="im-member-id" title={uid}>{uid}</span>
                     </span>
                   </div>
-                  {menuButton}
+                </div>
+                </Trigger>
+                {menuButton}
                 </div>
               )}
             </ChatContextMenu>
@@ -878,6 +883,9 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
 
   const selfName = info?.nickname || endpointId || i18n.t("我")
   const selfAvatar = userAvatarUrl(adapter, endpointId, info?.avatarUrl)
+
+  const loadedMemberIds = new Set(normalizedMembers.map((member) => String(member.uid)))
+  const memberRoleKnown = (uid: string) => loadedMemberIds.has(uid)
 
   const memberNameMap = useMemo(() => buildMemberNameMap(members, channelMessages), [members, channelMessages])
   const memberRoleMap = useMemo(() => buildMemberRoleMap(members), [members])
@@ -1085,7 +1093,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                             message={m}
                             avatars={{ sender: userAvatarUrl(adapter, senderId, m.sender?.avatar), self: selfAvatar, selfName: selfName }}
                             showSenderName={selection.channelType !== 'private'}
-                            memberMenu={!m.outgoing && selection.channelType === 'group' && senderId ? memberMenuItems(senderId, senderLabel, senderRole ?? 'member') : undefined}
+                            memberMenu={!m.outgoing && selection.channelType === 'group' && senderId ? memberMenuItems(senderId, senderLabel, senderRole ?? (memberRoleKnown(senderId) ? 'member' : 'unknown')) : undefined}
                             developerMode={developerMode}
                             continued={continued[index] && !showDate}
                             highlighted={

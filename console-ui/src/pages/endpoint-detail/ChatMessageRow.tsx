@@ -127,13 +127,14 @@ export function ChatMessageRow({ message, onQuote, nativeQuote = false, onForwar
   // QQ: group messages carry the sender's name (and role) above the bubble; own and private ones do not.
   const showMeta = Boolean(message.directionUnknown) || (!continued && !out && (showSenderName || Boolean(senderRole)))
 
-  const copySummary = async () => {
+  // 「复制」 copies the whole message as text (media as placeholders), not the 96-character reference summary.
+  const copyText = async () => {
     const result = await copyMessageSummary(
-      draftRef.summary,
+      messageContentSummary(message.content, Number.MAX_SAFE_INTEGER, i18n.locale),
       typeof navigator === 'undefined' ? undefined : navigator.clipboard,
       typeof document === 'undefined' ? undefined : document,
     )
-    if (result === 'copied') toast.success(i18n.t("已复制消息摘要"))
+    if (result === 'copied') toast.success(i18n.t("已复制"))
     else if (result === 'unavailable') toast.error(i18n.t("当前浏览器无法访问剪贴板，请选中消息文本手动复制。"))
     else toast.error(i18n.t("复制失败，请选中消息文本手动复制。"))
   }
@@ -143,7 +144,7 @@ export function ChatMessageRow({ message, onQuote, nativeQuote = false, onForwar
     : undefined
   // QQ order: copy, reply, forward, @; then the inspection entries.
   const items: ChatMenuItem[] = [
-    { key: 'copy', label: i18n.t("复制"), title: i18n.t("复制摘要"), icon: Copy, onSelect: () => { void copySummary() } },
+    { key: 'copy', label: i18n.t("复制"), icon: Copy, onSelect: () => { void copyText() } },
     // A native quote-reply where the Host says this kind has one and the row has a platform id; text otherwise (see message-reference-model).
     quoteReply
       ? { key: 'quote', label: i18n.t("引用回复"), title: i18n.t("引用回复：发送时用平台原生的引用回复这条消息"), icon: Quote, onSelect: () => onQuote({ ...draftRef, native: true }) }
@@ -170,7 +171,7 @@ export function ChatMessageRow({ message, onQuote, nativeQuote = false, onForwar
       ) : !out && memberMenu?.length ? (
         // Right-clicking a member's picture offers what QQ offers there (@, 禁言, 设管理, 移出).
         <ChatContextMenu items={memberMenu} label={i18n.t("{0} 的操作", [senderName])}>
-          {() => <span className="im-message-avatar-trigger"><ChatAvatar name={avatarName} src={avatars?.sender} className="im-message-avatar" /></span>}
+          {({ Trigger }) => <Trigger asChild><span className="im-message-avatar-trigger"><ChatAvatar name={avatarName} src={avatars?.sender} className="im-message-avatar" /></span></Trigger>}
         </ChatContextMenu>
       ) : (
         <ChatAvatar name={avatarName} src={out ? avatars?.self : avatars?.sender} className="im-message-avatar" />
@@ -180,8 +181,9 @@ export function ChatMessageRow({ message, onQuote, nativeQuote = false, onForwar
 
   return (
     <ChatContextMenu items={items} label={i18n.t("消息操作")}>
-      {(menuButton) => (
-        // tabIndex -1: tapping a message on a phone focuses it; its menu opens on a long press.
+      {({ menuButton, Trigger }) => (
+        // tabIndex -1: tapping a message on a phone focuses it. The menu region is the bubble column,
+        // not the row: the sender's picture has its own (member) menu, and regions must not nest.
         <article
           tabIndex={-1}
           data-row-id={message.id}
@@ -196,6 +198,7 @@ export function ChatMessageRow({ message, onQuote, nativeQuote = false, onForwar
           aria-label={`${senderName} ${timeLabel}`}
         >
           {avatar}
+          <Trigger asChild>
           <div className="im-message-main">
             {showMeta ? (
               <div className="im-meta">
@@ -230,6 +233,7 @@ export function ChatMessageRow({ message, onQuote, nativeQuote = false, onForwar
             </div>
             {message.local || message.delivery === 'failed' ? <DeliveryStatus message={message} onDismiss={onDismiss} onRestore={onRestore} /> : null}
           </div>
+          </Trigger>
           {menuButton}
         </article>
       )}

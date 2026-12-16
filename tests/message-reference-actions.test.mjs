@@ -94,7 +94,7 @@ function renderRow({ toasts, onQuote = () => {}, onForward = () => {}, message: 
 /** The row's right-click menu entries. */
 const menu = tree => tree.props.items
 /** The row itself, as the menu draws it (its keyboard button left out). */
-const article = tree => tree.props.children(null)
+const article = tree => tree.props.children({ menuButton: null, Trigger: 'menu-region' })
 
 function buttons(node, found = []) {
   if (!node || typeof node !== 'object') return found
@@ -137,7 +137,7 @@ async function clickCopy(clipboard, document) {
 
 test('copying a summary always tells the user whether it worked', async () => {
   const copied = []
-  assert.deepEqual(await clickCopy({ writeText: async text => { copied.push(text) } }), [{ variant: 'success', description: '已复制消息摘要', title: undefined }])
+  assert.deepEqual(await clickCopy({ writeText: async text => { copied.push(text) } }), [{ variant: 'success', description: '已复制', title: undefined }])
   assert.deepEqual(copied, ['你好'])
   const denied = await clickCopy({ writeText: async () => { throw new Error('denied') } })
   assert.equal(denied[0]?.variant, 'error'); assert.match(denied[0].description, /手动复制/)
