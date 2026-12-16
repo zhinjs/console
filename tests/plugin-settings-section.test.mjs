@@ -139,7 +139,7 @@ test('shouldAutoApplyConfig dispatches config:apply only when Host supports appl
 test('SCOPE_TABS.adapter includes settings tab and PluginSettingsSection is wired across Adapter, Config, Plugins, and Global Feature pages', async () => {
   assert.deepEqual(SCOPE_TABS.adapter, ['overview', 'features', 'roles', 'settings', 'records'])
   assert.equal(SCOPE_TAB_LABELS.settings, '设置')
-  assert.deepEqual(SCOPE_TAB_PERMISSIONS.settings, ['ops.config.read'])
+  assert.deepEqual(SCOPE_TAB_PERMISSIONS.settings, ['ops.config.read', 'endpoint.view', 'endpoint.manage', 'endpoint.operate'])
   assert.equal(resolveScopeTab('adapter', 'settings'), 'settings')
   assert.equal(scopeHref({ adapter: 'slack' }, 'settings'), '/scope/slack?tab=settings')
   assert.equal(englishMessages['设置'], 'Settings')

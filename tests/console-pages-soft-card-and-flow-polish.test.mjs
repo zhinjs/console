@@ -35,7 +35,7 @@ test('P1-6 & P1-7: Dashboard Overview uses soft-card surfaces, DropdownMenu for 
   assert.match(dashboard, /<DropdownMenu>[\s\S]*confirmRestart\(\)[\s\S]*confirmReinstall\(\)/, 'restart & reinstall live in DropdownMenu')
   assert.match(dashboard, /<Banner[\s\S]*tone="warn"[\s\S]*setAttentionDrawerOpen\(true\)/, 'attention items surface via soft Banner')
   assert.doesNotMatch(dashboard, /打开待处理事项/, 'mismatched square 待处理 header button is removed')
-  assert.match(dashboard, /editHref=\{\`\$\{adapterHref\(endpoint\.adapter\)\}\?edit=\$\{encodeURIComponent\(endpoint\.name\)\}\`\}/, 'BotAccountCard deep-links ?edit=<endpoint.name>')
+  assert.match(dashboard, /editHref=\{adapterManageHref\(endpoint\.adapter, endpoint\.name\)\}/, 'BotAccountCard deep-links ?edit=<endpoint.name> on the adapter 设置 tab')
 })
 
 test('P1-8 & P2-4: Plugins Center switches inline to marketplace tab and uses borderless sunken surfaces in drawer', () => {

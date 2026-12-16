@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { Suspense, useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react'
+import { Suspense, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { BookOpen, Cable, Plus, RefreshCw, Settings2, X } from 'lucide-react'
 import { AdapterConsolePage, type AdapterConsoleToolbarControls } from '@zhin.js/client'
@@ -16,15 +16,18 @@ import { hasConsolePermission } from '../../utils/console-access.mjs'
 import { useUnsavedChangesGuard } from '../../utils/useUnsavedChangesGuard'
 import { ObjectPageLayout } from '../../scope/ObjectPageLayout'
 import { ChatRolesPanel } from '../../scope/ChatRolesPanel'
-import type { Scope } from '../../scope/scope-tree.mjs'
-import { AdapterOverview } from './overview-panels'
+import { SCOPE_TAB_PARAM, type Scope } from '../../scope/scope-tree.mjs'
+import { AdapterAccountCards, RefreshOnAccountChange } from './adapter-account-cards'
 import { useEndpointsAndLogin } from './login-tasks'
 import { platformLabel } from './scope-overview-model.mjs'
 import { ScopeFeaturesPanel, ScopeRecordsPanel } from './scope-panels'
 import { ManagedAccountEditor, ManagedAccountsProvider, useManagedAccounts } from './adapter-accounts'
 import { adapterAccountsView } from './adapter-accounts-model.mjs'
 
-/** `/scope/:adapter` — 适配器: custom TSX workbench or expanded connection management (概览), overrides (功能), roles, records. */
+/**
+ * `/scope/:adapter` — 适配器: account chat cards (概览), overrides (功能), roles, the adapter's own TSX workbench
+ * or the generic connection management plus its defaults (设置), records.
+ */
 export function AdapterObjectPage({ scope }: { scope: Scope & { level: 'adapter' } }) {
   const i18n = useI18n()
   const data = useEndpointsAndLogin()
@@ -41,15 +44,43 @@ export function AdapterObjectPage({ scope }: { scope: Scope & { level: 'adapter'
   const [settingsDirty, setSettingsDirty] = useState(false)
   const leaveConfirmation = useUnsavedChangesGuard(settingsDirty)
   const refresh = () => { data.refresh(); setManagementRefresh(value => value + 1) }
-  const overview = workbench ? (
-    <CustomAdapterWorkbenchPanel workbench={workbench} refreshKey={managementRefresh} />
-  ) : (
-    <ManagedAccountsProvider adapter={scope.adapter!} refreshKey={managementRefresh} enabled={canManage}>
-      <AdapterOverview scope={scope} data={data} management={<ConnectionManagement adapter={scope.adapter!} refreshKey={managementRefresh} />} />
-    </ManagedAccountsProvider>
+  const canReadSettings = hasConsolePermission('ops.config.read', access)
+  // Links from before the move (`/scope/<adapter>?edit=<id>`) open the account editor on 设置.
+  // Only once, on arrival: a later 概览 click (which keeps other parameters) must not bounce back.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const editRedirected = useRef(false)
+  useEffect(() => {
+    if (editRedirected.current) return
+    editRedirected.current = true
+    if (!searchParams.get('edit') || searchParams.get(SCOPE_TAB_PARAM)) return
+    setSearchParams(previous => {
+      const next = new URLSearchParams(previous)
+      next.set(SCOPE_TAB_PARAM, 'settings')
+      return next
+    }, { replace: true })
+  }, [searchParams, setSearchParams])
+  // 设置: the adapter's own workbench (or the generic connection management), then its defaults.
+  const settings = (
+    <div className="space-y-6">
+      {workbench
+        ? <CustomAdapterWorkbenchPanel workbench={workbench} refreshKey={managementRefresh} />
+        : <ConnectionManagement adapter={scope.adapter!} refreshKey={managementRefresh} />}
+      {canReadSettings ? (
+        <PluginSettingsSection
+          pluginName={scope.adapter!}
+          displayTitle={i18n.t('{0} 全局默认设置', [scope.adapter!])}
+          excludeFields={['endpoints']}
+          adapterContext="scope-tab"
+          autoApply
+          onDirtyChange={setSettingsDirty}
+        />
+      ) : null}
+    </div>
   )
   return (
-    <>
+    // One account state for the cards (status, switch, 「更多」) and the connection management on 设置.
+    <ManagedAccountsProvider adapter={scope.adapter!} refreshKey={managementRefresh} enabled={canManage}>
+      <RefreshOnAccountChange refresh={data.refresh} />
       <ObjectPageLayout
         scope={scope}
         title={i18n.t(platform)}
@@ -60,26 +91,16 @@ export function AdapterObjectPage({ scope }: { scope: Scope & { level: 'adapter'
           <Button variant="secondary" size="sm" onClick={refresh} disabled={data.loading}><RefreshCw className={data.loading ? 'animate-spin' : ''} />{i18n.t('刷新')}</Button>
         }
         panels={{
-          // One account state for the table rows (status, switch, 编辑 / 删除) and 「连接与平台管理」 (add form,
-          // editor); adapters exporting their own TSX workbench own this surface directly without generic fallback chrome.
-          overview,
+          // 概览 is the account list only (QQ-style chat cards); everything about one account is in its card's 「更多」.
+          overview: <AdapterAccountCards scope={scope} data={data} />,
           features: <ScopeFeaturesPanel scope={scope} />,
           roles: <ChatRolesPanel scope={scope} />,
-          settings: (
-            <PluginSettingsSection
-              pluginName={scope.adapter!}
-              displayTitle={i18n.t('{0} 全局默认设置', [scope.adapter!])}
-              excludeFields={['endpoints']}
-              adapterContext="scope-tab"
-              autoApply
-              onDirtyChange={setSettingsDirty}
-            />
-          ),
+          settings,
           records: <ScopeRecordsPanel scope={scope} />,
         }}
       />
       {leaveConfirmation}
-    </>
+    </ManagedAccountsProvider>
   )
 }
 

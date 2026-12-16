@@ -135,7 +135,6 @@ test('one badge per kind of state across pages: steady = outline, offline = warn
   assert.deepEqual([done.status.tone, done.lastResult.tone], ['outline', 'outline'], '已完成 / 成功 are neutral')
   assert.deepEqual([bad.status.tone, bad.lastResult.tone], ['destructive', 'destructive'], '失败 stands out')
   const online = [
-    ['console-ui/src/pages/scope/overview-panels.tsx', /<StatusBadge status="ok"[^>]*>\{i18n\.t\('在线'\)\}<\/StatusBadge>/],
     ['console-ui/src/pages/scope/endpoint-page.tsx', /<StatusBadge status="ok">\{i18n\.t\('在线'\)\}<\/StatusBadge>/],
     ['console-ui/src/pages/scope/endpoint-access.tsx', /variant=\{endpoint\.connected \? 'outline' : 'warning'\}/],
     // MCP rows take the tone from mcpRowState (checked below): connected outline, offline warning, failed destructive.

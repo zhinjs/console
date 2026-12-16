@@ -31,7 +31,6 @@ test('P0-2: scope ?tab=chat renders topbar breadcrumb and account identity chips
 test('P0-1 & P2-5: scope pages use human-readable adapter title, StatusBadge ok, edit deep-link, and drop filler subtitles', () => {
   const adapterPage = read('console-ui/src/pages/scope/adapter-page.tsx')
   const endpointPage = read('console-ui/src/pages/scope/endpoint-page.tsx')
-  const overviewPanels = read('console-ui/src/pages/scope/overview-panels.tsx')
 
   assert.match(adapterPage, /title=\{i18n\.t\(platform\)\}/, 'adapter page uses human-readable platform name as main title')
   assert.doesNotMatch(adapterPage, /该适配器下的账号、连接与功能覆盖。/, 'adapter page removes repetitive filler subtitle')
@@ -39,9 +38,7 @@ test('P0-1 & P2-5: scope pages use human-readable adapter title, StatusBadge ok,
 
   assert.doesNotMatch(endpointPage, /账号的接入、会话、功能与聊天角色。/, 'endpoint page removes repetitive filler subtitle')
   assert.match(endpointPage, /<StatusBadge status="ok">\{i18n\.t\('在线'\)\}<\/StatusBadge>/, 'endpoint page uses StatusBadge ok for online status')
-  assert.match(endpointPage, /to=\{`\$\{adapterHref\(adapter\)\}\?edit=\$\{encodeURIComponent\(endpoint\)\}`\}/, '编辑账号 links directly with ?edit= param')
-
-  assert.match(overviewPanels, /<StatusBadge status="ok" className="whitespace-nowrap">\{i18n\.t\('在线'\)\}<\/StatusBadge>/, 'overview panels use StatusBadge ok for online status')
+  assert.match(endpointPage, /to=\{adapterManageHref\(adapter, endpoint\)\}/, '编辑账号 links directly to the adapter 设置 tab with ?edit= param')
 })
 
 test('P1-10: group member panel refresh icon, guarded onLoadOlder, and delete-friend in the conversation settings', () => {

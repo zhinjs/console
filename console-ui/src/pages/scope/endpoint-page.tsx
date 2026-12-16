@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { Bot, Pencil, Play, RotateCw, Square } from 'lucide-react'
 import { useI18n } from '../../i18n'
 import { Badge, Button, StatusBadge } from '@zhin.js/console-ui'
-import { adapterHref } from '../../console-routes.mjs'
+import { adapterManageHref } from '../../console-routes.mjs'
 import { useConsoleAccess } from '../../hooks/use-console-access'
 import { hasConsolePermission } from '../../utils/console-access.mjs'
 import { AccountChatPanel } from './chat-panels'
@@ -128,7 +128,7 @@ function EndpointObjectPageContent({ scope, onBumpRefresh }: { scope: Scope & { 
         )
       ) : null}
       <Button asChild variant="ghost" size="sm">
-        <Link to={`${adapterHref(adapter)}?edit=${encodeURIComponent(endpoint)}`}>
+        <Link to={adapterManageHref(adapter, endpoint)}>
           <Pencil aria-hidden="true" />
           {i18n.t('编辑账号')}
         </Link>

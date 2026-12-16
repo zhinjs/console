@@ -1,13 +1,13 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useMemo, useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router-dom'
-import { Bot, Cable, ChevronRight, KeyRound, MessageSquare, MessagesSquare, Plus, RefreshCw, Search, SlidersHorizontal } from 'lucide-react'
-import { Badge, Button, Card, cn, HeroCard, Input, Segmented, Skeleton, StatusBadge, StatusDot, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tile } from '@zhin.js/console-ui'
+import { Cable, ChevronRight, KeyRound, MessagesSquare, Plus, RefreshCw, Search, SlidersHorizontal } from 'lucide-react'
+import { Badge, Button, Card, cn, HeroCard, Input, Segmented, Skeleton, StatusDot, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tile } from '@zhin.js/console-ui'
 import { useI18n } from '../../i18n'
 import { BotAccountCard } from '../../components/BotAccountCard'
 import { EndpointErrorNotice } from '../../components/EndpointErrorNotice'
 import { readEndpointError } from '../../components/endpoint-error-model.mjs'
 import { StatusState } from '../../components/StatusState'
-import { adapterHref, conversationHref, endpointHref } from '../../console-routes.mjs'
+import { adapterHref, adapterManageHref, conversationHref, endpointHref } from '../../console-routes.mjs'
 import { getAdapterWorkbenchRevision, hasCustomAdapterWorkbench, subscribeAdapterWorkbenches } from '../../plugin-pages.mjs'
 import { app } from '../../utils/console-client'
 import { endpointLifecycleLabel, endpointTransportText } from '../endpoint-presentation.mjs'
@@ -18,27 +18,11 @@ import { ObjectSection } from '../../scope/ObjectPageLayout'
 import { scopeHref, scopeKey, type Scope } from '../../scope/scope-tree.mjs'
 import { ObjectFacts, type useEndpointInfo } from './scope-panels'
 import {
-  ACCOUNT_FILTER_LABELS, ACCOUNT_FILTERS, ONBOARDING_PLATFORMS, accountCounts, onboardingTarget, accountStatus, adapterOverview, conversationHighlights, filterAccounts,
-  loginTasksFor, overviewTotals, platformLabel, type AccountFilter,
+  ACCOUNT_FILTER_LABELS, ACCOUNT_FILTERS, ONBOARDING_PLATFORMS, accountCounts, onboardingTarget, adapterOverview, conversationHighlights, filterAccounts,
+  overviewTotals, platformLabel, type AccountFilter,
 } from './scope-overview-model.mjs'
-import { WaitingLoginBadge, useEndpointsAndLogin, useLoginTaskTypeLabel, type EndpointsAndLogin, type ScopeEndpoint } from './login-tasks'
-import { ConfigDriftProvider, ConfigDriftSection, ConfiguredAccountActions } from './configured-account-actions'
-import { ManagedAccountControls, ManagedAccountState, ManagedAccountsStatus, useManagedAccounts, type HeadlessAccountRow, type HeadlessAccounts } from './adapter-accounts'
-import { adapterAccountsView } from './adapter-accounts-model.mjs'
+import { WaitingLoginBadge, useEndpointsAndLogin, useLoginTaskTypeLabel, type EndpointsAndLogin } from './login-tasks'
 import './scope-pages.css'
-
-function AccountStatusBadge({ endpoint, tasks }: { endpoint: ScopeEndpoint; tasks: EndpointsAndLogin['tasks'] }) {
-  const i18n = useI18n()
-  const status = accountStatus(endpoint, tasks)
-  if (status === 'waiting') return <WaitingLoginBadge endpoint={endpoint} />
-  if (status === 'online') return <StatusBadge status="ok" className="whitespace-nowrap">{i18n.t('在线')}</StatusBadge>
-  return <Badge variant="warning" size="sm" className="whitespace-nowrap">{i18n.t('离线')}</Badge>
-}
-
-/** Scrolls to the adapter's 「连接与平台管理」 workspace under the account list. */
-function openConnectionManager() {
-  revealSection('.console-connection-manager')
-}
 
 /** Scrolls a section of this page into view and focuses its first control (an empty list's next step). */
 function revealSection(selector: string) {
@@ -79,111 +63,6 @@ function OnboardingSection({ first }: { first: boolean }) {
   )
 }
 
-/** Account table shared by 全局 and 适配器 overviews: the name links to the account page. */
-/**
- * `configuredOnly` adds the accounts known only from configuration (not running) as rows of the
- * same table — status, pending and actions on one row like every account — with their own action
- * slot (`ConfiguredAccountActions`).
- */
-function AccountTable({ endpoints, tasks, showAdapter, label, configuredOnly, managed }: {
-  endpoints: readonly ScopeEndpoint[]; tasks: EndpointsAndLogin['tasks']; showAdapter: boolean; label: string
-  configuredOnly?: { adapter: string; ids: readonly string[] }
-  /** One adapter's managed accounts (headless SDK): each row gets its start / stop switch, 编辑 and 删除. */
-  managed?: { adapter: string; accounts: HeadlessAccounts }
-}) {
-  const i18n = useI18n()
-  const managedRows = new Map((managed?.accounts.rows ?? []).map(row => [row.endpointId, row]))
-  const running = new Set(endpoints.map(endpoint => endpoint.name))
-  // Managed accounts the Host is not running (stopped, closing): same list, with their own state.
-  const managedOnly = (managed?.accounts.rows ?? []).filter(row => !running.has(row.endpointId))
-  const configuredIds = (configuredOnly?.ids ?? []).filter(id => !managedRows.has(id))
-  return (
-    <Table aria-label={label}>
-      <TableHeader>
-        <TableRow>
-          <TableHead>{i18n.t('账号')}</TableHead>
-          {showAdapter ? <TableHead className="max-md:hidden">{i18n.t('适配器')}</TableHead> : null}
-          <TableHead>{i18n.t('状态')}</TableHead>
-          <TableHead className="max-md:hidden">{i18n.t('待处理')}</TableHead>
-          <TableHead className="text-right">{i18n.t('操作')}</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {endpoints.map(endpoint => {
-          const pending = (endpoint.pendingRequestCount ?? 0) + (endpoint.pendingNoticeCount ?? 0)
-          return (
-            <TableRow key={`${endpoint.adapter}\u0000${endpoint.name}`}>
-              <TableCell className="max-w-[16rem] max-md:max-w-[11rem]">
-                <Link to={endpointHref(endpoint.adapter, endpoint.name)} className="console-scope-row-link" title={`${endpoint.adapter} / ${endpoint.name}`}>
-                  <Bot aria-hidden="true" /><span className="truncate">{endpoint.name}</span>
-                </Link>
-                {showAdapter ? <span className="mt-1 block text-xs text-muted-foreground md:hidden">{endpoint.adapter}</span> : null}
-              </TableCell>
-              {showAdapter ? (
-                <TableCell className="max-md:hidden"><Link to={adapterHref(endpoint.adapter)} className="text-sm hover:underline"><code>{endpoint.adapter}</code></Link></TableCell>
-              ) : null}
-              <TableCell>
-                <span className="inline-flex flex-col items-start gap-1">
-                  <AccountStatusBadge endpoint={endpoint} tasks={tasks} />
-                  <span className="text-xs text-muted-foreground max-md:hidden">{i18n.t(endpointLifecycleLabel(endpoint))}</span>
-                </span>
-              </TableCell>
-              <TableCell className="max-md:hidden">{pending ? <Badge variant="warning" size="sm">{i18n.t('{0} 条', [pending])}</Badge> : <span className="text-muted-foreground">—</span>}</TableCell>
-              <TableCell className="text-right">
-                <span className="inline-flex flex-wrap justify-end gap-2">
-                  <Button asChild variant="secondary" size="sm"><Link to={endpointHref(endpoint.adapter, endpoint.name, 'chat')} aria-label={i18n.t('聊天')}><MessageSquare />{i18n.t('聊天')}</Link></Button>
-                  <Button asChild variant="ghost" size="sm" className="max-md:hidden"><Link to={endpointHref(endpoint.adapter, endpoint.name, 'access')}><KeyRound />{i18n.t('接入')}</Link></Button>
-                  {managedRows.get(endpoint.name) ? <ManagedAccountControls row={managedRows.get(endpoint.name)!} /> : null}
-                </span>
-              </TableCell>
-            </TableRow>
-          )
-        })}
-        {managed ? managedOnly.map(row => <ManagedOnlyRow key={`managed\u0000${row.key}`} adapter={managed.adapter} row={row} showAdapter={showAdapter} />) : null}
-        {configuredOnly ? configuredIds.map(id => (
-          <TableRow key={`configured\u0000${id}`} className="console-account-configured-row">
-            <TableCell className="max-w-[16rem] max-md:max-w-[11rem]">
-              <Link to={endpointHref(configuredOnly.adapter, id)} className="console-scope-row-link" title={`${configuredOnly.adapter} / ${id}`}>
-                <Bot aria-hidden="true" /><span className="truncate">{id}</span>
-              </Link>
-            </TableCell>
-            {showAdapter ? <TableCell className="max-md:hidden"><code>{configuredOnly.adapter}</code></TableCell> : null}
-            <TableCell>
-              <span className="inline-flex flex-col items-start gap-1">
-                <Badge variant="outline" size="sm" className="whitespace-nowrap">{i18n.t('仅在配置中')}</Badge>
-                <span className="text-xs text-muted-foreground max-md:hidden">{i18n.t('当前未运行')}</span>
-              </span>
-            </TableCell>
-            <TableCell className="max-md:hidden"><span className="text-muted-foreground">—</span></TableCell>
-            <TableCell className="text-right">
-              <span className="inline-flex flex-wrap justify-end gap-2"><ConfiguredAccountActions adapter={configuredOnly.adapter} endpoint={id} /></span>
-            </TableCell>
-          </TableRow>
-        )) : null}
-      </TableBody>
-    </Table>
-  )
-}
-
-/** A managed account the Host is not running (stopped or closing): its state, switch and actions. */
-function ManagedOnlyRow({ adapter, row, showAdapter }: { adapter: string; row: HeadlessAccountRow; showAdapter: boolean }) {
-  return (
-    <TableRow className="console-account-configured-row">
-      <TableCell className="max-w-[16rem] max-md:max-w-[11rem]">
-        <Link to={endpointHref(adapter, row.endpointId)} className="console-scope-row-link" title={`${adapter} / ${row.endpointId}`}>
-          <Bot aria-hidden="true" /><span className="truncate">{row.endpointId}</span>
-        </Link>
-      </TableCell>
-      {showAdapter ? <TableCell className="max-md:hidden"><code>{adapter}</code></TableCell> : null}
-      <TableCell><ManagedAccountState row={row} /></TableCell>
-      <TableCell className="max-md:hidden"><span className="text-muted-foreground">—</span></TableCell>
-      <TableCell className="text-right">
-        <span className="inline-flex flex-wrap items-center justify-end gap-2"><ManagedAccountControls row={row} /></span>
-      </TableCell>
-    </TableRow>
-  )
-}
-
 /**
  * Logins waiting for someone (the Accounts design's hero-2 card): the first one with its one primary
  * action, the others as rows; each links to its account's 接入 tab (where it is completed).
@@ -196,7 +75,7 @@ function WaitingLoginSection({ tasks }: { tasks: EndpointsAndLogin['tasks'] }) {
   if (!tasks.length) return null
   const [first, ...rest] = tasks
   const loginHref = (adapter: string, endpointKey: string) => (
-    hasCustomAdapterWorkbench(routes, adapter) ? adapterHref(adapter) : endpointHref(adapter, endpointKey, 'access')
+    hasCustomAdapterWorkbench(routes, adapter) ? adapterManageHref(adapter) : endpointHref(adapter, endpointKey, 'access')
   )
   return (
     <HeroCard variant="hero-2" className="console-scope-login-hero" aria-label={i18n.t('等待登录')}>
@@ -277,7 +156,7 @@ export function GlobalOverview() {
                   (task) => task.adapter === endpoint.adapter && task.endpointKey === endpoint.name,
                 )
                 const verifyHref = hasCustomAdapterWorkbench(routes, endpoint.adapter)
-                  ? adapterHref(endpoint.adapter)
+                  ? adapterManageHref(endpoint.adapter)
                   : endpointHref(endpoint.adapter, endpoint.name, 'access')
                 return (
                   <BotAccountCard
@@ -286,7 +165,7 @@ export function GlobalOverview() {
                     endpoint={endpoint}
                     hasPendingLoginTask={hasTask}
                     verifyHref={verifyHref}
-                    editHref={adapterHref(endpoint.adapter)}
+                    editHref={adapterManageHref(endpoint.adapter, endpoint.name)}
                   />
                 )
               })}
@@ -331,7 +210,7 @@ export function GlobalOverview() {
                     <TableCell className="max-md:hidden">{item.pending ? <Badge variant="warning" size="sm">{i18n.t('{0} 条', [item.pending])}</Badge> : <span className="text-muted-foreground">—</span>}</TableCell>
                     <TableCell className="text-right">
                       <span className="inline-flex flex-wrap items-center justify-end gap-1">
-                        <Button asChild variant="ghost" size="sm"><Link to={adapterHref(item.adapter)}><Cable aria-hidden="true" />{hasCustomAdapterWorkbench(routes, item.adapter) ? i18n.t('工作台') : i18n.t('连接管理')}</Link></Button>
+                        <Button asChild variant="ghost" size="sm"><Link to={adapterManageHref(item.adapter)}><Cable aria-hidden="true" />{hasCustomAdapterWorkbench(routes, item.adapter) ? i18n.t('工作台') : i18n.t('连接管理')}</Link></Button>
                         <Button asChild variant="ghost" size="sm"><Link to={adapterHref(item.adapter, 'features')}><SlidersHorizontal />{i18n.t('功能')}</Link></Button>
                       </span>
                     </TableCell>
@@ -343,67 +222,6 @@ export function GlobalOverview() {
         </Card>
       </ObjectSection>
       {data.loaded ? <OnboardingSection first={!data.endpoints.length} /> : null}
-    </>
-  )
-}
-
-/**
- * 概览 of an adapter: its accounts (each linking to its page), accounts known only from
- * configuration, and the adapter's own connection management (SDK `AdapterConsolePage`, given as
- * `management`).
- */
-export function AdapterOverview({ scope, data, management }: { scope: Scope; data: EndpointsAndLogin; management: ReactNode }) {
-  const i18n = useI18n()
-  const adapter = scope.adapter!
-  const matrix = useFeatureMatrix()
-  const accounts = filterAccounts(data.endpoints.filter(endpoint => endpoint.adapter === adapter), { tasks: data.tasks })
-  const item = adapterOverview(accounts, { tasks: loginTasksFor(data.tasks, adapter), known: matrix.source === 'rpc' ? { [adapter]: matrix.endpoints[adapter] ?? [] } : {} })[0]
-  const managed = useManagedAccounts()
-  // Rows, status and copy follow the controller only once it is ready (see adapter-accounts-model).
-  const view = adapterAccountsView(managed)
-  const hosted = view.hostAccounts ? managed : undefined
-  const managedRows = hosted?.rows ?? []
-  // A start / stop / remove changes what the Host runs: re-read the account list when the desired states change.
-  const desired = managedRows.map(row => `${row.key}:${row.enabled}`).join('|')
-  const lastDesired = useRef(desired)
-  useEffect(() => {
-    if (lastDesired.current === desired) return
-    const first = !lastDesired.current
-    lastDesired.current = desired
-    if (!first) data.refresh()
-  }, [desired])
-  const conversationOverrides = matrix.conversationOverrides?.[adapter]
-  const overriddenConversations = conversationOverrides ? Object.values(conversationOverrides).reduce((sum, count) => sum + count, 0) : 0
-  return (
-    <>
-      {data.loaded ? (
-        <ObjectFacts items={[
-          { label: i18n.t('平台'), value: i18n.t(platformLabel(adapter)) },
-          { label: i18n.t('聊天账号'), value: item?.accounts ?? 0 },
-          { label: i18n.t('在线'), value: i18n.t('{0} / {1}', [item?.online ?? 0, item?.accounts ?? 0]) },
-          { label: i18n.t('待处理事件'), value: item?.pending ?? 0 },
-          { label: i18n.t('有覆盖的会话'), value: matrix.source === 'rpc' ? overriddenConversations : '—' },
-        ]} />
-      ) : <Skeleton className="h-20" />}
-      <ObjectSection title={i18n.t('聊天账号')} description={i18n.t(view.listDescription)}>
-        <ConfigDriftProvider adapter={adapter} onChanged={() => { data.refresh(); void managed?.refresh() }}>
-        {hosted ? <ManagedAccountsStatus accounts={hosted} /> : null}
-        {data.error && !data.loaded ? <StatusState error={data.error} onRetry={data.refresh} /> : (
-          <Card className="overflow-hidden p-0">
-            {!data.loaded ? <TableSkeleton /> : accounts.length || item?.configuredOnly.length || managedRows.length ? (
-              <AccountTable endpoints={accounts} tasks={data.tasks} showAdapter={false} label={i18n.t('聊天账号')}
-                configuredOnly={item?.configuredOnly.length ? { adapter, ids: item.configuredOnly } : undefined}
-                managed={hosted ? { adapter, accounts: hosted } : undefined} />
-            ) : (
-              <StatusState kind="empty" compact className="m-3" title={i18n.t('这个适配器还没有运行中的账号')} description={i18n.t('在下方「连接与平台管理」里添加账号。')}
-                actions={<Button size="sm" onClick={() => openConnectionManager()}><Plus />{i18n.t('添加账号')}</Button>} />
-            )}
-          </Card>
-        )}
-        <ConfigDriftSection />
-        </ConfigDriftProvider>
-        {management}
-      </ObjectSection>
     </>
   )
 }
@@ -470,7 +288,7 @@ export function EndpointOverview({ scope, endpointInfo, unlisted = false, onOpen
         ]} />
       ) : !loaded ? <Skeleton className="h-20" /> : null}
       {info && endpointError ? (
-        <EndpointErrorNotice endpoint={info} onRestart={onRestart} restarting={restarting} configHref={adapterHref(adapter)} />
+        <EndpointErrorNotice endpoint={info} onRestart={onRestart} restarting={restarting} configHref={adapterManageHref(adapter, scope.endpoint)} />
       ) : info && !info.connected ? (
         <StatusState kind="disconnected" compact title={i18n.t('账号未连接')} description={i18n.t('在「接入」页签完成登录或测试连接。')}
           actions={<Button size="sm" variant="secondary" onClick={() => onOpenTab('access')}><KeyRound />{i18n.t('打开接入')}</Button>} />

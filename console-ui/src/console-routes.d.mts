@@ -16,6 +16,7 @@ export const CONSOLE_PATHS: Readonly<{
 }>
 export function featureGlobalHref(plugin: string, params?: URLSearchParams | Record<string, string>): string
 export function adapterHref(adapter: string, tab?: ScopeTab | null): string
+export function adapterManageHref(adapter: string, edit?: string | null): string
 export function endpointHref(adapter: string, endpoint: string, tab?: ScopeTab | null, params?: URLSearchParams | Record<string, string>): string
 export function conversationHref(adapter: string, endpoint: string, kind: ConversationKind, id: string, tab?: ScopeTab | null): string
 export function matchLegacyPattern(pattern: string, pathname: string): Record<string, string> | null

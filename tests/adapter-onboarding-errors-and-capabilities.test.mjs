@@ -127,13 +127,13 @@ test('EndpointErrorNotice, lifecycle controls, adapter shortcut, DB-vs-YAML tip,
   assert.match(endpointPage, /i18n\.t\('重启'\)/)
   assert.match(endpointPage, /i18n\.t\('停止'\)/)
   assert.match(endpointPage, /i18n\.t\('编辑账号'\)/)
-  assert.match(adapterPage, /settings:\s*\(\s*<PluginSettingsSection/)
+  assert.match(adapterPage, /\{canReadSettings \? \(\s*<PluginSettingsSection/)
   assert.match(adapterPage, /excludeFields=\{\['endpoints'\]\}/)
   assert.match(adapterPage, /adapterContext="scope-tab"/)
   assert.doesNotMatch(adapterPage, /\/ops\/config\?plugin=/)
   assert.match(configForm, /Object\.hasOwn\(fields, 'endpoints'\)/)
   assert.match(configForm, /账号请在对应适配器工作台增删和启停（实时生效），此处仅修改插件全局默认参数。/)
-  assert.match(configForm, /账号请在「概览 \/ 账号工作台」标签页实时管理，此处仅调整插件全局默认参数。/)
+  assert.match(configForm, /账号请在本页上方的连接管理里实时增删和启停，此处仅调整插件全局默认参数。/)
 
   // 3. Capability-driven chat panel & actions
   assert.doesNotMatch(chatIndex, /仅 ICQQ 群聊/)

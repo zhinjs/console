@@ -74,6 +74,14 @@ export function adapterHref(adapter, tab) {
   return scopeHref({ adapter }, tab)
 }
 
+/**
+ * Where an adapter's accounts are managed: the 设置 tab of its object page (its own workbench or the
+ * connection management). `edit` opens that account's editor.
+ */
+export function adapterManageHref(adapter, edit) {
+  return scopeHref({ adapter }, 'settings', edit ? { edit } : undefined)
+}
+
 /** An account's object page; `chat` is the account workspace, `features` its feature settings. */
 export function endpointHref(adapter, endpoint, tab, params) {
   return scopeHref({ adapter, endpoint }, tab, params)
