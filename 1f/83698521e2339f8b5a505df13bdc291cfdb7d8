@@ -1,0 +1,20 @@
+console-ui/src/pages/inference/OneScreenConfig.tsx
+  h_b680f75345178a 145-167,173,177
+console-ui/src/pages/inference/model.d.mts
+  h_b680f75345178a 277,413-419
+console-ui/src/pages/inference/useInferenceManagement.ts
+  h_b680f75345178a 48-60,279
+tests/ai-purposes-save-plan-envelope.test.mjs
+  h_b680f75345178a 1-575
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1f83698521e2339f8b5a505df13bdc291cfdb7d8",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
