@@ -256,7 +256,7 @@
     gap: var(--console-space-4);
   }
 
-  @container console (width >= 64rem) {
+  @container console (width >= 48rem) {
     .console-settings-tree-layout {
       /* stylelint-disable-next-line console/scale-values -- 260px (~16.25rem) directory tree sidebar */
       grid-template-columns: 16.25rem minmax(0, 1fr);
@@ -271,9 +271,9 @@
     .console-settings-tree-sidebar.is-mobile-collapsed {
       display: flex;
       position: sticky;
-      top: calc(var(--zc-header-h, 0rem) + var(--console-space-4));
+      top: var(--console-space-4);
       z-index: 10;
-      max-height: calc(100dvh - var(--zc-topbar-height, 3.5rem) - var(--console-space-6));
+      max-height: calc(100dvh - var(--zc-topbar-height, 3.5rem) - var(--console-space-8));
     }
   }
 }

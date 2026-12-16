@@ -29,7 +29,7 @@
 .console-object-tablist-scroll {
   position: sticky;
   top: 0;
-  z-index: 12;
+  z-index: 20;
   width: calc(100% + var(--console-space-2) * 2);
   overflow-x: auto;
   overscroll-behavior-x: contain;

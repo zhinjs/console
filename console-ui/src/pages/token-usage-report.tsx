@@ -188,13 +188,13 @@ function UsageSummary({ stats, previous }: { stats: UsageStats; previous: UsageT
   const peak = peakCacheRatio(totals)
   const prev = previous ?? undefined
   return (
-    <StatGrid label={i18n.t("用量汇总")}>
+    <StatGrid label={i18n.t("用量汇总")} data-columns="4">
       <StatCard icon={Sigma} label={i18n.t("总 tokens")} value={formatTokens(totalTokens(totals), i18n.locale)}
         sub={<><span className="block">{i18n.t("输入 {0} · 输出 {1}", [formatTokens(totals.inputTokens, i18n.locale), formatTokens(totals.outputTokens, i18n.locale)])}</span><DeltaText current={totalTokens(totals)} previous={prev && totalTokens(prev)} /></>} />
       <StatCard icon={Cpu} label={i18n.t("模型调用")} value={formatTokens(totals.calls, i18n.locale)} sub={<DeltaText current={totals.calls} previous={prev?.calls} />} />
       <StatCard icon={Zap} label={i18n.t("缓存命中率")} value={formatPercent(cacheRatio(totals), i18n.locale)}
         footer={<ProgressMeter value={Math.round(cacheRatio(totals) * 100)} label={i18n.t("缓存命中率")} />}
-        sub={<>{quantiles || peak !== null ? <span className="block">{[peak !== null && peak > 0 ? i18n.t("峰值 {0}", [formatPercent(peak, i18n.locale)]) : null, quantiles ? `P50 ${formatPercent(quantiles.p50, i18n.locale)} · P90 ${formatPercent(quantiles.p90, i18n.locale)}` : null].filter(Boolean).join(' · ')}</span> : null}<DeltaText current={cacheRatio(totals)} previous={prev && cacheRatio(prev)} points /></>} />
+        sub={<>{quantiles || peak !== null ? <span className="block whitespace-nowrap">{[peak !== null && peak > 0 ? i18n.t("峰值 {0}", [formatPercent(peak, i18n.locale)]) : null, quantiles ? `P50 ${formatPercent(quantiles.p50, i18n.locale)} · P90 ${formatPercent(quantiles.p90, i18n.locale)}` : null].filter(Boolean).join(' · ')}</span> : null}<DeltaText current={cacheRatio(totals)} previous={prev && cacheRatio(prev)} points /></>} />
       <StatCard icon={Layers} label={i18n.t("回合")} value={formatTokens(totals.turns, i18n.locale)} sub={<DeltaText current={totals.turns} previous={prev?.turns} />} />
     </StatGrid>
   )

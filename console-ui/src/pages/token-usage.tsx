@@ -196,7 +196,7 @@ export default function TokenUsagePage({ embedded = false }: { embedded?: boolea
       />
 
       {denied ? <StatusState kind="forbidden" permissions={['control:read']} /> : <>
-        <div className="console-sticky-filterbar console-sticky-filterbar-surface flex flex-wrap items-center gap-3">
+        <div className={`${embedded ? '' : 'console-sticky-filterbar '}console-sticky-filterbar-surface flex flex-wrap items-center gap-3`}>
           <SelectField aria-label={i18n.t("时间范围")} className="w-auto" value={range} onValueChange={setRange} options={USAGE_RANGES.map(item => ({ value: item.value, label: i18n.t(item.label) }))} />
           {range === 'custom' ? <>
             <DateTimeField className="w-52" aria-label={i18n.t("开始时间")} value={customSince} onValueChange={setCustomSince} max={customUntil || undefined} />
