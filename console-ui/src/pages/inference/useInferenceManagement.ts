@@ -45,6 +45,19 @@ interface SaveOptions {
   /** Called when the save fails with the localized error message, for callers outside a dialog. */
   readonly onError?: (message: string) => void
 }
+/** Top-level provider plan envelope expected by Host `POST /plan` (`reviewProviderPlan`). */
+export interface InferencePlan {
+  readonly version: 1
+  readonly services?: Record<string, unknown>
+  readonly accounts?: Record<string, unknown>
+  readonly profiles?: Record<string, unknown>
+  readonly purposes?: Record<string, unknown>
+  readonly remove?: {
+    readonly services?: readonly string[]
+    readonly accounts?: readonly string[]
+    readonly profiles?: readonly string[]
+  }
+}
 interface PlanSaveOptions extends SaveOptions {
   readonly bindings?: ReturnType<typeof resourceBindings>
 }
@@ -263,7 +276,7 @@ export function useInferenceManagement(connectionScope?: string, initialOwnerId?
       }
     }
   }
-  function savePlan(plan: unknown, options: PlanSaveOptions = {}) {
+  function savePlan(plan: InferencePlan, options: PlanSaveOptions = {}) {
     const origin = options.source ?? source
     const bindings = options.bindings ?? (origin ? resourceBindings(origin.view) : {})
     return save('/plan', { plan, bindings }, { ...options, source: origin ?? undefined })

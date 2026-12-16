@@ -274,7 +274,7 @@ export function purposePlan(draft: Purposes, original?: Purposes, options?: {
   fallbacks?: boolean
   /** ADR 0066 Hosts: the `purposes.ambient` entry (undefined: unchanged, not written). */
   ambientJudge?: { entry: AmbientJudgePolicy | null | undefined }
-}): unknown
+}): Record<string, unknown>
 export function cleanFallbacks(primary: string, chain: readonly string[] | undefined): string[]
 export function languageReference(profile: string, chain?: readonly string[]): { profile: string; fallbacks?: string[] }
 export function supportsPurposeFallbacks(view: Pick<View, 'modelAvailability'> | null | undefined): boolean
@@ -410,7 +410,13 @@ export type QuickSetupPlanResult =
   | { ok: false; code: QuickSetupPlanErrorCode }
   | {
       ok: true
-      plan: Record<string, unknown>
+      plan: {
+        version: 1
+        services?: Record<string, unknown>
+        accounts: Record<string, unknown>
+        profiles: Record<string, unknown>
+        purposes?: Record<string, unknown>
+      }
       serviceId: string
       accountId: string
       profileId: string
