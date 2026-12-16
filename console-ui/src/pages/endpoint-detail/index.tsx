@@ -747,7 +747,8 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
         })
       : []
   const safeMentionIndex = mentionCandidates.length > 0 ? Math.min(mentionActiveIndex, mentionCandidates.length - 1) : 0
-  const roleFilterValue = (role: string): 'owner' | 'admin' | 'member' => {
+  const roleFilterValue = (raw: string): 'owner' | 'admin' | 'member' => {
+    const role = raw.trim().toLowerCase()
     if (role === 'owner' || role === 'leader') return 'owner'
     if (role === 'admin' || role === 'administrator') return 'admin'
     return 'member'
