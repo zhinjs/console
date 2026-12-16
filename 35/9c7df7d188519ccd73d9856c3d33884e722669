@@ -1,0 +1,26 @@
+console-ui/src/pages/inference/OneScreenConfig.tsx
+  h_b680f75345178a 50-51,219-221,240,250,255,489,532,847
+console-ui/src/pages/inference/Purposes.tsx
+  h_b680f75345178a 38-39,206,211,927,930
+console-ui/src/pages/inference/model.d.mts
+  h_b680f75345178a 351-352
+console-ui/src/pages/inference/model.mjs
+  h_b680f75345178a 774-825
+console-ui/src/pages/inference/one-screen-model.d.mts
+  h_b680f75345178a 3-4
+console-ui/src/pages/inference/one-screen-model.mjs
+  h_b680f75345178a 2-4
+tests/ai-model-selector-labels.test.mjs
+  h_b680f75345178a 1-400
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "359c7df7d188519ccd73d9856c3d33884e722669",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
