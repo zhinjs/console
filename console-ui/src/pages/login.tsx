@@ -291,11 +291,11 @@ export default function LoginPage({ onSuccess, initialApiBase, initialToken, que
             <div className="console-login-field">
               <label htmlFor={PASSWORD_ID}>{i18n.t('密码')}</label>
               <div className="console-login-token">
-                <Input id={PASSWORD_ID} ref={passwordRef} type={showPassword ? 'text' : 'password'} required disabled={loading} autoComplete="current-password"
+                <Input id={PASSWORD_ID} ref={passwordRef} type={showPassword ? 'text' : 'password'} className="pr-12" required disabled={loading} autoComplete="current-password"
                   value={password} aria-invalid={errors.password ? true : undefined} aria-describedby={describedBy(errors.password && PASSWORD_ERROR_ID)}
                   onChange={event => { setPassword(event.target.value); setErrors(current => ({ ...current, password: undefined, form: undefined })) }} />
-                <Button type="button" variant="ghost" size="icon" disabled={loading} aria-pressed={showPassword}
-                  aria-label={i18n.t(showPassword ? '隐藏密码' : '显示密码')} onClick={() => setShowPassword(visible => !visible)}>{showPassword ? <EyeOff /> : <Eye />}</Button>
+                <Button type="button" variant="ghost" size="icon-sm" disabled={loading} aria-pressed={showPassword}
+                  aria-label={i18n.t(showPassword ? '隐藏输入内容' : '显示输入内容')} onClick={() => setShowPassword(visible => !visible)}>{showPassword ? <EyeOff /> : <Eye />}</Button>
               </div>
               {errors.password && <p id={PASSWORD_ERROR_ID} className="console-login-error">{errors.password}</p>}
             </div>
@@ -303,13 +303,13 @@ export default function LoginPage({ onSuccess, initialApiBase, initialToken, que
           {mode === 'token' && <div className="console-login-field">
             <label htmlFor={TOKEN_ID}>{i18n.t('访问令牌')}</label>
             <div className="console-login-token">
-              <Input id={TOKEN_ID} ref={tokenRef} type={showToken ? 'text' : 'password'} required disabled={loading} autoComplete="off" spellCheck={false}
+              <Input id={TOKEN_ID} ref={tokenRef} type={showToken ? 'text' : 'password'} className="pr-12" required disabled={loading} autoComplete="off" spellCheck={false}
                 value={token} placeholder={i18n.t('请输入 Token')}
                 aria-invalid={errors.token ? true : undefined} aria-describedby={describedBy(errors.token && TOKEN_ERROR_ID)}
                 onChange={event => { setTokenValue(event.target.value); setErrors(current => ({ ...current, token: undefined, form: undefined })) }}
                 autoFocus={savedLogins.length === 0 && !initialToken} />
-              <Button type="button" variant="ghost" size="icon" disabled={loading} aria-pressed={showToken}
-                aria-label={i18n.t(showToken ? '隐藏令牌' : '显示令牌')} onClick={() => setShowToken(visible => !visible)}>{showToken ? <EyeOff /> : <Eye />}</Button>
+              <Button type="button" variant="ghost" size="icon-sm" disabled={loading} aria-pressed={showToken}
+                aria-label={i18n.t(showToken ? '隐藏输入内容' : '显示输入内容')} onClick={() => setShowToken(visible => !visible)}>{showToken ? <EyeOff /> : <Eye />}</Button>
             </div>
             {errors.token && <p id={TOKEN_ERROR_ID} className="console-login-error">{errors.token}</p>}
             {needsSetup
