@@ -12,6 +12,9 @@ export interface EndpointInfo {
   lastError?: { category: string; message: string; at: number }
   /** Last failed start (code + timestamp) while offline. */
   startFailure?: { code: string; at: number }
+  /** The account's own profile, when the adapter reports it. */
+  nickname?: string
+  avatarUrl?: string
 }
 
 export interface ReqItem {

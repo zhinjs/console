@@ -1,7 +1,6 @@
-import { useState } from 'react'
 import { translate } from '../../i18n/locale.mjs'
 import { useI18n } from '../../i18n'
-import { AlertTriangle, AtSign, Check, CircleHelp, Copy, Forward, Loader2, Quote, Undo2, X } from 'lucide-react'
+import { AlertTriangle, AtSign, Check, CircleHelp, Code, Copy, Forward, Loader2, Quote, Stethoscope, Undo2, X } from 'lucide-react'
 import { cn } from '@zhin.js/console-ui'
 import type { ChatRow } from './types'
 import { RenderingDiagnostics } from './RenderingDiagnostics'
@@ -10,7 +9,9 @@ import { MessageDiagnosticsAction, RawMessageDataAction } from './MessageDiagnos
 import { useToast } from '../../components/toast'
 import { TEXT_REFERENCE_SUMMARY_LIMIT, copyMessageSummary } from './message-reference-model.mjs'
 import { DELIVERY_COPY, type DeliveryState } from './chat-workspace-model.mjs'
-import { conversationInitials } from './conversation-avatar'
+import { ChatAvatar } from './ChatAvatar'
+import { ChatContextMenu, type ChatMenuItem } from './ChatContextMenu'
+import { hasConsolePermission } from '../../utils/console-access.mjs'
 import { isImageOnlyContent } from './rich-segments-model.mjs'
 
 export interface MessageDraftReference {
@@ -43,6 +44,12 @@ interface ChatMessageRowProps {
   senderRole?: 'owner' | 'admin'
   /** Developer mode reveals delivery diagnostics inside outgoing bubbles and raw segment JSON inspector. */
   developerMode?: boolean
+  /** Pictures of the sender and of the account itself. */
+  avatars?: ChatMessageRowAvatars
+  /** Group chats name every sender above the bubble; a private chat does not (QQ). */
+  showSenderName?: boolean
+  /** Right-click menu of the sender's avatar (group member actions). */
+  memberMenu?: readonly ChatMenuItem[]
 }
 
 const DELIVERY_ICONS: Record<DeliveryState, typeof Check> = { sending: Loader2, sent: Check, accepted: Check, unknown: CircleHelp, failed: AlertTriangle }
@@ -92,27 +99,16 @@ export function toDraftReference(message: ChatRow, locale: 'zh-CN' | 'en' = 'zh-
   }
 }
 
-function SenderAvatar({ name, avatar }: { name: string; avatar?: string }) {
-  const [imgFailed, setImgFailed] = useState(false)
-  const showImg = Boolean(avatar && /^https?:\/\//i.test(avatar) && !imgFailed)
-  return (
-    <div className="im-message-avatar" title={name} aria-hidden>
-      {showImg ? (
-        <img
-          src={avatar}
-          alt={name}
-          className="im-message-avatar-img"
-          referrerPolicy="no-referrer"
-          onError={() => setImgFailed(true)}
-        />
-      ) : (
-        <span>{conversationInitials(name)}</span>
-      )}
-    </div>
-  )
+export interface ChatMessageRowAvatars {
+  /** Address of the sender's picture (`chat-avatar-model`); initials when absent or broken. */
+  sender?: string | null
+  /** The account's own picture, for messages sent by it. */
+  self?: string | null
+  /** The account's display name, for its own messages' initials. */
+  selfName?: string
 }
 
-export function ChatMessageRow({ message, onQuote, nativeQuote = false, onForward, continued = false, onDismiss, onRestore, highlighted = false, onMention, senderRole, developerMode = false }: ChatMessageRowProps) {
+export function ChatMessageRow({ message, onQuote, nativeQuote = false, onForward, continued = false, onDismiss, onRestore, highlighted = false, onMention, senderRole, developerMode = false, avatars, showSenderName = true, memberMenu }: ChatMessageRowProps) {
   const i18n = useI18n()
   const toast = useToast()
   const out = message.outgoing === true
@@ -127,6 +123,9 @@ export function ChatMessageRow({ message, onQuote, nativeQuote = false, onForwar
   const showBubbleDiagnostics = developerMode && out && Boolean(message.rendering || message.renderingError || message.messageId)
   const mediaOnly = !pending && !showBubbleDiagnostics && isImageOnlyContent(message.content)
   const primaryMessageId = message.messageId || message.platformMessageId || message.id
+  const canDiagnose = !out && !message.local
+  // QQ: group messages carry the sender's name (and role) above the bubble; own and private ones do not.
+  const showMeta = Boolean(message.directionUnknown) || (!continued && !out && (showSenderName || Boolean(senderRole)))
 
   const copySummary = async () => {
     const result = await copyMessageSummary(
@@ -139,85 +138,101 @@ export function ChatMessageRow({ message, onQuote, nativeQuote = false, onForwar
     else toast.error(i18n.t("复制失败，请选中消息文本手动复制。"))
   }
 
-  return (
-    // tabIndex -1: tapping a message on a phone focuses it, which reveals its actions (see im-workspace.css).
-    <article
-      tabIndex={-1}
-      data-row-id={message.id}
-      data-message-id={primaryMessageId}
-      data-platform-message-id={message.platformMessageId || undefined}
-      className={cn(
-        'im-message-row',
-        out && 'im-message-row--out',
-        continued && 'im-message-row--continued',
-        highlighted && 'is-jump-highlight im-message-row--highlighted',
+  const mention = !out && onMention && message.sender?.id
+    ? () => onMention({ target: String(message.sender.id), name: senderName })
+    : undefined
+  // QQ order: copy, reply, forward, @; then the inspection entries.
+  const items: ChatMenuItem[] = [
+    { key: 'copy', label: i18n.t("复制"), title: i18n.t("复制摘要"), icon: Copy, onSelect: () => { void copySummary() } },
+    // A native quote-reply where the Host says this kind has one and the row has a platform id; text otherwise (see message-reference-model).
+    quoteReply
+      ? { key: 'quote', label: i18n.t("引用回复"), title: i18n.t("引用回复：发送时用平台原生的引用回复这条消息"), icon: Quote, onSelect: () => onQuote({ ...draftRef, native: true }) }
+      : { key: 'quote', label: i18n.t("引用文本"), title: i18n.t("引用文本：把消息摘要作为文字放进输入框上方，发送时以纯文本发出"), icon: Quote, onSelect: () => onQuote(draftRef) },
+    { key: 'forward', label: i18n.t("以文本转发"), title: i18n.t("以文本转发：把消息摘要作为文字放进输入框上方，发送时以纯文本发出，不是原样转发"), icon: Forward, onSelect: () => onForward(draftRef) },
+    ...(mention ? [{ key: 'mention', label: i18n.t("提及此人"), icon: AtSign, onSelect: mention }] : []),
+    ...(canDiagnose ? [{
+      key: 'diagnose', label: i18n.t("诊断这条入站消息"), icon: Stethoscope, separated: true,
+      disabled: !hasConsolePermission('status.view'),
+      title: hasConsolePermission('status.view') ? undefined : i18n.t("当前身份无权查看消息诊断"),
+      dialog: ({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) => <MessageDiagnosticsAction message={message} open={open} onOpenChange={onOpenChange} />,
+    }] : []),
+    ...(developerMode ? [{
+      key: 'raw', label: i18n.t("原始数据"), icon: Code, separated: !canDiagnose,
+      dialog: ({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) => <RawMessageDataAction message={message} open={open} onOpenChange={onOpenChange} />,
+    }] : []),
+  ]
+
+  const avatarName = out ? (avatars?.selfName || senderName) : senderName
+  const avatar = (
+    <div className="im-message-avatar-col">
+      {continued ? (
+        <span className="im-message-avatar-spacer" aria-hidden />
+      ) : !out && memberMenu?.length ? (
+        // Right-clicking a member's picture offers what QQ offers there (@, 禁言, 设管理, 移出).
+        <ChatContextMenu items={memberMenu} label={i18n.t("{0} 的操作", [senderName])}>
+          {() => <span className="im-message-avatar-trigger"><ChatAvatar name={avatarName} src={avatars?.sender} className="im-message-avatar" /></span>}
+        </ChatContextMenu>
+      ) : (
+        <ChatAvatar name={avatarName} src={out ? avatars?.self : avatars?.sender} className="im-message-avatar" />
       )}
-    >
-      {!out ? (
-        <div className="im-message-avatar-col">
-          {continued ? (
-            <span className="im-message-avatar-spacer" aria-hidden />
-          ) : (
-            <SenderAvatar name={senderName} avatar={message.sender?.avatar} />
-          )}
-        </div>
-      ) : null}
-      <div className="im-message-main">
-        {continued ? null : (
-          <div className="im-meta">
-            <span className="im-meta-sender">{senderName}</span>
-            {!out && senderRole === 'owner' ? (
-              <span className="im-meta-role im-meta-role--owner">{i18n.t("群主")}</span>
-            ) : null}
-            {!out && senderRole === 'admin' ? (
-              <span className="im-meta-role im-meta-role--admin">{i18n.t("管理")}</span>
-            ) : null}
-            <time className="im-meta-time" dateTime={Number.isFinite(message.timestamp) ? new Date(message.timestamp).toISOString() : undefined}>{timeLabel}</time>
-            {message.directionUnknown && <span className="im-direction-note">{i18n.t("历史方向未记录")}</span>}
-          </div>
-        )}
-        <div
+    </div>
+  )
+
+  return (
+    <ChatContextMenu items={items} label={i18n.t("消息操作")}>
+      {(menuButton) => (
+        // tabIndex -1: tapping a message on a phone focuses it; its menu opens on a long press.
+        <article
+          tabIndex={-1}
+          data-row-id={message.id}
+          data-message-id={primaryMessageId}
+          data-platform-message-id={message.platformMessageId || undefined}
           className={cn(
-            'im-bubble',
-            out ? 'im-bubble-out' : 'im-bubble-in',
-            pending && 'im-bubble--pending',
-            mediaOnly && 'im-bubble--media-only',
+            'im-message-row',
+            out && 'im-message-row--out',
+            continued && 'im-message-row--continued',
+            highlighted && 'is-jump-highlight im-message-row--highlighted',
           )}
-          title={continued ? `${senderName} · ${timeLabel}` : undefined}
+          aria-label={`${senderName} ${timeLabel}`}
         >
-          <div className="im-message-text break-words">
-            <MessageBody content={message.content} />
-            {developerMode && out && (
-              <RenderingDiagnostics
-                rendering={message.rendering}
-                messageId={message.messageId}
-                error={message.renderingError}
-              />
-            )}
+          {avatar}
+          <div className="im-message-main">
+            {showMeta ? (
+              <div className="im-meta">
+                {!out && senderRole === 'owner' ? (
+                  <span className="im-meta-role im-meta-role--owner">{i18n.t("群主")}</span>
+                ) : null}
+                {!out && senderRole === 'admin' ? (
+                  <span className="im-meta-role im-meta-role--admin">{i18n.t("管理")}</span>
+                ) : null}
+                {out ? null : <span className="im-meta-sender">{senderName}</span>}
+                {message.directionUnknown && <span className="im-direction-note">{i18n.t("历史方向未记录")}</span>}
+              </div>
+            ) : null}
+            <div
+              className={cn(
+                'im-bubble',
+                out ? 'im-bubble-out' : 'im-bubble-in',
+                pending && 'im-bubble--pending',
+                mediaOnly && 'im-bubble--media-only',
+              )}
+            >
+              <div className="im-message-text break-words">
+                <MessageBody content={message.content} />
+                {developerMode && out && (
+                  <RenderingDiagnostics
+                    rendering={message.rendering}
+                    messageId={message.messageId}
+                    error={message.renderingError}
+                  />
+                )}
+              </div>
+            </div>
+            {message.local || message.delivery === 'failed' ? <DeliveryStatus message={message} onDismiss={onDismiss} onRestore={onRestore} /> : null}
           </div>
-        </div>
-        {message.local || message.delivery === 'failed' ? <DeliveryStatus message={message} onDismiss={onDismiss} onRestore={onRestore} /> : null}
-      </div>
-      <div className="im-message-actions" aria-label={i18n.t("消息操作")}>
-        {!out && !message.local && <MessageDiagnosticsAction message={message} />}
-        {developerMode && <RawMessageDataAction message={message} />}
-        {!out && onMention && message.sender?.id ? (
-          <button
-            type="button"
-            title={i18n.t("提及此人")}
-            aria-label={i18n.t("提及此人")}
-            onClick={() => onMention({ target: String(message.sender.id), name: senderName })}
-          >
-            <AtSign className="size-4" />
-          </button>
-        ) : null}
-        {/* A native quote-reply where the Host says this kind has one and the row has a platform id; text otherwise (see message-reference-model). */}
-        {quoteReply
-          ? <button type="button" title={i18n.t("引用回复：发送时用平台原生的引用回复这条消息")} aria-label={i18n.t("引用回复")} onClick={() => onQuote({ ...draftRef, native: true })}><Quote className="size-4" /></button>
-          : <button type="button" title={i18n.t("引用文本：把消息摘要作为文字放进输入框上方，发送时以纯文本发出")} aria-label={i18n.t("引用文本")} onClick={() => onQuote(draftRef)}><Quote className="size-4" /></button>}
-        <button type="button" title={i18n.t("以文本转发：把消息摘要作为文字放进输入框上方，发送时以纯文本发出，不是原样转发")} aria-label={i18n.t("以文本转发")} onClick={() => onForward(draftRef)}><Forward className="size-4" /></button>
-        <button type="button" title={i18n.t("复制摘要")} aria-label={i18n.t("复制摘要")} onClick={() => { void copySummary() }}><Copy className="size-4" /></button>
-      </div>
-    </article>
+          {menuButton}
+        </article>
+      )}
+    </ChatContextMenu>
   )
 }

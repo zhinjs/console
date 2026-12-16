@@ -63,6 +63,11 @@ const { RawMessageDataAction } = compileTsx(messageDiagSrc, {
   './message-diagnostics.mjs': messageDiagModel,
 })
 
+// The right-click menu is drawn as its keyboard button plus every entry, with each dialog entry open.
+const MockContextMenu = ({ items, children }) => createElement(React.Fragment, null,
+  children(createElement('menu', { 'data-menu': 'true' }, items.map((item) => createElement('button', { key: item.key, type: 'button', 'aria-label': item.label }, item.icon ? createElement(item.icon) : null, item.label)))),
+  ...items.filter((item) => item.dialog).map((item) => createElement(React.Fragment, { key: item.key }, item.dialog({ open: true, onOpenChange() {} }))))
+
 const chatRowSrc = await read('pages/endpoint-detail/ChatMessageRow.tsx')
 const { ChatMessageRow } = compileTsx(chatRowSrc, {
   '../../i18n/locale.mjs': { translate },
@@ -81,7 +86,9 @@ const { ChatMessageRow } = compileTsx(chatRowSrc, {
   '../../components/toast': { useToast: () => ({ success() {}, error() {}, warning() {}, info() {}, toast() {} }) },
   './message-reference-model.mjs': referenceModel,
   './chat-workspace-model.mjs': chatModel,
-  './conversation-avatar': { conversationInitials: (name) => (name ? name.slice(0, 1) : '?') },
+  './ChatAvatar': { ChatAvatar: ({ name }) => createElement('span', { className: 'im-avatar' }, name.slice(0, 1)) },
+  './ChatContextMenu': { ChatContextMenu: MockContextMenu },
+  '../../utils/console-access.mjs': { hasConsolePermission: () => true },
   './rich-segments-model.mjs': {
     isImageOnlyContent: (content) => content.length === 1 && content[0]?.type === 'image',
   },
@@ -309,11 +316,12 @@ test('ConversationAiTraceDrawer does not fetch traces while closed', () => {
   assert.equal(traceCalls[0].sessionKey, '')
 })
 
-test('endpoint-detail wires developerMode, AI execution trace header button, and ConversationAiTraceDrawer', async () => {
+test('endpoint-detail wires developerMode, the AI execution trace entry of 「更多」, and ConversationAiTraceDrawer', async () => {
   const indexSrc = await read('pages/endpoint-detail/index.tsx')
+  const settingsSrc = await read('pages/endpoint-detail/ConversationSettingsSheet.tsx')
   assert.match(indexSrc, /useDeveloperMode/)
-  assert.match(indexSrc, /AI 执行记录/)
-  assert.match(indexSrc, /查看本会话 AI 执行记录/)
+  assert.match(settingsSrc, /AI 执行记录/)
+  assert.match(indexSrc, /onOpenAiTrace=\{\(\) => setAiTraceOpen\(true\)\}/)
   assert.match(indexSrc, /<ConversationAiTraceDrawer/)
   assert.match(indexSrc, /developerMode=\{developerMode\}/)
 })

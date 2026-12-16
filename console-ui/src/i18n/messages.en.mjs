@@ -1549,7 +1549,6 @@ export const englishMessages = Object.freeze({
   "成员 {0}": "Members {0}",
   "正在加载成员": "Loading members",
   "暂无匹配成员": "No matching members",
-  "踢": "Remove",
   "禁言": "Mute",
   "管理": "Admin",
   "好友列表：{0}": "Friends: {0}",

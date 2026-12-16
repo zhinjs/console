@@ -10,6 +10,7 @@ interface ConversationSectionProps {
   onToggle: () => void
   selectionKey: string | null
   onSelectEntry: (entry: ConversationSectionType['entries'][number]) => void
+  adapter?: string
 }
 
 export function ConversationSection({
@@ -19,6 +20,7 @@ export function ConversationSection({
   onToggle,
   selectionKey,
   onSelectEntry,
+  adapter,
 }: ConversationSectionProps) {
   const i18n = useI18n()
   const count = section.entries.length
@@ -50,6 +52,7 @@ export function ConversationSection({
                   entry={entry}
                   active={selectionKey === key}
                   onSelect={() => onSelectEntry(entry)}
+                  adapter={adapter}
                 />
               )
             })

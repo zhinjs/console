@@ -25,7 +25,6 @@ import {
   Image,
   Loader2,
   MessageSquare,
-  MoreVertical,
   Music,
   PanelRightClose,
   PanelRightOpen,
@@ -35,7 +34,6 @@ import {
   Send,
   Shield,
   ShieldOff,
-  Sparkles,
   Upload,
   User,
   UserMinus,
@@ -43,19 +41,13 @@ import {
   Video,
   VolumeX,
   X,
-  SquareArrowOutUpRight,
 } from 'lucide-react'
-import { agentSessionsPath, buildSessionKey } from '../../utils/agent-session'
 import {
   Alert,
   AlertDescription,
   Badge,
   Button,
   cn,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
   Input,
   Tabs,
   TabsContent,
@@ -88,9 +80,13 @@ import {
   shouldResetMemberDrawer,
 } from './group-panel-model.mjs'
 import { ChatMessageRow, type MessageDraftReference } from './ChatMessageRow'
+import { ChatAvatar } from './ChatAvatar'
+import { ChatContextMenu, type ChatMenuItem } from './ChatContextMenu'
+import { ConversationSettingsSheet } from './ConversationSettingsSheet'
+import { conversationAvatarUrl, userAvatarUrl } from './chat-avatar-model.mjs'
 import { nativeQuoteAvailable, referenceSendOptions } from './message-reference-model.mjs'
 import { ChatScrollArea } from './ChatScrollArea'
-import { MessageDiagnosticsAction, MessageDiagnosticsProvider } from './MessageDiagnostics'
+import { MessageDiagnosticsProvider } from './MessageDiagnostics'
 import { canShowReadEmpty } from './endpoint-request.mjs'
 import { NoticeReadAction, PendingRequestActions } from './side-event-actions'
 import { useEndpointConsole, type EndpointWorkspaceTarget } from './useEndpointConsole'
@@ -155,14 +151,9 @@ function memberRoleLabel(role: string, locale: 'zh-CN' | 'en' = 'zh-CN'): string
   return translate(locale, "成员")
 }
 
-function memberInitials(name: string): string {
-  const trimmed = name.trim()
-  if (!trimmed) return 'U'
-  const chars = Array.from(trimmed)
-  return chars.slice(0, 2).join('').toUpperCase()
-}
-
 const DEFAULT_MUTE_MINUTES = 10
+/** A pause longer than this between two messages gets its own time line. */
+const TIME_SEPARATOR_GAP_MS = 5 * 60 * 1000
 const MAX_MUTE_MINUTES = 43200
 
 /** Minutes input rendered inside the mute confirmation; the value is read back through `valueRef`. */
@@ -436,6 +427,23 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
       return
     }
     await groupAction(type, userId, extra, targetGroupKey)
+  }
+
+  /** QQ's member menu (right click on a member or on a sender's picture): @, then moderation; the owner cannot be moderated. */
+  const memberMenuItems = (uid: string, name: string, roleKind: 'owner' | 'admin' | 'member'): ChatMenuItem[] => {
+    if (readOnly) return []
+    const items: ChatMenuItem[] = [
+      { key: 'mention', label: i18n.t("提及此人"), icon: AtSign, onSelect: () => { insertMention({ target: uid, name }); setMemberDrawerIsOpen(false) } },
+    ]
+    if (roleKind === 'owner') return items
+    if (capabilities.muteGroupMember) items.push({ key: 'mute', label: i18n.t("禁言"), icon: VolumeX, separated: true, onSelect: () => void handleGroupAction(ENDPOINT_RPC.GROUP_MUTE, uid, name) })
+    if (capabilities.setGroupAdmin) items.push({
+      key: 'admin', label: roleKind === 'admin' ? i18n.t("取消管理") : i18n.t("设为管理"), icon: roleKind === 'admin' ? ShieldOff : Shield,
+      separated: !capabilities.muteGroupMember,
+      onSelect: () => void handleGroupAction(ENDPOINT_RPC.GROUP_ADMIN, uid, name, { enable: roleKind !== 'admin' }),
+    })
+    if (capabilities.kickGroupMember) items.push({ key: 'kick', label: i18n.t("踢出群成员"), icon: UserMinus, danger: true, separated: true, onSelect: () => void handleGroupAction(ENDPOINT_RPC.GROUP_KICK, uid, name) })
+    return items
   }
 
   const insertAtCursor = (token: string) => {
@@ -836,90 +844,40 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
           const uid = item.uid
           const roleKind = roleFilterValue(item.role)
           return (
-            <div
-              key={`${uid}-${item.index}`}
-              className={cn('im-member-card text-xs', `im-member-card--${roleKind}`)}
-            >
-              <div className="im-member-card-main">
-                <span className="im-member-avatar">
-                  {memberInitials(item.name)}
-                </span>
-                <span className="im-member-identity">
-                  <span className="im-member-name-row">
-                    <span className="im-member-name" title={item.name}>{item.name}</span>
-                    {roleKind !== 'member' ? (
-                      <span className="im-member-role" title={memberRoleLabel(item.role, i18n.locale)}>
-                        {roleKind === 'owner' ? (
-                          <Crown className="h-3 w-3 text-amber-500" aria-hidden />
-                        ) : (
-                          <Shield className="h-3 w-3 text-sky-500" aria-hidden />
-                        )}
+            <ChatContextMenu key={`${uid}-${item.index}`} items={memberMenuItems(uid, item.name, roleKind)} label={i18n.t("{0} 的操作", [item.name])}>
+              {(menuButton) => (
+                <div
+                  tabIndex={-1}
+                  className={cn('im-member-card text-xs', `im-member-card--${roleKind}`)}
+                  onDoubleClick={readOnly ? undefined : () => { insertMention({ target: uid, name: item.name }); setMemberDrawerIsOpen(false) }}
+                >
+                  <div className="im-member-card-main">
+                    <ChatAvatar name={item.name} src={userAvatarUrl(adapter, uid)} className="im-member-avatar" />
+                    <span className="im-member-identity">
+                      <span className="im-member-name-row">
+                        <span className="im-member-name" title={item.name}>{item.name}</span>
+                        {roleKind !== 'member' ? (
+                          <span className={cn('im-meta-role', roleKind === 'owner' ? 'im-meta-role--owner' : 'im-meta-role--admin')} title={memberRoleLabel(item.role, i18n.locale)}>
+                            {roleKind === 'owner' ? <Crown className="h-3 w-3" aria-hidden /> : <Shield className="h-3 w-3" aria-hidden />}
+                            {memberRoleLabel(item.role, i18n.locale)}
+                          </span>
+                        ) : null}
                       </span>
-                    ) : null}
-                  </span>
-                  <span className="im-member-id" title={uid}>{uid}</span>
-                </span>
-              </div>
-              {/* @mention is available for every member; moderation actions remain disabled for the group owner. */}
-              {!readOnly && (
-                <div className="im-member-actions">
-                  <button
-                    type="button"
-                    className="im-member-action-btn"
-                    title={i18n.t("提及此人")}
-                    aria-label={i18n.t("提及 {0}", [item.name])}
-                    onClick={() => {
-                      insertMention({ target: uid, name: item.name })
-                      setMemberDrawerIsOpen(false)
-                    }}
-                  >
-                    <AtSign className="h-3.5 w-3.5" aria-hidden />
-                  </button>
-                  {roleKind !== 'owner' ? (
-                    <>
-                      {capabilities.muteGroupMember ? (
-                        <button
-                          type="button"
-                          className="im-member-action-btn"
-                          title={i18n.t("禁言")}
-                          aria-label={i18n.t("禁言")}
-                          onClick={() => void handleGroupAction(ENDPOINT_RPC.GROUP_MUTE, uid, item.name)}
-                        >
-                          <VolumeX className="h-3.5 w-3.5" aria-hidden />
-                        </button>
-                      ) : null}
-                      {capabilities.setGroupAdmin ? (
-                        <button
-                          type="button"
-                          className="im-member-action-btn"
-                          title={roleKind === 'admin' ? i18n.t("取消管理") : i18n.t("设为管理")}
-                          aria-label={roleKind === 'admin' ? i18n.t("取消管理") : i18n.t("设为管理")}
-                          onClick={() => void handleGroupAction(ENDPOINT_RPC.GROUP_ADMIN, uid, item.name, { enable: roleKind !== 'admin' })}
-                        >
-                          {roleKind === 'admin' ? <ShieldOff className="h-3.5 w-3.5" aria-hidden /> : <Shield className="h-3.5 w-3.5" aria-hidden />}
-                        </button>
-                      ) : null}
-                      {capabilities.kickGroupMember ? (
-                        <button
-                          type="button"
-                          className="im-member-action-btn im-member-danger"
-                          title={i18n.t("踢出群成员")}
-                          aria-label={i18n.t("踢")}
-                          onClick={() => void handleGroupAction(ENDPOINT_RPC.GROUP_KICK, uid, item.name)}
-                        >
-                          <UserMinus className="h-3.5 w-3.5" aria-hidden />
-                        </button>
-                      ) : null}
-                    </>
-                  ) : null}
+                      <span className="im-member-id" title={uid}>{uid}</span>
+                    </span>
+                  </div>
+                  {menuButton}
                 </div>
               )}
-            </div>
+            </ChatContextMenu>
           )
         })}
       </div>
     </>
   )
+
+  const selfName = info?.nickname || endpointId || i18n.t("我")
+  const selfAvatar = userAvatarUrl(adapter, endpointId, info?.avatarUrl)
 
   const memberNameMap = useMemo(() => buildMemberNameMap(members, channelMessages), [members, channelMessages])
   const memberRoleMap = useMemo(() => buildMemberRoleMap(members), [members])
@@ -988,11 +946,18 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                     </Link>
                   </Button>
                 ) : null}
-                <div className="im-chat-avatar shrink-0" aria-hidden>
-                  {getChannelIcon(selection.channelType)}
-                </div>
+                {selection.channelType === 'channel' ? (
+                  <div className="im-chat-avatar shrink-0" aria-hidden>
+                    {getChannelIcon(selection.channelType)}
+                  </div>
+                ) : (
+                  <ChatAvatar name={selectedName} src={conversationAvatarUrl(adapter, selection.channelType, selection.id)} className="im-chat-avatar shrink-0" />
+                )}
                 <div className="im-chat-title">
-                  <h2 title={selectedName}>{selectedName}</h2>
+                  <h2 title={selectedName}>
+                    {selectedName}
+                    {selection.channelType === 'group' && memberCounts.total > 0 ? <span className="im-chat-title-count">（{memberCounts.total}）</span> : null}
+                  </h2>
                   <p>
                     <span>{selection.channelType === 'private'
                       ? i18n.t("私聊")
@@ -1011,6 +976,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                     ) : null}
                   </p>
                 </div>
+                {/* QQ keeps the header quiet: members, then 「更多」 with every setting of this conversation. */}
                 <div className="im-chat-header-actions">
                   {showMemberDrawer && (
                     <GroupMembersDrawer
@@ -1035,65 +1001,22 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                       {rightPanelExpanded ? <PanelRightClose className="h-4 w-4" aria-hidden /> : <PanelRightOpen className="h-4 w-4" aria-hidden />}
                     </Button>
                   )}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="im-header-icon-button h-8 px-2 text-xs inline-flex items-center gap-1"
-                    onClick={() => setAiTraceOpen(true)}
-                    aria-label={i18n.t("查看本会话 AI 执行记录")}
-                    title={i18n.t("查看本会话 AI 执行记录")}
-                  >
-                    <Sparkles className="h-3.5 w-3.5" aria-hidden />
-                    <span className="im-header-label">{i18n.t("AI 执行记录")}</span>
-                  </Button>
-                  <MessageDiagnosticsAction endpoint={info?.endpoint} selection={selection} />
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="im-header-icon-button h-8 w-8"
-                    title={i18n.t("查看聊天记录")}
-                    aria-label={i18n.t("查看聊天记录")}
-                    asChild
-                  >
-                    <Link
-                      to={agentSessionsPath(
-                        buildSessionKey(adapter, endpointId, selection.channelType, selection.id),
-                      )}
-                    >
-                      <MessageSquare className="h-4 w-4" />
-                    </Link>
-                  </Button>
-                  {mode === 'account' ? (
-                    <Button variant="ghost" size="icon" className="im-header-icon-button h-8 w-8" title={i18n.t("打开会话页")} aria-label={i18n.t("打开会话页")} asChild>
-                      <Link to={scopeHref({ adapter, endpoint: endpointId, kind: selection.channelType, id: selection.id })}>
-                        <SquareArrowOutUpRight className="h-4 w-4" />
-                      </Link>
-                    </Button>
-                  ) : null}
-                  {!readOnly && selection.channelType === 'private' && capabilities.deleteFriend && (
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="im-header-icon-button h-8 w-8"
-                          title={i18n.t("更多操作")}
-                          aria-label={i18n.t("更多操作")}
-                        >
-                          <MoreVertical className="h-4 w-4" aria-hidden />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem
-                          variant="danger"
-                          onSelect={() => void handleDeleteFriend()}
-                        >
-                          <UserMinus className="h-4 w-4" aria-hidden />
-                          {i18n.t("删除好友")}
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  )}
+                  <ConversationSettingsSheet
+                    adapter={adapter}
+                    endpointId={endpointId}
+                    endpoint={info?.endpoint}
+                    selection={selection}
+                    name={selectedName}
+                    avatarSrc={selection.channelType === 'channel' ? null : conversationAvatarUrl(adapter, selection.channelType, selection.id)}
+                    memberCount={memberCounts.total}
+                    mode={mode}
+                    side={isMobile ? 'bottom' : 'right'}
+                    onOpenMembers={showRightPanel
+                      ? () => { if (showMemberDrawer) setMemberDrawerIsOpen(true); else setRightPanelExpanded(true) }
+                      : undefined}
+                    onOpenAiTrace={() => setAiTraceOpen(true)}
+                    onDeleteFriend={!readOnly && selection.channelType === 'private' && capabilities.deleteFriend ? () => void handleDeleteFriend() : undefined}
+                  />
                 </div>
               </header>
 
@@ -1142,14 +1065,27 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                       const dk = dayKey(m.timestamp)
                       const showDate = dk !== lastDay
                       if (showDate) lastDay = dk
-                      const senderRole = !m.outgoing && selection.channelType === 'group' && m.sender?.id
-                        ? memberRoleMap.get(String(m.sender.id))
+                      // QQ: a time line opens each day and any pause longer than five minutes.
+                      const previous = index > 0 ? channelMessages[index - 1] : undefined
+                      const showTime = !showDate && previous !== undefined && m.timestamp - previous.timestamp > TIME_SEPARATOR_GAP_MS
+                      const senderId = m.sender?.id ? String(m.sender.id) : ''
+                      const senderRole = !m.outgoing && selection.channelType === 'group' && senderId
+                        ? memberRoleMap.get(senderId)
                         : undefined
+                      const senderLabel = m.sender?.name || senderId
                       return (
                         <Fragment key={m.id}>
-                          {showDate && <div className="im-date-pill">{dayLabel(m.timestamp, i18n.locale)}</div>}
+                          {showDate || showTime ? (
+                            <div className="im-date-pill">
+                              {showDate ? `${dayLabel(m.timestamp, i18n.locale)} ` : ''}
+                              {new Date(m.timestamp).toLocaleTimeString(i18n.locale, { hour: '2-digit', minute: '2-digit' })}
+                            </div>
+                          ) : null}
                           <ChatMessageRow
                             message={m}
+                            avatars={{ sender: userAvatarUrl(adapter, senderId, m.sender?.avatar), self: selfAvatar, selfName: selfName }}
+                            showSenderName={selection.channelType !== 'private'}
+                            memberMenu={!m.outgoing && selection.channelType === 'group' && senderId ? memberMenuItems(senderId, senderLabel, senderRole ?? 'member') : undefined}
                             developerMode={developerMode}
                             continued={continued[index] && !showDate}
                             highlighted={

@@ -81,13 +81,20 @@ function renderRow({ toasts, onQuote = () => {}, onForward = () => {}, message: 
     '../../components/toast': { useToast: () => ({ success: record('success'), error: record('error'), toast() {}, warning() {}, info() {} }) },
     './message-reference-model.mjs': referenceModel,
     './chat-workspace-model.mjs': chatModel,
-    './conversation-avatar': { conversationInitials: name => (name ? name.slice(0, 1) : '?') },
+    './ChatAvatar': { ChatAvatar: 'chat-avatar' },
+    './ChatContextMenu': { ChatContextMenu: 'chat-context-menu' },
+    '../../utils/console-access.mjs': { hasConsolePermission: () => true },
     './rich-segments-model.mjs': { isImageOnlyContent: () => false },
   }
   new Function('require', 'module', 'exports', compiled)(name => Object.hasOwn(mocks, name) ? mocks[name] : require(name), module, module.exports)
   const message = { id: 'row-1', messageId: 'platform-1', channelId: 'g', channelType: 'group', sender: { id: 'u1', name: '甲' }, content: [{ type: 'text', data: { text: '你好' } }], timestamp: 0 }
   return module.exports.ChatMessageRow({ message: override ? { ...message, ...override } : message, onQuote, onForward, ...extra })
 }
+
+/** The row's right-click menu entries. */
+const menu = tree => tree.props.items
+/** The row itself, as the menu draws it (its keyboard button left out). */
+const article = tree => tree.props.children(null)
 
 function buttons(node, found = []) {
   if (!node || typeof node !== 'object') return found
@@ -99,12 +106,14 @@ function buttons(node, found = []) {
 
 test('message actions are named after what they really send', () => {
   const quoted = [], forwarded = []
-  const actions = buttons(renderRow({ toasts: [], onQuote: ref => quoted.push(ref), onForward: ref => forwarded.push(ref) }))
-  const labels = actions.map(props => props['aria-label'])
-  assert.deepEqual(labels, ['引用文本', '以文本转发', '复制摘要'], 'no button claims a platform quote or an original forward')
+  const tree = renderRow({ toasts: [], onQuote: ref => quoted.push(ref), onForward: ref => forwarded.push(ref) })
+  assert.equal(buttons(article(tree)).length, 0, 'nothing is drawn on the message: actions live in the right-click menu')
+  const items = menu(tree)
+  assert.deepEqual(items.map(item => item.label), ['复制', '引用文本', '以文本转发', '诊断这条入站消息'], 'no entry claims a platform quote or an original forward')
+  const actions = items.slice(1)
   assert.match(actions[0].title, /纯文本/)
   assert.match(actions[1].title, /不是原样转发/)
-  actions[0].onClick(); actions[1].onClick()
+  actions[0].onSelect(); actions[1].onSelect()
   assert.deepEqual(quoted, [{ id: 'platform-1', platformId: 'platform-1', senderName: '甲', summary: '你好' }])
   assert.deepEqual(forwarded, quoted)
 })
@@ -116,8 +125,8 @@ async function clickCopy(clipboard, document) {
   Object.defineProperty(globalThis, 'navigator', { value: clipboard ? { clipboard } : {}, configurable: true })
   globalThis.document = document
   try {
-    const copy = buttons(renderRow({ toasts })).find(props => props['aria-label'] === '复制摘要')
-    copy.onClick()
+    const copy = menu(renderRow({ toasts })).find(item => item.key === 'copy')
+    copy.onSelect()
     for (let i = 0; i < 10 && !toasts.length; i++) await new Promise(resolve => setImmediate(resolve))
   } finally {
     if (previous) Object.defineProperty(globalThis, 'navigator', previous); else delete globalThis.navigator
@@ -141,7 +150,7 @@ test('a Console-sent message shows its receipt state, and only problems offer di
   const text = node => typeof node === 'string' ? node : node && typeof node === 'object' ? [node.props?.children].flat(Infinity).map(text).join('') : ''
   const sent = renderRow({ toasts: [], message: { local: true, outgoing: true, delivery: 'sent' } })
   // DeliveryStatus is a component: render it to read its output.
-  const render = tree => { const node = all(tree).find(item => typeof item.type === 'function' && item.type.name === 'DeliveryStatus'); return node ? node.type(node.props) : null }
+  const render = tree => { const node = all(article(tree)).find(item => typeof item.type === 'function' && item.type.name === 'DeliveryStatus'); return node ? node.type(node.props) : null }
   const sentStatus = render(sent)
   assert.match(text(sentStatus), /已发送/)
   assert.equal(sentStatus.props.role, undefined)
@@ -162,12 +171,13 @@ test('a Console-sent message shows its receipt state, and only problems offer di
 
 test('the quote action becomes a native quote-reply where the kind supports it and the row has a platform id', () => {
   const quoted = []
-  const actions = buttons(renderRow({ toasts: [], nativeQuote: true, onQuote: ref => quoted.push(ref) }))
-  assert.equal(actions[0]['aria-label'], '引用回复')
-  actions[0].onClick()
+  const quoteEntry = tree => menu(tree).find(item => item.key === 'quote')
+  const native = quoteEntry(renderRow({ toasts: [], nativeQuote: true, onQuote: ref => quoted.push(ref) }))
+  assert.equal(native.label, '引用回复')
+  native.onSelect()
   assert.deepEqual(quoted, [{ id: 'platform-1', platformId: 'platform-1', senderName: '甲', summary: '你好', native: true }])
-  const withoutId = buttons(renderRow({ toasts: [], nativeQuote: true, message: { messageId: undefined } }))
-  assert.equal(withoutId[0]['aria-label'], '引用文本', 'a row without a platform id cannot be quoted natively')
-  const failed = buttons(renderRow({ toasts: [], nativeQuote: true, message: { delivery: 'failed', local: true } }))
-  assert.equal(failed[0]['aria-label'], '引用文本')
+  const withoutId = quoteEntry(renderRow({ toasts: [], nativeQuote: true, message: { messageId: undefined } }))
+  assert.equal(withoutId.label, '引用文本', 'a row without a platform id cannot be quoted natively')
+  const failed = quoteEntry(renderRow({ toasts: [], nativeQuote: true, message: { delivery: 'failed', local: true } }))
+  assert.equal(failed.label, '引用文本')
 })

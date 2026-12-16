@@ -230,6 +230,7 @@ export function ConversationSidebar({
               onToggle={() => onToggleSection(section.id)}
               selectionKey={selectionKey}
               onSelectEntry={onSelectChannel}
+              adapter={adapter}
             />
           ))}
 
