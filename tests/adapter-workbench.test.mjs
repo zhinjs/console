@@ -133,7 +133,7 @@ test('adapter-page renders expanded connection management without <details> and 
   assert.match(overviewPanels, /hasCustomAdapterWorkbench\(routes,/)
 
   const endpointAccess = read('pages/scope/endpoint-access.tsx')
-  assert.match(endpointAccess, /hasCustomAdapterWorkbench\(routes, endpoint\.adapter\)/)
+  assert.match(endpointAccess, /hasCustomAdapterWorkbench\(routes, adapter\)/)
   assert.match(endpointAccess, /前往工作台登录/)
 })
 

@@ -43,3 +43,13 @@ test('the account 接入 tab announces test results and labels the running state
   assert.match(list, /i18n\.t\('测试中…'\)/)
   assert.doesNotMatch(list, /测速中/)
 })
+
+test('EndpointAccessPanel calls every hook before its loading / failed / unlisted early returns (React #310)', async () => {
+  const source = await readFile(new URL('../console-ui/src/pages/scope/endpoint-access.tsx', import.meta.url), 'utf8')
+  const panel = source.slice(source.indexOf('export function EndpointAccessPanel'))
+  const body = panel.slice(0, panel.indexOf('\n}\n'))
+  const firstReturn = body.indexOf('\n  if (state.kind')
+  assert.ok(firstReturn > 0)
+  const afterReturns = body.slice(firstReturn)
+  assert.doesNotMatch(afterReturns, /\buse[A-Z]\w*\(/, 'no hook after an early return')
+})
