@@ -180,6 +180,8 @@ export const chatMessages = Object.freeze({
   "撤回失败": "Recall failed",
   "已回应": "Reacted",
   "回应失败": "Reaction failed",
+  "{0} 回应了 {1}": "{0} reacted with {1}",
+  "{0} 人回应了 {1}": "{0} people reacted with {1}",
   "你撤回了一条消息": "You recalled a message",
   "你撤回了「{0}」的一条消息": "You recalled a message from \"{0}\"",
   "账号已不在这个群里（已退出或被移出），只能查看历史消息，不能再发消息。": "This account is no longer in this group (it left or was removed). You can read the history but can no longer send messages.",

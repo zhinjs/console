@@ -85,6 +85,8 @@ export interface InboxMessageRow {
   rendering?: import('./rendering-diagnostics.mjs').RenderingDiagnostic
   renderingError?: string
   conversation?: DiagnosticConversation
+  /** Current reactions (Host `inbox.messages`; absent when none or on older Hosts). */
+  reactions?: import('./message-reactions-model.mjs').MessageReaction[]
 }
 
 export interface DiagnosticConversation {

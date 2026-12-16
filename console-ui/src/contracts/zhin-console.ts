@@ -14,6 +14,12 @@ import { CONSOLE_MCP_TEST_PATH } from '@zhin.js/console-protocol'
  */
 export { ENDPOINT_RPC, INBOX_RPC, SIDE_EVENT_PUSH, SIDE_EVENT_RPC }
 
+/** Console pushes this Console reads that the shared contract version does not name yet. */
+export const CONSOLE_PUSH = {
+  /** A reaction added to or removed from a message (Host `SIDE_EVENT_PUSH.MESSAGE_REACTION`). */
+  MESSAGE_REACTION: 'message.reaction',
+} as const
+
 export const CONSOLE_RPC = {
   SYSTEM_RESTART: 'system:restart',
   WORKROOMS_GET: 'workrooms:get',

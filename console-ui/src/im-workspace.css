@@ -316,6 +316,16 @@
 .im-emoji-item { display: inline-flex; align-items: center; justify-content: center; height: 2.25rem; padding: 0; border: 0; border-radius: var(--console-radius-1); background: transparent; font-size: var(--console-text-section); cursor: pointer; }
 .im-emoji-item:hover { background: hsl(var(--accent)); }
 .im-emoji-face-img { width: 24px; height: 24px; object-fit: contain; }
+/* Reactions under a bubble (QQ NT): small pills with face and count; your own one tinted. */
+.im-reactions { display: flex; flex-wrap: wrap; gap: var(--console-space-1); max-width: 100%; }
+.im-message-row--out .im-reactions { justify-content: flex-end; }
+.im-reaction-chip { display: inline-flex; align-items: center; gap: var(--console-space-1); min-height: 1.5rem; padding: 0 var(--console-space-2); border: var(--console-border-hairline) solid transparent; border-radius: var(--console-radius-full); background: hsl(var(--im-bubble-in)); color: hsl(var(--muted-foreground)); font-size: var(--console-text-xs); font-variant-numeric: tabular-nums; cursor: pointer; }
+.im-reaction-chip:hover:not(:disabled) { background: hsl(var(--accent)); }
+.im-reaction-chip:disabled { cursor: default; }
+.im-reaction-chip.is-mine { border-color: hsl(var(--primary) / .45); background: hsl(var(--primary) / .1); color: hsl(var(--primary)); }
+.im-reaction-chip:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 1px; }
+.im-reaction-face { width: 18px; height: 18px; object-fit: contain; }
+.im-reaction-emoji { font-size: var(--console-text-body); line-height: 1; }
 .im-media-panel { border: var(--console-border-hairline) solid hsl(var(--border)); border-radius: var(--console-radius-2); background: hsl(var(--muted)); }
 .im-attachment-tray { display: flex; flex-wrap: wrap; align-items: center; gap: var(--console-space-2); }
 .im-attachment-thumb-card { position: relative; width: 3.5rem; height: 3.5rem; flex-shrink: 0; overflow: hidden; border: var(--console-border-hairline) solid hsl(var(--border)); border-radius: var(--console-radius-2); background: hsl(var(--muted)); }

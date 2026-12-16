@@ -50,9 +50,11 @@ const chatHistory = {
   'group:20001': [
     { sender: { id: '10001', name: '演示同事' }, at: 26 * 60 * MINUTE, direction: 'inbound', text: '昨天的版本已经合并了，今天上午开始灰度。' },
     { sender: { id: '10002', name: '测试同学' }, at: 25.9 * 60 * MINUTE, direction: 'inbound', text: '收到，我先看一下监控。' },
-    { sender: { id: '10001', name: '演示同事' }, at: 14 * MINUTE, direction: 'inbound', text: '今天的发布准备完成了吗？' },
+    { sender: { id: '10001', name: '演示同事' }, at: 14 * MINUTE, direction: 'inbound', text: '今天的发布准备完成了吗？',
+      // Reactions under the bubble: one shared with the account itself (its endpoint key), one from someone else.
+      reactions: [{ emoji: '76', count: 2, actors: [{ id: '10002', name: '测试同学' }, { id: 'preview-community' }] }, { emoji: '124', count: 1, actors: [{ id: '10002', name: '测试同学' }] }] },
     { sender: { id: '10001', name: '演示同事' }, at: 13 * MINUTE, direction: 'inbound', text: '我想确认一下机器人账号和任务的运行情况。' },
-    { sender: { id: 'self', name: 'Zhin' }, at: 12 * MINUTE, direction: 'outbound', text: '账号已连接，定时任务在 10:00 正常执行过一次。' },
+    { sender: { id: 'self', name: 'Zhin' }, at: 12 * MINUTE, direction: 'outbound', text: '账号已连接，定时任务在 10:00 正常执行过一次。', reactions: [{ emoji: '66', count: 1, actors: [{ id: '10001', name: '演示同事' }] }] },
     { sender: { id: 'self', name: 'Zhin' }, at: 11.5 * MINUTE, direction: 'outbound', text: '运行记录也已检查，没有失败的回合。' },
     { sender: { id: '10002', name: '测试同学' }, at: 4 * MINUTE, direction: 'inbound', text: '好的，那我这边开始回归。有问题在群里说。' },
     // A picture message (an inline SVG, so screenshots need no network): 「复制」 then paste brings it back.
@@ -1048,6 +1050,7 @@ const server = createServer(async (request, response) => {
         id: index + 1, platformMessageId: `preview-${channel.type}-${channel.id}-${index + 1}`, endpoint: endpoint.endpoint, channel,
         conversation: { endpoint: endpoint.endpoint, kind: channel.type, id: channel.id },
         sender: row.sender, timestamp: now - row.at, direction: row.direction, content: row.image ? [{ type: 'image', data: { url: row.image } }] : [{ type: 'text', data: { text: row.text } }],
+        ...(row.reactions ? { reactions: row.reactions } : {}),
       })) })); return
     }
     if (type === 'inbox.requests') { json(envelope({ inboxEnabled: true, requests: [] })); return }

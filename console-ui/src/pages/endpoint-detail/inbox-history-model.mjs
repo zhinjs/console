@@ -1,5 +1,6 @@
 import { translate } from '../../i18n/locale.mjs'
 import { readRendering, readMessagePush } from './rendering-diagnostics.mjs'
+import { readMessageReactions } from './message-reactions-model.mjs'
 function read(payload, key, locale = 'zh-CN') {
   if (!payload || typeof payload.inboxEnabled !== 'boolean' || !Array.isArray(payload[key])) throw new Error(translate(locale, "历史记录响应格式不正确。"))
   if (!payload.inboxEnabled && payload[key].length) throw new Error(translate(locale, "历史记录可用状态不一致。"))
@@ -38,11 +39,13 @@ export function readMessageHistory(payload, locale = 'zh-CN') {
     if (row.direction !== undefined && !['inbound','outbound'].includes(row.direction)) throw new Error(translate(locale, "消息历史方向格式不正确。"))
     if (row.conversation !== undefined && (!readMessagePush({...row, messageId:row.platformMessageId}, locale)
       || row.conversation.kind !== row.channel.type || row.conversation.id !== row.channel.id)) throw new Error(translate(locale, "消息历史会话标识格式不正确。"))
+    const reactions = readMessageReactions(row.reactions)
     let rendering, renderingError
     try { rendering = readRendering(row.rendering, locale) } catch (error) { renderingError = error.message }
     return { id:row.id, platformMessageId:row.platformMessageId, sender:{...row.sender}, content:row.content,
       ...(Array.isArray(row.segments) && row.segments.length ? { segments: row.segments } : {}),
       raw:row.raw, timestamp:row.timestamp, channel:{...row.channel, ...(row.channel.parent ? {parent:{...row.channel.parent}} : {})},
-      direction:row.direction, conversation:row.conversation, rendering, renderingError }
+      direction:row.direction, conversation:row.conversation, rendering, renderingError,
+      ...(reactions.length ? { reactions } : {}) }
   }).sort((left,right) => left.timestamp-right.timestamp || left.id-right.id)
 }
