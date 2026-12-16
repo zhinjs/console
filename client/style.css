@@ -962,10 +962,10 @@ button.console-stat-card:hover {
   .console-underline-tabs.is-sticky {
     position: sticky;
     top: 0;
-    z-index: 14;
-    margin-inline: calc(var(--console-space-2) * -1);
+    z-index: 20;
+    margin-inline: calc(var(--console-space-3) * -1);
     padding-top: var(--console-space-2);
-    padding-inline: var(--console-space-2);
+    padding-inline: var(--console-space-3);
     background: hsl(var(--console-bg));
   }
 
@@ -977,9 +977,9 @@ button.console-stat-card:hover {
   .console-aihub-mobile-nav {
     position: sticky;
     top: 0;
-    z-index: 13;
-    margin-inline: calc(var(--console-space-2) * -1);
-    padding: var(--console-space-2);
+    z-index: 20;
+    margin-inline: calc(var(--console-space-3) * -1);
+    padding: var(--console-space-2) var(--console-space-3);
     border-bottom: var(--console-border-hairline) solid hsl(var(--console-line));
     background: hsl(var(--console-bg));
   }
@@ -1007,9 +1007,9 @@ button.console-stat-card:hover {
     .console-sticky-tablist {
       position: sticky;
       top: var(--zc-sticky-offset, 0px);
-      z-index: 12;
-      margin-inline: calc(var(--console-space-2) * -1);
-      padding: var(--console-space-2);
+      z-index: 18;
+      margin-inline: calc(var(--console-space-3) * -1);
+      padding: var(--console-space-2) var(--console-space-3);
       border-bottom: var(--console-border-hairline) solid hsl(var(--console-line));
       background: hsl(var(--console-bg));
     }
@@ -1017,9 +1017,16 @@ button.console-stat-card:hover {
     .console-sticky-filterbar {
       position: sticky;
       top: var(--zc-sticky-offset, 0px);
-      z-index: 12;
+      z-index: 18;
       background: hsl(var(--console-surface));
       box-shadow: var(--console-elevation-2);
+    }
+  }
+
+  /* 4-KPI summary grids (e.g. /ai?tab=usage) stay on a single 4-column desktop row instead of wrapping 3+1. */
+  @media (width >= 64rem) {
+    [data-slot="stat-grid"][data-columns="4"] > .console-stat-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
     }
   }
 }

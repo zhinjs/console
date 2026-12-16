@@ -855,7 +855,7 @@ export default function DashboardLayout() {
                   </>
                 ) : (
                   <>
-                    {groupLabel !== currentLabel && groupLabel !== parentLabel ? <><span className="console-breadcrumb-group">{groupLabel}</span><ChevronRight aria-hidden="true" className="console-breadcrumb-sep" /></> : null}
+                    {groupLabel !== currentLabel && groupLabel !== parentLabel && navigation.current?.path !== '/schedules' && navigation.parent?.path !== '/schedules' ? <><span className="console-breadcrumb-group">{groupLabel}</span><ChevronRight aria-hidden="true" className="console-breadcrumb-sep" /></> : null}
                     {navigation.parent && parentLabel !== currentLabel ? <><Link className="console-breadcrumb-link" to={navigation.parent.path}>{parentLabel}</Link><ChevronRight aria-hidden="true" className="console-breadcrumb-sep" /></> : null}
                     <span aria-current="page" className="console-breadcrumb-current">{currentLabel}</span>
                   </>

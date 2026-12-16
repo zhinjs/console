@@ -606,24 +606,26 @@ export default function PluginDetailPage({ plugin: pluginName, tab }: PluginDeta
                         <p className="text-sm text-muted-foreground">
                           {i18n.t("此插件声明了 {0} 项控制台权限，可在「访问控制 → 角色」中统一分配。", [totalDeclaredPermissions])}
                         </p>
-                        <Disclosure
-                          summary={i18n.t("开发者诊断")}
-                          description={i18n.t("原始权限目录（read / operate / manage）")}
-                          defaultOpen={developerMode}
-                        >
-                          <ul className="space-y-3">
-                            {permissionGroups.filter(group => group.permissions.length).map(group => (
-                              <li key={group.level} className="space-y-1">
-                                <p className="text-sm font-medium">{i18n.t(LEVEL_LABELS[group.level])} <span className="text-xs font-normal text-muted-foreground">{i18n.t("由 {0} 统一授予", [group.catalogPermission])}</span></p>
-                                <ul className="console-code-list text-xs">
-                                  {group.permissions.map(item => (
-                                    <li key={item.permission}><InlineCode title={item.description}>{item.permission}</InlineCode></li>
-                                  ))}
-                                </ul>
-                              </li>
-                            ))}
-                          </ul>
-                        </Disclosure>
+                        {developerMode ? (
+                          <Disclosure
+                            summary={i18n.t("开发者诊断")}
+                            description={i18n.t("原始权限目录（read / operate / manage）")}
+                            defaultOpen
+                          >
+                            <ul className="space-y-3">
+                              {permissionGroups.filter(group => group.permissions.length).map(group => (
+                                <li key={group.level} className="space-y-1">
+                                  <p className="text-sm font-medium">{i18n.t(LEVEL_LABELS[group.level])} <span className="text-xs font-normal text-muted-foreground">{i18n.t("由 {0} 统一授予", [group.catalogPermission])}</span></p>
+                                  <ul className="console-code-list text-xs">
+                                    {group.permissions.map(item => (
+                                      <li key={item.permission}><InlineCode title={item.description}>{item.permission}</InlineCode></li>
+                                    ))}
+                                  </ul>
+                                </li>
+                              ))}
+                            </ul>
+                          </Disclosure>
+                        ) : null}
                       </div>
                     )}
             <Link className="text-sm underline" to={`${CONSOLE_PATHS.permissions}?q=${encodeURIComponent(instanceKey)}`}>{i18n.t("命令权限说明")}</Link>

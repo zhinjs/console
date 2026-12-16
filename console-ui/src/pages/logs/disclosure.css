@@ -14,7 +14,7 @@
 .console-log-workbench { border-radius: var(--console-radius-3, 1.125rem); background: hsl(var(--card)); box-shadow: var(--console-card-elevation); }
 .console-log-sticky-head { border-top-left-radius: var(--console-radius-3); border-top-right-radius: var(--console-radius-3); }
 @media (width >= 48rem) {
- .console-log-sticky-head { position: sticky; top: 0; z-index: 12; background: hsl(var(--console-surface) / 0.88); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: var(--console-elevation-1); }
+ .console-log-sticky-head { position: sticky; top: 0; z-index: 20; background: hsl(var(--console-surface)); box-shadow: var(--console-elevation-1); }
 }
 .console-log-overview { grid-template-columns: repeat(4,minmax(0,1fr)); min-height: 3rem; background: hsl(var(--muted) / .45); }
 .console-log-signal, .console-log-signal:first-child { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: var(--console-space-2); padding: var(--console-space-3) var(--console-space-4); }

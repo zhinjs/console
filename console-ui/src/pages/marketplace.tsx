@@ -461,28 +461,37 @@ function MarketplaceSession({ scope, embedded = false }: { scope?: string; embed
               }}
             >
               <CardContent className="p-4 space-y-3">
-                <div className="flex justify-between items-start gap-2 min-w-0">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <Package className="w-4 h-4 shrink-0 text-muted-foreground" />
-                    <span className="font-semibold text-sm truncate" title={plugin.name}>
-                      {plugin.displayName || plugin.name}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap justify-end gap-1 shrink-0">
-                    {(() => {
-                      const status = marketplacePluginStatus(plugin.name, installed, updates)
-                      if (status.kind === 'update') return <>
-                        <Badge variant="default" size="sm" title={i18n.t("本地 {0}，latest {1}", [status.current, status.latest])}>{i18n.t("有更新")}</Badge>
-                        {status.releaseCooldown && <Badge variant="warning" size="sm" title={releaseCooldownNotice(status.latest, status.releaseCooldown, i18n.locale)}>{i18n.t("冷却中")}</Badge>}
-                      </>
-                      if (status.kind === 'installed') return <Badge variant="outline" size="sm" title={status.version ? i18n.t("本地版本 {0}", [status.version]) : undefined}>{i18n.t("已安装")}</Badge>
-                      return null
-                    })()}
-                    {belongsToZhinScope(plugin.name) && (
-                      <Badge variant="outline" size="sm" title={i18n.t("包属于 @zhin.js 命名空间，不表示安全审计或兼容性保证")}>@zhin.js</Badge>
-                    )}
-                  </div>
-                </div>
+                {(() => {
+                  const status = marketplacePluginStatus(plugin.name, installed, updates)
+                  const isOfficial = belongsToZhinScope(plugin.name)
+                  const hasBadges = status.kind === 'update' || status.kind === 'installed' || isOfficial
+                  return (
+                    <div className="space-y-1.5 min-w-0">
+                      <div className="flex items-start gap-2 min-w-0">
+                        <Package className="w-4 h-4 shrink-0 mt-0.5 text-muted-foreground" />
+                        <span className="font-semibold text-sm leading-snug line-clamp-2 min-w-0" title={plugin.name}>
+                          {plugin.displayName || plugin.name}
+                        </span>
+                      </div>
+                      {hasBadges ? (
+                        <div className="flex flex-wrap items-center gap-1 pl-6">
+                          {status.kind === 'update' ? (
+                            <>
+                              <Badge variant="default" size="sm" title={i18n.t("本地 {0}，latest {1}", [status.current, status.latest])}>{i18n.t("有更新")}</Badge>
+                              {status.releaseCooldown && <Badge variant="warning" size="sm" title={releaseCooldownNotice(status.latest, status.releaseCooldown, i18n.locale)}>{i18n.t("冷却中")}</Badge>}
+                            </>
+                          ) : null}
+                          {status.kind === 'installed' ? (
+                            <Badge variant="outline" size="sm" title={status.version ? i18n.t("本地版本 {0}", [status.version]) : undefined}>{i18n.t("已安装")}</Badge>
+                          ) : null}
+                          {isOfficial ? (
+                            <Badge variant="outline" size="sm" title={i18n.t("包属于 @zhin.js 命名空间，不表示安全审计或兼容性保证")}>@zhin.js</Badge>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </div>
+                  )
+                })()}
 
                 <p className="text-sm text-muted-foreground line-clamp-2 min-h-[2.5rem]">
                   {plugin.description || i18n.t("暂无描述")}

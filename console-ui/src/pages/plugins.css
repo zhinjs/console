@@ -21,30 +21,6 @@
     gap: var(--console-space-3);
   }
 
-  @media (width >= 48rem) {
-    .console-plugin-catalog-toolbar.is-sticky,
-    .console-marketplace-sticky-bar {
-      position: sticky;
-      top: var(--zc-sticky-offset, 0px);
-      z-index: 12;
-      gap: var(--console-space-2) var(--console-space-3);
-      margin-inline: calc(var(--console-space-2) * -1);
-      padding: var(--console-space-2);
-      border-bottom: var(--console-border-hairline) solid hsl(var(--console-line));
-      background: hsl(var(--console-bg));
-    }
-
-    .console-plugin-catalog-toolbar.is-sticky::before,
-    .console-marketplace-sticky-bar::before {
-      content: "";
-      position: absolute;
-      inset: auto calc(var(--console-space-4) * -1) 100% calc(var(--console-space-4) * -1);
-      height: var(--console-space-6);
-      background: hsl(var(--console-bg));
-      pointer-events: none;
-    }
-  }
-
   .console-plugin-catalog-toolbar-meta {
     display: flex;
     flex-wrap: wrap;
