@@ -9,9 +9,13 @@ test('the adapter page has one 刷新: the header re-reads accounts and the embe
   assert.match(page, /const refresh = \(\) => \{ data\.refresh\(\); setManagementRefresh\(value => value \+ 1\) \}/)
   // console-ui 1.3.0: secondary (sunken) is the everyday button; outline is kept only for pressed toggles.
   assert.match(page, /<Button variant="secondary" size="sm" onClick=\{refresh\}/)
-  assert.match(page, /settings:\s*\(\s*<PluginSettingsSection/)
+  // 设置 holds the adapter's workbench (or the generic connection management) above its defaults.
+  assert.match(page, /const settings = \(\s*<div className="space-y-6">\s*\{workbench\s*\? <CustomAdapterWorkbenchPanel[^]*?: <ConnectionManagement adapter=\{scope\.adapter!\} refreshKey=\{managementRefresh\} \/>\}\s*\{canReadSettings \? \(\s*<PluginSettingsSection/)
+  assert.match(page, /^\s*settings,$/m)
+  // 概览 is the account cards only.
+  assert.match(page, /overview: <AdapterAccountCards scope=\{scope\} data=\{data\} \/>/)
   assert.match(page, /<AdapterConsolePage adapterKey=\{adapter\} embedded refreshKey=\{refreshKey\} toolbar=\{toolbar\} hostAccounts=\{view\.hostAccounts\} \/>/)
-  // The same refresh key re-reads the shared account state of the table rows.
+  // The same refresh key re-reads the account state shared by the cards (概览) and the connection management (设置).
   assert.match(page, /<ManagedAccountsProvider adapter=\{scope\.adapter!\} refreshKey=\{managementRefresh\} enabled=\{canManage\}>/)
   // The toolbar uses the Console's own button variants, never the SDK's zk-btn.
   const toolbar = page.slice(page.indexOf('const toolbar ='), page.indexOf('return (', page.indexOf('const toolbar =')))
@@ -52,7 +56,7 @@ test('headless accounts come from the installed client, typed by the SDK; only v
   assert.match(accounts, /if \(!enabled\) return <>\{children\}<\/>/)
 })
 
-test('each managed account row carries its labelled switch, 编辑 and 删除; 管理连接 keeps add and the editor only', async () => {
+test('each managed account carries its labelled switch, 编辑 and 删除; 管理连接 keeps add and the editor only', async () => {
   const accounts = await src('pages/scope/adapter-accounts.tsx')
   const controls = accounts.slice(accounts.indexOf('export function ManagedAccountControls'), accounts.indexOf('export function ManagedAccountsStatus'))
   // The switch's state is visible text (「运行中 / 已停止」 from the SDK row), not a bare toggle.
@@ -62,47 +66,41 @@ test('each managed account row carries its labelled switch, 编辑 and 删除; �
   assert.match(controls, /variant: 'destructive'/)
   assert.doesNotMatch(controls, /i18n\.t\('启动'\)|i18n\.t\('停止'\)/, 'no start / stop button next to the switch')
 
-  const panels = await src('pages/scope/overview-panels.tsx')
-  assert.match(panels, /\{managedRows\.get\(endpoint\.name\) \? <ManagedAccountControls row=\{managedRows\.get\(endpoint\.name\)!\} \/> : null\}/)
-  // Stopped managed accounts stay in the same list; configured-only rows keep their action slot.
-  assert.match(panels, /managedOnly\.map\(row => <ManagedOnlyRow/)
-  assert.match(panels, /const configuredIds = \(configuredOnly\?\.ids \?\? \[\]\)\.filter\(id => !managedRows\.has\(id\)\)/)
-  assert.match(panels, /<ConfiguredAccountActions adapter=\{configuredOnly\.adapter\} endpoint=\{id\} \/>/)
-  assert.match(panels, /\{hosted \? <ManagedAccountsStatus accounts=\{hosted\} \/> : null\}/)
-  assert.match(panels, /managed=\{hosted \? \{ adapter, accounts: hosted \} : undefined\}/)
+  const cards = await src('pages/scope/adapter-account-cards.tsx')
+  // Each card gets its managed row's switch; stopped managed accounts stay in the grid; configured-only accounts keep their action slot.
+  assert.match(cards, /toggle=\{toggleOf\(row\)\}/)
+  assert.match(cards, /stopped\.map\(row => \(\s*<BotAccountCard/)
+  assert.match(cards, /const configuredOnly = \(item\?\.configuredOnly \?\? \[\]\)\.filter\(id => !rowOf\.has\(id\)\)/)
+  assert.match(cards, /<ConfiguredAccountActions adapter=\{adapter\} endpoint=\{id\} \/>/)
+  assert.match(cards, /\{hosted \? <ManagedAccountsStatus accounts=\{hosted\} \/> : null\}/)
 
   const page = await src('pages/scope/adapter-page.tsx')
   assert.match(page, /\{view\.hostAccounts \? <ManagedAccountEditor \/> : null\}/)
 })
 
-test('the rows carry the account controls only once the controller is ready; otherwise the copy and 管理连接 stay on the SDK cards', async () => {
-  const { adapterAccountsView, hostRendersAccounts, ACCOUNT_LIST_COPY, CONNECTION_MANAGER_COPY } = await import('../console-ui/src/pages/scope/adapter-accounts-model.mjs')
-  assert.deepEqual(adapterAccountsView({ state: 'ready' }), { hostAccounts: true, listDescription: ACCOUNT_LIST_COPY.host, managerHint: CONNECTION_MANAGER_COPY.host })
-  assert.match(ACCOUNT_LIST_COPY.host, /每行的开关启停账号/)
-  // An older Host without an account directory, the first read, a failed read, no provider: the table rows have no
-  // switch, so the copy points to 「管理连接」 and the SDK page keeps its own account cards (hostAccounts off).
+test('the cards carry the account controls only once the controller is ready; otherwise 管理连接 stays on the SDK cards', async () => {
+  const { adapterAccountsView, hostRendersAccounts, CONNECTION_MANAGER_COPY } = await import('../console-ui/src/pages/scope/adapter-accounts-model.mjs')
+  assert.deepEqual(adapterAccountsView({ state: 'ready' }), { hostAccounts: true, managerHint: CONNECTION_MANAGER_COPY.host })
+  // An older Host without an account directory, the first read, a failed read, no provider: the cards have no
+  // switch, and the SDK page on 设置 keeps its own account cards (hostAccounts off).
   for (const accounts of [{ state: 'unmanaged' }, { state: 'loading' }, { state: 'error' }, undefined, null]) {
     const view = adapterAccountsView(accounts)
     assert.equal(view.hostAccounts, false, String(accounts?.state))
     assert.equal(hostRendersAccounts(accounts), false)
-    assert.equal(view.listDescription, ACCOUNT_LIST_COPY.sdk)
     assert.equal(view.managerHint, CONNECTION_MANAGER_COPY.sdk)
-    assert.doesNotMatch(view.listDescription, /每行的开关/)
-    assert.match(view.listDescription, /添加、编辑与启停在列表下方的「管理连接」里/)
     assert.match(view.managerHint, /添加、编辑、启停账号/)
   }
-  // Both pages decide by the same view; neither keys the copy or hostAccounts on the provider alone.
+  // Both surfaces decide by the same view; neither keys hostAccounts on the provider alone.
   const page = await src('pages/scope/adapter-page.tsx')
-  const panels = await src('pages/scope/overview-panels.tsx')
+  const cards = await src('pages/scope/adapter-account-cards.tsx')
   assert.match(page, /const view = adapterAccountsView\(managed\)/)
   assert.match(page, /i18n\.t\(view\.managerHint\)/)
-  assert.match(panels, /const view = adapterAccountsView\(managed\)/)
-  assert.match(panels, /const hosted = view\.hostAccounts \? managed : undefined/)
-  assert.match(panels, /description=\{i18n\.t\(view\.listDescription\)\}/)
-  for (const text of [page, panels]) assert.doesNotMatch(text, /hostAccounts=\{!!managed\}|\{managed \? (?:i18n|<Managed)/)
+  assert.match(cards, /const view = adapterAccountsView\(managed\)/)
+  assert.match(cards, /const hosted = view\.hostAccounts \? managed : undefined/)
+  for (const text of [page, cards]) assert.doesNotMatch(text, /hostAccounts=\{!!managed\}|\{managed \? (?:i18n|<Managed)/)
   // The copy has English translations.
   const { englishMessages } = await import('../console-ui/src/i18n/messages.en.mjs')
-  for (const copy of [ACCOUNT_LIST_COPY, CONNECTION_MANAGER_COPY]) for (const text of Object.values(copy)) assert.ok(Object.hasOwn(englishMessages, text), text)
+  for (const text of Object.values(CONNECTION_MANAGER_COPY)) assert.ok(Object.hasOwn(englishMessages, text), text)
 })
 
 test('the migration prompt says what migrating changes and offers 立即迁移 when the SDK can migrate now', async () => {

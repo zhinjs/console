@@ -29,7 +29,7 @@ test('levels follow the fields a scope has, and each level has its own tabs in a
     }
   }
   assert.deepEqual(SCOPE_TAB_PERMISSIONS.roles, ['iam.manage'], 'chat-roles.* need iam.manage (ADR 0056)')
-  assert.deepEqual(SCOPE_TAB_PERMISSIONS.settings, ['ops.config.read'], 'adapter settings tab mirrors /ops/config read permission')
+  assert.deepEqual(SCOPE_TAB_PERMISSIONS.settings, ['ops.config.read', 'endpoint.manage', 'endpoint.operate'], 'adapter settings tab: defaults (/ops/config read) and connection management')
   assert.equal(SCOPE_TAB_LABELS.settings, '设置')
 })
 

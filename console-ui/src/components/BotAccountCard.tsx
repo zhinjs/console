@@ -1,5 +1,5 @@
 import type * as React from 'react'
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   AlertTriangle,
@@ -26,7 +26,7 @@ import {
   Switch,
   type StatusTone,
 } from '@zhin.js/console-ui'
-import { adapterHref, endpointHref } from '../console-routes.mjs'
+import { adapterManageHref, endpointHref } from '../console-routes.mjs'
 import { useI18n } from '../i18n'
 import { readEndpointError } from './endpoint-error-model.mjs'
 import {
@@ -73,6 +73,19 @@ export interface BotAccountCardToggleControl {
 
 export type BotAccountCardVariant = 'workbench' | 'dashboard'
 
+/** One entry of the card's 「更多」 menu: a link (`href`) or an action (`onSelect`). */
+export interface BotAccountCardMenuItem {
+  key: string
+  label: string
+  icon?: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' }>
+  href?: string
+  onSelect?: () => void
+  danger?: boolean
+  disabled?: boolean
+  /** Starts a new group (a separator above). */
+  separated?: boolean
+}
+
 export interface BotAccountCardProps {
   endpoint: BotAccountCardEndpoint
   variant?: BotAccountCardVariant
@@ -95,6 +108,8 @@ export interface BotAccountCardProps {
   onDelete?: () => void
   onSelect?: () => void
   onInspect?: (e: React.MouseEvent) => void
+  /** The account's settings, in the 「更多」 menu instead of the default entries. */
+  menu?: readonly BotAccountCardMenuItem[]
   className?: string
 }
 
@@ -128,6 +143,7 @@ export function BotAccountCard({
   onDelete,
   onSelect,
   onInspect,
+  menu,
   className,
 }: BotAccountCardProps): React.ReactElement {
   const i18n = useI18n()
@@ -180,7 +196,7 @@ export function BotAccountCard({
     verifyHrefProp ??
     hrefProp ??
     endpointHref(endpoint.adapter, endpoint.name, 'access')
-  const editHref = editHrefProp ?? adapterHref(endpoint.adapter)
+  const editHref = editHrefProp ?? adapterManageHref(endpoint.adapter, endpoint.name)
 
   const telemetryCells = state === 'online' ? buildOnlineTelemetryCells(endpoint) : []
   const footerMeta = resolveFooterStatusMeta(state, endpoint, endpointError)
@@ -189,8 +205,8 @@ export function BotAccountCard({
 
   const retryHandler = onRetry ?? onRestart
   const startHandler = onStart ?? (toggle ? () => toggle.onChange(true) : undefined)
-  const hasOverflowMenu = Boolean(onEdit || onRestart || onDelete || onInspect || detailHref)
-  const showControls = Boolean(toggle || onEdit || onRestart || onDelete)
+  const hasOverflowMenu = Boolean(menu?.length || onEdit || onRestart || onDelete || onInspect || detailHref)
+  const showControls = Boolean(toggle || menu?.length || onEdit || onRestart || onDelete)
 
   const handleTitleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (onInspect) onInspect(e)
@@ -300,25 +316,41 @@ export function BotAccountCard({
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    {onEdit ? (
+                    {menu?.length ? menu.map((item, index) => {
+                      const Icon = item.icon
+                      const body = <>{Icon ? <Icon className="h-3.5 w-3.5" aria-hidden="true" /> : null}{item.label}</>
+                      return (
+                        <Fragment key={item.key}>
+                          {item.separated && index > 0 ? <DropdownMenuSeparator /> : null}
+                          {item.href && !item.disabled ? (
+                            <DropdownMenuItem asChild variant={item.danger ? 'danger' : undefined}>
+                              <Link to={item.href}>{body}</Link>
+                            </DropdownMenuItem>
+                          ) : (
+                            <DropdownMenuItem disabled={item.disabled} variant={item.danger ? 'danger' : undefined} onSelect={item.onSelect}>{body}</DropdownMenuItem>
+                          )}
+                        </Fragment>
+                      )
+                    }) : null}
+                    {menu?.length ? null : onEdit ? (
                       <DropdownMenuItem onSelect={onEdit}>
                         <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                         {i18n.t('编辑凭据')}
                       </DropdownMenuItem>
                     ) : null}
-                    {onRestart ? (
+                    {!menu?.length && onRestart ? (
                       <DropdownMenuItem onSelect={onRestart}>
                         <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
                         {i18n.t('重启')}
                       </DropdownMenuItem>
                     ) : null}
-                    <DropdownMenuItem asChild>
+                    {menu?.length ? null : <DropdownMenuItem asChild>
                       <Link to={detailHref} onClick={onInspect}>
                         <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                         {i18n.t('详情')}
                       </Link>
-                    </DropdownMenuItem>
-                    {onDelete ? (
+                    </DropdownMenuItem>}
+                    {!menu?.length && onDelete ? (
                       <>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem

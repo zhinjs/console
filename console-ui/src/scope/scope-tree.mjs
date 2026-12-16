@@ -60,7 +60,8 @@ export const SCOPE_TAB_PERMISSIONS = Object.freeze({
   features: Object.freeze(['feature.view']),
   // chat-roles.* (ADR 0056) need iam.manage; `feature.admins.*` (ADR 0055) is retired.
   roles: Object.freeze(['iam.manage']),
-  settings: Object.freeze(['ops.config.read']),
+  // 设置 of an adapter holds its defaults (ops.config.read) and its connection management / workbench (endpoint.*).
+  settings: Object.freeze(['ops.config.read', 'endpoint.manage', 'endpoint.operate']),
   records: Object.freeze(['status.view']),
 })
 

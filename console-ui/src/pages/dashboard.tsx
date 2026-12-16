@@ -58,7 +58,7 @@ import {
   useConfirm,
   type CategoryTone,
 } from '@zhin.js/console-ui'
-import { adapterHref } from '../console-routes.mjs'
+import { adapterManageHref } from '../console-routes.mjs'
 import { getAdapterWorkbenchRevision, hasCustomAdapterWorkbench, subscribeAdapterWorkbenches } from '../plugin-pages.mjs'
 import { app } from '../utils/console-client'
 import { apiFetch } from '../utils/auth'
@@ -352,7 +352,7 @@ export default function HomePage() {
   const workbenchRevision = useSyncExternalStore(subscribeAdapterWorkbenches, getAdapterWorkbenchRevision, getAdapterWorkbenchRevision)
   const accountLoginHref = useCallback(
     (adapter: string, name: string) => (
-      hasCustomAdapterWorkbench(routes, adapter) ? adapterHref(adapter) : accountDetailHref(adapter, name)
+      hasCustomAdapterWorkbench(routes, adapter) ? adapterManageHref(adapter) : accountDetailHref(adapter, name)
     ),
     [routes, workbenchRevision],
   )
@@ -861,7 +861,7 @@ export default function HomePage() {
                     }
                     const verifyHref =
                       tone === 'warn' && hasCustomAdapterWorkbench(routes, endpoint.adapter)
-                        ? adapterHref(endpoint.adapter)
+                        ? adapterManageHref(endpoint.adapter)
                         : undefined
                     return (
                       <BotAccountCard
@@ -870,7 +870,7 @@ export default function HomePage() {
                         endpoint={cardEndpoint}
                         hasPendingLoginTask={hasTask}
                         verifyHref={verifyHref}
-                        editHref={`${adapterHref(endpoint.adapter)}?edit=${encodeURIComponent(endpoint.name)}`}
+                        editHref={adapterManageHref(endpoint.adapter, endpoint.name)}
                         statusLabelOverride={
                           tone === 'ok' || tone === 'warn' || tone === 'progress' || cardEndpoint.lastError || cardEndpoint.startFailure
                             ? undefined

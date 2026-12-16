@@ -1533,7 +1533,7 @@ test('excludeFields omits adapter endpoints, preserves YAML endpoints on save, i
   // Only retryLimit is rendered; endpoints is omitted.
   const editors = elements(f.runtime.value).filter(item => item.type === 'field-editor')
   assert.deepEqual(editors.map(item => item.props.name), ['retryLimit'])
-  assert.match(label(f.runtime.value), /账号请在「概览 \/ 账号工作台」标签页实时管理/)
+  assert.match(label(f.runtime.value), /账号请在本页上方的连接管理里实时增删和启停/)
 
   // Edit retryLimit and click 保存并生效.
   editors[0].props.onChange(5)

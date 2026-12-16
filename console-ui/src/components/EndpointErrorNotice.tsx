@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { AlertTriangle, RotateCw, Settings2 } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle, Badge, Button } from '@zhin.js/console-ui'
 import { useI18n } from '../i18n'
-import { adapterHref } from '../console-routes.mjs'
+import { adapterManageHref } from '../console-routes.mjs'
 import { readEndpointError, type EndpointErrorLike } from './endpoint-error-model.mjs'
 
 export interface EndpointErrorNoticeProps {
@@ -28,7 +28,7 @@ export function EndpointErrorNotice({
   const error = readEndpointError(endpoint)
   if (!error) return null
 
-  const editHref = configHref ?? (endpoint?.adapter ? adapterHref(endpoint.adapter) : undefined)
+  const editHref = configHref ?? (endpoint?.adapter ? adapterManageHref(endpoint.adapter, endpoint.name) : undefined)
 
   return (
     <Alert variant="destructive" role="alert" className={className}>
