@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { auditActionLabel } from '../console-ui/src/pages/access/access-model.mjs'
+import { IAM_RPC, KNOWN_AUDIT_ACTIONS, auditActionLabel } from '../console-ui/src/pages/access/access-model.mjs'
 import { plainPluginStatus } from '../console-ui/src/pages/plugin-management-model.mjs'
 import { translate } from './locale-fixture.mjs'
 
@@ -31,6 +31,45 @@ test('auditActionLabel maps common audit action codes to readable Chinese and En
   }
   assert.equal(auditActionLabel('unknown.custom.action', tZh), null)
   assert.equal(auditActionLabel('', tZh), null)
+})
+
+// The Host audits Console RPCs as `rpc:<type>` and the token HTTP routes as `auth.tokens.*`
+// (zhinjs/zhin gateway-console.ts, console-rpc.ts, instance rpc-route.ts, iam/routes.ts).
+test('auditActionLabel reads the rpc:-prefixed and auth.tokens.* codes the Host writes', () => {
+  const cases = [
+    ['rpc:iam.users.create', '创建用户', 'Create user'],
+    ['rpc:iam.users.reset-password', '重置用户密码', 'Reset user password'],
+    ['rpc:iam.roles.update', '修改角色权限', 'Update role permissions'],
+    ['rpc:iam.bindings.set', '更新用户角色', 'Update user roles'],
+    ['rpc:iam.tokens.revoke', '吊销 API 令牌', 'Revoke API token'],
+    ['rpc:iam.users.custom-op', '用户管理', 'User management'],
+    ['iam.users.resetPassword', '重置用户密码', 'Reset user password'],
+    ['auth.tokens.create', '创建 API 令牌', 'Create API token'],
+    ['auth.tokens.revoke', '吊销 API 令牌', 'Revoke API token'],
+    ['rpc:config:patch', '配置变更', 'Configuration change'],
+    ['rpc:config:replace-source', '配置变更', 'Configuration change'],
+    ['rpc:config:get-source', '读取配置', 'Read configuration'],
+  ]
+  for (const [code, zh, en] of cases) {
+    assert.equal(auditActionLabel(code, tZh), zh, `${code} zh-CN`)
+    assert.equal(auditActionLabel(code, tEn), en, `${code} en`)
+  }
+  assert.equal(auditActionLabel('rpc:', tZh), null)
+  assert.equal(auditActionLabel('rpc:plugin:unknown-op', tZh), null)
+})
+
+test('audit filter suggestions are the exact action codes the Host writes', () => {
+  assert.ok(KNOWN_AUDIT_ACTIONS.includes('rpc:iam.users.create'))
+  assert.ok(KNOWN_AUDIT_ACTIONS.includes('auth.tokens.create'))
+  assert.ok(KNOWN_AUDIT_ACTIONS.includes('auth.login'))
+  for (const type of Object.values(IAM_RPC)) {
+    assert.ok(KNOWN_AUDIT_ACTIONS.includes(`rpc:${type}`), `rpc:${type}`)
+    assert.ok(!KNOWN_AUDIT_ACTIONS.includes(type), `bare ${type} is never written for Console calls`)
+  }
+  for (const action of KNOWN_AUDIT_ACTIONS) assert.notEqual(auditActionLabel(action, tZh), null, action)
+  const page = read('console-ui/src/pages/access/audit.tsx')
+  assert.match(page, /KNOWN_AUDIT_ACTIONS/)
+  assert.doesNotMatch(page, /\.\.\.Object\.values\(IAM_RPC\)/)
 })
 
 test('plainPluginStatus maps runtime management state into plain status and actionable fix', () => {

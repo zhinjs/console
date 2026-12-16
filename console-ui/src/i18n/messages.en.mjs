@@ -121,7 +121,7 @@ export const englishMessages = Object.freeze({
   "记录登录、权限变更与写操作（不记参数值，保留 180 天）。": "Logs sign-ins, permission changes, and writes (keys only, kept 180 days).",
   "主体": "Actor",
   "清除": "Clear",
-  "主体与动作按完整值匹配，例如 user:<ID>、api-token:<ID>、auth.login、iam.users.create。": "Actor and action match the full value, e.g. user:<ID>, api-token:<ID>, auth.login, iam.users.create.",
+  "主体与动作按完整值匹配，例如 user:<ID>、api-token:<ID>、auth.login、rpc:iam.users.create。": "Actor and action match the full value, e.g. user:<ID>, api-token:<ID>, auth.login, rpc:iam.users.create.",
   "还没有审计记录": "No audit entries yet",
   "时间": "Time",
   "展开": "Expand",

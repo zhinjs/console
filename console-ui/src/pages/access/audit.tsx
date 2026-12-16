@@ -7,7 +7,7 @@ import { SlideOverDrawer } from '../../components/SlideOverDrawer'
 import { StatusState } from '../../components/StatusState'
 import { useDeveloperMode } from '../../hooks/useDeveloperMode'
 import {
-  IAM_RPC, actorLabel, auditActionLabel, auditQuery, outcomeVariant, readAuditPage, type AuditFilter, type IamAuditEntry,
+  IAM_RPC, KNOWN_AUDIT_ACTIONS, actorLabel, auditActionLabel, auditQuery, outcomeVariant, readAuditPage, type AuditFilter, type IamAuditEntry,
 } from './access-model.mjs'
 import { iamErrorKind, type IamErrorKind } from './iam-request.mjs'
 import { FormField, IamLoadError } from './access-components'
@@ -15,7 +15,6 @@ import { iamRequest, useIamUsers } from './use-iam'
 import { auditEntriesForTarget } from '../scope/records-model.mjs'
 
 const EMPTY_FILTER = { actor: '', action: '', since: '', until: '' }
-const KNOWN_ACTIONS = ['auth.login', 'auth.logout', 'auth.password', ...Object.values(IAM_RPC)]
 
 export default function AccessAuditPage() {
   const i18n = useI18n()
@@ -62,7 +61,7 @@ export default function AccessAuditPage() {
     return () => { sequence.current += 1 }
   }, [load])
 
-  const actions = useMemo(() => [...new Set([...KNOWN_ACTIONS, ...entries.map(entry => entry.action)])].sort(), [entries])
+  const actions = useMemo(() => [...new Set([...KNOWN_AUDIT_ACTIONS, ...entries.map(entry => entry.action)])].sort(), [entries])
   const hasFilter = Object.values(filter).some(Boolean)
 
   return (
@@ -104,7 +103,7 @@ export default function AccessAuditPage() {
         </form>
         <p className="mt-2 text-xs text-muted-foreground">
           {developerMode
-            ? i18n.t("主体与动作按完整值匹配，例如 user:<ID>、api-token:<ID>、auth.login、iam.users.create。")
+            ? i18n.t("主体与动作按完整值匹配，例如 user:<ID>、api-token:<ID>、auth.login、rpc:iam.users.create。")
             : i18n.t("可从下拉建议中选择主体或动作，按时间范围筛选记录。")}
         </p>
         {target ? (
