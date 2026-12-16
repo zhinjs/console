@@ -41,6 +41,12 @@ import {
   Video,
   VolumeX,
   X,
+  CheckCheck,
+  Copy,
+  EyeOff,
+  Pin,
+  PinOff,
+  Settings2,
 } from 'lucide-react'
 import {
   Alert,
@@ -71,7 +77,7 @@ import {
   continuationFlags,
 } from './chat-workspace-model.mjs'
 import { readDraftStore, updateDraftStore, writeDraftStore } from './chat-draft-store.mjs'
-import type { SidebarSelection } from './types'
+import type { ConversationEntry, SidebarSelection } from './types'
 import {
   GROUP_PANEL_DRAWER_QUERY,
   memberDrawerAvailable,
@@ -91,6 +97,7 @@ import { canShowReadEmpty } from './endpoint-request.mjs'
 import { NoticeReadAction, PendingRequestActions } from './side-event-actions'
 import { useEndpointConsole, type EndpointWorkspaceTarget } from './useEndpointConsole'
 import { useToast } from '../../components/toast'
+import { copyText } from '../clipboard-copy.mjs'
 import {
   buildMemberNameMap,
   buildTextAndMentionSegments,
@@ -272,6 +279,9 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
     inboxNoticesEnabled,
     loadInboxNotices,
     deleteFriend,
+    togglePinnedConversation,
+    removeConversationFromList,
+    markEntryRead,
     handleSend,
     dismissLocal,
     restoreLocal,
@@ -314,7 +324,6 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
   const [developerMode] = useDeveloperMode()
   const [aiTraceOpen, setAiTraceOpen] = useState(false)
   const [memberSearch, setMemberSearch] = useState('')
-  const [memberRoleFilter, setMemberRoleFilter] = useState<'all' | 'owner' | 'admin' | 'member'>('all')
   const [rightPanelExpanded, setRightPanelExpanded] = useState(true)
   const [dragActive, setDragActive] = useState(false)
   const dragDepthRef = useRef(0)
@@ -353,21 +362,50 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
     }
   }, [])
 
-  const handleDeleteFriend = async () => {
-    if (selection?.type !== 'channel' || selection.channelType !== 'private') return
+  /** Deletes the open private chat's friend, or `target` (a row's right-click menu), after confirming. */
+  const handleDeleteFriend = async (target?: { id: string; name: string }) => {
+    const open = selection?.type === 'channel' && selection.channelType === 'private' ? selection : null
+    const friend = target ?? open
+    if (!friend) return
     const ok = await confirm({
       title: i18n.t("删除好友"),
-      description: i18n.t("确定删除好友「{0}」？此操作不可撤销。", [selection.name]),
+      description: i18n.t("确定删除好友「{0}」？此操作不可撤销。", [friend.name]),
       confirmLabel: i18n.t("删除"),
       variant: 'destructive',
     })
-    if (ok && await deleteFriend()) onSelectionChange?.(null)
+    if (ok && await deleteFriend(target) && open?.id === friend.id) onSelectionChange?.(null)
   }
 
   /** Every pick in the list goes to the URL too, so refresh and back restore it. */
   const select = (next: SidebarSelection | null) => {
     setSelection(next)
     onSelectionChange?.(next)
+  }
+  const selectEntry = (entry: ConversationEntry) => select({
+    type: 'channel',
+    id: entry.id,
+    name: entry.name,
+    channelType: entry.channelType,
+    ...(entry.parent ? { parent: entry.parent } : {}),
+  })
+
+  // The conversation settings sheet also opens from a row's 「会话设置」 (after selecting that row).
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  /** QQ-style right-click (long-press) menu of a conversation row. */
+  const conversationMenu = (entry: ConversationEntry): ChatMenuItem[] => {
+    const group = entry.channelType === 'group'
+    return [
+      { key: 'pin', label: entry.pinned ? i18n.t('取消置顶') : i18n.t('置顶'), icon: entry.pinned ? PinOff : Pin, onSelect: () => togglePinnedConversation(entry) },
+      ...(entry.unreadCount > 0 ? [{ key: 'read', label: i18n.t('标为已读'), icon: CheckCheck, onSelect: () => markEntryRead(entry) }] : []),
+      { key: 'settings', label: group ? i18n.t('群聊设置') : entry.channelType === 'private' ? i18n.t('聊天设置') : i18n.t('频道设置'), icon: Settings2, onSelect: () => { selectEntry(entry); setSettingsOpen(true) } },
+      { key: 'copy-id', label: i18n.t('复制会话 ID'), icon: Copy, onSelect: () => {
+        void copyText(entry.id, navigator.clipboard, document).then(ok => ok ? toast.success(i18n.t('已复制')) : toast.error(i18n.t('复制失败')))
+      } },
+      { key: 'remove', label: i18n.t('从列表中移除'), title: i18n.t('只在这个浏览器里隐藏；有新消息或搜索时会再出现。'), icon: EyeOff, separated: true, onSelect: () => removeConversationFromList(entry) },
+      ...(!readOnly && entry.channelType === 'private' && capabilities.deleteFriend
+        ? [{ key: 'delete-friend', label: i18n.t('删除好友'), icon: UserMinus, danger: true, onSelect: () => { void handleDeleteFriend({ id: entry.id, name: entry.name }) } }]
+        : []),
+    ]
   }
 
   const isMobile = useIsMobile()
@@ -753,20 +791,15 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
     if (role === 'admin' || role === 'administrator') return 'admin'
     return 'member'
   }
-  const filteredMembers = normalizedMembers.filter((m) => {
-    const q = memberSearch.trim().toLowerCase()
-    const matchText = !q || `${m.uid} ${m.name} ${m.role}`.toLowerCase().includes(q)
-    const matchRole = memberRoleFilter === 'all' || roleFilterValue(m.role) === memberRoleFilter
-    return matchText && matchRole
-  })
-  const memberCounts = normalizedMembers.reduce(
-    (acc, m) => {
-      acc.total += 1
-      acc[roleFilterValue(m.role)] += 1
-      return acc
-    },
-    { total: 0, owner: 0, admin: 0, member: 0 },
-  )
+  // Like QQ: one list, 群主 first, then 管理员, then members (no role tabs or counts per role).
+  const ROLE_RANK = { owner: 0, admin: 1, member: 2 } as const
+  const memberQuery = memberSearch.trim().toLowerCase()
+  const filteredMembers = normalizedMembers
+    .filter((m) => !memberQuery || `${m.uid} ${m.name} ${m.role}`.toLowerCase().includes(memberQuery))
+    .map((member, index) => ({ member, index, rank: ROLE_RANK[roleFilterValue(member.role)] }))
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .map(({ member }) => member)
+  const memberCounts = { total: normalizedMembers.length }
 
   /** Member list and moderation, shown as the right column on wide screens and in a drawer below 900px. */
   const renderMemberPanel = (Title: ElementType, Description: ElementType) => (
@@ -803,23 +836,6 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
             placeholder={i18n.t("搜索成员昵称、ID 或角色")}
             className="h-8 border-0 bg-transparent px-0 text-xs shadow-none focus-visible:ring-0"
           />
-        </div>
-        <div className="im-member-role-tabs">
-          {[
-            ['all', i18n.t("全部 {0}", [memberCounts.total])],
-            ['owner', i18n.t("群主 {0}", [memberCounts.owner])],
-            ['admin', i18n.t("管理 {0}", [memberCounts.admin])],
-            ['member', i18n.t("成员 {0}", [memberCounts.member])],
-          ].map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              className={cn(memberRoleFilter === value && 'active')}
-              onClick={() => setMemberRoleFilter(value as typeof memberRoleFilter)}
-            >
-              {label}
-            </button>
-          ))}
         </div>
       </div>
       <div className="im-member-list flex-1 overflow-y-auto p-2 space-y-1 min-h-0">
@@ -916,15 +932,8 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
           onToggleSection={toggleSection}
           onToggleSystemSection={toggleSystemSection}
           selection={selection}
-          onSelectChannel={(entry) =>
-            select({
-              type: 'channel',
-              id: entry.id,
-              name: entry.name,
-              channelType: entry.channelType,
-              ...(entry.parent ? { parent: entry.parent } : {}),
-            })
-          }
+          onSelectChannel={selectEntry}
+          conversationMenu={conversationMenu}
           onSelectRequests={() => select({ type: 'requests' })}
           onSelectNotices={() => select({ type: 'notices' })}
           requestCount={requestList.length}
@@ -1023,6 +1032,8 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                       : undefined}
                     onOpenAiTrace={() => setAiTraceOpen(true)}
                     onDeleteFriend={!readOnly && selection.channelType === 'private' && capabilities.deleteFriend ? () => void handleDeleteFriend() : undefined}
+                    open={settingsOpen}
+                    onOpenChange={setSettingsOpen}
                   />
                 </div>
               </header>

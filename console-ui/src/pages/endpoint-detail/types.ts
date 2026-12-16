@@ -150,6 +150,8 @@ export interface ConversationEntry {
   lastMessagePreview?: string
   lastMessageAt?: number
   unreadCount: number
+  /** 置顶 in this browser (conversation-list-prefs). */
+  pinned?: boolean
 }
 
 export type ConversationSectionId = ConversationChannelType

@@ -44,7 +44,7 @@ function SettingsRow({ icon: Icon, label, hint, onClick, to, danger, disabled, t
  */
 export function ConversationSettingsSheet({
   adapter, endpointId, endpoint, selection, name, avatarSrc, memberCount, mode, side = 'right',
-  onOpenMembers, onOpenAiTrace, onDeleteFriend,
+  onOpenMembers, onOpenAiTrace, onDeleteFriend, open: openProp, onOpenChange,
 }: {
   adapter: string
   endpointId: string
@@ -59,10 +59,15 @@ export function ConversationSettingsSheet({
   onOpenMembers?: () => void
   onOpenAiTrace: () => void
   onDeleteFriend?: () => void
+  /** Controlled open state (the conversation list's 「会话设置」 opens it); uncontrolled when left out. */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
 }) {
   const i18n = useI18n()
   const access = useConsoleAccess()
-  const [open, setOpen] = useState(false)
+  const [openState, setOpenState] = useState(false)
+  const open = openProp ?? openState
+  const setOpen = (next: boolean) => { if (openProp === undefined) setOpenState(next); onOpenChange?.(next) }
   const [tab, setTab] = useState<SettingsTab>('features')
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false)
   const [copied, setCopied] = useState(false)

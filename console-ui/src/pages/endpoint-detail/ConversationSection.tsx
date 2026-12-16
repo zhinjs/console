@@ -2,6 +2,7 @@ import { useI18n } from '../../i18n'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import type { ConversationSection as ConversationSectionType } from './types'
 import { ConversationRow } from './ConversationRow'
+import type { ChatMenuItem } from './ChatContextMenu'
 
 interface ConversationSectionProps {
   section: ConversationSectionType
@@ -11,6 +12,7 @@ interface ConversationSectionProps {
   selectionKey: string | null
   onSelectEntry: (entry: ConversationSectionType['entries'][number]) => void
   adapter?: string
+  entryMenu?: (entry: ConversationSectionType['entries'][number]) => readonly ChatMenuItem[]
 }
 
 export function ConversationSection({
@@ -21,6 +23,7 @@ export function ConversationSection({
   selectionKey,
   onSelectEntry,
   adapter,
+  entryMenu,
 }: ConversationSectionProps) {
   const i18n = useI18n()
   const count = section.entries.length
@@ -53,6 +56,7 @@ export function ConversationSection({
                   active={selectionKey === key}
                   onSelect={() => onSelectEntry(entry)}
                   adapter={adapter}
+                  menu={entryMenu?.(entry)}
                 />
               )
             })

@@ -47,6 +47,11 @@ import {
   type GroupsEntry,
 } from './conversation-labels'
 import { setLastReadAt } from './conversation-read-state'
+import { getApiBase } from '../../utils/auth'
+import {
+  applyConversationPrefs, hideConversation as hideInPrefs, readConversationPrefs, togglePinned as togglePinnedInPrefs,
+  writeConversationPrefs, type ConversationPrefs,
+} from './conversation-list-prefs.mjs'
 import { chatRequestKey } from './chat-workspace-model.mjs'
 
 /** What one read of the conversation lists found; `aborted` when the read itself threw. */
@@ -71,7 +76,7 @@ const SECTION_TITLES: Record<ConversationSectionId, string> = {
   channel: '频道',
 }
 
-function sortEntries(entries: ConversationEntry[]): ConversationEntry[] {
+function sortByRecent(entries: ConversationEntry[]): ConversationEntry[] {
   return [...entries].sort((a, b) => (b.lastMessageAt ?? 0) - (a.lastMessageAt ?? 0))
 }
 
@@ -99,6 +104,17 @@ export function useChannelManager(params: {
   /** Lists this adapter says it does not have (e.g. sandbox channels): their sections are hidden, not reported. */
   const [unsupportedLists, setUnsupportedLists] = useState<ReadonlySet<ConversationSectionId>>(() => new Set())
   const [metaIndex, setMetaIndex] = useState<ConversationMetaIndex>(new Map())
+  // 置顶 / 从列表移除 (this browser only) and a counter that re-reads unread counts after 标为已读.
+  const [listPrefs, setListPrefs] = useState<ConversationPrefs>(() => readConversationPrefs(getApiBase(), adapter, endpointId))
+  const [readVersion, setReadVersion] = useState(0)
+  useEffect(() => { setListPrefs(readConversationPrefs(getApiBase(), adapter, endpointId)) }, [adapter, endpointId])
+  const updateListPrefs = useCallback((change: (prefs: ConversationPrefs) => ConversationPrefs) => {
+    setListPrefs(previous => {
+      const next = change(previous)
+      writeConversationPrefs(getApiBase(), adapter, endpointId, next)
+      return next
+    })
+  }, [adapter, endpointId])
   const [nameIndex, setNameIndex] = useState<ConversationNameIndex>(new Map())
 
   const requested = useMemo((): SidebarSelection | null =>
@@ -381,7 +397,8 @@ export function useChannelManager(params: {
         unreadCount: unreadCountForConversation(adapter, endpointId, channelType, id, meta),
       }
     },
-    [adapter, endpointId, metaIndex, resolveDisplayName],
+    // readVersion: 标为已读 changes the stored read time that unreadCountForConversation reads.
+    [adapter, endpointId, metaIndex, resolveDisplayName, readVersion],
   )
 
   const channels = useMemo(() => {
@@ -417,6 +434,10 @@ export function useChannelManager(params: {
     const q = listSearch.trim().toLowerCase()
     const filterEntry = (e: ConversationEntry) =>
       !q || e.name.toLowerCase().includes(q) || e.id.toLowerCase().includes(q)
+    const openKey = selection?.type === 'channel' ? conversationKey(selection.channelType, selection.id) : null
+    const sortEntries = (entries: ConversationEntry[]) => applyConversationPrefs(sortByRecent(entries), listPrefs, {
+      keyOf: entry => conversationKey(entry.channelType, entry.id), searching: !!q, openKey,
+    })
 
     const privateEntries = sortEntries(
       friends.map((f) =>
@@ -470,7 +491,7 @@ export function useChannelManager(params: {
       return sections.filter((s) => !s.hidden && s.entries.length > 0)
     }
     return sections.filter((s) => !s.hidden)
-  }, [adapter, info?.managementCapabilities, canListFriends, canListGroups, canListChannels, friends, groups, channelList, unsupportedLists, listSearch, buildEntry, i18n])
+  }, [adapter, info?.managementCapabilities, canListFriends, canListGroups, canListChannels, friends, groups, channelList, unsupportedLists, listSearch, buildEntry, i18n, listPrefs, selection])
 
   // A conversation opened from the URL only knows its kind and id. Once the list knows the
   // channel's parent (guild / group) it is added, because sending and history need it.
@@ -498,6 +519,18 @@ export function useChannelManager(params: {
       markConversationRead(selection.channelType, selection.id)
     }
   }, [selection, markConversationRead])
+
+  // Right-click menu of a conversation row: 置顶, 标为已读, 从列表移除 (kept in this browser).
+  const togglePinnedConversation = useCallback((entry: ConversationEntry) => {
+    updateListPrefs(prefs => togglePinnedInPrefs(prefs, conversationKey(entry.channelType, entry.id)))
+  }, [updateListPrefs])
+  const removeConversationFromList = useCallback((entry: ConversationEntry) => {
+    updateListPrefs(prefs => hideInPrefs(prefs, conversationKey(entry.channelType, entry.id), Math.max(Date.now(), entry.lastMessageAt ?? 0)))
+  }, [updateListPrefs])
+  const markEntryRead = useCallback((entry: ConversationEntry) => {
+    markConversationRead(entry.channelType, entry.id)
+    setReadVersion(value => value + 1)
+  }, [markConversationRead])
 
   useEffect(() => {
     if (!adapter || !endpointId) return
@@ -560,17 +593,20 @@ export function useChannelManager(params: {
     setSystemSectionCollapsed((prev) => !prev)
   }, [])
 
-  const deleteFriend = useCallback(async () => {
-    if (selection?.type !== 'channel' || selection.channelType !== 'private') return false
+  /** Deletes the open private chat's friend, or `target` (a row of the list, from its right-click menu). */
+  const deleteFriend = useCallback(async (target?: { id: string; name: string }) => {
+    const open = selection?.type === 'channel' && selection.channelType === 'private' ? selection : null
+    const friend = target ?? open
+    if (!friend) return false
     try {
       await requestConsole({
         type: ENDPOINT_RPC.DELETE_FRIEND,
-        adapter, endpointKey: endpointId, userId: selection.id,
+        adapter, endpointKey: endpointId, userId: friend.id,
       })
-      setFriends((prev) => prev.filter((f) => String(f.user_id) !== selection.id))
-      setSelection(null)
+      setFriends((prev) => prev.filter((f) => String(f.user_id) !== friend.id))
+      if (open && open.id === friend.id) setSelection(null)
       await loadLists()
-      success(i18n.t("已删除好友「{0}」", [selection.name]))
+      success(i18n.t("已删除好友「{0}」", [friend.name]))
       return true
     } catch (e) {
       toastError((e as Error).message, i18n.t("删除好友失败"))
@@ -615,6 +651,9 @@ export function useChannelManager(params: {
     markConversationRead,
     loadLists,
     deleteFriend,
+    togglePinnedConversation,
+    removeConversationFromList,
+    markEntryRead,
     getChannelIcon,
     setFriends,
     setGroups,
