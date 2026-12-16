@@ -28,7 +28,11 @@ function ConversationLabel({ conversation }: { conversation: DiagnosticConversat
 }
 
 /** A user-initiated, read-only query. No message body or replay enters this request. */
-export function MessageDiagnosticsAction({ message, endpoint, selection }: { message?: ChatRow; endpoint?: { id: string; adapter: string }; selection?: SidebarSelection | null }) {
+export function MessageDiagnosticsAction({ message, endpoint, selection, open: controlledOpen, onOpenChange }: {
+  message?: ChatRow; endpoint?: { id: string; adapter: string }; selection?: SidebarSelection | null
+  /** Controlled: the dialog is opened from a menu, and no trigger button is drawn. */
+  open?: boolean; onOpenChange?: (open: boolean) => void
+}) {
   const i18n = useI18n()
   const scope = useContext(DiagnosticScope)
   const target = message ? diagnosticTarget(message, i18n.locale) : conversationDiagnosticTarget(endpoint, selection, i18n.locale)
@@ -36,17 +40,23 @@ export function MessageDiagnosticsAction({ message, endpoint, selection }: { mes
   const identity = JSON.stringify([scope, 'conversation' in target ? diagnosticConversationKey(target.conversation) : null, 'messageId' in target ? target.messageId : null, message?.id])
   const identityRef = useRef(identity); identityRef.current = identity
   const gate = useRef(createDiagnosticRequestGate(getInboxCacheScope))
-  const [open, setOpen] = useState(false)
+  const controlled = controlledOpen !== undefined
+  const [innerOpen, setInnerOpen] = useState(false)
+  const open = controlled ? controlledOpen : innerOpen
+  const setOpen = (value: boolean) => { if (controlled) onOpenChange?.(value); else setInnerOpen(value) }
   const [records, setRecords] = useState<MessageDiagnostic[]>([])
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [owner, setOwner] = useState(identity)
   const denied = !hasConsolePermission('status.view')
   const title = message ? i18n.t("消息处理诊断") : i18n.t("本会话最近诊断")
+  const lastIdentity = useRef(identity)
   useEffect(() => {
+    if (lastIdentity.current === identity) return
+    lastIdentity.current = identity
     gate.current.cancel(); setOpen(false); setRecords([]); setError(null); setLoading(false)
-    return () => gate.current.cancel()
   }, [identity])
+  useEffect(() => () => gate.current.cancel(), [])
 
   const close = () => { gate.current.cancel(); setOpen(false); setLoading(false); setRecords([]); setError(null) }
   const load = async () => {
@@ -71,16 +81,24 @@ export function MessageDiagnosticsAction({ message, endpoint, selection }: { mes
     } finally { if (current()) setLoading(false) }
   }
   const visible = owner === identity && isInboxCacheScopeActive(scope)
+  // Opened from a menu: read at once, as the trigger button does on click.
+  useEffect(() => {
+    if (controlled && controlledOpen && !reason) void load()
+  }, [controlled, controlledOpen])
   return <>
-    <button type="button" className={message ? undefined : 'im-header-icon-button h-8 px-2 text-xs inline-flex items-center gap-1 rounded-md hover:bg-accent'}
+    {controlled ? null : <button type="button" className={message ? undefined : 'im-header-icon-button h-8 px-2 text-xs inline-flex items-center gap-1 rounded-md hover:bg-accent'}
       disabled={denied || !isInboxCacheScopeActive(scope)} title={denied ? i18n.t("当前身份无权查看消息诊断") : !isInboxCacheScopeActive(scope) ? i18n.t("请先连接 Host") : reason ?? title}
       aria-label={message ? i18n.t("诊断这条入站消息") : title} onClick={() => { setOpen(true); if (!reason) void load() }}>
       <Stethoscope className="h-3.5 w-3.5" />{!message && <span className="im-header-label">{i18n.t("最近诊断")}</span>}
-    </button>
+    </button>}
     <Dialog open={open} onOpenChange={value => { if (!value) close() }}>
       <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
         <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{i18n.t("只读查看实际处理阶段，不发送或重放消息。")}{i18n.t(DIAGNOSTIC_RETENTION)}</DialogDescription></DialogHeader>
-        {reason ? <p role="status" className="text-sm text-muted-foreground">{reason} {i18n.t(" 可从会话顶部查看“最近诊断”。")}</p> : <>
+        {reason ? <p role="status" className="text-sm text-muted-foreground">{reason}{message ? i18n.t(" 可从会话的「更多」里查看“最近诊断”。") : null}</p>
+          // Opened from a menu, the dialog says why nothing can be read instead of staying blank.
+          : denied ? <p role="status" className="text-sm text-muted-foreground">{i18n.t("当前身份无权查看消息诊断")}</p>
+          : !isInboxCacheScopeActive(scope) ? <p role="status" className="text-sm text-muted-foreground">{i18n.t("请先连接 Host")}</p>
+          : <>
           <div className="flex items-center justify-between gap-3"><span className="text-xs text-muted-foreground">{message ? i18n.t("按原始完整会话与平台消息 ID 查询") : i18n.t("按当前完整会话查询最近 50 条记录")}</span>
             <Button variant="secondary" size="sm" disabled={loading || denied} onClick={() => void load()}><RefreshCw className={`h-3.5 w-3.5 mr-1 ${loading ? 'animate-spin' : ''}`} />{i18n.t("刷新")}</Button></div>
           {visible && error && <p role="alert" className="text-sm text-destructive">{error}</p>}
@@ -115,9 +133,12 @@ export function MessageDiagnosticsAction({ message, endpoint, selection }: { mes
 }
 
 /** Developer-mode inspector for raw message segments and canonical message identifiers. */
-export function RawMessageDataAction({ message }: { message: ChatRow }) {
+export function RawMessageDataAction({ message, open: controlledOpen, onOpenChange }: { message: ChatRow; open?: boolean; onOpenChange?: (open: boolean) => void }) {
   const i18n = useI18n()
-  const [open, setOpen] = useState(false)
+  const controlled = controlledOpen !== undefined
+  const [innerOpen, setInnerOpen] = useState(false)
+  const open = controlled ? controlledOpen : innerOpen
+  const setOpen = (value: boolean) => { if (controlled) onOpenChange?.(value); else setInnerOpen(value) }
   const [copied, setCopied] = useState(false)
   const timerRef = useRef<number | null>(null)
 
@@ -155,14 +176,14 @@ export function RawMessageDataAction({ message }: { message: ChatRow }) {
   }
 
   return <>
-    <button
+    {controlled ? null : <button
       type="button"
       title={i18n.t("原始数据")}
       aria-label={i18n.t("原始数据")}
       onClick={() => setOpen(true)}
     >
       <Code className="size-4" aria-hidden />
-    </button>
+    </button>}
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>

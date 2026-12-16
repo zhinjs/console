@@ -1,20 +1,23 @@
 import { useI18n } from '../../i18n'
 import { cn } from '@zhin.js/console-ui'
 import { formatConversationTime } from './date-utils'
-import { conversationAvatarStyle, conversationInitials } from './conversation-avatar'
+import { conversationAvatarStyle } from './conversation-avatar'
+import { ChatAvatar } from './ChatAvatar'
+import { conversationAvatarUrl } from './chat-avatar-model.mjs'
 import type { ConversationEntry } from './types'
 
 interface ConversationRowProps {
   entry: ConversationEntry
   active: boolean
   onSelect: () => void
+  /** Adapter of the account, for the conversation's picture (chat-avatar-model). */
+  adapter?: string
 }
 
-export function ConversationRow({ entry, active, onSelect }: ConversationRowProps) {
+export function ConversationRow({ entry, active, onSelect, adapter }: ConversationRowProps) {
   const i18n = useI18n()
   const timeLabel = entry.lastMessageAt ? formatConversationTime(entry.lastMessageAt, i18n.locale) : ''
   const preview = entry.lastMessagePreview?.trim()
-  const initials = conversationInitials(entry.name)
 
   return (
     <div
@@ -29,13 +32,12 @@ export function ConversationRow({ entry, active, onSelect }: ConversationRowProp
         }
       }}
     >
-      <span
+      <ChatAvatar
+        name={entry.name}
+        src={adapter ? conversationAvatarUrl(adapter, entry.channelType, entry.id) : null}
         className="im-conversation-avatar shrink-0"
         style={conversationAvatarStyle(`${entry.channelType}:${entry.id}`, entry.channelType)}
-        aria-hidden
-      >
-        {initials}
-      </span>
+      />
       <div className="im-conversation-body">
         <div className="im-conversation-title-row">
           <span className="im-conversation-name">{entry.name}</span>

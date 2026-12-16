@@ -57,17 +57,15 @@ for (const file of ['client/style.css']) {
     assert.equal(computed(css, width, back).display, 'inline-flex', 'the chat pane has a way back to the list')
     }
   })
-  test(`${file}: message actions do not steal mobile bubble width or precede inbound text`, () => {
-    for (const outgoing of [false, true]) {
+  test(`${file}: messages keep their pictures on every width, and actions stay in the right-click menu`, () => {
+    for (const width of [390, 1440]) for (const outgoing of [false, true]) {
       const row = [{ classes: ['im-message-row', ...(outgoing ? ['im-message-row--out'] : [])] }]
-      const bubble = [...row, { classes: ['im-message-main'] }]
-      const actions = [...row, { classes: ['im-message-actions'] }]
-      assert.equal(computed(css, 1440, bubble).order, '1')
-      assert.equal(computed(css, 1440, actions).order, outgoing ? '0' : '2')
-      assert.equal(computed(css, 390, row)['flex-direction'], 'column')
-      assert.equal(computed(css, 390, bubble).order, '1')
-      assert.equal(computed(css, 390, actions).order, '2')
-      assert.equal(computed(css, 390, actions).display, 'none', 'on a phone the actions appear only for a tapped (focused) message')
+      const avatar = [...row, { classes: ['im-message-avatar-col'] }]
+      const menuButton = [...row, { classes: ['im-menu-kbd-trigger'] }]
+      assert.equal(computed(css, width, row)['flex-direction'] ?? 'row', outgoing ? 'row-reverse' : 'row', 'own messages sit on the right, picture outermost (QQ)')
+      assert.notEqual(computed(css, width, avatar).display, 'none', 'phones keep the sender picture')
+      assert.equal(computed(css, width, menuButton).opacity, '0', 'no action bar is drawn on the message; the keyboard button shows only when focused')
+      assert.equal(computed(css, width, menuButton).position, 'absolute', 'the keyboard button takes no bubble width')
     }
   })
   test(`${file}: from 1024px the list and the chat sit side by side`, () => {

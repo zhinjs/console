@@ -1274,6 +1274,21 @@ export function messageContentSummary(content: ReceivedMessage['content'], maxLe
   return text.length > maxLength ? `${text.slice(0, maxLength - 1)}…` : text
 }
 
+/**
+ * The message as the text 「复制」 puts on the clipboard: text and markdown keep their own line
+ * breaks and spacing, the quoted message is left out (QQ copies the reply only), and every other
+ * segment becomes its summary placeholder ([图片], @名字 …).
+ */
+export function messageCopyText(content: ReceivedMessage['content'], locale: 'zh-CN' | 'en' = 'zh-CN'): string {
+  return content.map((seg) => {
+    const d = segmentData(seg)
+    if (seg.type === 'quote' || seg.type === 'reply') return ''
+    if (seg.type === 'text') return stringifyValue(d.text)
+    if (seg.type === 'markdown' || seg.type === 'md') return stringifyValue(d.text ?? d.content)
+    return messageContentSummary([seg], Number.MAX_SAFE_INTEGER, locale)
+  }).join('').trim()
+}
+
 function isInlineSegment(seg: MessageSegment): boolean {
   const d = segmentData(seg)
   if (seg.type === 'text') return d.text != null
