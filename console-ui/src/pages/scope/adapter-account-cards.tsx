@@ -18,10 +18,28 @@ import { ManagedAccountsStatus, useManagedAccounts, type HeadlessAccountRow } fr
 import { adapterAccountsView } from './adapter-accounts-model.mjs'
 
 /**
+ * A start / stop / remove changes what the Host runs: re-read the account list when the desired
+ * states change, whichever tab made the change (the cards on 概览 or the connection management on 设置).
+ */
+export function RefreshOnAccountChange({ refresh }: { refresh: () => void }) {
+  const managed = useManagedAccounts()
+  const hosted = adapterAccountsView(managed).hostAccounts ? managed : undefined
+  const desired = (hosted?.rows ?? []).map(row => `${row.key}:${row.enabled}`).join('|')
+  const lastDesired = useRef(desired)
+  useEffect(() => {
+    if (lastDesired.current === desired) return
+    const first = !lastDesired.current
+    lastDesired.current = desired
+    if (!first) refresh()
+  }, [desired])
+  return null
+}
+
+/**
  * The 「更多」 menu of one account card: everything about the account that is not chatting —
  * connection and login, its features and chat roles, records, editing and removing.
  */
-function useAccountMenu(adapter: string) {
+function useAccountMenu(adapter: string, customWorkbench: boolean) {
   const i18n = useI18n()
   const { confirm, ConfirmDialog } = useConfirm()
   const remove = async (row: HeadlessAccountRow) => {
@@ -33,16 +51,18 @@ function useAccountMenu(adapter: string) {
     })
     if (ok) await row.remove()
   }
-  const menu = (endpoint: string, row: HeadlessAccountRow | undefined): BotAccountCardMenuItem[] => [
-    { key: 'chat', label: i18n.t('进入聊天'), icon: MessageSquare, href: endpointHref(adapter, endpoint, 'chat') },
+  // A custom workbench reads no `?edit`: its 编辑账号 opens the workbench itself.
+  const editHref = (endpoint: string, row: HeadlessAccountRow | undefined) => adapterManageHref(adapter, !customWorkbench && row?.can.edit ? endpoint : undefined)
+  const menu = (endpoint: string, row: HeadlessAccountRow | undefined, running: boolean): BotAccountCardMenuItem[] => [
+    ...(running ? [{ key: 'chat', label: i18n.t('进入聊天'), icon: MessageSquare, href: endpointHref(adapter, endpoint, 'chat') }] : []),
     { key: 'access', label: i18n.t('接入与登录'), icon: KeyRound, href: endpointHref(adapter, endpoint, 'access') },
     { key: 'features', label: i18n.t('功能'), icon: SlidersHorizontal, href: endpointHref(adapter, endpoint, 'features') },
     { key: 'roles', label: i18n.t('聊天角色'), icon: Users, href: endpointHref(adapter, endpoint, 'roles') },
     { key: 'records', label: i18n.t('记录'), icon: History, href: endpointHref(adapter, endpoint, 'records') },
-    { key: 'edit', label: i18n.t('编辑账号'), icon: Pencil, separated: true, href: adapterManageHref(adapter, row?.can.edit ? endpoint : undefined), disabled: row ? row.disabled : false },
+    { key: 'edit', label: i18n.t('编辑账号'), icon: Pencil, separated: true, href: editHref(endpoint, row), disabled: row ? row.disabled : false },
     ...(row?.can.remove ? [{ key: 'remove', label: i18n.t('删除账号'), icon: Trash2, danger: true, separated: true, disabled: row.disabled || row.busy.remove, onSelect: () => { void remove(row) } }] : []),
   ]
-  return { menu, ConfirmDialog }
+  return { menu, editHref, ConfirmDialog }
 }
 
 /**
@@ -68,16 +88,7 @@ export function AdapterAccountCards({ scope, data }: { scope: Scope; data: Endpo
   // Managed accounts the Host is not running (stopped, closing) are cards too, switched off.
   const stopped = managedRows.filter(row => !running.has(row.endpointId))
   const configuredOnly = (item?.configuredOnly ?? []).filter(id => !rowOf.has(id))
-  const { menu, ConfirmDialog } = useAccountMenu(adapter)
-  // A start / stop / remove changes what the Host runs: re-read the account list when the desired states change.
-  const desired = managedRows.map(row => `${row.key}:${row.enabled}`).join('|')
-  const lastDesired = useRef(desired)
-  useEffect(() => {
-    if (lastDesired.current === desired) return
-    const first = !lastDesired.current
-    lastDesired.current = desired
-    if (!first) data.refresh()
-  }, [desired])
+  const { menu, editHref, ConfirmDialog } = useAccountMenu(adapter, customWorkbench)
 
   const toggleOf = (row: HeadlessAccountRow | undefined) => row?.can.toggle ? {
     checked: row.enabled,
@@ -116,9 +127,9 @@ export function AdapterAccountCards({ scope, data }: { scope: Scope; data: Endpo
                     detailHref={endpointHref(adapter, endpoint.name, 'chat')}
                     hasPendingLoginTask={data.tasks.some(task => task.adapter === adapter && task.endpointKey === endpoint.name)}
                     verifyHref={verifyHref(endpoint.name)}
-                    editHref={adapterManageHref(adapter, row?.can.edit ? endpoint.name : undefined)}
+                    editHref={editHref(endpoint.name, row)}
                     toggle={toggleOf(row)}
-                    menu={menu(endpoint.name, row)}
+                    menu={menu(endpoint.name, row, true)}
                   />
                 )
               })}
@@ -130,9 +141,9 @@ export function AdapterAccountCards({ scope, data }: { scope: Scope; data: Endpo
                   statusLabelOverride={row.state.label}
                   detailHref={endpointHref(adapter, row.endpointId)}
                   verifyHref={verifyHref(row.endpointId)}
-                  editHref={adapterManageHref(adapter, row.can.edit ? row.endpointId : undefined)}
+                  editHref={editHref(row.endpointId, row)}
                   toggle={toggleOf(row)}
-                  menu={menu(row.endpointId, row)}
+                  menu={menu(row.endpointId, row, false)}
                 />
               ))}
             </div>

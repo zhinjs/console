@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { Suspense, useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react'
+import { Suspense, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { BookOpen, Cable, Plus, RefreshCw, Settings2, X } from 'lucide-react'
 import { AdapterConsolePage, type AdapterConsoleToolbarControls } from '@zhin.js/client'
@@ -17,7 +17,7 @@ import { useUnsavedChangesGuard } from '../../utils/useUnsavedChangesGuard'
 import { ObjectPageLayout } from '../../scope/ObjectPageLayout'
 import { ChatRolesPanel } from '../../scope/ChatRolesPanel'
 import { SCOPE_TAB_PARAM, type Scope } from '../../scope/scope-tree.mjs'
-import { AdapterAccountCards } from './adapter-account-cards'
+import { AdapterAccountCards, RefreshOnAccountChange } from './adapter-account-cards'
 import { useEndpointsAndLogin } from './login-tasks'
 import { platformLabel } from './scope-overview-model.mjs'
 import { ScopeFeaturesPanel, ScopeRecordsPanel } from './scope-panels'
@@ -46,8 +46,12 @@ export function AdapterObjectPage({ scope }: { scope: Scope & { level: 'adapter'
   const refresh = () => { data.refresh(); setManagementRefresh(value => value + 1) }
   const canReadSettings = hasConsolePermission('ops.config.read', access)
   // Links from before the move (`/scope/<adapter>?edit=<id>`) open the account editor on 设置.
+  // Only once, on arrival: a later 概览 click (which keeps other parameters) must not bounce back.
   const [searchParams, setSearchParams] = useSearchParams()
+  const editRedirected = useRef(false)
   useEffect(() => {
+    if (editRedirected.current) return
+    editRedirected.current = true
     if (!searchParams.get('edit') || searchParams.get(SCOPE_TAB_PARAM)) return
     setSearchParams(previous => {
       const next = new URLSearchParams(previous)
@@ -76,6 +80,7 @@ export function AdapterObjectPage({ scope }: { scope: Scope & { level: 'adapter'
   return (
     // One account state for the cards (status, switch, 「更多」) and the connection management on 设置.
     <ManagedAccountsProvider adapter={scope.adapter!} refreshKey={managementRefresh} enabled={canManage}>
+      <RefreshOnAccountChange refresh={data.refresh} />
       <ObjectPageLayout
         scope={scope}
         title={i18n.t(platform)}
