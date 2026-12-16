@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { useI18n } from '../i18n'
 import { CONSOLE_RPC } from '../contracts/zhin-console'
-import { GATEWAY_INSTANCE_RPC } from '../contracts/gateway'
+import { GATEWAY_INSTANCE_RPC, GATEWAY_PACKAGES_RPC } from '../contracts/gateway'
 import { requestConsole } from '../utils/console-rpc'
 import { getConsoleTransport } from '../utils/console-client'
 import { probeInstance } from '../utils/instance-availability.mjs'
@@ -37,7 +37,7 @@ const REINSTALL_TIMEOUT_MS = 15 * 60_000
  */
 export async function requestReinstall(): Promise<void> {
   const result = await requestConsole<{ ok?: boolean; error?: string; status?: string; rollbackError?: string; restartError?: string } | null>(
-    { type: 'gateway.packages.reinstall', data: { startInstance: true } },
+    { type: GATEWAY_PACKAGES_RPC.REINSTALL, data: { startInstance: true } },
     { timeoutMs: REINSTALL_TIMEOUT_MS },
   )
   if (result && result.ok === false) {

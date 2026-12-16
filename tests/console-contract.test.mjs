@@ -417,11 +417,12 @@ test('package manifest targets the released Zhin contract generation', () => {
   const manifest = JSON.parse(sourceText(join(ROOT, 'package.json')))
   // One SDK generation (zhin 1.11): the tilde ranges keep npm from resolving the unrelated client 2.x line
   // or a later minor that has not been checked against this Console.
-  // client 1.5.5 depends on console-ui 1.3.1 (one console-ui in the lockfile).
-  assert.equal(manifest.dependencies['@zhin.js/client'], '~1.5.5')
-  assert.equal(manifest.dependencies['@zhin.js/contract'], '~1.1.36')
+  // client 1.5.13 (holdReload) depends on console-ui 1.3.1, contract 1.1.42 and console-protocol 1.10.8
+  // (one version of each in the lockfile).
+  assert.equal(manifest.dependencies['@zhin.js/client'], '~1.5.13')
+  assert.equal(manifest.dependencies['@zhin.js/contract'], '~1.1.42')
   assert.equal(manifest.dependencies['@zhin.js/ai'], '~1.9.5')
-  assert.equal(manifest.dependencies['@zhin.js/console-protocol'], '~1.10.2')
+  assert.equal(manifest.dependencies['@zhin.js/console-protocol'], '~1.10.8')
   // The component library (ADR 0063 P1a); 1.3.1 adds the high-craft Workbench Kit.
   assert.equal(manifest.dependencies['@zhin.js/console-ui'], '~1.3.1')
   for (const [name, range] of Object.entries(manifest.dependencies)) {
