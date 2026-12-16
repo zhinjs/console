@@ -147,6 +147,8 @@ export interface ConversationEntry {
   name: string
   channelType: ConversationChannelType
   parent?: ChannelParentRef
+  /** Picture the Host listed (friend / group / channel); derived otherwise (chat-avatar-model). */
+  avatar?: string
   lastMessagePreview?: string
   lastMessageAt?: number
   unreadCount: number

@@ -1,6 +1,7 @@
 import { translate } from '../../i18n/locale.mjs'
 import type { ChannelParentRef, ChannelParentType, ConversationChannelType } from './types'
 import { ENDPOINT_RPC } from '../../contracts/zhin-console'
+import { safeAvatarUrl } from './chat-avatar-model.mjs'
 
 export function pickLabel(...candidates: unknown[]): string | undefined {
   for (const c of candidates) {
@@ -38,17 +39,21 @@ export interface FriendsEntry {
   user_id: string
   nickname: string
   remark: string
+  /** Picture the Host listed (http(s) only). */
+  avatar?: string
 }
 
 export interface GroupsEntry {
   group_id: string
   name: string
+  avatar?: string
 }
 
 export interface ChannelsEntry {
   id: string
   name: string
   parent?: ChannelParentRef
+  avatar?: string
 }
 
 export interface InboxChannelEntry {
@@ -117,7 +122,8 @@ export function normalizeFriendRecord(raw: Record<string, unknown>): FriendsEntr
   const nickname =
     pickLabel(raw.nickname, raw.name, raw.user_name, raw.userName) ?? user_id
   const remark = pickLabel(raw.remark, raw.card) ?? ''
-  return { user_id, nickname, remark }
+  const avatar = safeAvatarUrl(raw.avatar)
+  return avatar ? { user_id, nickname, remark, avatar } : { user_id, nickname, remark }
 }
 
 export function normalizeGroupRecord(raw: Record<string, unknown>): GroupsEntry {
@@ -132,7 +138,8 @@ export function normalizeGroupRecord(raw: Record<string, unknown>): GroupsEntry 
       raw.remark,
       raw.card,
     ) ?? group_id
-  return { group_id, name }
+  const avatar = safeAvatarUrl(raw.avatar)
+  return avatar ? { group_id, name, avatar } : { group_id, name }
 }
 
 function normalizeChannelParent(raw: unknown): ChannelParentRef | undefined {
@@ -184,7 +191,8 @@ export function normalizeChannelRecord(raw: Record<string, unknown>): ChannelsEn
     guildName && channelName && !channelName.includes(guildName)
       ? `${guildName} / ${channelName}`
       : (channelName ?? guildName ?? id)
-  return parent ? { id, name, parent } : { id, name }
+  const avatar = safeAvatarUrl(raw.avatar)
+  return { id, name, ...(parent ? { parent } : {}), ...(avatar ? { avatar } : {}) }
 }
 
 type SendRequestFn = <T>(req: { type: string; [key: string]: unknown }) => Promise<T>
