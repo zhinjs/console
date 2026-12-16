@@ -14,6 +14,7 @@ export declare const GATEWAY_RPC: Readonly<{
   PACKAGES_INSTALL: 'gateway.packages.install'
   PACKAGES_UNINSTALL: 'gateway.packages.uninstall'
   PACKAGES_UPDATE: 'gateway.packages.update'
+  PACKAGES_REINSTALL: 'gateway.packages.reinstall'
   INSTANCE_STATUS: 'gateway.instance.status'
   INSTANCE_START: 'gateway.instance.start'
   INSTANCE_STOP: 'gateway.instance.stop'
