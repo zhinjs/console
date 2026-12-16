@@ -390,18 +390,23 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
   })
 
   // The conversation settings sheet also opens from a row's 「会话设置」 (after selecting that row).
-  const [settingsOpen, setSettingsOpen] = useState(false)
+  // Keyed by conversation, so a sheet left open never pops up again on another conversation.
+  const [settingsFor, setSettingsFor] = useState<string | null>(null)
   /** QQ-style right-click (long-press) menu of a conversation row. */
   const conversationMenu = (entry: ConversationEntry): ChatMenuItem[] => {
     const group = entry.channelType === 'group'
     return [
       { key: 'pin', label: entry.pinned ? i18n.t('取消置顶') : i18n.t('置顶'), icon: entry.pinned ? PinOff : Pin, onSelect: () => togglePinnedConversation(entry) },
       ...(entry.unreadCount > 0 ? [{ key: 'read', label: i18n.t('标为已读'), icon: CheckCheck, onSelect: () => markEntryRead(entry) }] : []),
-      { key: 'settings', label: group ? i18n.t('群聊设置') : entry.channelType === 'private' ? i18n.t('聊天设置') : i18n.t('频道设置'), icon: Settings2, onSelect: () => { selectEntry(entry); setSettingsOpen(true) } },
+      { key: 'settings', label: group ? i18n.t('群聊设置') : entry.channelType === 'private' ? i18n.t('聊天设置') : i18n.t('频道设置'), icon: Settings2, onSelect: () => { selectEntry(entry); setSettingsFor(`${entry.channelType}:${entry.id}`) } },
       { key: 'copy-id', label: i18n.t('复制会话 ID'), icon: Copy, onSelect: () => {
         void copyText(entry.id, navigator.clipboard, document).then(ok => ok ? toast.success(i18n.t('已复制')) : toast.error(i18n.t('复制失败')))
       } },
-      { key: 'remove', label: i18n.t('从列表中移除'), title: i18n.t('只在这个浏览器里隐藏；有新消息或搜索时会再出现。'), icon: EyeOff, separated: true, onSelect: () => removeConversationFromList(entry) },
+      { key: 'remove', label: i18n.t('从列表中移除'), title: i18n.t('只在这个浏览器里隐藏；有新消息或搜索时会再出现。'), icon: EyeOff, separated: true, onSelect: () => {
+        removeConversationFromList(entry)
+        // Removing the open conversation closes it, like QQ; otherwise it would stay listed while open.
+        if (selection?.type === 'channel' && selection.channelType === entry.channelType && selection.id === entry.id) select(null)
+      } },
       ...(!readOnly && entry.channelType === 'private' && capabilities.deleteFriend
         ? [{ key: 'delete-friend', label: i18n.t('删除好友'), icon: UserMinus, danger: true, onSelect: () => { void handleDeleteFriend({ id: entry.id, name: entry.name }) } }]
         : []),
@@ -1032,8 +1037,8 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                       : undefined}
                     onOpenAiTrace={() => setAiTraceOpen(true)}
                     onDeleteFriend={!readOnly && selection.channelType === 'private' && capabilities.deleteFriend ? () => void handleDeleteFriend() : undefined}
-                    open={settingsOpen}
-                    onOpenChange={setSettingsOpen}
+                    open={settingsFor === `${selection.channelType}:${selection.id}`}
+                    onOpenChange={(next) => setSettingsFor(next ? `${selection.channelType}:${selection.id}` : null)}
                   />
                 </div>
               </header>

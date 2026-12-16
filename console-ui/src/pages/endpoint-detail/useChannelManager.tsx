@@ -430,11 +430,11 @@ export function useChannelManager(params: {
     return list
   }, [friends, groups, channelList, resolveDisplayName])
 
+  const openKey = selection?.type === 'channel' ? conversationKey(selection.channelType, selection.id) : null
   const conversationSections = useMemo((): ConversationSection[] => {
     const q = listSearch.trim().toLowerCase()
     const filterEntry = (e: ConversationEntry) =>
       !q || e.name.toLowerCase().includes(q) || e.id.toLowerCase().includes(q)
-    const openKey = selection?.type === 'channel' ? conversationKey(selection.channelType, selection.id) : null
     const sortEntries = (entries: ConversationEntry[]) => applyConversationPrefs(sortByRecent(entries), listPrefs, {
       keyOf: entry => conversationKey(entry.channelType, entry.id), searching: !!q, openKey,
     })
@@ -491,7 +491,7 @@ export function useChannelManager(params: {
       return sections.filter((s) => !s.hidden && s.entries.length > 0)
     }
     return sections.filter((s) => !s.hidden)
-  }, [adapter, info?.managementCapabilities, canListFriends, canListGroups, canListChannels, friends, groups, channelList, unsupportedLists, listSearch, buildEntry, i18n, listPrefs, selection])
+  }, [adapter, info?.managementCapabilities, canListFriends, canListGroups, canListChannels, friends, groups, channelList, unsupportedLists, listSearch, buildEntry, i18n, listPrefs, openKey])
 
   // A conversation opened from the URL only knows its kind and id. Once the list knows the
   // channel's parent (guild / group) it is added, because sending and history need it.
@@ -521,11 +521,12 @@ export function useChannelManager(params: {
   }, [selection, markConversationRead])
 
   // Right-click menu of a conversation row: 置顶, 标为已读, 从列表移除 (kept in this browser).
+  // A removal is measured in platform time (the last known message), never the browser clock.
   const togglePinnedConversation = useCallback((entry: ConversationEntry) => {
     updateListPrefs(prefs => togglePinnedInPrefs(prefs, conversationKey(entry.channelType, entry.id)))
   }, [updateListPrefs])
   const removeConversationFromList = useCallback((entry: ConversationEntry) => {
-    updateListPrefs(prefs => hideInPrefs(prefs, conversationKey(entry.channelType, entry.id), Math.max(Date.now(), entry.lastMessageAt ?? 0)))
+    updateListPrefs(prefs => hideInPrefs(prefs, conversationKey(entry.channelType, entry.id), entry.lastMessageAt ?? 0))
   }, [updateListPrefs])
   const markEntryRead = useCallback((entry: ConversationEntry) => {
     markConversationRead(entry.channelType, entry.id)
