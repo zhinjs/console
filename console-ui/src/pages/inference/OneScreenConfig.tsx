@@ -47,6 +47,8 @@ import {
   describeProbe,
   inferenceError,
   InferenceRequestError,
+  profileSelectorLabel,
+  profileSelectorLabels,
   profileServiceGroups,
   purposePlan,
   purposeProfileChoices,
@@ -214,7 +216,9 @@ export function OneScreenConfig({ connectionScope, onOpenAdvanced }: OneScreenCo
   const languageChoices = purposeProfileChoices(view, 'language', i18n.locale)
   const imageChoices = purposeProfileChoices(view, 'image', i18n.locale)
   const judgeChoices = ambientJudgeChoices(view, i18n.locale)
-  const compareChoices = judgeChoices.map((choice) => ({ value: choice.value, label: choice.description }))
+  const selectorLabels = profileSelectorLabels(view)
+  const optionLabel = (profileId: string) => profileSelectorLabel(view, profileId, selectorLabels)
+  const compareChoices = judgeChoices.map((choice) => ({ value: choice.value, label: optionLabel(choice.value) }))
   const serviceGroups = profileServiceGroups(view, i18n.locale)
   const totalProfiles = Object.keys(view.profiles).length
   const canQuickAdd = view.hostAdministrator && m.canConfigure && quickSetupDrivers(view).length > 0
@@ -233,7 +237,7 @@ export function OneScreenConfig({ connectionScope, onOpenAdvanced }: OneScreenCo
 
   const languageOptions = languageChoices.map((choice) => ({
     value: choice.value,
-    label: choice.description,
+    label: optionLabel(choice.value),
   }))
 
   const followChatLanguageOptions = [
@@ -243,12 +247,12 @@ export function OneScreenConfig({ connectionScope, onOpenAdvanced }: OneScreenCo
 
   const imageOptions = [
     { value: UNSET_VALUE, label: i18n.t("未配置") },
-    ...imageChoices.map((choice) => ({ value: choice.value, label: choice.description })),
+    ...imageChoices.map((choice) => ({ value: choice.value, label: optionLabel(choice.value) })),
   ]
 
   const ambientJudgeOptions = [
     { value: FOLLOW_CHAT_VALUE, label: i18n.t("跟随聊天模型") },
-    ...judgeChoices.map((choice) => ({ value: choice.value, label: choice.description })),
+    ...judgeChoices.map((choice) => ({ value: choice.value, label: optionLabel(choice.value) })),
   ]
 
   return (
@@ -482,8 +486,7 @@ export function OneScreenConfig({ connectionScope, onOpenAdvanced }: OneScreenCo
                       {chatFallbacks.length > 0 ? (
                         <div className="flex flex-wrap gap-1.5">
                           {chatFallbacks.map((fbId) => {
-                            const fbProfile = view.profiles[fbId]
-                            const fbLabel = fbProfile?.label || fbProfile?.model || fbId
+                            const fbLabel = optionLabel(fbId)
                             return (
                               <span key={fbId} className="console-aihub-fallback-chip">
                                 <span className="truncate">{fbLabel}</span>
@@ -526,7 +529,7 @@ export function OneScreenConfig({ connectionScope, onOpenAdvanced }: OneScreenCo
                           }}
                           options={[
                             { value: UNSET_VALUE, label: i18n.t("+ 添加备用模型…") },
-                            ...availableFallbacks.map((choice) => ({ value: choice.value, label: choice.description })),
+                            ...availableFallbacks.map((choice) => ({ value: choice.value, label: optionLabel(choice.value) })),
                           ]}
                         />
                       ) : null}
@@ -841,7 +844,7 @@ function PurposeSlotRow({
         </div>
         {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
       </div>
-      <div className="min-w-0 w-full sm:w-64">{children}</div>
+      <div className="min-w-0 w-full sm:w-72 sm:min-w-[260px] sm:shrink-0">{children}</div>
     </div>
   )
 }
