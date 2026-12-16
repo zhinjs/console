@@ -563,7 +563,11 @@ const iamTokens = [
 const audit = [
   { id: 'a5', at: Date.now() - 5 * 60_000, actor: 'user:u-owner', action: 'rpc:gateway.instance.restart', target: null, outcome: 'ok', ip: '127.0.0.1' },
   { id: 'a4', at: Date.now() - 40 * 60_000, actor: 'user:u-alice', action: 'http:GET /config', target: null, outcome: 'denied', ip: '192.168.1.20' },
-  { id: 'a3', at: Date.now() - 2 * HOUR, actor: 'user:u-owner', action: 'iam.users.update', target: 'user:u-alice', outcome: 'ok', ip: '127.0.0.1' },
+  { id: 'a4c', at: Date.now() - 50 * 60_000, actor: 'user:u-owner', action: 'rpc:config:patch', target: null, outcome: 'ok', ip: '127.0.0.1' },
+  { id: 'a4b', at: Date.now() - 70 * 60_000, actor: 'user:u-owner', action: 'auth.tokens.create', target: 'api-token:tok-deploy', outcome: 'ok', ip: '127.0.0.1' },
+  { id: 'a4a', at: Date.now() - 90 * 60_000, actor: 'user:u-owner', action: 'rpc:iam.users.create', target: 'user:u-alice', outcome: 'ok', ip: '127.0.0.1' },
+  // Console RPCs are audited as `rpc:<type>` (zhinjs/zhin gateway-console.ts).
+  { id: 'a3', at: Date.now() - 2 * HOUR, actor: 'user:u-owner', action: 'rpc:iam.users.update', target: 'user:u-alice', outcome: 'ok', ip: '127.0.0.1' },
   { id: 'a2', at: Date.now() - 26 * HOUR, actor: 'api-token:tok-deploy', action: 'rpc:gateway.packages.install', target: null, outcome: 'error', detail: { failedPhase: 'start-instance' }, ip: '10.0.0.4' },
   { id: 'a1', at: Date.now() - 30 * 24 * HOUR, actor: 'bootstrap', action: 'auth.setup', target: 'user:u-owner', outcome: 'ok', ip: '127.0.0.1' },
 ]

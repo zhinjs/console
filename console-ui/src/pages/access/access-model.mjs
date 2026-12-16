@@ -377,20 +377,44 @@ export function actorLabel(actor, usersById, t) {
   return actor
 }
 
+/**
+ * Audit codes of the Console RPCs the Host audits: `rpc:<type>` (zhinjs/zhin gateway-console.ts,
+ * console-rpc.ts, plugin-switch-rpc.ts, instance rpc-route.ts). Only `zhin console` local admin
+ * writes bare `iam.*` codes.
+ */
+export const AUDIT_RPC_PREFIX = 'rpc:'
+
+/**
+ * Action codes offered as filter suggestions. `iam.audit.list` matches `action` exactly, so these
+ * are the codes the Host writes: `auth.*` from sign-in and the token HTTP routes, `rpc:iam.*` for
+ * Console IAM calls.
+ */
+export const KNOWN_AUDIT_ACTIONS = Object.freeze([
+  'auth.login', 'auth.logout', 'auth.password', 'auth.setup', 'auth.tokens.create', 'auth.tokens.revoke',
+  ...Object.values(IAM_RPC).map(type => `${AUDIT_RPC_PREFIX}${type}`),
+])
+
 /** Human-readable label for common audit action codes; returns `null` for unknown codes. */
 export function auditActionLabel(action, t) {
   if (typeof action !== 'string' || !action) return null
+  if (action.startsWith(AUDIT_RPC_PREFIX)) action = action.slice(AUDIT_RPC_PREFIX.length)
+  if (!action) return null
   const exact = {
     'auth.login': t('登录控制台'),
     'auth.logout': t('退出登录'),
     'auth.password': t('修改密码'),
     'auth.setup': t('初始化所有者'),
+    'auth.tokens.create': t('创建 API 令牌'),
+    'auth.tokens.revoke': t('吊销 API 令牌'),
     [IAM_RPC.USERS_LIST]: t('查看用户列表'),
     [IAM_RPC.USERS_CREATE]: t('创建用户'),
     [IAM_RPC.USERS_UPDATE]: t('修改用户信息'),
     [IAM_RPC.USERS_DISABLE]: t('停用/启用用户'),
+    'iam.users.enable': t('停用/启用用户'),
     [IAM_RPC.USERS_DELETE]: t('删除用户'),
     [IAM_RPC.USERS_RESET_PASSWORD]: t('重置用户密码'),
+    // `zhin console passwd` (local admin) spells it this way.
+    'iam.users.resetPassword': t('重置用户密码'),
     [IAM_RPC.ROLES_LIST]: t('查看角色列表'),
     [IAM_RPC.ROLES_CREATE]: t('创建角色'),
     [IAM_RPC.ROLES_UPDATE]: t('修改角色权限'),
@@ -400,6 +424,7 @@ export function auditActionLabel(action, t) {
     [IAM_RPC.TOKENS_CREATE]: t('创建 API 令牌'),
     [IAM_RPC.TOKENS_REVOKE]: t('吊销 API 令牌'),
     [IAM_RPC.AUDIT_LIST]: t('查看审计日志'),
+    'config:explain': t('读取配置'),
     'config.read': t('读取配置'),
     'config.write': t('修改配置'),
     'config.update': t('修改配置'),
@@ -415,7 +440,9 @@ export function auditActionLabel(action, t) {
   if (action.startsWith('iam.users.')) return t('用户管理')
   if (action.startsWith('iam.roles.')) return t('角色管理')
   if (action.startsWith('iam.tokens.')) return t('令牌管理')
-  if (action.startsWith('config.')) return t('配置变更')
+  // `config:get` / `config:get-*` are reads (audited only when refused); other `config:` RPCs write.
+  if (action === 'config:get' || action.startsWith('config:get-')) return t('读取配置')
+  if (action.startsWith('config.') || action.startsWith('config:')) return t('配置变更')
   return null
 }
 
