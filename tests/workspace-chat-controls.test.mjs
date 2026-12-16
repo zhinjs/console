@@ -47,7 +47,7 @@ test('the account workspace stays mounted across its conversations; a conversati
   assert.match(view, /<EndpointWorkspace key=\{key\}/)
   // Every pick goes to the URL; deleting a friend clears it.
   assert.match(page, /const select = \(next: SidebarSelection \| null\) => \{\s*setSelection\(next\)\s*onSelectionChange\?\.\(next\)/)
-  assert.match(page, /if \(ok && await deleteFriend\(\)\) onSelectionChange\?\.\(null\)/)
+  assert.match(page, /if \(ok && await deleteFriend\(target\) && open\?\.id === friend\.id\) onSelectionChange\?\.\(null\)/)
   // Unsent text or attachments keep a refresh from dropping them silently.
   assert.match(page, /const unsent = hasTextDrafts \|\| Object\.keys\(extrasDrafts\)\.length > 0/)
   assert.match(page, /addEventListener\('beforeunload', warn\)/)

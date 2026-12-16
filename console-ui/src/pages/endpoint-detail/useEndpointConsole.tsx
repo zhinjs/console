@@ -578,6 +578,9 @@ export function useEndpointConsole(target?: EndpointWorkspaceTarget) {
     toggleSystemSection: channelMgr.toggleSystemSection,
     markConversationRead: channelMgr.markConversationRead,
     deleteFriend: channelMgr.deleteFriend,
+    togglePinnedConversation: channelMgr.togglePinnedConversation,
+    removeConversationFromList: channelMgr.removeConversationFromList,
+    markEntryRead: channelMgr.markEntryRead,
     getChannelIcon: channelMgr.getChannelIcon,
     loadLists: channelMgr.loadLists,
     // message history

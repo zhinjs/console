@@ -6,6 +6,7 @@ import { pageRuntime } from './helpers/inference-page-runtime.mjs'
 import { translate } from '../console-ui/src/i18n/locale.mjs'
 import * as notice from '../console-ui/src/pages/endpoint-detail/conversation-list-notice.mjs'
 import * as chatModel from '../console-ui/src/pages/endpoint-detail/chat-workspace-model.mjs'
+import * as listPrefs from '../console-ui/src/pages/endpoint-detail/conversation-list-prefs.mjs'
 
 // #64 `chat-list-double-load`: opening an account's chat read every conversation list twice — once with the
 // account info still loading, again when `connected` arrived — because the list loader depended on it.
@@ -52,6 +53,8 @@ async function mountChat({ empty = false } = {}) {
       mergeInboxSessions: (friends, groups, channels) => ({ friends, groups, channels, mergedCount: 0 }),
     },
     './conversation-read-state': { setLastReadAt() {} },
+    '../../utils/auth': { getApiBase: () => 'http://host' },
+    './conversation-list-prefs.mjs': listPrefs,
     './chat-workspace-model.mjs': chatModel,
   }
   const code = ts.transpileModule(await readFile(new URL('../console-ui/src/pages/endpoint-detail/useChannelManager.tsx', import.meta.url), 'utf8'),

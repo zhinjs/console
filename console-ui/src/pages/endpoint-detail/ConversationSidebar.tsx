@@ -8,6 +8,7 @@ import { StatusState } from '../../components/StatusState'
 import type { ConversationChannelType, SidebarSelection } from './types'
 import type { ConversationSection as ConversationSectionType, ConversationSectionId } from './types'
 import { ConversationSection } from './ConversationSection'
+import type { ChatMenuItem } from './ChatContextMenu'
 import { SystemInboxSection } from './SystemInboxSection'
 
 interface ConversationSidebarProps {
@@ -32,6 +33,8 @@ interface ConversationSidebarProps {
   onToggleSystemSection: () => void
   selection: SidebarSelection | null
   onSelectChannel: (entry: ConversationSectionType['entries'][number]) => void
+  /** Right-click menu of a conversation row. */
+  conversationMenu?: (entry: ConversationSectionType['entries'][number]) => readonly ChatMenuItem[]
   onSelectRequests: () => void
   onSelectNotices: () => void
   requestCount: number
@@ -64,6 +67,7 @@ export function ConversationSidebar({
   onToggleSystemSection,
   selection,
   onSelectChannel,
+  conversationMenu,
   onSelectRequests,
   onSelectNotices,
   requestCount,
@@ -231,6 +235,7 @@ export function ConversationSidebar({
               selectionKey={selectionKey}
               onSelectEntry={onSelectChannel}
               adapter={adapter}
+              entryMenu={conversationMenu}
             />
           ))}
 
