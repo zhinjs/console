@@ -184,7 +184,7 @@ test('D15.4: buttons keep visible text at every width (no screen-reader-only lab
     assert.doesNotMatch(text, /max-(?:sm|md|lg):sr-only|sr-only (?:sm|md|lg):not-sr-only/u, file)
     assert.doesNotMatch(text, /<span className="hidden sm:inline">\{i18n\.t\([^)]*\)\}<\/span>\s*<\/Button>|<Trash2[^>]*\/>\s*<span className="hidden sm:inline">/u, file)
   }
-  assert.match(source('pages/scope/configured-account-actions.tsx'), /<FileUp \/>\}\{label\}/u)
+  assert.match(source('pages/scope/configured-account-actions.tsx'), /<FileDown \/>\{label\}/u)
 })
 
 test('D15.1 / D18.2: the root feature row says 始终启用 once in muted text, and no off-scale spacing', () => {

@@ -220,18 +220,18 @@ test('an account added in the Console reads 「Console 新增」, keeps 写回�
     return renderToStaticMarkup(React.createElement(ConfigDriftSection))
   }
   const added = render(contextValue)
-  assert.match(added, /data-variant="default"/, 'not a warning')
-  assert.match(added, /Console 新增的账号还没写进配置文件/)
-  assert.match(added, /<span data-variant="secondary">Console 新增<\/span>/)
-  assert.match(added, /写回配置文件/)
-  assert.doesNotMatch(added, /已不在配置文件|配置文件中没有|账号与配置文件不一致/)
-  assert.doesNotMatch(render(contextValue, 'en').replace(/bot-c/g, ''), cjk)
-  // A real divergence next to it keeps the warning.
-  const both = render({ ...contextValue, drift: readConfigDrift(drift([{ id: 'bot-c', kind: 'snapshot_only', origin: 'console' }, { id: 'bot-b', kind: 'snapshot_only' }])) })
-  assert.match(both, /data-variant="warning"/)
-  assert.match(both, /账号与配置文件不一致/)
-  assert.match(both, /<span data-variant="warning">配置文件中没有<\/span>/)
-  assert.equal(driftRows(contextValue.drift).length, 1)
+  // ADR 0069: snapshot_only accounts (Console-added or DB-managed) and unverified placeholders render no drift banner.
+  assert.equal(added, '')
+  assert.equal(driftRows(contextValue.drift).length, 0)
+  const unverifiedOnly = render({ ...contextValue, drift: readConfigDrift({ ...drift([]), unverified: [{ id: 'zhin', paths: ['token'] }] }) })
+  assert.equal(unverifiedOnly, '')
+  // Only `changed` entries (zhin.config.yml still holds differing settings) show the import banner (never write-back).
+  const changed = render({ ...contextValue, drift: readConfigDrift(drift([{ id: 'bot-a', kind: 'changed', fields: [{ path: 'token', sensitive: true }] }])) })
+  assert.match(changed, /data-variant="warning"/)
+  assert.match(changed, /检测到 zhin\.config\.yml 中有与数据库不同的账号配置/)
+  assert.match(changed, /导入到账号管理/)
+  assert.doesNotMatch(changed, /写回配置文件/)
+  assert.doesNotMatch(render({ ...contextValue, drift: readConfigDrift(drift([{ id: 'bot-a', kind: 'changed', fields: [{ path: 'token', sensitive: true }] }])) }, 'en').replace(/bot-a/g, ''), cjk)
 })
 
 // ── (e) 初始化向导第 1 步 ────────────────────────────────────────────────────────────────────
@@ -345,7 +345,7 @@ test('every new string has an English translation', () => {
   for (const key of [
     CHAT_ROLE_COPY.simulatedIdentity, CHAT_ROLE_COPY.simulatedSender, CHAT_ROLE_COPY.simulatedSendersOmitted, '打开 Sandbox', 'Console 新增',
     CHAT_ROLE_COPY.noSpeakingIdentity, CHAT_ROLE_COPY.simulatedCannotGrant, CHAT_ROLE_COPY.simulatedOptionsNote,
-    'Console 新增的账号还没写进配置文件', '这些账号是在 Console 里新增的，按已保存的账号照常运行；需要让 zhin.config.yml 也记下它们时，写回配置文件。',
+    '检测到 zhin.config.yml 中有与数据库不同的账号配置', '账号配置统一保存在数据库中，环境变量保存在 .env；点击「导入到账号管理」后会自动从 zhin.config.yml 清理已导入的条目。',
   ]) {
     assert.ok(Object.hasOwn(englishMessages, key), key)
     assert.doesNotMatch(englishMessages[key], cjk, key)
