@@ -11,6 +11,7 @@ import * as referenceModel from '../console-ui/src/pages/endpoint-detail/message
 import * as renderingDiagModel from '../console-ui/src/pages/endpoint-detail/rendering-diagnostics.mjs'
 import * as messageDiagModel from '../console-ui/src/pages/endpoint-detail/message-diagnostics.mjs'
 import * as traceModel from '../console-ui/src/pages/conversation-trace-model.mjs'
+import * as reactionsModel from '../console-ui/src/pages/endpoint-detail/message-reactions-model.mjs'
 
 const require = createRequire(import.meta.url)
 const read = (path) => readFile(new URL(`../console-ui/src/${path}`, import.meta.url), 'utf8')
@@ -94,6 +95,7 @@ const { ChatMessageRow } = compileTsx(chatRowSrc, {
   './ChatContextMenu': { ChatContextMenu: MockContextMenu },
   '../../utils/console-access.mjs': { hasConsolePermission: () => true },
   './ReactionPickerDialog': { ReactionPickerDialog: () => null },
+  './message-reactions-model.mjs': reactionsModel,
   './rich-segments-model.mjs': {
     isImageOnlyContent: (content) => content.length === 1 && content[0]?.type === 'image',
   },

@@ -20,6 +20,16 @@ export function usesQqNumbers(adapter) {
     || key === 'onebot11' || key === 'onebot-11' || key === 'onebot' || key === 'onebot-v11'
 }
 
+/**
+ * Adapter types whose numeric reaction values are QQ face ids: every QQ-number adapter,
+ * plus official QQ bots (guild channel reactions use the same face ids, though users are openids).
+ */
+export function usesQqFaces(adapter) {
+  if (usesQqNumbers(adapter)) return true
+  const key = String(adapter ?? '').trim().toLowerCase().replace(/^@zhin\.js\//u, '').replace(/^adapter-/u, '')
+  return key === 'qq'
+}
+
 /** A safe http(s) avatar address given by the Host, or null. */
 export function safeAvatarUrl(value) {
   if (typeof value !== 'string') return null

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { applyReactionChange, reactionChips, readMessageReactions, readReactionPush } from '../console-ui/src/pages/endpoint-detail/message-reactions-model.mjs'
+import { applyReactionChange, reactionChips, reactionText, readMessageReactions, readReactionPush } from '../console-ui/src/pages/endpoint-detail/message-reactions-model.mjs'
 import { readMessageHistory } from '../console-ui/src/pages/endpoint-detail/inbox-history-model.mjs'
 
 test('history reactions are read defensively', () => {
@@ -50,4 +50,13 @@ test('reaction pushes are validated', () => {
   assert.deepEqual(readReactionPush(push), { adapter: 'icqq', endpointKey: 'bot', channelType: 'group', channelId: '888', messageId: 'm1', reaction: '66', operation: 'added', actor: { id: 'a' } })
   assert.equal(readReactionPush({ ...push, operation: 'toggled' }), null)
   assert.equal(readReactionPush({ ...push, messageId: '' }), null)
+})
+
+test('custom reaction values show as readable names', () => {
+  assert.equal(reactionText('party_blob:123456789012345678'), ':party_blob:')
+  assert.equal(reactionText('custom_emoji:5368324170671202286'), ':custom_emoji:')
+  assert.equal(reactionText('partyparrot'), ':partyparrot:')
+  assert.equal(reactionText('👍'), '👍')
+  assert.equal(reactionText('76'), '76')
+  assert.equal(reactionText('[#128077;]'), '[#128077;]')
 })

@@ -77,3 +77,17 @@ export function readReactionPush(data) {
     ...(parent ? { parent } : {}),
   }
 }
+
+/**
+ * Readable text for a reaction value that is not a Unicode emoji: Discord custom emoji arrive as
+ * `name:id`, Telegram custom emoji as `custom_emoji:<id>`, Slack / Lark custom names as bare words.
+ * These show as `:name:`; anything else (emoji, QQ face ids) is returned unchanged.
+ */
+export function reactionText(value) {
+  const text = String(value ?? '')
+  if (/^custom_emoji:\d+$/u.test(text)) return ':custom_emoji:'
+  const discord = /^([\w~-]{2,32}):\d{15,21}$/u.exec(text)
+  if (discord) return `:${discord[1]}:`
+  if (/^[A-Za-z][\w+-]*$/u.test(text) && text.length > 1) return `:${text}:`
+  return text
+}
