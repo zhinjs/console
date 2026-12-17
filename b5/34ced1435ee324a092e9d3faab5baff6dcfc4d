@@ -1,0 +1,14 @@
+tests/zhin-b87-b88-followups.test.mjs
+  h_b680f75345178a 348
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b534ced1435ee324a092e9d3faab5baff6dcfc4d",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
