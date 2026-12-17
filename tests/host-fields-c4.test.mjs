@@ -177,20 +177,20 @@ test('configuration drift offers import / write-back by kind, with the protocol 
   assert.equal(readConfigDrift({ authority: 'snapshot', revision: 'x', entries: [] }), null)
   const drift = readConfigDrift(driftReply)
   assert.equal(drift.entries.length, 3, 'entries without an id are dropped')
-  assert.deepEqual(driftRows(drift).map(entry => entry.id), ['bot-a', 'bot-b'], 'an account only in the file is a table row of its own')
+  assert.deepEqual(driftRows(drift).map(entry => entry.id), ['bot-a'], 'ADR 0069: only changed entries appear in ConfigDriftSection; snapshot_only lives in DB')
   assert.deepEqual(importRequest(drift, 'bot-new'), { id: 'bot-new', expectedRevision: 4, expectedGeneration: 7, start: false })
   assert.deepEqual(writebackRequest(drift, ['bot-b']), { ids: ['bot-b'], expectedGeneration: 7 })
 
   const owner = createConsoleAccess(null)
   const byKind = Object.fromEntries(drift.entries.map(entry => [entry.id, Object.keys(driftEntryActions(drift, entry, 'root/qq', owner)).sort()]))
-  assert.deepEqual(byKind, { 'bot-new': ['import'], 'bot-a': ['import', 'writeback'], 'bot-b': ['writeback'] })
+  assert.deepEqual(byKind, { 'bot-new': ['import'], 'bot-a': ['import'], 'bot-b': [] })
   assert.deepEqual(driftEntryActions({ ...drift, canImport: false, canWriteback: false }, drift.entries[1], 'root/qq', owner), {}, 'the Host decides what it can do')
 
-  // An account manager without configuration write may import but not write back.
+  // An account manager without configuration write may still import (write-back is retired).
   const operator = createConsoleAccess({ permissions: ['endpoint.view', 'endpoint.manage'] })
   const actions = driftEntryActions(drift, drift.entries[1], 'root/qq', operator)
   assert.deepEqual(actions.import, { allowed: true, missing: [] })
-  assert.deepEqual(actions.writeback, { allowed: false, missing: ['ops.config.write'] })
+  assert.equal(actions.writeback, undefined)
   // Scoped to one account: overwriting that account is allowed, adding a new one (adapter level) is not.
   const scoped = createConsoleAccess({ permissions: ['endpoint.view'], bindings: [{ scope: { kind: 'endpoint', key: 'qq/bot-a' }, permissions: ['endpoint.manage'] }] })
   assert.equal(driftEntryActions(drift, drift.entries[1], 'root/qq', scoped).import.allowed, true)
@@ -223,9 +223,9 @@ test('a configured-only account row offers 导入 or the no-permission state', (
   assert.match(denied, /endpoint\.manage/)
   const { ConfigDriftSection } = component('pages/scope/configured-account-actions.tsx', mocks({ permissions: ['endpoint.view', 'endpoint.manage'] }), 'en')
   const section = renderToStaticMarkup(React.createElement(ConfigDriftSection))
-  assert.match(section, /Accounts differ from the configuration file/)
+  assert.match(section, /Account settings in zhin\.config\.yml differ from the database/)
   assert.match(section, /Import into account management/)
-  assert.match(section, /No permission to write back/)
+  assert.doesNotMatch(section, /Write back|No permission to write back/)
   assert.match(section, /token \(secret\)/)
 })
 

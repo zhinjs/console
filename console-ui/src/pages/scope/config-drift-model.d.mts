@@ -25,7 +25,7 @@ export function adapterConfigRpcType(pluginId: string, method: string): string
 export function adapterConfigPermission(pluginId: string, method: string, payload: Readonly<Record<string, unknown>> | undefined, access?: ConsoleAccess): ConfigActionPermission
 export function importRequest(drift: ConfigDrift, id: string, start?: boolean): Record<string, unknown>
 export function writebackRequest(drift: ConfigDrift, ids: readonly string[]): Record<string, unknown>
-export function driftEntryActions(drift: ConfigDrift | null | undefined, entry: ConfigDriftEntry | null | undefined, pluginId: string | null | undefined, access?: ConsoleAccess): { import?: ConfigActionPermission; writeback?: ConfigActionPermission }
+export function driftEntryActions(drift: ConfigDrift | null | undefined, entry: ConfigDriftEntry | null | undefined, pluginId: string | null | undefined, access?: ConsoleAccess): { import?: ConfigActionPermission }
 export function isDriftDivergence(entry: Pick<ConfigDriftEntry, 'kind' | 'origin'> | null | undefined): boolean
 export function driftKindLabel(kind: string, locale?: 'zh-CN' | 'en', origin?: 'console'): string
 export function driftRows(drift: ConfigDrift | null | undefined): ConfigDriftEntry[]

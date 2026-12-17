@@ -102,9 +102,9 @@ export function writebackRequest(drift, ids) {
 }
 
 /**
- * What one drift entry offers: `import` for an account that differs from or is missing among the
- * managed accounts, `writeback` for a managed account the file lacks or describes differently —
- * each with the permission check, and only when the Host says it can (`canImport` / `canWriteback`).
+ * What one drift entry offers (ADR 0069): `import` for an account in `zhin.config.yml` that is
+ * missing from or differs from the database accounts. Write-back to `zhin.config.yml` is retired
+ * because accounts live in the database and environment variables live in `.env`.
  */
 export function driftEntryActions(drift, entry, pluginId, access) {
   const actions = {}
@@ -113,9 +113,6 @@ export function driftEntryActions(drift, entry, pluginId, access) {
     // A new account is added at the adapter level; overwriting a saved one acts on that account.
     const payload = entry.kind === 'config_only' ? {} : { id: entry.id }
     actions.import = adapterConfigPermission(pluginId, ADAPTER_CONFIG_RPC.IMPORT, payload, access)
-  }
-  if (drift.canWriteback && (entry.kind === 'snapshot_only' || entry.kind === 'changed')) {
-    actions.writeback = adapterConfigPermission(pluginId, ADAPTER_CONFIG_RPC.WRITEBACK, { ids: [entry.id] }, access)
   }
   return actions
 }
@@ -135,9 +132,13 @@ export function driftKindLabel(kind, locale = 'zh-CN', origin) {
       : kind === 'changed' ? '与配置文件不一致' : '状态未知')
 }
 
-/** Drift entries of one adapter that need a decision (an account only in the file is a table row of its own). */
+/**
+ * Drift entries of one adapter that need a decision in `ConfigDriftSection` (ADR 0069):
+ * only `changed` entries (a `config_only` account already has its own table row with 「导入到账号管理」,
+ * and `snapshot_only` accounts live in the database as the single source of truth).
+ */
 export function driftRows(drift) {
-  return drift ? drift.entries.filter(entry => entry.kind !== 'config_only') : []
+  return drift ? drift.entries.filter(entry => entry.kind === 'changed') : []
 }
 
 /** Result text of a write-back: every account of the adapter reconnects; unset `${VAR}` names go to `.env`. */

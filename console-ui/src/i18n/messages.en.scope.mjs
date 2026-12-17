@@ -227,4 +227,9 @@ export const scopeMessages = Object.freeze({
   "输入目标 ID…": "Enter target ID…",
   "启动账号": "Start account",
   "正在启动…": "Starting…",
+  // ADR 0069 P3: single source of truth (accounts in DB, env vars in .env, import-and-clear).
+  "检测到 zhin.config.yml 中有与数据库不同的账号配置": "Account settings in zhin.config.yml differ from the database",
+  "账号配置统一保存在数据库中，环境变量保存在 .env；点击「导入到账号管理」后会自动从 zhin.config.yml 清理已导入的条目。": "Accounts are stored in the database and environment variables live in .env. Importing an account automatically clears its entry from zhin.config.yml.",
+  "把 zhin.config.yml 里的账号 {0} 导入数据库，导入后会自动清理 zhin.config.yml 中的对应条目；不会自动启动。": "Import account {0} from zhin.config.yml into the database and clear its entry from zhin.config.yml. It will not start automatically.",
+  "用 zhin.config.yml 里的配置覆盖数据库中的账号 {0}，导入后会自动清理 zhin.config.yml 中的对应条目。": "Overwrite database account {0} with the settings from zhin.config.yml and clear its entry from zhin.config.yml.",
 })
