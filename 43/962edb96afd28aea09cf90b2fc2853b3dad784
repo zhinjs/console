@@ -1,0 +1,14 @@
+tests/console-batch3.test.mjs
+  h_b680f75345178a 187
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "43962edb96afd28aea09cf90b2fc2853b3dad784",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
