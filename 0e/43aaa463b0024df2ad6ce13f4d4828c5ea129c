@@ -1,0 +1,16 @@
+console-ui/src/pages/scope/configured-account-actions.tsx
+  h_b680f75345178a 158-160,162
+tests/zhin-b87-b88-followups.test.mjs
+  h_b680f75345178a 235-237
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0e43aaa463b0024df2ad6ce13f4d4828c5ea129c",
+  "prompts": {},
+  "humans": {
+    "h_b680f75345178a": {
+      "author": "凉菜 <admin@liucl.cn>"
+    }
+  }
+}
