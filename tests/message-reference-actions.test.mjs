@@ -5,6 +5,7 @@ import { createRequire } from 'node:module'
 import ts from 'typescript'
 import { translate } from '../console-ui/src/i18n/locale.mjs'
 import * as chatModel from '../console-ui/src/pages/endpoint-detail/chat-workspace-model.mjs'
+import * as reactionsModel from '../console-ui/src/pages/endpoint-detail/message-reactions-model.mjs'
 
 // Loaded lazily so the page tests below fail on behaviour, not on a missing import, against old code.
 const referenceModel = await import('../console-ui/src/pages/endpoint-detail/message-reference-model.mjs').catch(() => ({}))
@@ -87,6 +88,7 @@ function renderRow({ toasts, onQuote = () => {}, onForward = () => {}, message: 
     './ChatContextMenu': { ChatContextMenu: 'chat-context-menu' },
     '../../utils/console-access.mjs': { hasConsolePermission: () => true },
     './ReactionPickerDialog': { ReactionPickerDialog: () => null },
+    './message-reactions-model.mjs': reactionsModel,
     './rich-segments-model.mjs': { isImageOnlyContent: () => false },
   }
   new Function('require', 'module', 'exports', compiled)(name => Object.hasOwn(mocks, name) ? mocks[name] : require(name), module, module.exports)

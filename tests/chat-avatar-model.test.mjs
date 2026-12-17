@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { conversationAvatarUrl, groupAvatarUrl, knownAvatarIndex, memberAvatarOf, safeAvatarUrl, userAvatarUrl, usesQqNumbers } from '../console-ui/src/pages/endpoint-detail/chat-avatar-model.mjs'
+import { conversationAvatarUrl, groupAvatarUrl, knownAvatarIndex, memberAvatarOf, safeAvatarUrl, userAvatarUrl, usesQqFaces, usesQqNumbers } from '../console-ui/src/pages/endpoint-detail/chat-avatar-model.mjs'
 
 test('QQ-number adapters get qlogo pictures for users and groups', () => {
   for (const adapter of ['icqq', '@zhin.js/adapter-icqq', 'milky', 'onebot11', 'napcat']) assert.equal(usesQqNumbers(adapter), true, adapter)
@@ -46,4 +46,9 @@ test('member rows and message senders feed one userId -> picture index', () => {
   assert.equal(index.get('u2'), undefined)
   assert.equal(index.get('u3'), 'https://cdn.example/m3.png')
   assert.equal(index.get('u4'), 'https://cdn.example/s4.png')
+})
+
+test('QQ face ids draw as faces for QQ-number adapters and official QQ guild reactions', () => {
+  for (const adapter of ['icqq', 'napcat', 'milky', 'qq', '@zhin.js/adapter-qq']) assert.equal(usesQqFaces(adapter), true, adapter)
+  for (const adapter of ['telegram', 'slack', 'discord', '', null]) assert.equal(usesQqFaces(adapter), false, String(adapter))
 })

@@ -18,3 +18,4 @@ export function readMessageReactions(value: unknown): MessageReaction[]
 export function applyReactionChange(list: readonly MessageReaction[] | undefined, change: MessageReactionChange): MessageReaction[]
 export function reactionChips(list: readonly MessageReaction[] | undefined, selfId: string | number | null | undefined): MessageReactionChip[]
 export function readReactionPush(data: unknown): MessageReactionPush | null
+export function reactionText(value: unknown): string

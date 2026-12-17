@@ -89,7 +89,7 @@ import { ChatMessageRow, type MessageDraftReference } from './ChatMessageRow'
 import { ChatAvatar } from './ChatAvatar'
 import { ChatContextMenu, type ChatMenuItem } from './ChatContextMenu'
 import { ConversationSettingsSheet } from './ConversationSettingsSheet'
-import { conversationAvatarUrl, knownAvatarIndex, userAvatarUrl, usesQqNumbers } from './chat-avatar-model.mjs'
+import { conversationAvatarUrl, knownAvatarIndex, userAvatarUrl, usesQqFaces } from './chat-avatar-model.mjs'
 import { nativeQuoteAvailable, referenceSendOptions } from './message-reference-model.mjs'
 import { ChatScrollArea } from './ChatScrollArea'
 import { MessageDiagnosticsProvider } from './MessageDiagnostics'
@@ -1225,7 +1225,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                             senderRole={senderRole}
                             reactions={reactionKind !== null && platformId ? reactionKind : undefined}
                             reactionCounts={reactionChips(reactionsFor(platformId), endpointId)}
-                            qqFaces={usesQqNumbers(adapter)}
+                            qqFaces={usesQqFaces(adapter)}
                             onReact={(emoji) => void reactToMessage(m, emoji)}
                             onRecall={recallable ? () => void recallMessage(m, own, senderLabel) : undefined}
                             onDismiss={dismissLocal}

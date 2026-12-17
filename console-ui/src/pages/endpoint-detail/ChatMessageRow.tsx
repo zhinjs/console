@@ -16,7 +16,7 @@ import { hasConsolePermission } from '../../utils/console-access.mjs'
 import { isImageOnlyContent } from './rich-segments-model.mjs'
 import { ReactionPickerDialog } from './ReactionPickerDialog'
 import type { ReactionOption } from './message-actions-model.mjs'
-import type { MessageReactionChip } from './message-reactions-model.mjs'
+import { reactionText, type MessageReactionChip } from './message-reactions-model.mjs'
 
 export interface MessageDraftReference {
   id: string
@@ -76,7 +76,7 @@ function ReactionChips({ chips, options, qqFaces, onReact }: {
   return (
     <div className="im-reactions" role="group" aria-label={i18n.t('回应')}>
       {chips.map((chip) => {
-        const label = options?.find((option) => option.value === chip.emoji)?.label || chip.emoji
+        const label = options?.find((option) => option.value === chip.emoji)?.label || reactionText(chip.emoji)
         const who = chip.mine ? [i18n.t('我'), ...chip.names] : chip.names
         const title = who.length
           ? i18n.t('{0} 回应了 {1}', [who.join(i18n.t('、')), label])
@@ -95,7 +95,7 @@ function ReactionChips({ chips, options, qqFaces, onReact }: {
           >
             {qqFaces && /^\d+$/u.test(chip.emoji)
               ? <img src={`https://face.viki.moe/apng/${chip.emoji}.png`} alt={label} className="im-reaction-face" referrerPolicy="no-referrer" />
-              : <span className="im-reaction-emoji">{chip.emoji}</span>}
+              : <span className="im-reaction-emoji">{reactionText(chip.emoji)}</span>}
             <span className="im-reaction-count">{chip.count}</span>
           </button>
         )
