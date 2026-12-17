@@ -155,9 +155,11 @@ export function ConfigDriftSection() {
   const context = useContext(ConfigDriftContext)
   const rows = driftRows(context?.drift)
   const unverified = context?.drift?.unverified ?? []
-  if (!context?.drift || (!rows.length && !unverified.length)) return null
+  // Unverifiable `${VAR}` placeholders alone (e.g. written back by Console while the saved account
+  // already holds a real token) are not actionable divergence; avoid an undismissable warning.
+  if (!context?.drift || !rows.length) return null
   // Accounts added in the Console are not drift (#1250 第 88 批): alone they get a neutral note, still with 「写回配置文件」.
-  const consoleAddedOnly = !unverified.length && rows.every(entry => !isDriftDivergence(entry))
+  const consoleAddedOnly = rows.every(entry => !isDriftDivergence(entry))
   return (
     <Alert variant={consoleAddedOnly ? 'default' : 'warning'} className="console-account-notice">
       <AlertTitle>{consoleAddedOnly ? i18n.t('Console 新增的账号还没写进配置文件') : i18n.t('账号与配置文件不一致')}</AlertTitle>

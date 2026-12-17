@@ -232,6 +232,9 @@ test('an account added in the Console reads 「Console 新增」, keeps 写回�
   assert.match(both, /账号与配置文件不一致/)
   assert.match(both, /<span data-variant="warning">配置文件中没有<\/span>/)
   assert.equal(driftRows(contextValue.drift).length, 1)
+  // Unverified `${VAR}` placeholders alone (no diverging rows) must not render an undismissable warning banner.
+  const unverifiedOnly = render({ ...contextValue, drift: readConfigDrift({ ...drift([]), unverified: [{ id: 'zhin', paths: ['token'] }] }) })
+  assert.equal(unverifiedOnly, '')
 })
 
 // ── (e) 初始化向导第 1 步 ────────────────────────────────────────────────────────────────────
