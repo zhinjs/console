@@ -345,7 +345,7 @@ test('every new string has an English translation', () => {
   for (const key of [
     CHAT_ROLE_COPY.simulatedIdentity, CHAT_ROLE_COPY.simulatedSender, CHAT_ROLE_COPY.simulatedSendersOmitted, '打开 Sandbox', 'Console 新增',
     CHAT_ROLE_COPY.noSpeakingIdentity, CHAT_ROLE_COPY.simulatedCannotGrant, CHAT_ROLE_COPY.simulatedOptionsNote,
-    'Console 新增的账号还没写进配置文件', '这些账号是在 Console 里新增的，按已保存的账号照常运行；需要让 zhin.config.yml 也记下它们时，写回配置文件。',
+    '检测到 zhin.config.yml 中有与数据库不同的账号配置', '账号配置统一保存在数据库中，环境变量保存在 .env；点击「导入到账号管理」后会自动从 zhin.config.yml 清理已导入的条目。',
   ]) {
     assert.ok(Object.hasOwn(englishMessages, key), key)
     assert.doesNotMatch(englishMessages[key], cjk, key)

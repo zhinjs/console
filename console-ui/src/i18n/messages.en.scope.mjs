@@ -190,8 +190,6 @@ export const scopeMessages = Object.freeze({
   "模拟发送者不出现在这里；在 Sandbox 打开「以我的聊天身份发言」后，你的 Sandbox 身份会出现": "Simulated senders are not listed here; once you turn on \"Speak as my chat identity\" in the Sandbox, your Sandbox identity appears",
   "打开 Sandbox": "Open Sandbox",
   "Console 新增": "Added in the Console",
-  "Console 新增的账号还没写进配置文件": "Accounts added in the Console are not in the configuration file yet",
-  "这些账号是在 Console 里新增的，按已保存的账号照常运行；需要让 zhin.config.yml 也记下它们时，写回配置文件。": "These accounts were added in the Console and run as saved; write them back to the configuration file when zhin.config.yml should list them too.",
   "连接与平台管理": "Connection & platform management",
   "当前身份没有访问该工作台的权限。": "Your current role cannot access this workbench.",
   "正在加载工作台…": "Loading workbench…",
