@@ -74,3 +74,12 @@ test('every user of the hook shows the read error, so no page waits forever or b
   assert.match(personal, /m\.readError \? <ErrorAlert error=\{m\.readError\.text\} \/>/)
   assert.match(personal, /!m\.error && !m\.readError && !owner && !m\.busy/)
 })
+
+test('a code the Console has no text for (gateway instance_unavailable, storage-unavailable) is a read error with the code', async () => {
+  for (const [status, code] of [[503, 'instance_unavailable'], [504, 'instance_timeout'], [503, 'storage-unavailable']]) {
+    const read = inferenceReadError(await rejection(json(status, { success: false, code })))
+    assert.match(read.text, new RegExp(`HTTP ${status}`))
+    assert.equal(read.detail, `HTTP ${status} · ${code}`)
+  }
+  assert.equal(inferenceReadError(new InferenceRequestError('storage-integrity', 503)), null)
+})

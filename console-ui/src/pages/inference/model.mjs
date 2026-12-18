@@ -118,8 +118,8 @@ export function inferenceError(error, locale = 'zh-CN') {
  * code, each with the HTTP status. `null` for failures the Host named (they keep `inferenceError`).
  */
 export function inferenceReadError(error, locale = 'zh-CN') {
-  // A Host that named the failure (a code, or diagnostics in `details`) keeps its own text.
-  if (error instanceof InferenceRequestError && (error.code !== 'unavailable' || error.details)) return null
+  // A failure with authored text (a known code, or diagnostics in `details`) keeps it.
+  if (error instanceof InferenceRequestError && (error.details || (error.code !== 'unavailable' && knownErrorText(error, locale) !== null))) return null
   const t = (message, values) => translate(locale, message, values)
   const status = error instanceof InferenceRequestError && Number.isInteger(error.status) ? error.status : undefined
   if (!(error instanceof InferenceRequestError))
@@ -135,10 +135,15 @@ export function inferenceReadError(error, locale = 'zh-CN') {
     text: status >= 500
       ? t('Host 读取模型配置时出错（HTTP {0}），详情见 Host 日志。请稍后重试。', [status])
       : t('模型配置没有读到（HTTP {0}），请稍后重试。', [status]),
-    detail: `HTTP ${status}`,
+    // A code the Console has no text for (gateway `instance_unavailable`, instance `storage-unavailable`).
+    detail: error.code !== 'unavailable' && DIAGNOSTIC_CODE.test(error.code) ? `HTTP ${status} · ${error.code}` : `HTTP ${status}`,
   }
 }
 function inferenceErrorText(error, locale) {
+  return knownErrorText(error, locale) ?? translate(locale, '操作未完成，请稍后重新读取。')
+}
+/** The authored text of a failure the Console recognises, or `null` (an unknown or missing code). */
+function knownErrorText(error, locale) {
   const code = error instanceof InferenceRequestError ? error.code : 'unavailable'
   if (error instanceof InferenceRequestError && error.reason) return REFUSAL_TEXT[error.reason](locale)
   // A failed account preparation (424 since zhinjs/zhin#1260); the driver code may also come as `details.preparationCode`.
@@ -175,7 +180,7 @@ function inferenceErrorText(error, locale) {
   if (code === 'storage-integrity') return translate(locale, '模型存储完整性异常，请由管理员检查。')
   if (code === 'not-installed') return translate(locale, '这个 Host 没有模型接口：没有安装 Agent，或 Host 版本较旧。只用 IM 时可以忽略；需要 AI 回复时先在插件市场安装 Agent。')
   if (code === 'outcome-unknown') return translate(locale, '操作结果尚未确认，请查询结果后再操作。')
-  return translate(locale, '操作未完成，请稍后重新读取。')
+  return null
 }
 /**
  * What 「认证响应异常」 means for an account (#64 `inference-error-details-ignored`): the kind of
