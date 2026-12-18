@@ -41,7 +41,8 @@ function PersonalSessionScope({ sessionKey, connectionScope, preferredOwnerId }:
         />
       ) : null}
       {m.error ? <ErrorAlert error={m.error} /> : null}
-      {!m.error && !owner && !m.busy ? (
+      {m.readError ? <ErrorAlert error={m.readError.text} /> : null}
+      {!m.error && !m.readError && !owner && !m.busy ? (
         <p className="text-sm text-muted-foreground">{i18n.t("请使用关联此会话的个人身份登录。")}</p>
       ) : null}
       {owner && isPersonalSessionKey(sessionKey) ? (

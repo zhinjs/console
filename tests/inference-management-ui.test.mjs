@@ -859,3 +859,21 @@ test('reading someone else’s subsequent revision after an own commit cannot mo
   assert.equal(f.calls.filter(call => call.url.includes('/apply')).length, 1)
   f.page.unmount(); f.runtime.unmount()
 })
+
+test('a failed read is a read error with its reason, cleared by the next read', async () => {
+  const f = fixture()
+  f.answer('/owners', [owner()])
+  await f.runtime.settle()
+  f.answer('/inference', { success: false }, 500)
+  await f.runtime.settle()
+  assert.equal(f.runtime.value.error, '')
+  assert.match(f.runtime.value.readError.text, /HTTP 500/)
+  const retry = f.runtime.value.load()
+  await f.runtime.settle()
+  assert.equal(f.runtime.value.readError, null)
+  await ready(f)
+  await retry
+  assert.equal(f.runtime.value.readError, null)
+  assert.equal(f.runtime.value.view.ownerId, 'owner')
+  f.runtime.unmount()
+})

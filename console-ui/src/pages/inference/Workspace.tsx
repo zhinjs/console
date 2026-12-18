@@ -87,6 +87,9 @@ export function InferenceWorkspace({ connectionScope }: { connectionScope?: stri
           <AlertDescription>{i18n.t("当前身份只能查看，修改模型配置需要 agent.configure 权限。")}</AlertDescription>
         </Alert>
       ) : null}
+      {m.readError ? (
+        <StatusState kind="error" compact description={m.readError.text} error={m.readError.detail} onRetry={() => void m.load()} />
+      ) : null}
       {m.error ? <ErrorAlert error={m.error} /> : null}
       {m.pending ? (
         <Alert>
