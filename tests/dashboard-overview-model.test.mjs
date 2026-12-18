@@ -129,3 +129,22 @@ test('dashboard overview renders all configured bot accounts by default without 
   assert.match(section, /grid-cols-1 gap-4 sm:grid-cols-2/)
   assert.match(section, /accountRows\.map\(\(endpoint\)/)
 })
+
+test('最近运行动态: an unread list reads 暂时读不到, only a list read empty reads 暂无 (Host 500 / timeout repro)', async () => {
+  const { recentActivityNotice } = await import('../console-ui/src/pages/dashboard-overview-model.mjs')
+  // /api/stats or /api/system/status failed: the page drops the list (null) and the log stats error.
+  assert.equal(recentActivityNotice(null, null), '暂时读不到运行动态')
+  assert.equal(recentActivityNotice(undefined), '暂时读不到运行动态')
+  assert.equal(recentActivityNotice([], null), '暂无近期运行记录')
+  assert.equal(recentActivityNotice(null, '日志统计读取失败'), '日志统计读取失败')
+  assert.equal(recentActivityNotice([], '日志统计读取失败'), '日志统计读取失败')
+  assert.equal(recentActivityNotice([{ id: '1' }], '日志统计读取失败'), null)
+  assert.equal(recentActivityNotice(null, null, (text) => `en:${text}`), 'en:暂时读不到运行动态')
+
+  const page = readFileSync(new URL('../console-ui/src/pages/dashboard.tsx', import.meta.url), 'utf8')
+  const failure = page.slice(page.indexOf('} catch (caught) {'), page.indexOf('} finally {'))
+  assert.match(failure, /setRecentLogs\(null\)/, 'a failed read leaves the list unread, not empty')
+  assert.doesNotMatch(page, /setRecentLogs\(\[\]\)/)
+  const fetcher = page.slice(page.indexOf('async function fetchRecentLogs'), page.indexOf('function formatLogTime'))
+  assert.doesNotMatch(fetcher, /return \[\]/, 'a failed /api/logs read is not an empty list')
+})

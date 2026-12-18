@@ -7,3 +7,4 @@ export interface EndpointLoginTaskLike { readonly adapter: string; readonly endp
 export function endpointStatusTone(endpoint: EndpointStatusLike | null | undefined, tasks?: readonly EndpointLoginTaskLike[] | null): EndpointStatusTone
 export function endpointStatusLabel(endpoint: EndpointStatusLike | null | undefined, t?: (text: string) => string, tasks?: readonly EndpointLoginTaskLike[] | null): string
 export function latestConversations(records: readonly MessageRecord[] | null | undefined, limit?: number): MessageRecord[]
+export function recentActivityNotice(recentLogs: readonly unknown[] | null | undefined, logReadError?: string | null, t?: (text: string) => string): string | null

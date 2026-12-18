@@ -126,7 +126,7 @@ test('empty states with a clear scene carry the library illustration and their n
     'console-ui/src/pages/cron.tsx': [/<StatusState kind="empty" illustration="tasks" title=\{i18n\.t\("暂无持久化定时任务"\)\}/, /action=\{[^}]*label: i18n\.t\("新建定时任务"\)/],
     'console-ui/src/pages/TaskOverview.tsx': [/<StatusState kind="empty" illustration="tasks" title=\{i18n\.t\("还没有任务"\)\}/],
     'console-ui/src/pages/assistant-jobs.tsx': [/<StatusState kind="empty" illustration="tasks" title=\{i18n\.t\("暂无任务"\)\}/],
-    'console-ui/src/pages/dashboard.tsx': [/i18n\.t\('暂无近期运行记录'\)/, /i18n\.t\('还没有连接渠道'\)/],
+    'console-ui/src/pages/dashboard.tsx': [/recentActivityNotice\(recentLogs, optional\.logReadError/, /i18n\.t\('还没有连接渠道'\)/],
     'console-ui/src/pages/scope/records-panel.tsx': [/illustration="messages" title=\{i18n\.t\('还没有聊天记录'\)\}/],
     'console-ui/src/pages/agent-sessions.tsx': [/illustration="messages"\s+title=\{i18n\.t\('这里不显示个人会话的对话'\)\}/, /action=\{\{ label: i18n\.t\('查看执行过程'\)/],
     'console-ui/src/pages/not-found.tsx': [/<EmptyIllustration name="not-found"/],

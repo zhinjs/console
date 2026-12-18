@@ -39,3 +39,15 @@ export function latestConversations(records, limit = 4) {
   }
   return [...seen.values()].sort((a, b) => b.timestamp - a.timestamp).slice(0, Math.max(0, limit))
 }
+
+/**
+ * The line 最近运行动态 shows instead of rows, or null when there are rows. `recentLogs` is null when
+ * the list was not read (the Host or the log list failed or timed out): that reads 暂时读不到, never
+ * 暂无 — only a list that was read and came back empty is an empty state. The log statistics' own
+ * read error, when there is one, explains either case better and wins.
+ */
+export function recentActivityNotice(recentLogs, logReadError = null, t = (text) => text) {
+  if (Array.isArray(recentLogs) && recentLogs.length > 0) return null
+  if (logReadError) return logReadError
+  return recentLogs == null ? t('暂时读不到运行动态') : t('暂无近期运行记录')
+}

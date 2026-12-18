@@ -79,7 +79,7 @@ import { useInboxCacheScope } from '../utils/useInboxCacheScope'
 import { ATTENTION_PATH, DASHBOARD_ATTENTION_LIMIT, attentionInstanceNotice } from './attention/attention-model.mjs'
 import { AttentionSummaryList } from './attention/AttentionSummaryList'
 import { useAttention } from './attention/use-attention'
-import { endpointStatusLabel, endpointStatusTone } from './dashboard-overview-model.mjs'
+import { endpointStatusLabel, endpointStatusTone, recentActivityNotice } from './dashboard-overview-model.mjs'
 import { useEndpointsAndLogin, useLoginTaskTypeLabel, WaitingLoginBadge } from './scope/login-tasks'
 import { mcpDashboardDetail, summarizeMcp, type McpSummary } from './introspection/mcp-status-model.mjs'
 import './attention/attention.css'
@@ -214,15 +214,15 @@ async function fetchLogOverview(
 async function fetchRecentLogs(
   signal: AbortSignal,
   locale: 'zh-CN' | 'en' = 'zh-CN',
-): Promise<RecentLogEntry[]> {
+): Promise<RecentLogEntry[] | null> {
   try {
     const response = await apiFetch(
       `${CONSOLE_REST.LOGS}?page=1&pageSize=${RECENT_LOGS_LIMIT}`,
       { signal },
     )
-    if (!response.ok) return []
+    if (!response.ok) return null
     const body = await response.json()
-    if (body?.success !== true || !logPayloadAvailability(body, locale).available) return []
+    if (body?.success !== true || !logPayloadAvailability(body, locale).available) return null
     const rawRows = Array.isArray(body.data)
       ? body.data
       : body.data && typeof body.data === 'object' && Array.isArray((body.data as { logs?: unknown[]; items?: unknown[] }).logs)
@@ -252,7 +252,7 @@ async function fetchRecentLogs(
     }
     return entries
   } catch {
-    return []
+    return null
   }
 }
 
@@ -372,7 +372,7 @@ export default function HomePage() {
   const [stats, setStats] = useState<Stats | null>(null)
   const [systemStatus, setSystemStatus] = useState<SystemStatus | null>(null)
   const [telemetryHistory, setTelemetryHistory] = useState<TelemetrySample[]>([])
-  const [recentLogs, setRecentLogs] = useState<RecentLogEntry[]>([])
+  const [recentLogs, setRecentLogs] = useState<RecentLogEntry[] | null>(null)
   const [optional, setOptional] = useState<OptionalOverview>(EMPTY_OPTIONAL)
   const [controlState, setControlState] = useState<ControlState | null>(null)
   const [controlUpdating, setControlUpdating] = useState<ControlSwitchKey | null>(null)
@@ -456,7 +456,7 @@ export default function HomePage() {
       const reason = caught as Error
       setStats(null)
       setSystemStatus(null)
-      setRecentLogs([])
+      setRecentLogs(null)
       setControlState(null)
       setOptional(EMPTY_OPTIONAL)
       setError(
@@ -476,7 +476,7 @@ export default function HomePage() {
     setStats(null)
     setSystemStatus(null)
     setTelemetryHistory([])
-    setRecentLogs([])
+    setRecentLogs(null)
     setControlState(null)
     setOptional(EMPTY_OPTIONAL)
     setError(null)
@@ -941,9 +941,9 @@ export default function HomePage() {
               </Link>
             </div>
 
-            {recentLogs.length === 0 ? (
+            {!recentLogs || recentLogs.length === 0 ? (
               <p className="mt-3 text-xs text-muted-foreground">
-                {optional.logReadError ?? i18n.t('暂无近期运行记录')}
+                {recentActivityNotice(recentLogs, optional.logReadError, (text) => i18n.t(text))}
               </p>
             ) : (
               <ul className="mt-3 divide-y divide-foreground/[0.06] dark:divide-white/[0.06]">

@@ -3649,6 +3649,7 @@ export const englishMessages = Object.freeze({
   "最近运行动态": "Recent runtime activity",
   "查看全部日志": "View all logs",
   "暂无近期运行记录": "No recent runtime logs",
+  "暂时读不到运行动态": "Runtime activity is unavailable right now",
   "系统运行态势": "System posture",
   "系统指标与运行环境": "System metrics & runtime",
   "Heap 内存": "Heap Memory",
