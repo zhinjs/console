@@ -207,6 +207,9 @@ export function OneScreenConfig({ connectionScope, onOpenAdvanced }: OneScreenCo
     if (m.busy) {
       return <StatusState kind="loading" compact title={i18n.t("正在读取模型配置…")} />
     }
+    if (m.readError) {
+      return <StatusState kind="error" compact description={m.readError.text} error={m.readError.detail} onRetry={() => void m.load()} />
+    }
     if (m.error) {
       return <ErrorAlert error={m.error} />
     }
@@ -265,6 +268,9 @@ export function OneScreenConfig({ connectionScope, onOpenAdvanced }: OneScreenCo
         </Alert>
       ) : null}
 
+      {m.readError ? (
+        <StatusState kind="error" compact description={m.readError.text} error={m.readError.detail} onRetry={() => void m.load()} />
+      ) : null}
       {m.error ? <ErrorAlert error={m.error} /> : null}
 
       {m.pending ? (

@@ -60,3 +60,17 @@ test('the hook keeps read errors apart and the workspace shows 读取失败 with
   const workspace = await readFile(new URL('../console-ui/src/pages/inference/Workspace.tsx', import.meta.url), 'utf8')
   assert.match(workspace, /m\.readError \? \(\s*<StatusState kind="error"[^>]*description=\{m\.readError\.text\} error=\{m\.readError\.detail\} onRetry=\{\(\) => void m\.load\(\)\}/)
 })
+
+test('a Host-sent unavailable with diagnostics keeps its details text', async () => {
+  const error = await rejection(json(503, { success: false, code: 'unavailable', details: { step: 'identity' } }))
+  assert.equal(inferenceReadError(error), null)
+})
+
+test('every user of the hook shows the read error, so no page waits forever or blames the login', async () => {
+  const one = await readFile(new URL('../console-ui/src/pages/inference/OneScreenConfig.tsx', import.meta.url), 'utf8')
+  assert.match(one, /if \(m\.readError\) \{\n\s+return <StatusState kind="error"[^>]*onRetry=\{\(\) => void m\.load\(\)\}/)
+  assert.equal(one.match(/m\.readError \? \(/g)?.length, 1, 'also below the loaded view')
+  const personal = await readFile(new URL('../console-ui/src/pages/PersonalSessionPanel.tsx', import.meta.url), 'utf8')
+  assert.match(personal, /m\.readError \? <ErrorAlert error=\{m\.readError\.text\} \/>/)
+  assert.match(personal, /!m\.error && !m\.readError && !owner && !m\.busy/)
+})

@@ -118,7 +118,8 @@ export function inferenceError(error, locale = 'zh-CN') {
  * code, each with the HTTP status. `null` for failures the Host named (they keep `inferenceError`).
  */
 export function inferenceReadError(error, locale = 'zh-CN') {
-  if (error instanceof InferenceRequestError && error.code !== 'unavailable') return null
+  // A Host that named the failure (a code, or diagnostics in `details`) keeps its own text.
+  if (error instanceof InferenceRequestError && (error.code !== 'unavailable' || error.details)) return null
   const t = (message, values) => translate(locale, message, values)
   const status = error instanceof InferenceRequestError && Number.isInteger(error.status) ? error.status : undefined
   if (!(error instanceof InferenceRequestError))

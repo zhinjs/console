@@ -76,7 +76,7 @@ test('permission, execution, diagnostic and task errors separate 401/403 and nam
 
 test('PersonalSessionPanel guards login prompt on !m.error and uses kind=404 for missing session', () => {
   const source = read('PersonalSessionPanel.tsx')
-  assert.match(source, /!m\.error && !owner && !m\.busy/)
+  assert.match(source, /!m\.error && !m\.readError && !owner && !m\.busy/)
   assert.match(source, /kind: '404'/)
   assert.match(source, /<ErrorAlert kind=\{error\.kind\}/)
 })
