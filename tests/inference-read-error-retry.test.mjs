@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import test from 'node:test'
+import { inferenceError, inferenceReadError, inferenceRequest, InferenceRequestError } from '../console-ui/src/pages/inference/model.mjs'
+
+// 「AI 与模型」 read failures (Host 500 without a code, a reply that is not JSON, no reply at all) all became
+// code 'unavailable' and fell through to the write fallback 「操作未完成，请稍后重新读取。」: no reason, no 重试.
+const VAGUE = '操作未完成，请稍后重新读取。'
+async function rejection(fetch) {
+  try { await inferenceRequest(fetch, {}) } catch (error) { return error }
+  assert.fail('expected a rejection')
+}
+const json = (status, body) => async () => ({ ok: status < 400, status, json: async () => body })
+const html = status => async () => ({ ok: status < 400, status, json: async () => { throw new SyntaxError('Unexpected token <') } })
+const offline = async () => { throw new TypeError('Failed to fetch') }
+
+test('a Host 500 without a code says HTTP 500 and the Host log', async () => {
+  const error = await rejection(json(500, { success: false, error: 'boom' }))
+  assert.equal(error.code, 'unavailable')
+  const read = inferenceReadError(error)
+  assert.match(read.text, /HTTP 500/)
+  assert.match(read.text, /Host 日志/)
+  assert.equal(read.detail, 'HTTP 500')
+  assert.notEqual(read.text, VAGUE)
+})
+
+test('a reply that is not JSON names the status and the proxy', async () => {
+  const error = await rejection(html(502))
+  assert.equal(error.transport, 'invalid-response')
+  const read = inferenceReadError(error)
+  assert.match(read.text, /HTTP 502/)
+  assert.match(read.text, /反向代理/)
+  assert.match(read.detail, /HTTP 502 · 回复不是 JSON/)
+})
+
+test('no reply at all says so instead of inventing a status', async () => {
+  const error = await rejection(offline)
+  assert.equal(error.transport, 'network')
+  const read = inferenceReadError(error)
+  assert.match(read.text, /没有收到 Host 的回复/)
+  assert.doesNotMatch(read.text, /HTTP/)
+})
+
+test('failures the Host named keep their own text; writes keep the old fallback', async () => {
+  assert.equal(inferenceReadError(new InferenceRequestError('forbidden', 403)), null)
+  assert.equal(inferenceReadError(new InferenceRequestError('not-installed', 404)), null)
+  assert.equal(inferenceError(new InferenceRequestError('unavailable', 500)), VAGUE)
+})
+
+test('English read errors are fully translated', async () => {
+  for (const error of [await rejection(json(500, {})), await rejection(html(502)), await rejection(offline), new Error('x')]) {
+    const read = inferenceReadError(error, 'en')
+    assert.doesNotMatch(read.text + read.detail, /[一-鿿]/u)
+  }
+})
+
+test('the hook keeps read errors apart and the workspace shows 读取失败 with 重试', async () => {
+  const hook = await readFile(new URL('../console-ui/src/pages/inference/useInferenceManagement.ts', import.meta.url), 'utf8')
+  assert.match(hook, /const read = inferenceReadError\(failure, copy\.current\.locale\)\n\s+if \(read\) setReadError\(read\)\n\s+else setError\(inferenceError\(failure/)
+  const workspace = await readFile(new URL('../console-ui/src/pages/inference/Workspace.tsx', import.meta.url), 'utf8')
+  assert.match(workspace, /m\.readError \? \(\s*<StatusState kind="error"[^>]*description=\{m\.readError\.text\} error=\{m\.readError\.detail\} onRetry=\{\(\) => void m\.load\(\)\}/)
+})

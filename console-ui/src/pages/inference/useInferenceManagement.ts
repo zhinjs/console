@@ -8,6 +8,7 @@ import {
   inferenceRequest,
   applyInferenceChange,
   inferenceError,
+  inferenceReadError,
   InferenceRequestError,
   resourceBindings,
   readPendingMutation,
@@ -76,6 +77,8 @@ export function useInferenceManagement(connectionScope?: string, initialOwnerId?
   const view = source?.view ?? null
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  // A failed read of owners / the view: shown as 「读取失败」 with the reason and 重试, apart from write errors.
+  const [readError, setReadError] = useState<{ text: string; detail: string } | null>(null)
   const [pending, setPending] = useState<string | null>(null)
   const epoch = useRef(0)
   const alive = useRef(true)
@@ -134,6 +137,7 @@ export function useInferenceManagement(connectionScope?: string, initialOwnerId?
     busyOperation.current = id
     setBusy(true)
     setError('')
+    setReadError(null)
     try {
       const available = await inferenceRequest<Owner[]>(apiFetch, {
         path: '/owners',
@@ -170,7 +174,9 @@ export function useInferenceManagement(connectionScope?: string, initialOwnerId?
           owner.current = ''
           setOwnerId('')
         }
-        setError(inferenceError(failure, copy.current.locale))
+        const read = inferenceReadError(failure, copy.current.locale)
+        if (read) setReadError(read)
+        else setError(inferenceError(failure, copy.current.locale))
       }
     } finally {
       if (connectionActive() && busyOperation.current === id) {
@@ -192,6 +198,7 @@ export function useInferenceManagement(connectionScope?: string, initialOwnerId?
     setObserved(null)
     setPending(null)
     setError('')
+    setReadError(null)
     setBusy(false)
     // Resolve a deep link before requesting the first view. Later reloads retain the selected owner.
     void load(initialOwnerId ?? '')
@@ -357,6 +364,8 @@ export function useInferenceManagement(connectionScope?: string, initialOwnerId?
     source,
     busy,
     error,
+    /** Why the last read failed (`inferenceReadError`); `null` while reading or after a good read. */
+    readError,
     setError: (message: string) => {
       if (active()) setError(message)
     },

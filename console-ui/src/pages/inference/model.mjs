@@ -81,7 +81,10 @@ export async function inferenceRequest(fetch, { path = '', ownerId, body, method
     result = await response.json()
   } catch {
     // A Host without the Agent has no inference routes at all (404, possibly not JSON).
-    throw new InferenceRequestError(response?.status === 404 ? 'not-installed' : 'unavailable', response?.status)
+    const failure = new InferenceRequestError(response?.status === 404 ? 'not-installed' : 'unavailable', response?.status)
+    // No reply at all, or a reply that is not the Host's JSON (an error page of a proxy or gateway).
+    failure.transport = response ? 'invalid-response' : 'network'
+    throw failure
   }
   if (!response.ok || result.success !== true)
     throw new InferenceRequestError(
@@ -108,6 +111,31 @@ export function inferenceCanConfigure(access = getConsoleAccess()) {
 export function inferenceError(error, locale = 'zh-CN') {
   const message = inferenceErrorText(error, locale)
   return error instanceof InferenceRequestError && !error.reason ? message + detailsSuffix(error.details, locale) : message
+}
+/**
+ * Why reading the models failed, for the page's 「读取失败」 state with 重试 (instead of the write
+ * fallback 「操作未完成」): no reply, a reply that is not the Host's JSON, or a Host error without a
+ * code, each with the HTTP status. `null` for failures the Host named (they keep `inferenceError`).
+ */
+export function inferenceReadError(error, locale = 'zh-CN') {
+  if (error instanceof InferenceRequestError && error.code !== 'unavailable') return null
+  const t = (message, values) => translate(locale, message, values)
+  const status = error instanceof InferenceRequestError && Number.isInteger(error.status) ? error.status : undefined
+  if (!(error instanceof InferenceRequestError))
+    return { text: t('模型配置没有读到，请稍后重试。'), detail: error instanceof Error && error.message ? error.message : String(error) }
+  if (error.transport === 'network')
+    return { text: t('没有收到 Host 的回复。请检查网络和 Host 是否在运行，然后重试。'), detail: t('网络请求失败') }
+  if (error.transport === 'invalid-response')
+    return {
+      text: t('Host 的回复不是模型数据（HTTP {0}），可能是反向代理或网关返回了错误页。请检查后重试。', [status]),
+      detail: t('HTTP {0} · 回复不是 JSON', [status]),
+    }
+  return {
+    text: status >= 500
+      ? t('Host 读取模型配置时出错（HTTP {0}），详情见 Host 日志。请稍后重试。', [status])
+      : t('模型配置没有读到（HTTP {0}），请稍后重试。', [status]),
+    detail: `HTTP ${status}`,
+  }
 }
 function inferenceErrorText(error, locale) {
   const code = error instanceof InferenceRequestError ? error.code : 'unavailable'

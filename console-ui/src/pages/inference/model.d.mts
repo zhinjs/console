@@ -224,6 +224,8 @@ export class InferenceRequestError extends Error {
   path?: string
   /** Diagnostics of an expected failure (`details`, zhinjs/zhin#1270), short codes only. */
   details?: InferenceFailureDetails
+  /** Set when no Host JSON came back: no reply at all, or a reply that is not JSON. */
+  transport?: 'network' | 'invalid-response'
 }
 export interface InferenceFailureDetails {
   step?: string
@@ -248,6 +250,7 @@ export function inferenceRequest<T = unknown>(
 export const INFERENCE_CONFIGURE_PERMISSION: 'agent.configure'
 export function inferenceCanConfigure(access?: import('../../utils/console-access.mjs').ConsoleAccess): boolean
 export function inferenceError(error: unknown, locale?: 'zh-CN' | 'en'): string
+export function inferenceReadError(error: unknown, locale?: 'zh-CN' | 'en'): { text: string; detail: string } | null
 export function resourceBindings(
   view: View
 ): Record<'services' | 'accounts' | 'profiles', Record<string, string>>
