@@ -119,7 +119,7 @@ export function inferenceError(error, locale = 'zh-CN') {
  */
 export function inferenceReadError(error, locale = 'zh-CN') {
   // A failure with authored text (a known code, or diagnostics in `details`) keeps it.
-  if (error instanceof InferenceRequestError && (error.details || (error.code !== 'unavailable' && knownErrorText(error, locale) !== null))) return null
+  if (error instanceof InferenceRequestError && (error.details || error.reason || (error.code !== 'unavailable' && knownErrorText(error, locale) !== null))) return null
   const t = (message, values) => translate(locale, message, values)
   const status = error instanceof InferenceRequestError && Number.isInteger(error.status) ? error.status : undefined
   if (!(error instanceof InferenceRequestError))

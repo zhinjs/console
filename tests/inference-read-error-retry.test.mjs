@@ -83,3 +83,9 @@ test('a code the Console has no text for (gateway instance_unavailable, storage-
   }
   assert.equal(inferenceReadError(new InferenceRequestError('storage-integrity', 503)), null)
 })
+
+test('a refusal reason keeps its authored text even without a code', async () => {
+  const error = await rejection(json(400, { success: false, reason: 'environment-name' }))
+  assert.equal(inferenceReadError(error), null)
+  assert.match(inferenceError(error), /_API_KEY/)
+})
