@@ -36,3 +36,55 @@ test('every message verifySubmission returns for the login card has English', ()
   assert.equal(verdict.message, '这次验证已超时，请按当前步骤重新验证。')
   assert.equal(translate('en', verdict.message).match(CJK), null)
 })
+
+// english-label-table-gaps (12-19): the same pattern in the command center, the plugin status
+// badge, schedule presets / action modes, ambient behaviour hints and the settings section titles.
+const tableValues = (source, start, end, pattern) => {
+  const from = source.indexOf(start)
+  assert.ok(from >= 0, `${start} found`)
+  const body = source.slice(from, source.indexOf(end, from))
+  return [...body.matchAll(pattern)].map(match => match[1])
+}
+const assertEnglish = (values, minimum) => {
+  assert.ok(values.length >= minimum, `expected at least ${minimum} values, got ${values.length}`)
+  // Values that are already English (e.g. 'Webhook') need no entry.
+  assert.deepEqual(missing(values.filter(value => CJK.test(value))), [])
+  assert.deepEqual(values.filter(value => CJK.test(translate('en', value))), [])
+}
+
+test('every command center route description and quick action has English', () => {
+  const source = read('components/ConsoleCommandCenter.tsx')
+  assertEnglish(tableValues(source, 'const ROUTE_DESCRIPTIONS', '\n}\n', /'[^']+':\s*'([^']+)'/g), 30)
+  // Titles, groups and descriptions of the quick actions, the log panel action and the system actions;
+  // `keywords` are search terms and stay untranslated.
+  const fields = /\b(?:title|group|description):\s*'([^']+)'/g
+  assertEnglish(tableValues(source, 'const LOG_PANEL_ACTION', '\n}\n', fields), 3)
+  assertEnglish(tableValues(source, 'const QUICK_ACTIONS', '\n]\n', fields), 24)
+  assertEnglish(tableValues(source, 'const systemActions', 'return [', /group:\s*'([^']+)'/g), 3)
+  assert.equal(translate('en', '管理已安装插件、配置与功能商店').match(CJK), null)
+})
+
+test('every plugin management status badge has English, and missing config reads as plugin status', async () => {
+  const source = read('pages/plugin-management-model.mjs')
+  assertEnglish(tableValues(source, 'const statuses', '});', /:\s*'([^']+)'/g), 7)
+  const { managementLabel } = await import('../console-ui/src/pages/plugin-management-model.mjs')
+  assert.equal(managementLabel({ status: 'enabled' }, 'en'), 'Applied')
+  assert.equal(managementLabel({ status: 'missing-config' }, 'en'), 'Not configured')
+  assert.equal(managementLabel({ status: 'missing-config' }, 'zh-CN'), '未配置')
+  // The AI page keeps its own wording for the same Chinese text.
+  assert.equal(translate('en', '未配置'), 'Not set')
+})
+
+test('every schedule preset, action mode and calendar option has English', () => {
+  const source = read('pages/schedules.tsx')
+  assertEnglish(tableValues(source, 'const CRON_PRESETS', '] as const', /labelKey:\s*'([^']+)'/g), 5)
+  assertEnglish(tableValues(source, 'const ACTION_MODES', '\n]\n', /labelKey:\s*'([^']+)'/g), 4)
+  assertEnglish(tableValues(source, 'const SCHEDULE_KIND_OPTIONS', '\n]\n', /(?:labelKey|badgeKey):\s*'([^']+)'/g), 8)
+})
+
+test('every ambient behaviour choice and settings section title has English', () => {
+  const ambient = read('pages/ambient-engagement-model.mjs')
+  assertEnglish(tableValues(ambient, 'export const BEHAVIOR_CHOICES', '])', /(?:label|hint):\s*'([^']+)'/g), 6)
+  const settings = read('pages/settings-model.mjs')
+  assertEnglish(tableValues(settings, 'const SECTIONS = {', '\n}\n', /\[\s*'([^']+)'/g), 4)
+})

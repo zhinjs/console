@@ -28,6 +28,7 @@ export const scheduleAgentMessages = Object.freeze({
   // 定时任务内部 UX 简化
   "AI 生成内容": "AI-generated message",
   "固定提醒文本": "Fixed reminder text",
+  "直调工具": "Call a tool directly",
   "设定好执行时间与内容，到点后机器人会自动执行并发送到指定聊天。": "Set a time and message, and the bot will run it automatically and post to the chosen chat.",
   "到点后让 AI 按你的说明生成内容，并发送到指定聊天。": "When it triggers, AI writes a message from your instructions and sends it to the chosen chat.",
   "到点后直接发送固定提醒文本，不消耗 AI 额度。": "Sends your fixed reminder text directly without using any AI quota.",
@@ -41,6 +42,9 @@ export const scheduleAgentMessages = Object.freeze({
   "每周": "Weekly",
   "每月": "Monthly",
   "每小时": "Hourly",
+  "每天 09:00": "Daily at 09:00",
+  "每 30 分钟": "Every 30 minutes",
+  "每周一 09:00": "Mondays at 09:00",
   "自定义 Cron": "Custom Cron",
   "小时": "Hour",
   "分钟": "Minute",
