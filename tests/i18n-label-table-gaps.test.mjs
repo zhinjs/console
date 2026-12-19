@@ -62,6 +62,9 @@ test('every command center route description and quick action has English', () =
   assertEnglish(tableValues(source, 'const QUICK_ACTIONS', '\n]\n', fields), 24)
   assertEnglish(tableValues(source, 'const systemActions', 'return [', /group:\s*'([^']+)'/g), 3)
   assert.equal(translate('en', '管理已安装插件、配置与功能商店').match(CJK), null)
+  // Route search hints supply the description when ROUTE_DESCRIPTIONS has none.
+  const hints = read('components/command-center-model.mjs')
+  assertEnglish(tableValues(hints, 'export const ROUTE_SEARCH_HINTS', '\n})', /description:\s*'([^']+)'/g), 30)
 })
 
 test('every plugin management status badge has English, and missing config reads as plugin status', async () => {

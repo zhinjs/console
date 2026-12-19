@@ -1813,7 +1813,7 @@ export const englishMessages = Object.freeze({
   "只观察": "Observe only",
   "主动参与": "Participate proactively",
   "仅被 @ 或点名时回复": "Replies only when @-mentioned or named",
-  "只记录判断，不在群里开口": "Records its judgement without speaking in the group",
+  "只记录判断，不在群里开口": "Records its judgment without speaking in the group",
   "觉得合适时主动接话": "Joins in when it judges the moment right",
   "还没有选群": "No groups selected",
   "{0} 个群": { one: "{0} group", other: "{0} groups" },
