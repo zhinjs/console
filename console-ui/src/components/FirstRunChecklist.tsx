@@ -1,12 +1,25 @@
 import type * as React from "react"
-import { useCallback, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 import { ArrowRight, CheckCircle2, Circle, X } from "lucide-react"
 import { cn } from "@zhin.js/console-ui"
 import { useI18n } from "../i18n"
+import { useConsoleSession } from "../hooks/use-console-session"
+import { useConsoleAccess } from "../hooks/use-console-access"
+import { hasConsolePermission } from "../utils/console-access.mjs"
+import { currentOnboarding } from "../utils/console-session.mjs"
+import { apiFetch } from "../utils/auth"
+import { CONSOLE_REST } from "../contracts/zhin-console"
+import {
+  SANDBOX_MESSAGED_STORAGE_KEY,
+  SANDBOX_VISITED_STORAGE_KEY,
+  buildOnboardingSteps,
+  hasConfiguredAiModel,
+  summarizeLiveChannels,
+  type OnboardingStepId,
+} from "../pages/onboarding/onboarding-model.mjs"
 
 const DISMISSED_KEY = "zhin.console.onboarding.dismissed"
-const SANDBOX_VISITED_KEY = "zhin.console.onboarding.sandbox-visited"
 
 function readFlag(key: string): boolean {
   try {
@@ -27,13 +40,16 @@ function writeFlag(key: string, value: boolean): void {
 }
 
 export interface FirstRunChecklistProps {
-  hasOnlineEndpoint: boolean
-  hasAiReady: boolean
-  hasPlugins: boolean
+  /** `endpoint.list` rows the dashboard already polls. */
+  endpoints: readonly unknown[]
+  /** False until the list has loaded (or when it cannot be read): saved progress is used meanwhile. */
+  endpointsLoaded: boolean
+  /** The list failed before it ever loaded: treated like a Host without counters. */
+  endpointsUnavailable?: boolean
 }
 
 interface ChecklistStep {
-  id: string
+  id: OnboardingStepId
   title: string
   description: string
   to: string
@@ -41,14 +57,56 @@ interface ChecklistStep {
   onSelect?: () => void
 }
 
+/**
+ * Dashboard first-run checklist. Progress comes from the same model as the「开始使用」page
+ * (`buildOnboardingSteps`): Host onboarding state plus live signals, so the two cards agree.
+ */
 export function FirstRunChecklist({
-  hasOnlineEndpoint,
-  hasAiReady,
-  hasPlugins,
+  endpoints,
+  endpointsLoaded,
+  endpointsUnavailable = false,
 }: FirstRunChecklistProps): React.ReactElement | null {
   const i18n = useI18n()
+  const session = useConsoleSession()
+  const access = useConsoleAccess()
+  const canReadAi = hasConsolePermission("agent.view", access)
+  const canReadChannels = hasConsolePermission("endpoint.view", access)
   const [dismissed, setDismissed] = useState<boolean>(() => readFlag(DISMISSED_KEY))
-  const [sandboxVisited, setSandboxVisited] = useState<boolean>(() => readFlag(SANDBOX_VISITED_KEY))
+  const [sandboxVisited, setSandboxVisited] = useState<boolean>(() => readFlag(SANDBOX_VISITED_STORAGE_KEY))
+  const [sandboxMessaged, setSandboxMessaged] = useState<boolean>(() => readFlag(SANDBOX_MESSAGED_STORAGE_KEY))
+  const [aiConfigured, setAiConfigured] = useState(false)
+
+  const live = summarizeLiveChannels(endpointsLoaded ? endpoints : [])
+  // No list permission or the list failed: the Host's counters are out of reach, so opening the Sandbox counts.
+  const sandboxMessageCount = endpointsLoaded
+    ? live.sandboxMessageCount
+    : !canReadChannels || endpointsUnavailable ? null : undefined
+
+  useEffect(() => {
+    if (dismissed || !(sandboxMessageCount && sandboxMessageCount > 0)) return
+    writeFlag(SANDBOX_MESSAGED_STORAGE_KEY, true)
+    setSandboxMessaged(true)
+  }, [dismissed, sandboxMessageCount])
+
+  useEffect(() => {
+    if (dismissed || !canReadAi) return
+    const controller = new AbortController()
+    let active = true
+    Promise.all([
+      apiFetch("/api/agent/inference", { cache: "no-store", signal: controller.signal })
+        .then((res) => (res.ok ? res.json() : null))
+        .catch(() => null),
+      apiFetch(`${CONSOLE_REST.INTROSPECTION}/bindings?page=1&pageSize=1`, { cache: "no-store", signal: controller.signal })
+        .then((res) => (res.ok ? res.json() : null))
+        .catch(() => null),
+    ]).then(([inferenceBody, bindingsBody]) => {
+      if (active && hasConfiguredAiModel(inferenceBody, bindingsBody)) setAiConfigured(true)
+    })
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [dismissed, canReadAi])
 
   const handleDismiss = useCallback(() => {
     setDismissed(true)
@@ -57,12 +115,19 @@ export function FirstRunChecklist({
 
   const handleSandboxSelect = useCallback(() => {
     setSandboxVisited(true)
-    writeFlag(SANDBOX_VISITED_KEY, true)
+    writeFlag(SANDBOX_VISITED_STORAGE_KEY, true)
   }, [])
 
   if (dismissed) return null
 
-  const sandboxDone = sandboxVisited || (hasOnlineEndpoint && hasAiReady && hasPlugins)
+  const progress = buildOnboardingSteps(currentOnboarding(session), {
+    sandboxVisited,
+    sandboxMessaged,
+    sandboxMessageCount,
+    aiConfigured,
+    onlineChannelCount: endpointsLoaded ? live.onlineChannelCount : undefined,
+  })
+  const done = (id: OnboardingStepId) => progress.steps.some((step) => step.id === id && step.done)
 
   const steps: ChecklistStep[] = [
     {
@@ -70,7 +135,7 @@ export function FirstRunChecklist({
       title: i18n.t("发第一条测试消息"),
       description: i18n.t("在内置 Sandbox 中直接向机器人发消息，验证对话与命令响应。"),
       to: "/chat",
-      done: sandboxDone,
+      done: done("sandbox"),
       onSelect: handleSandboxSelect,
     },
     {
@@ -78,20 +143,18 @@ export function FirstRunChecklist({
       title: i18n.t("配置 AI 模型与用途"),
       description: i18n.t("添加模型提供方并为对话、摘要等用途分配默认模型。"),
       to: "/ai?tab=models",
-      done: hasAiReady,
+      done: done("ai"),
     },
     {
-      id: "endpoints",
+      id: "channel",
       title: i18n.t("接入一个聊天平台"),
       description: i18n.t("启用并连接 QQ、Telegram、Discord 等真实平台端点。"),
       to: "/plugins?tab=marketplace",
-      done: hasOnlineEndpoint,
+      done: done("channel"),
     },
   ]
 
-  const completedCount = steps.filter((step) => step.done).length
-  const totalCount = steps.length
-  const progressPercent = Math.round((completedCount / totalCount) * 100)
+  const { completedCount, totalCount, progressPercent } = progress
 
   return (
     <section

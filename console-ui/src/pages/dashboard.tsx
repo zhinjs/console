@@ -793,13 +793,9 @@ export default function HomePage() {
       {/* Dismissible First-Run Onboarding Checklist */}
       {hostAvailable ? (
         <FirstRunChecklist
-          hasOnlineEndpoint={accounts.endpoints.some(
-            (endpoint) =>
-              endpoint.adapter !== 'sandbox' &&
-              (endpoint.status === 'online' || endpoint.connected),
-          )}
-          hasAiReady={optional.agentStatus === 'available' && (optional.agents ?? 0) > 0}
-          hasPlugins={(stats?.plugins.active ?? 0) > 0}
+          endpoints={accounts.endpoints}
+          endpointsLoaded={accounts.loaded}
+          endpointsUnavailable={Boolean(accounts.error) && !accounts.loaded}
         />
       ) : null}
 

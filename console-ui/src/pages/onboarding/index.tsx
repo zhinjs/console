@@ -18,6 +18,7 @@ import type { OnboardingStepStatus } from '../../contracts/console-auth'
 import { AdapterInstallSection } from './adapter-install'
 import {
   POPULAR_CHANNELS,
+  SANDBOX_MESSAGED_STORAGE_KEY,
   SANDBOX_VISITED_STORAGE_KEY,
   buildOnboardingSteps,
   hasConfiguredAiModel,
@@ -27,17 +28,17 @@ import {
 import './onboarding.css'
 import '../admin-pages.css'
 
-function readSandboxVisited(): boolean {
+function readFlag(key: string): boolean {
   try {
-    return typeof window !== 'undefined' && window.localStorage.getItem(SANDBOX_VISITED_STORAGE_KEY) === '1'
+    return typeof window !== 'undefined' && window.localStorage.getItem(key) === '1'
   } catch {
     return false
   }
 }
 
-function writeSandboxVisited(): void {
+function writeFlag(key: string): void {
   try {
-    if (typeof window !== 'undefined') window.localStorage.setItem(SANDBOX_VISITED_STORAGE_KEY, '1')
+    if (typeof window !== 'undefined') window.localStorage.setItem(key, '1')
   } catch {
     // Ignore restricted storage in private browsing.
   }
@@ -68,9 +69,12 @@ export default function OnboardingPage() {
 
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<unknown>(null)
-  const [sandboxVisited, setSandboxVisited] = useState<boolean>(() => readSandboxVisited())
+  const [sandboxVisited, setSandboxVisited] = useState<boolean>(() => readFlag(SANDBOX_VISITED_STORAGE_KEY))
+  const [sandboxMessaged, setSandboxMessaged] = useState<boolean>(() => readFlag(SANDBOX_MESSAGED_STORAGE_KEY))
   const [aiConfigured, setAiConfigured] = useState(false)
-  const [onlineChannelCount, setOnlineChannelCount] = useState(0)
+  // `undefined` until the endpoint list loads (or without permission): saved progress is used meanwhile.
+  const [onlineChannelCount, setOnlineChannelCount] = useState<number | undefined>(undefined)
+  const [sandboxMessageCount, setSandboxMessageCount] = useState<number | null | undefined>(canReadChannels ? undefined : null)
   const [installedAdapters, setInstalledAdapters] = useState<readonly string[]>([])
   const [selectedPackage, setSelectedPackage] = useState<string>('')
   const [adapterReady, setAdapterReady] = useState(false)
@@ -93,6 +97,7 @@ export default function OnboardingPage() {
       })
     }
 
+    if (!canReadChannels) setSandboxMessageCount(null)
     if (canReadChannels) {
       requestConsole<unknown>({ type: ENDPOINT_RPC.LIST })
         .then(payload => {
@@ -105,9 +110,15 @@ export default function OnboardingPage() {
           const summary = summarizeLiveChannels(rows)
           setOnlineChannelCount(summary.onlineChannelCount)
           setInstalledAdapters(summary.installedAdapters)
+          setSandboxMessageCount(summary.sandboxMessageCount)
+          if ((summary.sandboxMessageCount ?? 0) > 0) {
+            writeFlag(SANDBOX_MESSAGED_STORAGE_KEY)
+            setSandboxMessaged(true)
+          }
         })
         .catch(() => {
           // Older or restricted Host: fall back gracefully to saved progress.
+          if (active) setSandboxMessageCount(null)
         })
     }
 
@@ -119,8 +130,10 @@ export default function OnboardingPage() {
 
   const progress = buildOnboardingSteps(state, {
     sandboxVisited,
+    sandboxMessaged,
+    sandboxMessageCount,
     aiConfigured,
-    onlineChannelCount: adapterReady ? Math.max(1, onlineChannelCount) : onlineChannelCount,
+    onlineChannelCount: adapterReady ? Math.max(1, onlineChannelCount ?? 0) : onlineChannelCount,
     installedAdapters,
   })
 
@@ -147,7 +160,7 @@ export default function OnboardingPage() {
   }
 
   const handleSandboxLaunch = () => {
-    writeSandboxVisited()
+    writeFlag(SANDBOX_VISITED_STORAGE_KEY)
     setSandboxVisited(true)
   }
 
@@ -356,7 +369,7 @@ export default function OnboardingPage() {
                               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                             </Link>
                           </Button>
-                          {onlineChannelCount > 0 ? (
+                          {(onlineChannelCount ?? 0) > 0 ? (
                             <Button asChild variant="ghost" size="sm">
                               <Link to={P.scope}>{i18n.t('管理已连渠道')}</Link>
                             </Button>
