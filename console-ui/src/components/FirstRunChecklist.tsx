@@ -44,6 +44,8 @@ export interface FirstRunChecklistProps {
   endpoints: readonly unknown[]
   /** False until the list has loaded (or when it cannot be read): saved progress is used meanwhile. */
   endpointsLoaded: boolean
+  /** The list failed before it ever loaded: treated like a Host without counters. */
+  endpointsUnavailable?: boolean
 }
 
 interface ChecklistStep {
@@ -62,6 +64,7 @@ interface ChecklistStep {
 export function FirstRunChecklist({
   endpoints,
   endpointsLoaded,
+  endpointsUnavailable = false,
 }: FirstRunChecklistProps): React.ReactElement | null {
   const i18n = useI18n()
   const session = useConsoleSession()
@@ -74,8 +77,10 @@ export function FirstRunChecklist({
   const [aiConfigured, setAiConfigured] = useState(false)
 
   const live = summarizeLiveChannels(endpointsLoaded ? endpoints : [])
-  // No list permission: the Host's counters are out of reach, so opening the Sandbox counts.
-  const sandboxMessageCount = !canReadChannels ? null : endpointsLoaded ? live.sandboxMessageCount : undefined
+  // No list permission or the list failed: the Host's counters are out of reach, so opening the Sandbox counts.
+  const sandboxMessageCount = endpointsLoaded
+    ? live.sandboxMessageCount
+    : !canReadChannels || endpointsUnavailable ? null : undefined
 
   useEffect(() => {
     if (dismissed || !(sandboxMessageCount && sandboxMessageCount > 0)) return

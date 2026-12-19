@@ -97,6 +97,7 @@ export default function OnboardingPage() {
       })
     }
 
+    if (!canReadChannels) setSandboxMessageCount(null)
     if (canReadChannels) {
       requestConsole<unknown>({ type: ENDPOINT_RPC.LIST })
         .then(payload => {

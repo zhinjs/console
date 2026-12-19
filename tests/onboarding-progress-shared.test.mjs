@@ -33,7 +33,7 @@ function memoryStorage() {
 function withWindow(storage, fn) {
   const previous = globalThis.window
   globalThis.window = { localStorage: storage }
-  return Promise.resolve(fn()).finally(() => {
+  return Promise.resolve().then(fn).finally(() => {
     if (previous === undefined) delete globalThis.window
     else globalThis.window = previous
   })
@@ -63,7 +63,7 @@ function compile(source, deps) {
 
 const noAiFetch = async () => Response.json({ success: true, data: {} })
 
-async function dashboardProgress(endpoints, hostState) {
+async function dashboardProgress(endpoints, hostState, listState = { endpointsLoaded: true }) {
   const runtime = pageRuntime()
   const source = await readFile(new URL('../console-ui/src/components/FirstRunChecklist.tsx', import.meta.url), 'utf8')
   const { FirstRunChecklist } = compile(source, {
@@ -81,7 +81,7 @@ async function dashboardProgress(endpoints, hostState) {
     '../contracts/zhin-console': { CONSOLE_REST: { INTROSPECTION: '/api/introspection' } },
     '../pages/onboarding/onboarding-model.mjs': onboardingModel,
   })
-  runtime.mount(() => ({ type: FirstRunChecklist, props: { endpoints, endpointsLoaded: true } }))
+  runtime.mount(() => ({ type: FirstRunChecklist, props: { endpoints, ...listState } }))
   try {
     await runtime.settle()
     const all = nodes(runtime.value)
@@ -135,16 +135,17 @@ async function onboardingPageProgress(endpoints, hostState) {
 }
 
 test('repro: Sandbox-only project after /hello — both cards show 1/3 with only the test-message step done', async () => {
-  await withWindow(memoryStorage(), async () => {
-    const endpoints = [sandboxRow(1)]
-    const dashboard = await dashboardProgress(endpoints, sandboxOnlyHostState())
-    const page = await onboardingPageProgress(endpoints, sandboxOnlyHostState())
+  const endpoints = [sandboxRow(1)]
+  // Separate storage per card: each must detect the Host counter on its own.
+  const dashboard = await withWindow(memoryStorage(), () => dashboardProgress(endpoints, sandboxOnlyHostState()))
+  const page = await withWindow(memoryStorage(), () => onboardingPageProgress(endpoints, sandboxOnlyHostState()))
+  {
     // Order on both cards: test message, AI, channel.
     assert.deepEqual(dashboard.done, [true, false, false])
     assert.deepEqual(page.done, [true, false, false])
     assert.equal(dashboard.completed, 1)
     assert.equal(page.completed, 1)
-  })
+  }
 })
 
 test('before any Sandbox message both cards show 0/3, even though the Host saved the adapters step', async () => {
@@ -188,4 +189,19 @@ test('model: channel step needs a real channel online once the list is known; sa
   assert.equal(channel({}).done, true, 'list unknown (no permission / not loaded): Host saved state')
   const skipped = { ...base, steps: { ...base.steps, adapters: 'skipped' } }
   assert.equal(onboardingModel.buildOnboardingSteps(skipped, { onlineChannelCount: 0 }).steps[2].skipped, true)
+})
+
+test('a failed account list falls back to the opened-Sandbox flag on both cards', async () => {
+  const storage = () => {
+    const value = memoryStorage()
+    value.setItem(onboardingModel.SANDBOX_VISITED_STORAGE_KEY, '1')
+    return value
+  }
+  const dashboard = await withWindow(storage(), () => dashboardProgress([], sandboxOnlyHostState(), {
+    endpointsLoaded: false,
+    endpointsUnavailable: true,
+  }))
+  assert.equal(dashboard.done[0], true)
+  const loading = await withWindow(storage(), () => dashboardProgress([], sandboxOnlyHostState(), { endpointsLoaded: false }))
+  assert.equal(loading.done[0], false, 'still loading: wait for the Host counter')
 })

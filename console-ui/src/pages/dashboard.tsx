@@ -792,7 +792,11 @@ export default function HomePage() {
 
       {/* Dismissible First-Run Onboarding Checklist */}
       {hostAvailable ? (
-        <FirstRunChecklist endpoints={accounts.endpoints} endpointsLoaded={accounts.loaded} />
+        <FirstRunChecklist
+          endpoints={accounts.endpoints}
+          endpointsLoaded={accounts.loaded}
+          endpointsUnavailable={Boolean(accounts.error) && !accounts.loaded}
+        />
       ) : null}
 
       {/* Asymmetric 2-Column Command Grid (1.25fr / 1fr) */}
