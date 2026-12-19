@@ -4,6 +4,7 @@ import test from 'node:test'
 import ts from 'typescript'
 import { pageRuntime, nodes } from './helpers/inference-page-runtime.mjs'
 import { localeModule } from './locale-fixture.mjs'
+import { loadEnglishCatalog, translate } from '../console-ui/src/i18n/locale.mjs'
 import { CONSOLE_PATHS } from '../console-ui/src/console-routes.mjs'
 import { freshOnboarding } from '../console-ui/src/utils/console-auth-model.mjs'
 import * as onboardingModel from '../console-ui/src/pages/onboarding/onboarding-model.mjs'
@@ -64,6 +65,36 @@ test('onboarding-model provides 7 popular channels and 3-step live completion tr
   assert.equal(partial.progressPercent, 100)
   assert.equal(partial.allDone, true)
   assert.equal(partial.nextStepId, null)
+})
+
+test('onboarding sandbox step only asks for free-text 「你好」 once an AI model is configured', async () => {
+  await loadEnglishCatalog()
+  // Without AI the bot answers commands only; 「你好」 gets no reply (inbound outcome not_addressed).
+  const withoutAi = onboardingModel.buildOnboardingSteps(freshOnboarding(), {})
+  const sandboxWithoutAi = withoutAi.steps.find(step => step.id === 'sandbox')
+  assert.doesNotMatch(sandboxWithoutAi.description, /你好/)
+  assert.match(sandboxWithoutAi.description, /\/hello/)
+
+  const skippedAi = onboardingModel.buildOnboardingSteps(
+    { ...freshOnboarding(), steps: { ...freshOnboarding().steps, ai: 'skipped' } },
+    {},
+  )
+  assert.match(skippedAi.steps.find(step => step.id === 'sandbox').description, /\/hello/)
+  assert.doesNotMatch(skippedAi.steps.find(step => step.id === 'sandbox').description, /你好/)
+
+  const savedAi = onboardingModel.buildOnboardingSteps(
+    { ...freshOnboarding(), steps: { ...freshOnboarding().steps, ai: 'done' } },
+    {},
+  )
+  assert.match(savedAi.steps.find(step => step.id === 'sandbox').description, /「你好」/)
+
+  const withAi = onboardingModel.buildOnboardingSteps(freshOnboarding(), { aiConfigured: true })
+  assert.match(withAi.steps.find(step => step.id === 'sandbox').description, /「你好」/)
+
+  for (const summary of [withoutAi, withAi]) {
+    const description = summary.steps.find(step => step.id === 'sandbox').description
+    assert.notEqual(translate('en', description), description, 'sandbox copy has an English translation')
+  }
 })
 
 test('OnboardingPage renders live completion badges, popular channel actions, and escape hatch to dashboard', async () => {

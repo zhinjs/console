@@ -97,7 +97,11 @@ export function buildOnboardingSteps(onboardingState, live = {}) {
       stepNumber: 1,
       tone: 1,
       title: '先聊一句试试',
-      description: '在内置体验区发一句「你好」，立刻确认机器人正常回复。',
+      // Without an AI model the bot answers commands only: free text such as 「你好」 is not
+      // addressed (inbound outcome `not_addressed`), so the first step must point at a command.
+      description: aiDone
+        ? '在内置体验区发一句「你好」，立刻确认机器人正常回复。'
+        : '还没接入 AI 时机器人只回应命令：在内置体验区发送 hello 命令（如 /hello，实际前缀见体验区「快捷操作与语法」），确认机器人正常回复。',
       to: CONSOLE_PATHS.sandbox,
       cta: '打开试聊',
       done: sandboxDone,
