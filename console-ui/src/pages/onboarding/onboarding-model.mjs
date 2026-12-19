@@ -5,6 +5,8 @@
 import { CONSOLE_PATHS } from '../../console-routes.mjs'
 
 export const SANDBOX_VISITED_STORAGE_KEY = 'zhin.console.onboarding.sandbox-visited'
+/** Set once the Host has reported a message received on the Sandbox (its counters reset on restart). */
+export const SANDBOX_MESSAGED_STORAGE_KEY = 'zhin.console.onboarding.sandbox-messaged'
 
 export const POPULAR_CHANNELS = Object.freeze([
   Object.freeze({ id: 'qq', label: 'QQ', packageName: '@zhin.js/adapter-qq', hint: '官方机器人' }),
@@ -46,18 +48,28 @@ export function hasConfiguredAiModel(inferencePayload, bindingsPayload) {
 }
 
 /**
- * Summarizes live channel state from `endpoint.list` rows, ignoring the built-in `sandbox`.
+ * Summarizes live channel state from `endpoint.list` rows. Real channels exclude the built-in
+ * `sandbox`; `sandboxMessageCount` is the messages the Sandbox received (`messageStats.received`),
+ * or `null` when no Sandbox row reports counters (older Host, no Sandbox).
  */
 export function summarizeLiveChannels(endpoints) {
   if (!Array.isArray(endpoints)) {
-    return { onlineChannelCount: 0, installedAdapters: [] }
+    return { onlineChannelCount: 0, installedAdapters: [], sandboxMessageCount: null }
   }
   let onlineChannelCount = 0
+  let sandboxMessageCount = null
   const adapters = new Set()
   for (const item of endpoints) {
     if (!isRecord(item)) continue
     const adapter = typeof item.adapter === 'string' ? item.adapter.trim().toLowerCase() : ''
-    if (!adapter || adapter === 'sandbox') continue
+    if (adapter === 'sandbox') {
+      const received = isRecord(item.messageStats) ? item.messageStats.received : undefined
+      if (typeof received === 'number' && Number.isFinite(received) && received >= 0) {
+        sandboxMessageCount = (sandboxMessageCount ?? 0) + received
+      }
+      continue
+    }
+    if (!adapter) continue
     adapters.add(adapter)
     if (item.status === 'online' || item.connected === true) {
       onlineChannelCount += 1
@@ -66,19 +78,33 @@ export function summarizeLiveChannels(endpoints) {
   return {
     onlineChannelCount,
     installedAdapters: [...adapters].sort(),
+    sandboxMessageCount,
   }
 }
 
 /**
  * Builds the 3-step onboarding progress model combining Host/local onboarding state
  * with live Host status (Sandbox tried, AI model configured, real channel online).
+ * Shared by the「开始使用」page and the dashboard checklist so both count the same steps.
+ *
+ * - Sandbox: done once the Host reports a message received on the Sandbox
+ *   (`sandboxMessageCount > 0`, remembered as `sandboxMessaged`). Only when the Host reports
+ *   no counters (`sandboxMessageCount === null`) does opening the Sandbox (`sandboxVisited`) count.
+ *   `undefined` means not loaded yet.
+ * - Channel: when the live endpoint list is known (`onlineChannelCount` is a number), a real
+ *   channel must be online; the Host's saved `adapters` step also counts a Sandbox-only project,
+ *   so it is only the fallback when the list is unknown.
  */
 export function buildOnboardingSteps(onboardingState, live = {}) {
   const aiConfigured = Boolean(live.aiConfigured)
-  const onlineChannelCount = typeof live.onlineChannelCount === 'number' && live.onlineChannelCount > 0
+  const channelsKnown = typeof live.onlineChannelCount === 'number'
+  const onlineChannelCount = channelsKnown && live.onlineChannelCount > 0
     ? live.onlineChannelCount
     : 0
-  const sandboxVisited = Boolean(live.sandboxVisited)
+  const sandboxMessageCount = live.sandboxMessageCount
+  const sandboxMessaged = Boolean(live.sandboxMessaged)
+    || (typeof sandboxMessageCount === 'number' && sandboxMessageCount > 0)
+  const sandboxTried = sandboxMessaged || (sandboxMessageCount === null && Boolean(live.sandboxVisited))
 
   const aiSaved = onboardingState?.steps?.ai
   const adaptersSaved = onboardingState?.steps?.adapters
@@ -86,10 +112,10 @@ export function buildOnboardingSteps(onboardingState, live = {}) {
   const aiDone = aiConfigured || aiSaved === 'done'
   const aiSkipped = !aiDone && aiSaved === 'skipped'
 
-  const channelDone = onlineChannelCount > 0 || adaptersSaved === 'done'
+  const channelDone = channelsKnown ? onlineChannelCount > 0 : adaptersSaved === 'done'
   const channelSkipped = !channelDone && adaptersSaved === 'skipped'
 
-  const sandboxDone = sandboxVisited || (aiDone && channelDone)
+  const sandboxDone = sandboxTried || (aiDone && channelDone)
 
   const steps = [
     {
@@ -103,7 +129,7 @@ export function buildOnboardingSteps(onboardingState, live = {}) {
       done: sandboxDone,
       skipped: false,
       optional: false,
-      liveDetected: sandboxVisited,
+      liveDetected: sandboxMessaged,
     },
     {
       id: 'ai',
