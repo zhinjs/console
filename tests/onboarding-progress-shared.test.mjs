@@ -95,7 +95,7 @@ async function dashboardProgress(endpoints, hostState, listState = { endpointsLo
   }
 }
 
-async function onboardingPageProgress(endpoints, hostState) {
+async function onboardingPageProgress(endpoints, hostState, requestConsole = async () => endpoints) {
   const runtime = pageRuntime()
   const source = await readFile(new URL('../console-ui/src/pages/onboarding/index.tsx', import.meta.url), 'utf8')
   const page = compile(source, {
@@ -115,7 +115,7 @@ async function onboardingPageProgress(endpoints, hostState) {
     '../../utils/console-session.mjs': { currentOnboarding: () => hostState },
     '../../utils/onboarding-store': { markOnboarding: async () => ({ saved: 'host' }) },
     '../../utils/auth': { apiFetch: noAiFetch },
-    '../../utils/console-rpc': { requestConsole: async () => endpoints },
+    '../../utils/console-rpc': { requestConsole },
     '../../contracts/zhin-console': { CONSOLE_REST: { INTROSPECTION: '/api/introspection' }, ENDPOINT_RPC: { LIST: 'endpoint.list' } },
     '../../console-routes.mjs': { CONSOLE_PATHS, adapterHref: id => `/scope/${id}` },
     './adapter-install': { AdapterInstallSection: 'adapter-install' },
@@ -202,6 +202,10 @@ test('a failed account list falls back to the opened-Sandbox flag on both cards'
     endpointsUnavailable: true,
   }))
   assert.equal(dashboard.done[0], true)
+  const page = await withWindow(storage(), () => onboardingPageProgress([], sandboxOnlyHostState(), async () => {
+    throw new Error('endpoint.list failed')
+  }))
+  assert.equal(page.done[0], true)
   const loading = await withWindow(storage(), () => dashboardProgress([], sandboxOnlyHostState(), { endpointsLoaded: false }))
   assert.equal(loading.done[0], false, 'still loading: wait for the Host counter')
 })
