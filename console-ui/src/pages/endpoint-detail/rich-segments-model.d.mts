@@ -91,9 +91,25 @@ export interface CardMeta {
   url: string | null
   source: string
   fields: CardField[]
+  /** Host of `url` without `www.`, `''` when there is none. */
+  domain: string
+  music: MusicMeta | null
+}
+
+export interface MusicMeta {
+  artist: string
+  audio: string | null
+  /** The music service as listeners know it (「QQ音乐」), or the link's host. */
+  platform: string
 }
 
 export function extractCardMeta(data: Record<string, unknown> | undefined): CardMeta
+export function extractMusicMeta(data: Record<string, unknown> | undefined, url?: string | null, musicSegment?: boolean): MusicMeta | null
+export function urlDomain(url: unknown): string
+export function formatSegmentFileSize(value: unknown): string
+export function fileTypeBadge(name: unknown): { label: string; tone: 'red' | 'blue' | 'green' | 'orange' | 'violet' | 'pink' | 'teal' | 'gray' }
+/** One share / card / forward / file / link and nothing else: drawn without a bubble around it. */
+export function isStandaloneCardContent(content: readonly { type: string; data?: unknown }[] | undefined): boolean
 
 export type TextLinkToken =
   | { type: 'text'; value: string }

@@ -46,6 +46,14 @@ const venues = [{ key: 'preview-room', channel: { endpoint: { adapter: 'icqq', i
 const envelope = data => ({ success: true, data })
 // Chat fixtures (聊天 / 记录 tabs): several senders in one group, a private chat, members, sessions.
 const MINUTE = 60_000
+/** Card covers are served by this host (`/preview-cover.svg`), so the Console loads them as web images. */
+function svgCover(from, to, mark) {
+  return `http://127.0.0.1:${port}/preview-cover.svg?${new URLSearchParams({ from, to, mark })}`
+}
+function svgCoverBody(from, to, mark) {
+  const safe = value => String(value ?? '').replace(/[^#a-z0-9♪]/giu, '')
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${safe(from)}"/><stop offset="1" stop-color="${safe(to)}"/></linearGradient></defs><rect width="480" height="270" fill="url(#g)"/><text x="240" y="170" font-size="120" text-anchor="middle" fill="rgba(255,255,255,.85)" font-family="sans-serif">${safe(mark)}</text></svg>`
+}
 const chatHistory = {
   'group:20001': [
     { sender: { id: '10001', name: '演示同事' }, at: 26 * 60 * MINUTE, direction: 'inbound', text: '昨天的版本已经合并了，今天上午开始灰度。' },
@@ -67,6 +75,21 @@ const chatHistory = {
   'private:10001': [
     { sender: { id: '10001', name: '演示用户' }, at: 30 * MINUTE, direction: 'inbound', text: '你好，帮我看看今天的提醒有没有发出去？' },
     { sender: { id: 'self', name: 'Zhin' }, at: 29 * MINUTE, direction: 'outbound', text: '已发送：今天 9:00 的站会提醒。' },
+    // Rich segments for the card screenshots (inline SVG covers, so no network is needed).
+    { sender: { id: '10001', name: '演示用户' }, at: 20 * MINUTE, direction: 'inbound', content: [{ type: 'text', data: { text: '来首歌' } }] },
+    { sender: { id: 'self', name: 'Zhin' }, at: 19.5 * MINUTE, direction: 'outbound', content: [{ type: 'share', data: { title: '晴天', artist: '周杰伦', description: '周杰伦', platform: 'qq', url: 'https://y.qq.com/n/ryqq/songDetail/0039MnYb0qxYhV', audio: 'https://example.com/qingtian.mp3', image: svgCover('#1e3a8a', '#7c3aed', '♪') } }] },
+    { sender: { id: '10001', name: '演示用户' }, at: 18 * MINUTE, direction: 'inbound', content: [{ type: 'share', data: { title: 'Zhin 2.0 发布：插件运行时、管理网关与全新控制台', description: '一次重写带来的十项变化，以及从 1.x 迁移需要注意的地方。', url: 'https://zhin.dev/blog/zhin-2', image: svgCover('#0f766e', '#22d3ee', 'Z') } }] },
+    { sender: { id: 'self', name: 'Zhin' }, at: 17 * MINUTE, direction: 'outbound', content: [{ type: 'card', data: { title: '今日运行摘要', subtitle: '2026-12-20 · 生产实例', description: '所有账号在线，定时任务按计划执行。', source: '运行状态', fields: [{ label: '收到消息', value: '1,284' }, { label: 'AI 回合', value: '312' }, { label: '失败', value: '0' }, { label: '平均耗时', value: '1.8 s' }], url: 'https://zhin.dev/console' } }] },
+    { sender: { id: '10001', name: '演示用户' }, at: 16 * MINUTE, direction: 'inbound', content: [{ type: 'forward', data: { forward_id: 'preview-forward-1', title: '群聊的聊天记录', messages: [
+      { name: '演示同事', content: [{ type: 'text', data: { text: '今天的发布准备完成了吗？' } }] },
+      { name: '测试同学', content: [{ type: 'text', data: { text: '回归跑完了，没有失败。' } }] },
+      { name: 'Zhin', content: [{ type: 'text', data: { text: '账号已连接，定时任务正常。' } }] },
+    ] } }] },
+    { sender: { id: 'self', name: 'Zhin' }, at: 15 * MINUTE, direction: 'outbound', content: [{ type: 'file', data: { media: { kind: 'url', value: 'https://example.com/report.pdf', file_name: '十二月运行报告.pdf' }, name: '十二月运行报告.pdf', size: 482133 } }] },
+    { sender: { id: '10001', name: '演示用户' }, at: 14 * MINUTE, direction: 'inbound', content: [{ type: 'link', data: { url: 'https://zhin.dev/docs/adapters', text: '适配器能力对照表' } }] },
+    { sender: { id: 'self', name: 'Zhin' }, at: 13 * MINUTE, direction: 'outbound', content: [{ type: 'text', data: { text: '掷个骰子：' } }, { type: 'dice', data: { result: 5 } }] },
+    { sender: { id: 'self', name: 'Zhin' }, at: 12 * MINUTE, direction: 'outbound', content: [{ type: 'image', data: { media: { kind: 'url', value: svgCover('#1e3a8a', '#7c3aed', '♪') }, alt: '晴天' } }, { type: 'text', data: { text: '🎵 晴天 - 周杰伦\nhttps://y.qq.com/n/ryqq/songDetail/0039MnYb0qxYhV' } }],
+      rendering: { forms: ['image', 'text'], fallbacks: ['segment_degraded'] } },
   ],
 }
 const groupMembers = [
@@ -754,6 +777,7 @@ const server = createServer(async (request, response) => {
     json({ success: true, status: 'ok', timestamp: new Date().toISOString(), instance: { state: instanceStatus().state, ready: !instanceOffline }, fixture: 'Local UI preview; synthetic data only' }); return
   }
   // Stand-in captcha helper page (its own origin when opened as http://localhost:<port>).
+  if (url.pathname === '/preview-cover.svg') { response.writeHead(200, { 'content-type': 'image/svg+xml', 'cache-control': 'no-store', 'access-control-allow-origin': '*' }); response.end(svgCoverBody(url.searchParams.get('from'), url.searchParams.get('to'), url.searchParams.get('mark'))); return }
   if (url.pathname === '/login-assist/tcaptcha.html') { response.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); response.end(captchaHelperPage()); return }
   // Plugin page modules (UI_PREVIEW_PLUGIN_PAGES=1): imported without the Console token, like a Host's assets.
   if (url.pathname.startsWith('/preview-pages/')) {
@@ -1049,8 +1073,9 @@ const server = createServer(async (request, response) => {
       json(envelope({ inboxEnabled: true, messages: rows.map((row, index) => ({
         id: index + 1, platformMessageId: `preview-${channel.type}-${channel.id}-${index + 1}`, endpoint: endpoint.endpoint, channel,
         conversation: { endpoint: endpoint.endpoint, kind: channel.type, id: channel.id },
-        sender: row.sender, timestamp: now - row.at, direction: row.direction, content: row.image ? [{ type: 'image', data: { url: row.image } }] : [{ type: 'text', data: { text: row.text } }],
+        sender: row.sender, timestamp: now - row.at, direction: row.direction, content: row.content ?? (row.image ? [{ type: 'image', data: { url: row.image } }] : [{ type: 'text', data: { text: row.text } }]),
         ...(row.reactions ? { reactions: row.reactions } : {}),
+        ...(row.rendering ? { rendering: row.rendering } : {}),
       })) })); return
     }
     if (type === 'inbox.requests') { json(envelope({ inboxEnabled: true, requests: [] })); return }
@@ -1066,7 +1091,7 @@ const server = createServer(async (request, response) => {
       const rows = Object.entries(chatHistory).flatMap(([key, items]) => {
         const [kind, id] = key.split(':')
         return items.map(item => ({ channel_id: id, channel_type: kind, channel_name: kind === 'group' ? '产品试验群' : null, sender_name: kind === 'private' ? '演示用户' : item.sender.name,
-          content: JSON.stringify([{ type: 'text', data: { text: item.text } }]), created_at: now - item.at }))
+          content: JSON.stringify(item.content ?? [{ type: 'text', data: { text: item.text } }]), created_at: now - item.at }))
       })
       json(envelope({ rows, total: rows.length, columns: [] })); return
     }

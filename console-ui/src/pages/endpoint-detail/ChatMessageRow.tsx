@@ -13,7 +13,7 @@ import { DELIVERY_COPY, type DeliveryState } from './chat-workspace-model.mjs'
 import { ChatAvatar } from './ChatAvatar'
 import { ChatContextMenu, type ChatMenuItem } from './ChatContextMenu'
 import { hasConsolePermission } from '../../utils/console-access.mjs'
-import { isImageOnlyContent } from './rich-segments-model.mjs'
+import { isImageOnlyContent, isStandaloneCardContent } from './rich-segments-model.mjs'
 import { ReactionPickerDialog } from './ReactionPickerDialog'
 import type { ReactionOption } from './message-actions-model.mjs'
 import { reactionText, type MessageReactionChip } from './message-reactions-model.mjs'
@@ -174,6 +174,8 @@ export function ChatMessageRow({ message, onQuote, nativeQuote = false, onForwar
   const quoteReply = nativeQuote && !!draftRef.platformId && !pending
   const showBubbleDiagnostics = developerMode && out && Boolean(message.rendering || message.renderingError || message.messageId)
   const mediaOnly = !pending && !showBubbleDiagnostics && isImageOnlyContent(message.content)
+  // QQ: a lone share, music, file or forward card stands on its own instead of inside a coloured bubble.
+  const cardOnly = !mediaOnly && !pending && !showBubbleDiagnostics && isStandaloneCardContent(message.content)
   const primaryMessageId = message.messageId || message.platformMessageId || message.id
   const canDiagnose = !out && !message.local
   // QQ: group messages carry the sender's name (and role) above the bubble; own and private ones do not.
@@ -287,6 +289,7 @@ export function ChatMessageRow({ message, onQuote, nativeQuote = false, onForwar
                 out ? 'im-bubble-out' : 'im-bubble-in',
                 pending && 'im-bubble--pending',
                 mediaOnly && 'im-bubble--media-only',
+                cardOnly && 'im-bubble--card-only',
               )}
             >
               <div className="im-message-text break-words">

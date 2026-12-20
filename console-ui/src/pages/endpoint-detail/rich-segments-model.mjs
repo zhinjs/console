@@ -356,7 +356,78 @@ export function extractCardMeta(data) {
     }
   }
 
-  return { title, subtitle, description, image, url, source, fields }
+  return { title, subtitle, description, image, url, source, fields, domain: urlDomain(url), music: extractMusicMeta(d, url) }
+}
+
+/** Music services a share names (`platform`), as their listeners know them. */
+const MUSIC_PLATFORM_LABELS = Object.freeze({
+  qq: 'QQ音乐', netease: '网易云音乐', '163': '网易云音乐', kugou: '酷狗音乐', kuwo: '酷我音乐', migu: '咪咕音乐',
+  spotify: 'Spotify', apple: 'Apple Music', youtube: 'YouTube Music',
+})
+
+/** The host a reader recognises (`www.` dropped); `''` for no or an unsafe address. */
+export function urlDomain(url) {
+  const safe = safeExternalUrl(url)
+  if (!safe) return ''
+  try { return new URL(safe).hostname.replace(/^www\./iu, '') } catch { return '' }
+}
+
+/**
+ * A share that names a song (its file, artist or music service) is shown as a music card, like QQ's.
+ * `null` for any other share or card.
+ */
+export function extractMusicMeta(data, url = safeExternalUrl(data?.url), musicSegment = false) {
+  const d = data && typeof data === 'object' ? data : {}
+  const audio = safeExternalUrl(d.audio ?? d.audioUrl ?? d.music_url)
+  const artist = readNonEmptyString(d.artist ?? d.singer ?? d.author)
+  // A OneBot `music` segment names its service in `data.type` (qq / 163 / custom).
+  const platformKey = readNonEmptyString(d.platform ?? (musicSegment && d.type !== 'custom' ? d.type : '')).toLowerCase()
+  if (!musicSegment && !audio && !artist && !platformKey) return null
+  const platform = MUSIC_PLATFORM_LABELS[platformKey] ?? (platformKey || urlDomain(url ?? audio))
+  return { artist, audio, platform }
+}
+
+/** A file segment's size: bytes → 「482.1 KB」; a value that is already text (「2.3 MB」) is kept. */
+export function formatSegmentFileSize(value) {
+  if (typeof value === 'string' && value.trim() && !/^\d+$/u.test(value.trim())) return value.trim()
+  const bytes = Number(value)
+  if (!Number.isFinite(bytes) || bytes < 0 || value === '' || value == null) return ''
+  if (bytes < 1024) return `${bytes} B`
+  const units = ['KB', 'MB', 'GB', 'TB']
+  let size = bytes / 1024
+  let unit = 0
+  while (size >= 1024 && unit < units.length - 1) { size /= 1024; unit += 1 }
+  return `${size >= 1000 ? Math.round(size) : size.toFixed(1).replace(/\.0$/u, '')} ${units[unit]}`
+}
+
+/** The file type badge: its extension in capitals (「PDF」) and a colour family. */
+export function fileTypeBadge(name) {
+  const match = /\.([a-z0-9]{1,5})$/iu.exec(readNonEmptyString(name))
+  const ext = match ? match[1].toLowerCase() : ''
+  const tone = /^(pdf)$/u.test(ext) ? 'red'
+    : /^(doc|docx|txt|md|rtf|pages)$/u.test(ext) ? 'blue'
+      : /^(xls|xlsx|csv|numbers)$/u.test(ext) ? 'green'
+        : /^(ppt|pptx|key)$/u.test(ext) ? 'orange'
+          : /^(zip|rar|7z|tar|gz|tgz)$/u.test(ext) ? 'violet'
+            : /^(mp3|wav|flac|ogg|m4a|amr|silk|mp4|mov|mkv|webm|avi)$/u.test(ext) ? 'pink'
+              : /^(png|jpe?g|gif|webp|svg|bmp|heic)$/u.test(ext) ? 'teal'
+                : 'gray'
+  return { label: ext ? ext.toUpperCase() : '', tone }
+}
+
+/** Segment types drawn as a standalone card: a message made only of them needs no bubble around them. */
+const STANDALONE_CARD_TYPES = new Set(['share', 'card', 'forward', 'node', 'file', 'link', 'music', 'json', 'xml'])
+
+export function isStandaloneCardContent(content) {
+  if (!Array.isArray(content) || content.length === 0) return false
+  let cards = 0
+  for (const seg of content) {
+    if (!seg || typeof seg !== 'object') return false
+    if (seg.type === 'text' && !readNonEmptyString(seg.data?.text)) continue
+    if (!STANDALONE_CARD_TYPES.has(seg.type)) return false
+    cards += 1
+  }
+  return cards === 1
 }
 
 const URL_CANDIDATE_RE = /https?:\/\/[^\s<>，。！？；：（）【】《》「」『』、“”‘’…]+/gi

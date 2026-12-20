@@ -89,7 +89,7 @@ function renderRow({ toasts, onQuote = () => {}, onForward = () => {}, message: 
     '../../utils/console-access.mjs': { hasConsolePermission: () => true },
     './ReactionPickerDialog': { ReactionPickerDialog: () => null },
     './message-reactions-model.mjs': reactionsModel,
-    './rich-segments-model.mjs': { isImageOnlyContent: () => false },
+    './rich-segments-model.mjs': { isImageOnlyContent: () => false, isStandaloneCardContent: () => false },
   }
   new Function('require', 'module', 'exports', compiled)(name => Object.hasOwn(mocks, name) ? mocks[name] : require(name), module, module.exports)
   const message = { id: 'row-1', messageId: 'platform-1', channelId: 'g', channelType: 'group', sender: { id: 'u1', name: '甲' }, content: [{ type: 'text', data: { text: '你好' } }], timestamp: 0 }
