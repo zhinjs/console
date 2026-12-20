@@ -28,6 +28,9 @@ import { extractForwardMeta, normalizeForwardResponse, type ForwardEntry } from 
 import {
   extractButtonRows,
   extractCardMeta,
+  fileTypeBadge,
+  formatSegmentFileSize,
+  urlDomain,
   isButtonSegmentType,
   resolveMentionName,
   resolveReplyReference,
@@ -632,31 +635,37 @@ function AudioSegment({ seg }: { seg: MessageSegment }) {
 function FileSegment({ seg }: { seg: MessageSegment }) {
   const i18n = useI18n()
   const d = segmentData(seg)
-  const name = stringifyValue(d.name ?? d.filename ?? d.file ?? i18n.t("文件"))
-  const size = stringifyValue(d.size ?? d.fileSize)
-  const rawUrl = stringifyValue(
+  const media = d.media && typeof d.media === 'object' ? d.media as Record<string, unknown> : {}
+  const name = stringifyValue(d.name ?? d.filename ?? media.file_name ?? d.file) || i18n.t("文件")
+  const size = formatSegmentFileSize(d.size ?? d.fileSize ?? media.size)
+  const badge = fileTypeBadge(name)
+  const rawSource = stringifyValue(
     pickMessageMediaRaw(d, (data) => stringifyValue(data?.url ?? data?.src ?? data?.path) || undefined) ??
       d.url ??
       d.src ??
       d.path,
-  )
+  ).trim()
+  const rawUrl = safeExternalUrl(rawSource) ?? (/^data:/iu.test(rawSource) ? rawSource : null)
 
-  return (
-    <div className="im-file-card">
-      <span className="im-file-icon">
-        <FileText className="h-4 w-4" />
-      </span>
+  const inner = (
+    <>
       <span className="im-file-info">
-        <span className="im-file-name">{name}</span>
-        {size ? <span className="im-file-meta">{size}</span> : null}
+        <span className="im-file-name" title={name}>{name}</span>
+        <span className="im-file-meta">{size || badge.label || i18n.t("文件")}</span>
       </span>
-      {rawUrl ? (
-        <a href={rawUrl} target="_blank" rel="noreferrer" className="im-file-action" title={i18n.t("打开文件")}>
-          <Download className="h-3.5 w-3.5" />
-        </a>
-      ) : null}
-    </div>
+      <span className={`im-file-badge im-file-badge--${badge.tone}`} aria-hidden>
+        {badge.label ? <span className="im-file-badge-ext">{badge.label.slice(0, 4)}</span> : <FileText className="h-5 w-5" />}
+      </span>
+    </>
   )
+  if (rawUrl) {
+    return (
+      <a href={rawUrl} target="_blank" rel="noreferrer" className="im-file-card im-file-card--link" title={i18n.t("打开文件")}>
+        {inner}
+      </a>
+    )
+  }
+  return <div className="im-file-card">{inner}</div>
 }
 
 function ForwardSegment({ seg }: { seg: MessageSegment }) {
@@ -812,7 +821,7 @@ function ForwardSegment({ seg }: { seg: MessageSegment }) {
   )
 }
 
-function CardCoverImage({ url, alt }: { url: string; alt: string }) {
+function CardCoverImage({ url, alt, variant = 'banner' }: { url: string; alt: string; variant?: 'banner' | 'thumb' | 'square' }) {
   const mediaProxy = useContext(MediaProxyContext)
   const thumbUrl = useMemo(() => getMediaThumbnailUrl(url), [url])
   const originalUrl = useMemo(() => getMediaOriginalUrl(url), [url])
@@ -848,7 +857,7 @@ function CardCoverImage({ url, alt }: { url: string; alt: string }) {
   if (hidden || !src) return null
 
   return (
-    <div className="im-share-card-cover">
+    <div className={`im-share-card-cover im-share-card-cover--${variant}`}>
       <img
         src={src}
         alt={alt}
@@ -875,13 +884,94 @@ function CardCoverImage({ url, alt }: { url: string; alt: string }) {
   )
 }
 
+/** QQ-style music card: square cover with a play control, song, artist and the music service. */
+function MusicCardSegment({ meta }: { meta: ReturnType<typeof extractCardMeta> }) {
+  const i18n = useI18n()
+  const music = meta.music!
+  const audioRef = useRef<HTMLAudioElement | null>(null)
+  const [playing, setPlaying] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const title = meta.title || i18n.t("音乐")
+  const artist = music.artist || (meta.description && meta.description !== title ? meta.description : '')
+
+  useEffect(() => () => { audioRef.current?.pause() }, [])
+
+  const togglePlay = (event: { preventDefault: () => void; stopPropagation: () => void }) => {
+    event.preventDefault()
+    event.stopPropagation()
+    if (!music.audio) return
+    if (!audioRef.current) {
+      audioRef.current = new Audio(music.audio)
+      audioRef.current.addEventListener('ended', () => setPlaying(false))
+      audioRef.current.addEventListener('pause', () => setPlaying(false))
+      audioRef.current.addEventListener('play', () => setPlaying(true))
+    }
+    if (playing) audioRef.current.pause()
+    else void audioRef.current.play().catch(() => setFailed(true))
+  }
+
+  const body = (
+    <>
+      <span className="im-music-card-cover">
+        {meta.image ? <CardCoverImage url={meta.image} alt={title} variant="square" /> : <Music className="im-music-card-glyph" aria-hidden />}
+        {music.audio && !failed ? (
+          <button
+            type="button"
+            className="im-music-card-play"
+            onClick={togglePlay}
+            aria-label={playing ? i18n.t("暂停 {0}", [title]) : i18n.t("播放 {0}", [title])}
+            aria-pressed={playing}
+          >
+            {playing ? <Pause className="h-4 w-4" aria-hidden /> : <Play className="h-4 w-4" aria-hidden />}
+          </button>
+        ) : null}
+      </span>
+      <span className="im-music-card-body">
+        <span className="im-music-card-title">{title}</span>
+        {artist ? <span className="im-music-card-artist">{artist}</span> : null}
+        <span className="im-card-source">
+          <Music className="h-3 w-3 shrink-0" aria-hidden />
+          <span className="truncate">{music.platform || i18n.t("音乐分享")}</span>
+        </span>
+      </span>
+    </>
+  )
+  return meta.url ? (
+    <a href={meta.url} target="_blank" rel="noreferrer" className="im-music-card">{body}</a>
+  ) : (
+    <div className="im-music-card">{body}</div>
+  )
+}
+
 function CardSegment({ seg }: { seg: MessageSegment }) {
   const i18n = useI18n()
   const d = segmentData(seg)
   const meta = useMemo(() => extractCardMeta(d), [d])
+  if (meta.music && (seg.type === 'share' || seg.type === 'music')) return <MusicCardSegment meta={meta} />
 
   const displayTitle = meta.title || i18n.t("卡片消息")
-  const inner = (
+  const source = meta.source || meta.domain || (meta.url ? i18n.t("外部链接") : '')
+  // QQ link share: title on top, summary beside a small thumbnail. A card with fields keeps a banner.
+  const compact = meta.fields.length === 0 && !meta.subtitle
+  const inner = compact ? (
+    <div className="im-share-card-body">
+      <span className="im-share-card-title">{displayTitle}</span>
+      {meta.description || meta.image ? (
+        <div className="im-share-card-row">
+          {meta.description ? <p className="im-share-card-desc">{meta.description}</p> : <span className="flex-1" />}
+          {meta.image ? <CardCoverImage url={meta.image} alt={displayTitle} variant="thumb" /> : null}
+        </div>
+      ) : null}
+      {source ? (
+        <div className="im-share-card-foot">
+          <span className="im-card-source">
+            <LinkIcon className="h-3 w-3 shrink-0" aria-hidden />
+            <span className="truncate">{source}</span>
+          </span>
+        </div>
+      ) : null}
+    </div>
+  ) : (
     <>
       {meta.image ? <CardCoverImage url={meta.image} alt={displayTitle} /> : null}
       <div className="im-share-card-body">
@@ -901,25 +991,41 @@ function CardSegment({ seg }: { seg: MessageSegment }) {
             ))}
           </dl>
         ) : null}
-        {meta.source || meta.url ? (
+        {source ? (
           <div className="im-share-card-foot">
-            {meta.source ? <span className="im-share-card-source">{meta.source}</span> : null}
-            {!meta.source && meta.url ? <span className="im-share-card-source">{i18n.t("外部链接")}</span> : null}
+            <span className="im-card-source"><span className="truncate">{source}</span></span>
           </div>
         ) : null}
       </div>
     </>
   )
 
+  const className = compact ? 'im-share-card im-share-card--compact' : 'im-share-card'
   if (meta.url) {
     return (
-      <a href={meta.url} target="_blank" rel="noreferrer" className="im-share-card im-share-card--link">
+      <a href={meta.url} target="_blank" rel="noreferrer" className={`${className} im-share-card--link`}>
         {inner}
       </a>
     )
   }
 
-  return <div className="im-share-card">{inner}</div>
+  return <div className={className}>{inner}</div>
+}
+
+const DICE_FACES = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'] as const
+const RPS_FACES = ['✊', '✌️', '✋'] as const
+
+/** Dice and rock-paper-scissors: the thrown face, large, like the platform's own animation ends. */
+function GameSegment({ seg }: { seg: MessageSegment }) {
+  const i18n = useI18n()
+  const result = Number(segmentData(seg).result)
+  const isDice = seg.type === 'dice'
+  const faces: readonly string[] = isDice ? DICE_FACES : RPS_FACES
+  const face = Number.isInteger(result) && result >= 1 && result <= faces.length ? faces[result - 1] : isDice ? '🎲' : '✊'
+  const label = isDice
+    ? (Number.isInteger(result) && result >= 1 && result <= 6 ? i18n.t("骰子：{0} 点", [result]) : i18n.t("骰子"))
+    : i18n.t("猜拳")
+  return <span className={isDice ? 'im-game-face im-game-face--dice' : 'im-game-face'} role="img" aria-label={label} title={label}>{face}</span>
 }
 
 function ButtonGroupSegment({ rows }: { rows: NormalizedButton[][] }) {
@@ -1217,7 +1323,7 @@ function MessageSegmentView({ seg, index }: { seg: MessageSegment; index: number
   if (seg.type === 'file') return <FileSegment seg={seg} />
   if (seg.type === 'quote' || seg.type === 'reply') return <ReferenceSegment seg={seg} kind="quote" />
   if (seg.type === 'forward' || seg.type === 'node') return <ReferenceSegment seg={seg} kind="forward" />
-  if (seg.type === 'share' || seg.type === 'card') return <CardSegment seg={seg} />
+  if (seg.type === 'share' || seg.type === 'card' || seg.type === 'music') return <CardSegment seg={seg} />
   if (isButtonSegmentType(seg.type)) {
     const rows = extractButtonRows(seg)
     return rows.length > 0 ? <ButtonGroupSegment rows={rows} /> : null
@@ -1225,22 +1331,23 @@ function MessageSegmentView({ seg, index }: { seg: MessageSegment; index: number
   if (seg.type === 'link') {
     const url = safeExternalUrl(d.url ?? d.href)
     const title = stringifyValue(d.title ?? d.text ?? d.url ?? d.href)
-    if (!url) {
-      return (
-        <span className="im-link-card">
-          <LinkIcon className="h-4 w-4" />
-          <span>{title}</span>
+    const domain = urlDomain(url)
+    const inner = (
+      <>
+        <span className="im-link-card-icon"><LinkIcon className="h-4 w-4" aria-hidden /></span>
+        <span className="im-link-card-text">
+          <span className="im-link-card-title">{title}</span>
+          {domain && domain !== title ? <span className="im-link-card-domain">{domain}</span> : null}
         </span>
-      )
-    }
-    return (
-      <a href={url} target="_blank" rel="noreferrer" className="im-link-card">
-        <LinkIcon className="h-4 w-4" />
-        <span>{title}</span>
-        <ExternalLink className="h-3.5 w-3.5" />
-      </a>
+        {url ? <ExternalLink className="h-3.5 w-3.5 shrink-0 im-link-card-ext" aria-hidden /> : null}
+      </>
     )
+    return url
+      ? <a href={url} target="_blank" rel="noreferrer" className="im-link-card">{inner}</a>
+      : <span className="im-link-card">{inner}</span>
   }
+  if (seg.type === 'dice' || seg.type === 'rps') return <GameSegment seg={seg} />
+  if ((seg.type === 'qrcode' || seg.type === 'tts') && d.text != null) return <TextContent text={String(d.text)} />
 
   return <UnknownSegment seg={{ ...seg, data: { ...d, _index: index } }} />
 }
@@ -1261,10 +1368,22 @@ export function messageContentSummary(content: ReceivedMessage['content'], maxLe
     if (seg.type === 'video') return translate(locale, "[视频]")
     if (seg.type === 'audio' || seg.type === 'record' || seg.type === 'voice') return translate(locale, "[语音]")
     if (seg.type === 'file') return translate(locale, "[文件] {0}", [stringifyValue(d.name ?? d.filename)])
-    if (seg.type === 'share' || seg.type === 'card') {
+    if (seg.type === 'share' || seg.type === 'card' || seg.type === 'music') {
+      const meta = extractCardMeta(d)
+      if (meta.music && seg.type !== 'card') {
+        const song = [meta.title, meta.music.artist].filter(Boolean).join(' - ')
+        return song ? translate(locale, "[音乐] {0}", [song]) : translate(locale, "[音乐]")
+      }
       const title = stringifyValue(d.title ?? d.name ?? d.heading)
       return title ? translate(locale, "[卡片] {0}", [title]) : translate(locale, "[卡片]")
     }
+    if (seg.type === 'link') {
+      const title = stringifyValue(d.title ?? d.text ?? d.url ?? d.href)
+      return title ? translate(locale, "[链接] {0}", [title]) : translate(locale, "[链接]")
+    }
+    if (seg.type === 'dice') return translate(locale, "[骰子]")
+    if (seg.type === 'rps') return translate(locale, "[猜拳]")
+    if ((seg.type === 'qrcode' || seg.type === 'tts') && d.text != null) return stringifyValue(d.text)
     if (isButtonSegmentType(seg.type)) return summarizeButtonSegment(seg, locale)
     if (seg.type === 'quote' || seg.type === 'reply') return translate(locale, "[引用] {0}", [stringifyValue(d.summary ?? d.text)])
     if (seg.type === 'forward' || seg.type === 'node') return translate(locale, "[转发消息]")
@@ -1313,7 +1432,7 @@ export function messageCopyTextWithoutMedia(content: ReceivedMessage['content'],
 function isInlineSegment(seg: MessageSegment): boolean {
   const d = segmentData(seg)
   if (seg.type === 'text') return d.text != null
-  return seg.type === 'mention' || seg.type === 'at' || seg.type === 'face' || seg.type === 'emoji'
+  return seg.type === 'mention' || seg.type === 'at' || seg.type === 'face' || seg.type === 'emoji' || seg.type === 'dice' || seg.type === 'rps'
 }
 
 export function MessageBody({ content }: { content: ReceivedMessage['content'] }) {

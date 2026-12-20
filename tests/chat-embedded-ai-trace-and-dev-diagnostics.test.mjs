@@ -98,6 +98,7 @@ const { ChatMessageRow } = compileTsx(chatRowSrc, {
   './message-reactions-model.mjs': reactionsModel,
   './rich-segments-model.mjs': {
     isImageOnlyContent: (content) => content.length === 1 && content[0]?.type === 'image',
+    isStandaloneCardContent: () => false,
   },
 })
 

@@ -1,11 +1,11 @@
 import { translate } from '../../i18n/locale.mjs'
 const FORM_LABELS = Object.freeze({ text: '文本', image: '图片', native: '平台原生内容' })
-const FALLBACK_LABELS = Object.freeze({ renderer_unavailable: '截图服务不可用', renderer_failed: '截图渲染失败', media_unsupported: '目标不支持该媒体', html_text_policy: 'HTML 按文本策略降级', markdown_text_policy: 'Markdown 按文本策略降级', interactive_text_policy: '按钮按文本策略降级' })
+const FALLBACK_LABELS = Object.freeze({ renderer_unavailable: '截图服务不可用', renderer_failed: '截图渲染失败', media_unsupported: '目标不支持该媒体', html_text_policy: 'HTML 按文本策略降级', markdown_text_policy: 'Markdown 按文本策略降级', interactive_text_policy: '按钮按文本策略降级', segment_degraded: '平台不支持的消息段已换成最接近的形式' })
 
 export function readRendering(value, locale = 'zh-CN') {
   if (value === undefined) return undefined
   if (!value || !Array.isArray(value.forms) || !Array.isArray(value.fallbacks)
-    || value.forms.length > 3 || value.fallbacks.length > 6
+    || value.forms.length > 3 || value.fallbacks.length > 7
     || !value.forms.every(item => Object.hasOwn(FORM_LABELS, item))
     || !value.fallbacks.every(item => Object.hasOwn(FALLBACK_LABELS, item))) throw new Error(translate(locale, "渲染诊断格式无效"))
   return { forms: [...new Set(value.forms)], fallbacks: [...new Set(value.fallbacks)] }

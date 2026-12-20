@@ -127,7 +127,7 @@ test('messageContentSummary formats mention, at, @all, share, and card segments 
 test('MessageBody handles both mention and at segments, share/card, and video/audio playback fallbacks', async () => {
   const source = await read('pages/endpoint-detail/MessageBody.tsx')
   assert.match(source, /if \(seg\.type === 'mention' \|\| seg\.type === 'at'\)/)
-  assert.match(source, /if \(seg\.type === 'share' \|\| seg\.type === 'card'\) return <CardSegment seg=\{seg\} \/>/)
+  assert.match(source, /if \(seg\.type === 'share' \|\| seg\.type === 'card' \|\| seg\.type === 'music'\) return <CardSegment seg=\{seg\} \/>/)
   assert.match(source, /im-media-error-fallback/)
   assert.match(source, /onError=\{\(\) => setFailed\(true\)\}/)
   assert.match(source, /im-reference-card--clickable/)
@@ -363,7 +363,7 @@ test('FileSegment renders download link for canonical data.media url and legacy 
     }),
   )
   assert.match(canonicalHtml, /report\.pdf/)
-  assert.match(canonicalHtml, /<a[^>]+href="https:\/\/example\.com\/report\.pdf"[^>]*class="im-file-action"/)
+  assert.match(canonicalHtml, /<a[^>]+href="https:\/\/example\.com\/report\.pdf"[^>]*class="im-file-card im-file-card--link"/)
 
   const legacyHtml = renderToStaticMarkup(
     createElement(MessageBody, {
@@ -378,7 +378,7 @@ test('FileSegment renders download link for canonical data.media url and legacy 
       ],
     }),
   )
-  assert.match(legacyHtml, /<a[^>]+href="https:\/\/example\.com\/notes\.txt"[^>]*class="im-file-action"/)
+  assert.match(legacyHtml, /<a[^>]+href="https:\/\/example\.com\/notes\.txt"[^>]*class="im-file-card im-file-card--link"/)
 
   const localPathHtml = renderToStaticMarkup(
     createElement(MessageBody, {
@@ -394,7 +394,7 @@ test('FileSegment renders download link for canonical data.media url and legacy 
     }),
   )
   assert.match(localPathHtml, /secret\.txt/)
-  assert.doesNotMatch(localPathHtml, /class="im-file-action"/)
+  assert.doesNotMatch(localPathHtml, /im-file-card--link|href=/)
 })
 
 test('normalizeForwardEntry preserves sender name and ID from inline actor field', () => {
