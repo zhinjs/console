@@ -28,6 +28,7 @@ import { extractForwardMeta, normalizeForwardResponse, type ForwardEntry } from 
 import {
   extractButtonRows,
   extractCardMeta,
+  extractMusicMeta,
   fileTypeBadge,
   formatSegmentFileSize,
   urlDomain,
@@ -660,7 +661,15 @@ function FileSegment({ seg }: { seg: MessageSegment }) {
   )
   if (rawUrl) {
     return (
-      <a href={rawUrl} target="_blank" rel="noreferrer" className="im-file-card im-file-card--link" title={i18n.t("打开文件")}>
+      <a
+        href={rawUrl}
+        target="_blank"
+        rel="noreferrer"
+        // An inline (data:) file cannot open in a new tab; the browser saves it under its name instead.
+        {...(rawUrl.startsWith('data:') ? { download: name } : {})}
+        className="im-file-card im-file-card--link"
+        title={i18n.t("打开文件")}
+      >
         {inner}
       </a>
     )
@@ -884,35 +893,58 @@ function CardCoverImage({ url, alt, variant = 'banner' }: { url: string; alt: st
   )
 }
 
+/** Only one music card plays at a time, like a chat client. */
+let playingMusic: HTMLAudioElement | null = null
+
 /** QQ-style music card: square cover with a play control, song, artist and the music service. */
-function MusicCardSegment({ meta }: { meta: ReturnType<typeof extractCardMeta> }) {
+function MusicCardSegment({ meta, music }: { meta: ReturnType<typeof extractCardMeta>; music: NonNullable<ReturnType<typeof extractMusicMeta>> }) {
   const i18n = useI18n()
-  const music = meta.music!
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const [playing, setPlaying] = useState(false)
   const [failed, setFailed] = useState(false)
   const title = meta.title || i18n.t("音乐")
   const artist = music.artist || (meta.description && meta.description !== title ? meta.description : '')
 
-  useEffect(() => () => { audioRef.current?.pause() }, [])
-
-  const togglePlay = (event: { preventDefault: () => void; stopPropagation: () => void }) => {
-    event.preventDefault()
-    event.stopPropagation()
-    if (!music.audio) return
-    if (!audioRef.current) {
-      audioRef.current = new Audio(music.audio)
-      audioRef.current.addEventListener('ended', () => setPlaying(false))
-      audioRef.current.addEventListener('pause', () => setPlaying(false))
-      audioRef.current.addEventListener('play', () => setPlaying(true))
+  useEffect(() => {
+    setPlaying(false)
+    setFailed(false)
+    return () => {
+      const audio = audioRef.current
+      audioRef.current = null
+      if (!audio) return
+      audio.pause()
+      if (playingMusic === audio) playingMusic = null
+      // Stop buffering the old song: an element without a source releases its connection.
+      audio.removeAttribute('src')
+      audio.load()
     }
-    if (playing) audioRef.current.pause()
-    else void audioRef.current.play().catch(() => setFailed(true))
+  }, [music.audio])
+
+  const togglePlay = () => {
+    if (!music.audio) return
+    let audio = audioRef.current
+    if (!audio) {
+      audio = new Audio()
+      audio.preload = 'none'
+      audio.src = music.audio
+      audio.addEventListener('ended', () => setPlaying(false))
+      audio.addEventListener('pause', () => setPlaying(false))
+      audio.addEventListener('play', () => setPlaying(true))
+      audioRef.current = audio
+    }
+    if (!audio.paused) { audio.pause(); return }
+    if (playingMusic && playingMusic !== audio) playingMusic.pause()
+    playingMusic = audio
+    void audio.play().catch((error: unknown) => {
+      // Pausing before the song loaded rejects the pending play(); that is not a broken song.
+      if (error instanceof DOMException && error.name === 'AbortError') return
+      setFailed(true)
+    })
   }
 
-  const body = (
-    <>
-      <span className="im-music-card-cover">
+  return (
+    <div className={meta.url ? 'im-music-card im-music-card--link' : 'im-music-card'}>
+      <div className="im-music-card-cover">
         {meta.image ? <CardCoverImage url={meta.image} alt={title} variant="square" /> : <Music className="im-music-card-glyph" aria-hidden />}
         {music.audio && !failed ? (
           <button
@@ -925,21 +957,21 @@ function MusicCardSegment({ meta }: { meta: ReturnType<typeof extractCardMeta> }
             {playing ? <Pause className="h-4 w-4" aria-hidden /> : <Play className="h-4 w-4" aria-hidden />}
           </button>
         ) : null}
-      </span>
+      </div>
       <span className="im-music-card-body">
-        <span className="im-music-card-title">{title}</span>
+        {meta.url ? (
+          // The title link covers the whole card (::after), so the play button is never inside a link.
+          <a href={meta.url} target="_blank" rel="noreferrer" className="im-music-card-title im-music-card-open">{title}</a>
+        ) : (
+          <span className="im-music-card-title">{title}</span>
+        )}
         {artist ? <span className="im-music-card-artist">{artist}</span> : null}
         <span className="im-card-source">
           <Music className="h-3 w-3 shrink-0" aria-hidden />
           <span className="truncate">{music.platform || i18n.t("音乐分享")}</span>
         </span>
       </span>
-    </>
-  )
-  return meta.url ? (
-    <a href={meta.url} target="_blank" rel="noreferrer" className="im-music-card">{body}</a>
-  ) : (
-    <div className="im-music-card">{body}</div>
+    </div>
   )
 }
 
@@ -947,7 +979,8 @@ function CardSegment({ seg }: { seg: MessageSegment }) {
   const i18n = useI18n()
   const d = segmentData(seg)
   const meta = useMemo(() => extractCardMeta(d), [d])
-  if (meta.music && (seg.type === 'share' || seg.type === 'music')) return <MusicCardSegment meta={meta} />
+  const music = seg.type === 'music' ? extractMusicMeta(d, meta.url, true) : seg.type === 'share' ? meta.music : null
+  if (music) return <MusicCardSegment meta={meta} music={music} />
 
   const displayTitle = meta.title || i18n.t("卡片消息")
   const source = meta.source || meta.domain || (meta.url ? i18n.t("外部链接") : '')
@@ -1370,8 +1403,9 @@ export function messageContentSummary(content: ReceivedMessage['content'], maxLe
     if (seg.type === 'file') return translate(locale, "[文件] {0}", [stringifyValue(d.name ?? d.filename)])
     if (seg.type === 'share' || seg.type === 'card' || seg.type === 'music') {
       const meta = extractCardMeta(d)
-      if (meta.music && seg.type !== 'card') {
-        const song = [meta.title, meta.music.artist].filter(Boolean).join(' - ')
+      const music = seg.type === 'music' ? extractMusicMeta(d, meta.url, true) : seg.type === 'share' ? meta.music : null
+      if (music) {
+        const song = [meta.title, music.artist].filter(Boolean).join(' - ')
         return song ? translate(locale, "[音乐] {0}", [song]) : translate(locale, "[音乐]")
       }
       const title = stringifyValue(d.title ?? d.name ?? d.heading)

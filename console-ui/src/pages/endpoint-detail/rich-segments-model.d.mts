@@ -104,7 +104,7 @@ export interface MusicMeta {
 }
 
 export function extractCardMeta(data: Record<string, unknown> | undefined): CardMeta
-export function extractMusicMeta(data: Record<string, unknown> | undefined, url?: string | null): MusicMeta | null
+export function extractMusicMeta(data: Record<string, unknown> | undefined, url?: string | null, musicSegment?: boolean): MusicMeta | null
 export function urlDomain(url: unknown): string
 export function formatSegmentFileSize(value: unknown): string
 export function fileTypeBadge(name: unknown): { label: string; tone: 'red' | 'blue' | 'green' | 'orange' | 'violet' | 'pink' | 'teal' | 'gray' }

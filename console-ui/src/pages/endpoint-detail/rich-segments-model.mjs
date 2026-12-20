@@ -376,12 +376,13 @@ export function urlDomain(url) {
  * A share that names a song (its file, artist or music service) is shown as a music card, like QQ's.
  * `null` for any other share or card.
  */
-export function extractMusicMeta(data, url = safeExternalUrl(data?.url)) {
+export function extractMusicMeta(data, url = safeExternalUrl(data?.url), musicSegment = false) {
   const d = data && typeof data === 'object' ? data : {}
   const audio = safeExternalUrl(d.audio ?? d.audioUrl ?? d.music_url)
   const artist = readNonEmptyString(d.artist ?? d.singer ?? d.author)
-  const platformKey = readNonEmptyString(d.platform).toLowerCase()
-  if (!audio && !artist && !platformKey && d.type !== 'music') return null
+  // A OneBot `music` segment names its service in `data.type` (qq / 163 / custom).
+  const platformKey = readNonEmptyString(d.platform ?? (musicSegment && d.type !== 'custom' ? d.type : '')).toLowerCase()
+  if (!musicSegment && !audio && !artist && !platformKey) return null
   const platform = MUSIC_PLATFORM_LABELS[platformKey] ?? (platformKey || urlDomain(url ?? audio))
   return { artist, audio, platform }
 }

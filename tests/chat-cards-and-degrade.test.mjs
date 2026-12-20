@@ -74,12 +74,28 @@ test('a lone card stands without a bubble; a card with words around it keeps one
 test('a music share renders as a music card with a play control and its service', async () => {
   const { MessageBody, messageContentSummary } = await loadMessageBody()
   const html = renderToStaticMarkup(createElement(MessageBody, { content: [song] }))
-  assert.match(html, /class="im-music-card"/)
+  assert.match(html, /class="im-music-card im-music-card--link"/)
   assert.match(html, /href="https:\/\/y\.qq\.com\/song\/1"/)
+  assert.doesNotMatch(html, /<a[^>]*>(?:(?!<\/a>).)*<button/s, 'the play button is never inside the link')
   assert.match(html, /aria-label="播放 晴天"/)
   assert.match(html, /QQ音乐/)
   assert.match(html, /周杰伦/)
   assert.equal(messageContentSummary([song]), '[音乐] 晴天 - 周杰伦')
+})
+
+test('a OneBot music segment is a music card too', async () => {
+  const { MessageBody, messageContentSummary } = await loadMessageBody()
+  const segment = { type: 'music', data: { type: '163', id: '28949444' } }
+  const html = renderToStaticMarkup(createElement(MessageBody, { content: [segment] }))
+  assert.match(html, /im-music-card/)
+  assert.match(html, /网易云音乐/)
+  assert.equal(messageContentSummary([segment]), '[音乐]')
+})
+
+test('an inline file is downloaded under its name instead of opened', async () => {
+  const { MessageBody } = await loadMessageBody()
+  const html = renderToStaticMarkup(createElement(MessageBody, { content: [{ type: 'file', data: { name: 'a.txt', url: 'data:text/plain;base64,aGk=' } }] }))
+  assert.match(html, /download="a\.txt"/)
 })
 
 test('a link share shows its title, summary beside a thumbnail and the site', async () => {
