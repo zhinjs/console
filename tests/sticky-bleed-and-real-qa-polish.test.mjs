@@ -18,6 +18,9 @@ test('scrollport .console-main stays flush (padding: 0) and sticky bars are opaq
 
   const objectPageCss = read('console-ui/src/scope/object-page.css')
   assert.match(objectPageCss, /\.console-object-tablist-scroll\s*\{[^}]*position:\s*sticky;[^}]*top:\s*0;[^}]*z-index:\s*20;[^}]*background:\s*hsl\(var\(--console-bg\)\);/s)
+  // The tablist sits 20px (section gap) under the header row; an upward shield would paint over its badges and buttons.
+  const tablistBlock = objectPageCss.match(/\.console-object-tablist-scroll\s*\{[^}]*\}/)?.[0] ?? ''
+  assert.doesNotMatch(tablistBlock, /box-shadow\s*:/, 'sticky tablist must not paint over the row above it')
 
   const pluginsCss = read('console-ui/src/pages/plugins.css')
   assert.doesNotMatch(pluginsCss, /position:\s*sticky/, 'multi-row plugin/marketplace toolbars must not stack sticky below UnderlineTabs')
