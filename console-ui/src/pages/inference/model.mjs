@@ -781,6 +781,29 @@ export function profileChoiceGroup(view, profile, locale = 'zh-CN') {
 }
 
 /**
+ * The accounts the add-model dialog offers, as searchable options grouped by service (服务商):
+ * `{ value, group, keywords, account }`. The id (often a generated `accounts:<uuid>`) is searchable but not shown. Groups follow the order their first account
+ * appears in; an account whose service is gone is listed under 「其他服务」. Labels are left to the page
+ * (it renders the experimental badge).
+ */
+export function accountChoices(view, locale = 'zh-CN') {
+  return Object.values(view?.accounts ?? {}).map(account => {
+    const service = view?.services?.[account.serviceId]
+    const driver = service ? serviceDriver(view, service.id) : undefined
+    const group = service
+      ? service.label || (driver ? driverLabel(driver, view.drivers ?? []) : '') || service.id
+      : translate(locale, '其他服务')
+    const name = account.label ?? account.id
+    return {
+      value: account.id,
+      group,
+      keywords: [name, account.id, service?.label ?? '', service?.id ?? '', group].join(' '),
+      account,
+    }
+  })
+}
+
+/**
  * The profiles a purpose picker offers for `kind`, as searchable grouped options: `{ value, label, group,
  * description, keywords, profile, support }`, services first and the 「Agent 绑定」 group last; the
  * order inside a group is the view's own order.

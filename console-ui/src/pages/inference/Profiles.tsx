@@ -2,10 +2,10 @@ import { StatusState } from '../../components/StatusState'
 import { useI18n } from '../../i18n'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Plus, Pencil, Trash2, RefreshCw } from 'lucide-react'
-import { Button, Card, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, ErrorAlert, Input, SelectField, useConfirm } from '@zhin.js/console-ui'
+import { Button, Card, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, ErrorAlert, Input, SearchableSelectField, SelectField, useConfirm } from '@zhin.js/console-ui'
 import { ModelCapabilities } from './ModelCapabilities'
 import { SupportLabel, SupportNotice, supportLabel } from './SupportInfo'
-import { chatModelBadge, draftForModelId, harnessProfileHelperText, harnessProfileOptions, usagePurposeFocus, ignoredReasonText, inferenceError, languageInputMissing, modelEntryView, omitHarnessProfile, profileBenchmark, withHarnessProfile, withModelProtocol, profileServiceGroups, profileSupport, readHarnessProfile, serviceDriver, stripHarnessProfileFromSchema, type HarnessProfileSelection, type HarnessProfileTier, type ProfileServiceGroup, type ProfileUsage } from './model.mjs'
+import { accountChoices, chatModelBadge, draftForModelId, harnessProfileHelperText, harnessProfileOptions, usagePurposeFocus, ignoredReasonText, inferenceError, languageInputMissing, modelEntryView, omitHarnessProfile, profileBenchmark, withHarnessProfile, withModelProtocol, profileServiceGroups, profileSupport, readHarnessProfile, serviceDriver, stripHarnessProfileFromSchema, type HarnessProfileSelection, type HarnessProfileTier, type ProfileServiceGroup, type ProfileUsage } from './model.mjs'
 import {
   driverKey,
   type Profile,
@@ -398,15 +398,17 @@ function ProfileForm({
         </label>
         <label className="block space-y-2 text-sm">
           <span>{i18n.t("账号")}</span>
-          <SelectField
+          {/* Grouped by service (服务商), like the model list; searchable once there are many accounts. */}
+          <SearchableSelectField
+            aria-label={i18n.t("账号")}
             disabled={!!profile}
             value={accountId}
             onValueChange={chooseAccount}
             options={[
               { value: '', label: i18n.t("选择账号") },
-              ...Object.values(view.accounts).map((value) => ({
-                value: value.id,
-                label: supportLabel(value.label ?? value.id, serviceDriver(view, value.serviceId)?.support),
+              ...accountChoices(view, i18n.locale).map(({ account, ...choice }) => ({
+                ...choice,
+                label: supportLabel(account.label ?? account.id, serviceDriver(view, account.serviceId)?.support),
               })),
             ]}
           />
