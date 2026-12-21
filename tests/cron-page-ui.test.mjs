@@ -47,7 +47,7 @@ function fixture({ readOnly = false, available = true, jobs = [], deferJobs = fa
     return {
       state: receipts.get(key), canVerify: Boolean(verify),
       prepare: plan => { send({ type: 'prepare', plan }) },
-      confirm: (now = Date.now()) => { const current = receipts.get(key); if (current.phase !== 'prepared' && current.phase !== 'confirming') return; const next = send({ type: current.phase === 'prepared' ? 'confirm' : 'submit', now }); if (next.phase === 'submitting') run(next.plan) },
+      confirm: () => { const now = Date.now(), current = receipts.get(key); if (current.phase !== 'prepared' && current.phase !== 'confirming') return; const next = send({ type: current.phase === 'prepared' ? 'confirm' : 'submit', now }); if (next.phase === 'submitting') run(next.plan) },
       cancel: () => { send({ type: 'cancel' }) },
       verify: () => { const current = receipts.get(key); if (current.phase !== 'unknown' || !verify) return; send({ type: 'verify' }); verify(current.plan).then(value => { const next = send({ type: 'verified', value }); if (next.phase === 'succeeded') onSettled?.(next) }, error => { send({ type: 'verify-failed', error }) }) },
       reset: () => { send({ type: 'reset' }) },
@@ -154,6 +154,9 @@ test('search and status filters use returned enablement and execution evidence, 
 const receiptOf = tree => elements(tree).find(node => node.type === 'action-receipt')
 const control = (f, id, title) => elements(row(f.tree, id)).find(node => node.type === 'button' && node.props.title === title)
 const timeout = () => Object.assign(new Error('REST request failed'), { details: { transport: 'timeout' } })
+/** Runs `fn` with the clock moved `ms` ahead, the way a person waits before pressing 确认执行. */
+const later = (ms, fn) => { const real = Date.now, at = real() + ms; Date.now = () => at; try { return fn() } finally { Date.now = real } }
+const confirmDanger = f => { receiptOf(f.tree).props.controller.confirm(); f.render(); later(1000, () => receiptOf(f.tree).props.controller.confirm()); f.render() }
 const listed = (rows = persistent) => ({ persistent: rows, memory, capabilities: { persistent: true } })
 
 test('pause/resume send their exact calls through the receipt; delete waits for the receipt\'s danger confirmation', async () => {
@@ -176,10 +179,9 @@ test('pause/resume send their exact calls through the receipt; delete waits for 
   const receipt = () => receiptOf(row(f.tree, 'task:daily')).props.controller
   assert.equal(receipt().state.phase, 'prepared'); assert.equal(receipt().state.plan.danger, true)
   assert.equal(receipt().state.plan.title, '删除定时任务 早间摘要')
-  const now = Date.now()
-  receipt().confirm(now); f.render(); assert.equal(receipt().state.phase, 'confirming')
-  receipt().confirm(now + 10); f.render(); assert.equal(f.calls.length, count, 'a double click cannot run through 确认执行')
-  receipt().confirm(now + 1000); f.render()
+  receipt().confirm(); f.render(); assert.equal(receipt().state.phase, 'confirming')
+  receipt().confirm(); f.render(); assert.equal(f.calls.length, count, 'a double click cannot run through 确认执行')
+  later(1000, () => receipt().confirm()); f.render()
   assert.deepEqual(f.calls.at(-1).input, { type: 'cron:remove', id: 'task:daily' })
   assert.deepEqual(f.errors, []); assert.equal(f.saves.length, 0, 'no separate toast or save banner')
   f.close()
@@ -189,7 +191,7 @@ test('an unknown outcome keeps every row action closed and only checks the list;
   for (const [action, id, title, type] of [['pause', 'task:daily', '暂停', 'cron:pause'], ['resume', 'task:paused', '恢复', 'cron:resume'], ['delete', 'task:daily', '删除', 'cron:remove']]) {
     const f = fixture(); await f.settle()
     control(f, id, title).props.onClick(); f.render()
-    if (action === 'delete') { const c = receiptOf(f.tree).props.controller; c.confirm(0); f.render(); receiptOf(f.tree).props.controller.confirm(Date.now()); f.render() }
+    if (action === 'delete') confirmDanger(f)
     const write = f.calls.at(-1); assert.equal(write.input.type, type); write.answered = true
     write.reject(timeout()); await f.settle()
     const receipt = () => receiptOf(f.tree).props.controller
@@ -228,6 +230,30 @@ test('a check that cannot read the engine, or reads it long after sending, answe
   assert.equal(receipt().state.phase, 'failed'); assert.equal(receipt().state.status.message, '任务仍在运行。')
   // Certainly not applied: the buttons open again for a fresh, explicit attempt.
   assert.equal(control(f, 'task:daily', '暂停').props.disabled, false)
+  f.close()
+})
+
+test('after a success the row shows the change at once, so its buttons cannot send the same write again', async () => {
+  const f = fixture(); await f.settle()
+  control(f, 'task:daily', '暂停').props.onClick(); f.render()
+  f.answer('cron:pause', {}); await f.settle()
+  // The fresh list has not arrived yet: the row already reads as paused and offers 恢复, not a second 暂停.
+  assert.equal(control(f, 'task:daily', '暂停'), undefined); assert.ok(control(f, 'task:daily', '恢复'))
+  control(f, 'task:paused', '删除').props.onClick(); f.render(); confirmDanger(f)
+  f.answer('cron:remove', {}); await f.settle()
+  assert.equal(row(f.tree, 'task:paused'), undefined, 'a deleted row leaves before the re-read')
+  f.close()
+})
+
+test('an unknown outcome stays on the page while the list is re-read or fails to load', async () => {
+  const f = fixture(); await f.settle()
+  control(f, 'task:daily', '暂停').props.onClick(); f.render()
+  const write = f.calls.at(-1); write.answered = true; write.reject(timeout()); await f.settle()
+  button(f.tree, '刷新').props.onClick(); f.render()
+  assert.equal(receiptOf(f.tree)?.props.controller.state.phase, 'unknown', 'visible while loading')
+  const read = f.calls.at(-1); assert.equal(read.input.type, 'schedule:list'); read.answered = true; read.reject(timeout()); await f.settle()
+  assert.ok(text(f.tree).includes('REST request failed'), 'the list failed')
+  assert.equal(receiptOf(f.tree)?.props.controller.state.phase, 'unknown', 'visible when the list fails')
   f.close()
 })
 
@@ -296,7 +322,7 @@ for (const change of ['switchHost', 'switchCredential']) {
       } else {
         const item = row(f.tree, action === 'resume' ? 'task:paused' : 'task:daily')
         const control = elements(item).find(node => node.type === 'button' && node.props.title === ({ pause: '暂停', resume: '恢复', delete: '删除' })[action])
-        if (action === 'delete') { control.props.onClick(); f.render(); const receipt = receiptOf(f.tree).props.controller; receipt.confirm(0); f.render(); const confirming = receiptOf(f.tree).props.controller; handler = () => confirming.confirm(Date.now()) }
+        if (action === 'delete') { control.props.onClick(); f.render(); receiptOf(f.tree).props.controller.confirm(); f.render(); const confirming = receiptOf(f.tree).props.controller; handler = () => later(1000, () => confirming.confirm()) }
         else handler = control.props.onClick
       }
       const count = f.calls.length

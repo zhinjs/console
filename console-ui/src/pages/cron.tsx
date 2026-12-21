@@ -124,7 +124,8 @@ function cronWriteApplied(write: CronWrite, jobs: readonly { id: string; enabled
   if (!Array.isArray(jobs)) return undefined
   const job = jobs.find(item => item?.id === write.id)
   if (write.kind === 'remove') return !job
-  return job ? (job.enabled !== false) === write.enabled : false
+  // Same reading as the row's 暂停 / 恢复 button: only `enabled: true` runs.
+  return job ? (job.enabled === true) === write.enabled : false
 }
 
 function PersistentRunStatus({ state, job, now, showAgent = false, onChangeAgent }: { state?: AssistantJob['state']; job: PersistentCron; now: number; showAgent?: boolean; onChangeAgent?: () => void }) {
@@ -365,14 +366,24 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
       const write = plan.payload as CronWrite
       const data = await requestConsole<{ persistent?: PersistentCron[]; capabilities?: { persistent?: boolean } }>({ type: CONSOLE_RPC.SCHEDULE_LIST, locale: i18n.locale })
       // An engine that is not wired right now lists nothing: its empty list proves nothing.
-      const applied = cronWriteApplied(write, data.capabilities?.persistent === true && Array.isArray(data.persistent) ? data.persistent : null)
-      if (applied === undefined) return { message: i18n.t('调度服务暂时读不到任务列表，还不能确认。请稍后再核对。') }
+      const jobs = data.capabilities?.persistent === true && Array.isArray(data.persistent) ? data.persistent : null
+      const applied = cronWriteApplied(write, jobs)
+      if (applied === undefined || !jobs) return { message: i18n.t('调度服务暂时读不到任务列表，还不能确认。请稍后再核对。') }
       if (applied) return { applied, apply: outcomeFromScheduleWrite() }
       // A timeout only says the answer did not arrive in time: shortly after sending, 「not there yet」 is not 「not applied」.
-      if (Date.now() - (SENT_AT.get(plan) ?? 0) < VERIFY_GRACE_MS) return { message: i18n.t('还没有看到这次修改，请求可能仍在处理。请过一会儿再核对，不要重新提交。') }
-      return { applied, message: write.kind === 'remove' ? i18n.t('任务仍在列表中。') : write.enabled ? i18n.t('任务仍是暂停状态。') : i18n.t('任务仍在运行。') }
+      if (Date.now() - (SENT_AT.get(plan) ?? Date.now()) < VERIFY_GRACE_MS) return { message: i18n.t('还没有看到这次修改，请求可能仍在处理。请过一会儿再核对，不要重新提交。') }
+      if (write.kind === 'remove') return { applied, message: i18n.t('任务仍在列表中。') }
+      if (!jobs.some(job => job.id === write.id)) return { applied, message: i18n.t('任务已不在列表中，可能已被删除。') }
+      return { applied, message: write.enabled ? i18n.t('任务仍是暂停状态。') : i18n.t('任务仍在运行。') }
     },
-    onSettled: () => { if (isInboxCacheScopeActive(connectionScope)) void fetchCrons() },
+    onSettled: (state) => {
+      if (!isInboxCacheScopeActive(connectionScope)) return
+      // The row shows the settled change at once, so its buttons cannot reopen on the old state (a second
+      // 暂停 or 删除) while the fresh list is on its way.
+      const write = state.plan?.payload as CronWrite | undefined
+      if (write) setPersistentCrons(rows => write.kind === 'remove' ? rows.filter(job => job.id !== write.id) : rows.map(job => job.id === write.id ? { ...job, enabled: write.enabled } : job))
+      void fetchCrons()
+    },
   })
   const busy = receiptBlocksActions(receipt.state)
   const receiptWrite = receipt.state.phase === 'idle' ? undefined : receipt.state.plan?.payload as CronWrite | undefined
@@ -433,6 +444,8 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
         )}
       </div>
 
+      {/* Outside the loading / error states: an unknown outcome stays visible while the list is re-read or fails. */}
+      {receiptOnPage ? <ActionReceipt controller={receipt} /> : null}
       <div>
           {loading ? <StatusState kind="loading" placeholder={<div className="grid grid-cols-1 gap-4">{[...Array(3)].map((_, i) => <Skeleton key={i} className="h-32" />)}</div>} /> : error ? <div className="space-y-3">
             <Alert variant="destructive"><AlertCircle className="h-4 w-4" /><AlertDescription>{error}</AlertDescription></Alert>
@@ -459,7 +472,6 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
       </div>}
 
       {saved.element}
-      {receiptOnPage ? <ActionReceipt controller={receipt} /> : null}
       <section aria-labelledby="persistent-crons-title">
         <div className="console-resource-section-heading flex items-center gap-2 mb-3">
           <Timer className="w-5 h-5 text-primary" aria-hidden="true" />

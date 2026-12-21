@@ -3733,4 +3733,5 @@ export const englishMessages = Object.freeze({
   "任务仍是暂停状态。": "The task is still paused.",
   "任务仍在运行。": "The task is still running on its schedule.",
   "连接已切换，这次修改没有发送。": "The connection changed, so this change was not sent.",
+  "任务已不在列表中，可能已被删除。": "The task is no longer listed; it may have been deleted.",
 })
