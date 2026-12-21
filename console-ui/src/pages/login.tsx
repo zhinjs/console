@@ -154,7 +154,9 @@ export default function LoginPage({ onSuccess, initialApiBase, initialToken, ini
     const field: LoginField = result.code === 'unreachable' ? 'apiBase' : 'form'
     const message = result.status === 401
       ? i18n.t('登录链接无效、已用过或已过期：请回到打开它的系统重新进入，或在下方登录。')
-      : authErrorMessage(result, i18n.t, 'login')
+      : result.status === 404 || result.status === 405 || result.code === 'unsupported'
+        ? i18n.t('这个 Host 版本较旧，不支持登录链接：请在下方登录。')
+        : authErrorMessage(result, i18n.t, 'login')
     setErrors({ [field]: message })
     setFocusRequest({ field })
   }, [loading, remember, onSuccess, i18n, addressError])
@@ -256,7 +258,7 @@ export default function LoginPage({ onSuccess, initialApiBase, initialToken, ini
     linkAttempted.current = true
     onInitialTokenConsumed?.()
     const origin = typeof window === 'undefined' ? null : window.location.origin
-    const target = initialApiBase || getStoredApiBase() || origin || apiBase
+    const target = initialApiBase || origin || apiBase
     if (linkNeedsConfirmation(target, savedLogins.map(saved => saved.apiBase), origin)) {
       setPendingLink({ apiBase: target, token: initialTicket, kind: 'ticket' })
       return

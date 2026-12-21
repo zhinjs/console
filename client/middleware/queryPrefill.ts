@@ -34,8 +34,10 @@ export function runQueryPrefillMiddleware(link: LoginLink): InitialSession {
   const session = reconcileAuthWithApiBase(incoming);
   const queryTokenRejected = link.queryTokenRejected;
   if (!link.token && !link.ticket) return { ...session, loginToken: null, loginTicket: null, queryTokenRejected };
-  return {
-    authed: false, loginApiBase: session.loginApiBase ?? getStoredApiBase(),
-    loginToken: link.token, loginTicket: link.token ? null : link.ticket, queryTokenRejected,
-  };
+  if (!link.token) {
+    // 票据只发给链接指定的 Host；没有 #apiBaseUrl= 时由登录页发往本页所在源（签发方给的就是这个 Console），
+    // 不回落到上次存储的 Host，以免把票据交给另一台服务器。
+    return { authed: false, loginApiBase: incoming ?? null, loginToken: null, loginTicket: link.ticket, queryTokenRejected };
+  }
+  return { authed: false, loginApiBase: session.loginApiBase ?? getStoredApiBase(), loginToken: link.token, loginTicket: null, queryTokenRejected };
 }

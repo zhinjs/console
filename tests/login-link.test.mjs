@@ -72,7 +72,10 @@ test('a #ticket= link opens the login page with the ticket and leaves the addres
   const { middleware, window } = load({ href: 'https://bot.example/#ticket=a.b.c', stored: { token: 'old', apiBase: 'https://bot.example' } })
   const link = middleware.takeLoginLink()
   assert.equal(window.location.href, 'https://bot.example/')
-  assert.deepEqual(middleware.runQueryPrefillMiddleware(link), { authed: false, loginApiBase: 'https://bot.example', loginToken: null, loginTicket: 'a.b.c', queryTokenRejected: false })
+  // Not the stored Host: without #apiBaseUrl= the login page sends the ticket to the page's own origin.
+  assert.deepEqual(middleware.runQueryPrefillMiddleware(link), { authed: false, loginApiBase: null, loginToken: null, loginTicket: 'a.b.c', queryTokenRejected: false })
+  const { middleware: linked } = load({ href: 'https://bot.example/#apiBaseUrl=https://api.example&ticket=a.b.c', stored: { token: 'old', apiBase: 'https://other.example' } })
+  assert.equal(linked.runQueryPrefillMiddleware(linked.takeLoginLink()).loginApiBase, 'https://api.example')
   assert.match(mainSource, /initialTicket=\{linkTicket\}/)
   assert.match(mainSource, /initialSession\.loginTicket = null/)
 })
