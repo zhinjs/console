@@ -8,8 +8,8 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 
-/** Budget for the first screen's JS, gzip bytes (2026-11-26: 506 KB after splitting; 2026-12-11: ~544.4 KB; 2026-12-12: ~564.7 KB after @zhin.js/console-ui 1.3.1 Workbench Kit + @zhin.js/client 1.5.5 upgrades, keeping ~15 KB headroom within the 600 KB cap; 2026-12-13: ~511.4 KB after the signed-in shell and the console-ui shared module moved behind sign-in, #64 `first-screen-console-ui-namespace`). */
-export const FIRST_SCREEN_GZIP_BUDGET = 530 * 1024
+/** Budget for the first screen's JS, gzip bytes (2026-11-26: 506 KB after splitting; 2026-12-11: ~544.4 KB; 2026-12-12: ~564.7 KB after @zhin.js/console-ui 1.3.1 Workbench Kit + @zhin.js/client 1.5.5 upgrades, keeping ~15 KB headroom within the 600 KB cap; 2026-12-13: ~511.4 KB after the signed-in shell and the console-ui shared module moved behind sign-in, #64 `first-screen-console-ui-namespace`); 2026-12-21: 575 KB while zhin's packed-artifact check (scripts/check-console-contract.mjs) builds this site with the renamed @zhin.js/console + @zhin.js/ui next to the old console-protocol / console-ui it still imports (~558.6 KB, two copies). Back to 530 KB once this repo moves to the new package names). */
+export const FIRST_SCREEN_GZIP_BUDGET = 575 * 1024
 
 /**
  * Local scripts an index.html loads (`<script src=…>`), as paths inside the dist directory, in order:
