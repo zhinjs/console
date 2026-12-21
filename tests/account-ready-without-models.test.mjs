@@ -28,7 +28,7 @@ async function mount(page, props) {
     'react/jsx-runtime': { jsx: (type, p, key) => ({ type, props: p, key }), jsxs: (type, p, key) => ({ type, props: p, key }) },
     'lucide-react': new Proxy({}, { get: () => 'icon' }),
     '../../i18n': localeModule,
-    '@zhin.js/console-ui': { Button: 'button', Input: 'input', SelectField: 'select', Card: 'card', Dialog: p => p.open ? { type: 'dialog', props: p } : null, DialogContent: 'content', DialogHeader: 'header', DialogTitle: 'title', DialogDescription: 'description', ErrorAlert: 'error', useConfirm: () => ({ ConfirmDialog: null, confirm: async () => false }) },
+    '@zhin.js/console-ui': { Button: 'button', Input: 'input', SelectField: 'select', SearchableSelectField: 'select', Card: 'card', Dialog: p => p.open ? { type: 'dialog', props: p } : null, DialogContent: 'content', DialogHeader: 'header', DialogTitle: 'title', DialogDescription: 'description', ErrorAlert: 'error', useConfirm: () => ({ ConfirmDialog: null, confirm: async () => false }) },
     '../../components/StatusState': { StatusState: 'status-state' },
     './SupportInfo': { SupportLabel: 'support-label', SupportNotice: 'support-notice', supportLabel: label => label },
     './ModelCapabilities': { ModelCapabilities: 'capabilities' }, './SchemaFields': { SchemaFields: 'schema' }, '../../components/toast': { useToast: () => ({ success: () => {} }) }, './model.mjs': model,

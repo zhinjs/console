@@ -341,6 +341,13 @@ export interface ProfileUsage {
 }
 export function profileUsages(purposes: Purposes | null | undefined, profileId: string, locale?: 'zh-CN' | 'en', effects?: Record<string, PurposeEffect>): ProfileUsage[] | null
 export function ignoredReasonText(reason: string | undefined, locale?: 'zh-CN' | 'en'): string
+export interface AccountChoice {
+  value: string
+  group: string
+  keywords: string
+  account: Account
+}
+export function accountChoices(view: View, locale?: 'zh-CN' | 'en'): AccountChoice[]
 export function profileChoiceGroup(view: View, profile: Profile, locale?: 'zh-CN' | 'en'): { key: string; label: string; agent: boolean }
 export interface PurposeProfileChoice {
   value: string
