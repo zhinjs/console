@@ -631,7 +631,7 @@ export function useChannelManager(params: {
       // The friend may already be gone (timeout, dropped connection, requestOutcome 'unknown'):
       // re-read the lists so the operator checks before deleting again.
       if (outcomeUnknown(statusFromError(e))) {
-        warning(i18n.t("请求已发出但没有收到确认，已重新读取好友列表，请核对「{0}」是否还在后再操作。", [friend.name]), i18n.t("删除好友结果未确认"))
+        warning(i18n.t("请求已发出但没有收到确认（{1}），已重新读取好友列表，请核对「{0}」是否还在后再操作。", [friend.name, (e as Error).message]), i18n.t("删除好友结果未确认"))
         await loadLists()
         return false
       }

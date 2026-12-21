@@ -145,10 +145,11 @@ test('a group action with an unknown outcome re-reads the members instead of rep
       GROUP_ACTION_LABELS: { kick: '已踢出群成员' }, ENDPOINT_RPC: { GROUP_MEMBERS: 'members', GROUP_KICK: 'kick', GROUP_MUTE: 'mute', GROUP_ADMIN: 'admin' },
       requestConsole: async request => {
         if (request.type === 'members') { reads++; return { members: reads === 1 ? [{ user_id: 7 }] : [] } }
-        throw answer()
+        const r = answer(); if (r instanceof Error) throw r; return r
       },
     })
-  runtime.mount(() => useGroupActions({ adapter: 'icqq', endpointId: 'bot', selection: group('1') })); await runtime.settle()
+  let selection = group('1')
+  runtime.mount(() => useGroupActions({ adapter: 'icqq', endpointId: 'bot', selection })); await runtime.settle()
   assert.equal(reads, 1)
 
   answer = () => Object.assign(new Error('The instance did not answer in time'), { details: { httpStatus: 504, serverCode: 'instance_timeout', requestOutcome: 'unknown' } })
@@ -156,6 +157,8 @@ test('a group action with an unknown outcome re-reads the members instead of rep
   assert.equal(reads, 2, 'the member list is read again')
   assert.deepEqual(runtime.value.members, [], 'the re-read list shows the kick did happen')
   assert.deepEqual(toasts.map(t => [t[0], t[2]]), [['warning', '群管理结果未确认']])
+
+  assert.match(toasts[0][1], /The instance did not answer in time/u, 'the Host text is kept in the warning')
 
   toasts.length = 0
   answer = () => Object.assign(new Error('REST request failed'), { code: 'MESSAGE_ERROR', details: { transport: 'timeout' } })
@@ -172,13 +175,25 @@ test('a group action with an unknown outcome re-reads the members instead of rep
     assert.equal(reads, 3)
     assert.deepEqual(toasts.map(t => [t[0], t[2]]), [['error', '群管理操作失败']])
   }
+
+  // The user moved to group 2 before the unanswered kick came back: group 1 is not re-read (that
+  // would discard group 2's own load), and the warning says to go back and check.
+  toasts.length = 0
+  const late = deferred(); answer = () => late.promise
+  const done = runtime.value.groupAction('kick', 7); await runtime.settle()
+  selection = group('2'); runtime.render(); await runtime.settle()
+  assert.equal(reads, 4, 'group 2 loads its own members')
+  late.reject(Object.assign(new Error('The instance did not answer in time'), { details: { httpStatus: 504, serverCode: 'instance_timeout', requestOutcome: 'unknown' } }))
+  assert.equal(await done, false); await runtime.settle()
+  assert.equal(reads, 4, 'no re-read of the group that is no longer shown')
+  assert.equal(toasts.length, 1); assert.equal(toasts[0][0], 'warning'); assert.match(toasts[0][1], /请回到该群核对成员/u)
 })
 
 test('deleting a friend with an unknown outcome re-reads the lists instead of reporting failure', async () => {
   const source = await readFile(new URL('../console-ui/src/pages/endpoint-detail/useChannelManager.tsx', import.meta.url), 'utf8')
   const body = source.slice(source.indexOf('const deleteFriend = useCallback'), source.indexOf('const getChannelIcon'))
   assert.match(body, /if \(outcomeUnknown\(statusFromError\(e\)\)\) \{\s*warning\([^]*?"删除好友结果未确认"\)\)\s*await loadLists\(\)\s*return false\s*\}\s*toastError\(/u)
-  for (const key of ['删除好友结果未确认', '请求已发出但没有收到确认，已重新读取好友列表，请核对「{0}」是否还在后再操作。', '群管理结果未确认', '请求已发出但没有收到确认，已重新读取群成员，请核对后再决定是否重试。']) {
+  for (const key of ['删除好友结果未确认', '请求已发出但没有收到确认（{1}），已重新读取好友列表，请核对「{0}」是否还在后再操作。', '群管理结果未确认', '请求已发出但没有收到确认（{0}），已重新读取群成员，请核对后再决定是否重试。', '请求已发出但没有收到确认（{0}），请回到该群核对成员后再决定是否重试。']) {
     assert.ok(Object.hasOwn(englishMessages, key), key)
   }
 })

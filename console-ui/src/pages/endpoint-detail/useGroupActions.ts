@@ -99,11 +99,20 @@ export function useGroupActions(params: {
         // A timeout / dropped connection / instance_timeout with requestOutcome 'unknown' may have
         // run on the Host: re-read the members so the operator checks them instead of retrying.
         if (outcomeUnknown(statusFromError(e))) {
+          // The answer can take a while; if the user moved to another group meanwhile, re-reading
+          // this group's members would discard (and stall) the new group's own load.
+          const stillHere = groupKeyRef.current === groupKey
+          const detail = (e as Error).message
           messages.current.warning(
-            messages.current.i18n.t("请求已发出但没有收到确认，已重新读取群成员，请核对后再决定是否重试。"),
+            messages.current.i18n.t(
+              stillHere
+                ? "请求已发出但没有收到确认（{0}），已重新读取群成员，请核对后再决定是否重试。"
+                : "请求已发出但没有收到确认（{0}），请回到该群核对成员后再决定是否重试。",
+              [detail],
+            ),
             messages.current.i18n.t("群管理结果未确认"),
           )
-          await loadMembers()
+          if (stillHere) await loadMembers()
           return false
         }
         messages.current.toastError((e as Error).message, messages.current.i18n.t("群管理操作失败"))
