@@ -325,6 +325,40 @@ const scheduleList = { memory: [{ type: 'memory', id: 'heartbeat', kind: 'user-t
     { type: 'persistent', id: 'profile-morning', cronExpression: '0 0 7 * * *', prompt: '早安问候', label: 'Profile 早安', enabled: true, source: 'profile', nextExecution: now + 20 * HOUR }],
   agents: ['zhin', 'researcher', 'writer'],
   capabilities: { persistent: true } }
+/**
+ * Persistent schedule writes (Console 重构规范 §8 receipts). A label containing `#timeout`, or
+ * UI_PREVIEW_SCHEDULE=timeout for 立即执行, applies the write and then answers 504 `instance_timeout`:
+ * the receipt must show 结果未知 and only offer 核对当前状态, which then finds the write.
+ */
+const scheduleTimeout = process.env.UI_PREVIEW_SCHEDULE === 'timeout'
+const manualRuns = []
+function scheduleWrite(type, input) {
+  const jobs = scheduleList.persistent
+  const job = jobs.find(item => item.id === input.id)
+  if (type === 'schedule:add') {
+    const label = typeof input.label === 'string' && input.label.trim() ? input.label.trim() : undefined
+    const id = `console-${Date.now().toString(36)}`
+    const created = { type: 'persistent', id, label: label ?? id, cronExpression: String(input.cronExpression ?? ''), scheduleKind: input.scheduleKind ?? 'solar', actionKind: input.actionKind ?? 'agent',
+      prompt: typeof input.prompt === 'string' ? input.prompt : '', enabled: true, nextExecution: Date.now() + 2 * HOUR,
+      ...(typeof input.template === 'string' ? { template: input.template } : {}), ...(typeof input.tool === 'string' ? { tool: input.tool } : {}),
+      ...(input.webhook && typeof input.webhook === 'object' ? { webhook: { url: input.webhook.url, method: input.webhook.method } } : {}) }
+    jobs.push(created)
+    return { data: { job: created, success: true }, timeout: Boolean(label?.includes('#timeout')) }
+  }
+  if (!job) return { error: `任务不存在: ${input.id}` }
+  if (type === 'schedule:update') {
+    for (const key of ['cronExpression', 'prompt', 'scheduleKind', 'agent']) if (typeof input[key] === 'string') job[key] = input[key]
+    if (typeof input.label === 'string') job.label = input.label.trim()
+    return { data: { job, success: true }, timeout: job.label.includes('#timeout') }
+  }
+  if (type === 'schedule:run') {
+    manualRuns.push({ runId: `run-${manualRuns.length + 1}`, jobId: job.id, label: job.label, source: 'manual', queuedAt: Date.now(), status: 'running', attemptCount: 1 })
+    return { data: { success: true, id: job.id }, timeout: scheduleTimeout }
+  }
+  if (type === 'schedule:remove') jobs.splice(jobs.indexOf(job), 1)
+  else job.enabled = type === 'schedule:resume'
+  return { data: { success: true }, timeout: job.label?.includes('#timeout') }
+}
 const assistantJobs = { eventsActive: true, jobs: [{ id: 'job-daily', label: '每日群聊摘要', enabled: true, state: { lastStatus: 'ok', nextRunAtMs: now + 14 * HOUR } }, { id: 'job-watch', label: '错误巡检', enabled: true, state: { lastStatus: 'error', lastError: 'timeout', nextRunAtMs: now + HOUR } }] }
 const toolApprovals = { available: true, pending: [{ id: 'approval-1', toolName: 'shell.exec', sessionKey: 'icqq:preview-community:group:20001', requesterId: '10001', createdAt: now - 5 * 60_000, expiresAt: now + 25 * 60_000, status: 'pending', args: { command: 'ls' } },
   { id: 'approval-2', toolName: 'file.write', sessionKey: 'personal-session:v1:ab12cd34ef56a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2', requesterId: null, createdAt: now - 2 * 60_000, expiresAt: now + 28 * 60_000, status: 'pending', args: { path: 'notes.md' } }] }
@@ -912,6 +946,10 @@ const server = createServer(async (request, response) => {
       : kind === 'mcp' ? previewMcpRows : []
     json(envelope({ items: rows, total: rows.length, page: 1, pageSize: 25, totalPages: 1 })); return
   }
+  if (url.pathname === '/api/assistant/executions') {
+    const jobId = url.searchParams.get('jobId')
+    json(envelope({ runs: manualRuns.filter(run => !jobId || run.jobId === jobId).toReversed(), nextCursor: null, recordingHealth: { activeWriteFailures: 0, incompleteCompletedRuns: 0 } })); return
+  }
   if (url.pathname === '/api/agent/sessions') { json(envelope({ sessions: [], total: 0, items: [] })); return }
   if (url.pathname === '/api/agent/trace-archive/sessions') { json(envelope(traceSessions)); return }
   // Key-only sessions (hashed keys, `schedule:<id>`) read their turns by key alone.
@@ -939,6 +977,13 @@ const server = createServer(async (request, response) => {
     if (type === 'plugin.root.ambient' && unknownAmbient) { json({ success: false, error: 'RPC plugin.root.ambient timed out' }, 503); return }
     if (type.startsWith('plugin.root.') && Object.hasOwn(pluginRoot, type.slice('plugin.root.'.length))) { json(envelope(pluginRoot[type.slice('plugin.root.'.length)](body.data ?? {}))); return }
     if (type === 'schedule:list') { json(envelope(scheduleList)); return }
+    if (type === 'schedule:validate') { json(envelope({ valid: true })); return }
+    if (['schedule:add', 'schedule:update', 'schedule:run', 'schedule:remove', 'schedule:pause', 'schedule:resume'].includes(type)) {
+      const result = scheduleWrite(type, body.data && typeof body.data === 'object' ? { ...body, ...body.data } : body)
+      if (result.error) { json({ success: false, error: result.error }, 400); return }
+      if (result.timeout) { await new Promise(resolve => setTimeout(resolve, 300)); json({ success: false, code: 'instance_timeout', error: 'The instance did not answer in time' }, 504); return }
+      json(envelope(result.data)); return
+    }
     if (type === 'cron:set-agent') {
       const input = body.data && typeof body.data === 'object' ? { ...body, ...body.data } : body
       const job = scheduleList.persistent.find(item => item.id === input.id)
