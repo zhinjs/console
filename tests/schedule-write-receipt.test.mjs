@@ -50,13 +50,27 @@ test('remove, pause and resume read the list', () => {
   assert.equal(scheduleToggleApplied('console-a', true, [job({})]), true)
 })
 
-test('run: a new manual execution or a newer finished run proves it; no readable records stays unknown', () => {
-  const jobs = [job({ lastExecutedAt: 100 })]
-  assert.equal(scheduleRunApplied({ id: 'console-a', knownRunIds: ['r1'], lastExecutedAt: 100 }, { jobs, runs: [{ runId: 'r1', jobId: 'console-a', source: 'manual' }, { runId: 'r2', jobId: 'console-a', source: 'manual' }] }), true)
-  assert.equal(scheduleRunApplied({ id: 'console-a', knownRunIds: ['r1'], lastExecutedAt: 100 }, { jobs, runs: [{ runId: 'r1', jobId: 'console-a', source: 'manual' }, { runId: 'r3', jobId: 'console-a', source: 'scheduled' }] }), false, 'a scheduled run is not this one')
-  assert.equal(scheduleRunApplied({ id: 'console-a', knownRunIds: null, lastExecutedAt: 100 }, { jobs, runs: [] }), undefined, 'no baseline')
-  assert.equal(scheduleRunApplied({ id: 'console-a', knownRunIds: [], lastExecutedAt: 100 }, { jobs, runs: null }), undefined, 'no records')
-  assert.equal(scheduleRunApplied({ id: 'console-a', knownRunIds: null, lastExecutedAt: 50 }, { jobs, runs: null }), true, 'finished since')
+test('run: only a manual execution record that was not there before proves it; otherwise unknown', () => {
+  const runs = [{ runId: 'r1', jobId: 'console-a', source: 'manual' }]
+  assert.equal(scheduleRunApplied({ id: 'console-a', knownRunIds: ['r1'] }, { runs: [...runs, { runId: 'r2', jobId: 'console-a', source: 'manual' }] }), true)
+  assert.equal(scheduleRunApplied({ id: 'console-a', knownRunIds: ['r1'] }, { runs: [...runs, { runId: 'r3', jobId: 'console-a', source: 'scheduled' }] }), false, 'a scheduled run is not this one')
+  assert.equal(scheduleRunApplied({ id: 'console-a', knownRunIds: ['r1'] }, { runs: [...runs, { runId: 'r4', jobId: 'other', source: 'manual' }] }), false, 'another job')
+  assert.equal(scheduleRunApplied({ id: 'console-a', knownRunIds: null }, { runs }), undefined, 'no baseline')
+  assert.equal(scheduleRunApplied({ id: 'console-a', knownRunIds: [] }, { runs: null }), undefined, 'no records')
+})
+
+test('update: tools, tool arguments, webhook body and delivery target are compared when sent', () => {
+  const before = { cronExpression: '0 0 9 * * *' }
+  const base = { type: 'schedule:update', id: 'console-a', cronExpression: '0 0 9 * * *', prompt: '早报', label: '早报' }
+  const stored = job({ label: '早报', tools: ['b', 'a'], context: { target: { channel: 'im', scene: { platform: 'qq', endpointKey: 'bot1', sceneId: 'g1', kind: 'group' } } } })
+  assert.equal(scheduleUpdateApplied({ ...base, tools: ['a', 'b'] }, before, [stored]), true)
+  assert.equal(scheduleUpdateApplied({ ...base, tools: ['a'] }, before, [stored]), false)
+  assert.equal(scheduleUpdateApplied({ ...base, context: { target: { platform: 'qq', sceneId: 'g1', scene: { endpointKey: 'bot1' } } } }, before, [stored]), true)
+  assert.equal(scheduleUpdateApplied({ ...base, context: { target: { platform: 'qq', sceneId: 'g2' } } }, before, [stored]), false, 'another group')
+  assert.equal(scheduleUpdateApplied({ ...base, context: { target: { platform: 'qq', sceneId: 'g1' } } }, before, [job({ label: '早报' })]), false, 'no target stored')
+  const tool = { type: 'schedule:update', id: 'console-a', cronExpression: '0 0 9 * * *', actionKind: 'tool', tool: 'weather', label: '早报' }
+  assert.equal(scheduleUpdateApplied({ ...tool, toolArgs: { city: 'sh', days: 1 } }, before, [job({ label: '早报', actionKind: 'tool', prompt: '', tool: 'weather', toolArgs: { days: 1, city: 'sh' } })]), true)
+  assert.equal(scheduleUpdateApplied({ ...tool, toolArgs: { city: 'bj' } }, before, [job({ label: '早报', actionKind: 'tool', prompt: '', tool: 'weather', toolArgs: { city: 'sh' } })]), false)
 })
 
 test('schedules page sends every write through one ActionReceipt and never replays an unknown outcome', () => {
@@ -70,4 +84,7 @@ test('schedules page sends every write through one ActionReceipt and never repla
   assert.match(source, /danger: true,[\s\S]{0,80}confirmLabel: i18n\.t\('删除'\)/)
   assert.match(source, /disabled=\{busy \|\| !canSubmit\}/, 'save stays disabled while a write is busy or unknown')
   assert.match(source, /verify: async/)
+  // An engine that is not wired lists nothing: that proves nothing, and a fresh 「not there」 stays unknown.
+  assert.match(source, /capabilities\?\.persistent === true/)
+  assert.match(source, /Date\.now\(\) - write\.sentAt < VERIFY_GRACE_MS/)
 })

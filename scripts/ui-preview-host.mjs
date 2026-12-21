@@ -339,7 +339,9 @@ function scheduleWrite(type, input) {
     const label = typeof input.label === 'string' && input.label.trim() ? input.label.trim() : undefined
     const id = `console-${Date.now().toString(36)}`
     const created = { type: 'persistent', id, label: label ?? id, cronExpression: String(input.cronExpression ?? ''), scheduleKind: input.scheduleKind ?? 'solar', actionKind: input.actionKind ?? 'agent',
-      prompt: typeof input.prompt === 'string' ? input.prompt : '', enabled: true, nextExecution: Date.now() + 2 * HOUR }
+      prompt: typeof input.prompt === 'string' ? input.prompt : '', enabled: true, nextExecution: Date.now() + 2 * HOUR,
+      ...(typeof input.template === 'string' ? { template: input.template } : {}), ...(typeof input.tool === 'string' ? { tool: input.tool } : {}),
+      ...(input.webhook && typeof input.webhook === 'object' ? { webhook: { url: input.webhook.url, method: input.webhook.method } } : {}) }
     jobs.push(created)
     return { data: { job: created, success: true }, timeout: Boolean(label?.includes('#timeout')) }
   }

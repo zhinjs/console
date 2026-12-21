@@ -202,11 +202,15 @@ function previewCronExpression(expression: string, locale: 'zh-CN' | 'en', sched
 }
 
 /** What a receipt on this page writes (`ReceiptPlan.payload`): kept with the receipt for 核对当前状态. */
-type ScheduleWrite =
+type ScheduleWrite = { sentAt: number } & (
   | { kind: 'save'; request: { type: string } & Record<string, unknown>; before?: { cronExpression: string }; knownIds?: readonly string[] }
-  | { kind: 'run'; id: string; lastExecutedAt?: number }
+  | { kind: 'run'; id: string }
   | { kind: 'remove'; id: string }
   | { kind: 'toggle'; id: string; enabled: boolean }
+)
+
+/** How long after sending a 「not there」 check still reads as 结果未知 (the instance may still apply it). */
+const VERIFY_GRACE_MS = 60_000
 
 /**
  * The manual runs listed just before a 立即执行 request, by its receipt plan: after an unknown outcome a
@@ -917,6 +921,31 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
   }
 
   const readPersistent = async () => (await requestConsole<{ persistent?: PersistentCron[] }>({ type: CONSOLE_RPC.SCHEDULE_LIST })).persistent ?? []
+  /** The persistent jobs for a check, or null when the Host's schedule engine is not wired right now (its empty list proves nothing). */
+  const readJobsForCheck = async () => {
+    const data = await requestConsole<{ persistent?: PersistentCron[]; capabilities?: { persistent?: boolean } }>({ type: CONSOLE_RPC.SCHEDULE_LIST })
+    return data.capabilities?.persistent === true && Array.isArray(data.persistent) ? data.persistent : null
+  }
+  const checkWrite = async (plan: object, write: ScheduleWrite): Promise<{ applied?: boolean; message?: string }> => {
+    if (write.kind === 'run') {
+      const runs = await readManualRunIds(write.id).catch(() => null)
+      const applied = scheduleRunApplied({ id: write.id, knownRunIds: RUN_BASELINES.get(plan) }, { runs })
+      return applied === undefined
+        ? { message: i18n.t('读不到这个任务的执行记录，还不能确认是否已执行。请稍后再核对，或到「执行记录」查看。') }
+        : { applied, ...(applied ? {} : { message: i18n.t('没有找到这次手动执行的记录。') }) }
+    }
+    const jobs = await readJobsForCheck()
+    if (!jobs) return { message: i18n.t('调度服务暂时读不到任务列表，还不能确认。请稍后再核对。') }
+    const applied = write.kind === 'save'
+      ? write.before ? scheduleUpdateApplied(write.request, write.before, jobs) : scheduleAddApplied(write.request, write.knownIds, jobs)
+      : write.kind === 'remove' ? scheduleRemoveApplied(write.id, jobs) : scheduleToggleApplied(write.id, write.enabled, jobs)
+    if (applied !== false) return { applied }
+    const message = write.kind === 'save'
+      ? write.before ? i18n.t('任务没有改成提交的内容。') : i18n.t('没有找到这次新建的任务。')
+      : write.kind === 'remove' ? i18n.t('任务仍在列表中。')
+        : write.enabled ? i18n.t('任务仍是暂停状态。') : i18n.t('任务仍在运行。')
+    return { applied, message }
+  }
   const readManualRunIds = async (jobId: string) => {
     const response = await apiFetch(executionQuery(jobId), { cache: 'no-store', signal: AbortSignal.timeout(8_000) })
     if (!response.ok) return null
@@ -956,31 +985,14 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
     },
     verify: async (plan) => {
       const write = plan.payload as ScheduleWrite
-      const jobs = await readPersistent()
-      if (write.kind === 'save') {
-        const applied = write.before
-          ? scheduleUpdateApplied(write.request, write.before, jobs)
-          : scheduleAddApplied(write.request, write.knownIds, jobs)
-        return { applied, ...(applied ? { apply: outcomeFromScheduleWrite() } : { message: write.before ? i18n.t('任务没有改成提交的内容。') : i18n.t('没有找到这次新建的任务。') }) }
+      const verdict = await checkWrite(plan, write)
+      if (verdict.applied === true) return { applied: true, ...(write.kind === 'run' ? {} : { apply: outcomeFromScheduleWrite() }) }
+      // A 504 / timeout only says the answer did not arrive in time: the write may still land. Shortly
+      // after sending, 「not there yet」 is not 「not applied」, so it stays unknown (no new write).
+      if (verdict.applied === false && Date.now() - write.sentAt < VERIFY_GRACE_MS) {
+        return { applied: undefined, message: i18n.t('还没有看到这次修改，请求可能仍在处理。请过一会儿再核对，不要重新提交。') }
       }
-      if (write.kind === 'run') {
-        const runs = await readManualRunIds(write.id).catch(() => null)
-        const applied = scheduleRunApplied({ ...write, knownRunIds: RUN_BASELINES.get(plan) }, { jobs, runs })
-        return {
-          applied,
-          ...(applied === true ? {} : {
-            message: applied === undefined
-              ? i18n.t('读不到这个任务的执行记录，还不能确认是否已执行。请稍后再核对，或到「执行记录」查看。')
-              : i18n.t('没有找到这次手动执行的记录。'),
-          }),
-        }
-      }
-      if (write.kind === 'remove') {
-        const applied = scheduleRemoveApplied(write.id, jobs)
-        return { applied, ...(applied ? { apply: outcomeFromScheduleWrite() } : { message: i18n.t('任务仍在列表中。') }) }
-      }
-      const applied = scheduleToggleApplied(write.id, write.enabled, jobs)
-      return { applied, ...(applied ? { apply: outcomeFromScheduleWrite() } : {}) }
+      return verdict
     },
     onSettled: (state) => {
       if (!isInboxCacheScopeActive(connectionScope)) return
@@ -1007,8 +1019,8 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
     receipt.prepare({
       title: editingJob ? i18n.t('保存定时任务 {0}', [jobName(editingJob)]) : i18n.t('新建定时任务 {0}', [name]),
       payload: editingJob
-        ? { kind: 'save', request, before: { cronExpression: editingJob.cronExpression } }
-        : { kind: 'save', request, knownIds: persistentCrons.map(job => job.id) },
+        ? { kind: 'save', request, before: { cronExpression: editingJob.cronExpression }, sentAt: Date.now() }
+        : { kind: 'save', request, knownIds: persistentCrons.map(job => job.id), sentAt: Date.now() },
     })
     // Pressing 保存 / 创建 is the confirmation: the receipt shows the answer in the dialog.
     receipt.confirm()
@@ -1018,7 +1030,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
     if (!writesAllowed) return
     receipt.prepare({
       title: i18n.t('立即执行定时任务 {0}', [jobName(job)]),
-      payload: { kind: 'run', id: job.id, ...(typeof job.lastExecutedAt === 'number' ? { lastExecutedAt: job.lastExecutedAt } : {}) },
+      payload: { kind: 'run', id: job.id, sentAt: Date.now() },
     })
     receipt.confirm()
   }
@@ -1030,7 +1042,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
       changes: [i18n.t('任务从调度中移除，不会再按时执行'), i18n.t('删除不可撤销；需要时重新新建')],
       danger: true,
       confirmLabel: i18n.t('删除'),
-      payload: { kind: 'remove', id: job.id },
+      payload: { kind: 'remove', id: job.id, sentAt: Date.now() },
     })
   }
 
@@ -1038,7 +1050,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
     if (!writesAllowed) return
     receipt.prepare({
       title: job.enabled ? i18n.t('暂停定时任务 {0}', [jobName(job)]) : i18n.t('恢复定时任务 {0}', [jobName(job)]),
-      payload: { kind: 'toggle', id: job.id, enabled: !job.enabled },
+      payload: { kind: 'toggle', id: job.id, enabled: !job.enabled, sentAt: Date.now() },
     })
     receipt.confirm()
   }
@@ -1069,9 +1081,9 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
 
   // The receipt stays next to what it acts on: in the editor while it is open, else on the job's
   // row, else (a new job, a deleted one, a filtered-out row) under the page header.
-  const receiptInDialog = editorOpen && receiptWrite?.kind === 'save'
+  const receiptInDialog = editorOpen && persistentAvailable && !readOnly && receiptWrite?.kind === 'save'
   const receiptJobId = receiptWrite ? (receiptWrite.kind === 'save' ? (typeof receiptWrite.request.id === 'string' ? receiptWrite.request.id : null) : receiptWrite.id) : null
-  const receiptRowId = !receiptInDialog && receiptJobId && activeTab === 'tasks' && visiblePersistentCrons.some(job => job.id === receiptJobId) ? receiptJobId : null
+  const receiptRowId = !receiptInDialog && receiptJobId && activeTab === 'tasks' && !loading && !error && visiblePersistentCrons.some(job => job.id === receiptJobId) ? receiptJobId : null
   const receiptOnPage = receipt.state.phase !== 'idle' && !receiptInDialog && !receiptRowId
 
   const formPreview = previewCronExpression(form.cronExpression, i18n.locale, form.scheduleKind)

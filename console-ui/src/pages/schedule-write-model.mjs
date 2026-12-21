@@ -29,6 +29,35 @@ function sameAction(job, request) {
   return !(stored.method && sent.method && stored.method !== sent.method)
 }
 
+function sameList(stored, sent) {
+  const a = (Array.isArray(stored) ? stored : []).map(text).filter(Boolean).sort()
+  const b = sent.map(text).filter(Boolean).sort()
+  return a.length === b.length && a.every((item, index) => item === b[index])
+}
+
+function stableJson(value) {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`
+  if (value && typeof value === 'object') return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stableJson(value[key])}`).join(',')}}`
+  return JSON.stringify(value ?? null)
+}
+
+/**
+ * The delivery target, when the request sent one: the Host lists it normalized
+ * (`context.target.scene.{ platform, endpointKey, sceneId }`). A request without `context` keeps the
+ * stored target, so there is nothing to compare.
+ */
+function sameTarget(job, request) {
+  const sent = request?.context?.target
+  if (!sent || typeof sent !== 'object') return true
+  const stored = job?.context?.target
+  const scene = stored && typeof stored === 'object' ? (stored.scene ?? stored) : undefined
+  if (!scene) return false
+  if (text(sent.platform) && text(scene.platform) !== text(sent.platform)) return false
+  if (text(sent.sceneId) && text(scene.sceneId) !== text(sent.sceneId)) return false
+  const endpoint = text(sent.scene?.endpointKey) || text(sent.endpointId)
+  return !(endpoint && text(scene.endpointKey) && text(scene.endpointKey) !== endpoint)
+}
+
 const scheduleKindOf = record => text(record?.scheduleKind) || 'solar'
 
 /**
@@ -65,6 +94,10 @@ export function scheduleUpdateApplied(request, before, jobs) {
     if (label ? text(job.label) !== label : text(job.label) && job.label !== job.id) return false
   }
   if (text(request?.agent) && text(job.agent) !== text(request.agent)) return false
+  if (Array.isArray(request?.tools) && !sameList(job.tools, request.tools)) return false
+  if (request?.toolArgs !== undefined && stableJson(job.toolArgs) !== stableJson(request.toolArgs)) return false
+  if (typeof request?.webhook?.body === 'string' && job.webhook?.body !== request.webhook.body) return false
+  if (!sameTarget(job, request)) return false
   const sentCron = text(request?.cronExpression)
   const storedCron = text(job.cronExpression)
   if (storedCron !== sentCron) {
@@ -91,15 +124,12 @@ export function scheduleToggleApplied(id, enabled, jobs) {
 
 /**
  * `schedule:run`: the engine queues the run when it accepts the request, but records
- * `lastExecutedAt` only once the run finished. So a manual execution record that was not there
- * before (`knownRunIds`) proves it; a newer `lastExecutedAt` proves it too. Without a readable
- * execution list nothing proves it did not run: the answer stays unknown.
+ * `lastExecutedAt` only once the run finished, and a scheduled run advances it too. So only a manual
+ * execution record that was not there before (`knownRunIds`) proves it. Without a readable execution
+ * list (or no list read before the request) nothing proves either way: the answer stays unknown.
  */
-export function scheduleRunApplied({ id, knownRunIds, lastExecutedAt }, { jobs, runs }) {
-  const job = Array.isArray(jobs) ? jobs.find(item => item?.id === id) : undefined
-  if (job && typeof job.lastExecutedAt === 'number' && (typeof lastExecutedAt !== 'number' || job.lastExecutedAt > lastExecutedAt)) return true
+export function scheduleRunApplied({ id, knownRunIds }, { runs }) {
   if (!Array.isArray(runs) || !Array.isArray(knownRunIds)) return undefined
   const known = new Set(knownRunIds)
-  if (runs.some(run => run?.jobId === id && run.source === 'manual' && !known.has(run.runId))) return true
-  return false
+  return runs.some(run => run?.jobId === id && run.source === 'manual' && !known.has(run.runId))
 }

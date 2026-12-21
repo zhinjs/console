@@ -7,8 +7,11 @@ export interface ScheduleListedJob {
   prompt?: string
   template?: string
   tool?: string
-  webhook?: { url?: string; method?: string }
+  webhook?: { url?: string; method?: string; body?: string }
   agent?: string
+  tools?: readonly string[]
+  toolArgs?: unknown
+  context?: { target?: unknown }
   enabled?: boolean
   lastExecutedAt?: number
 }
@@ -18,6 +21,6 @@ export function scheduleUpdateApplied(request: Record<string, unknown>, before: 
 export function scheduleRemoveApplied(id: string, jobs: readonly ScheduleListedJob[] | null | undefined): boolean | undefined
 export function scheduleToggleApplied(id: string, enabled: boolean, jobs: readonly ScheduleListedJob[] | null | undefined): boolean | undefined
 export function scheduleRunApplied(
-  sent: { id: string; knownRunIds?: readonly string[] | null; lastExecutedAt?: number },
-  current: { jobs?: readonly ScheduleListedJob[] | null; runs?: readonly { runId: string; jobId: string; source: string }[] | null },
+  sent: { id: string; knownRunIds?: readonly string[] | null },
+  current: { runs?: readonly { runId: string; jobId: string; source: string }[] | null },
 ): boolean | undefined
