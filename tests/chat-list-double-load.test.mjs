@@ -7,6 +7,7 @@ import { translate } from '../console-ui/src/i18n/locale.mjs'
 import * as notice from '../console-ui/src/pages/endpoint-detail/conversation-list-notice.mjs'
 import * as chatModel from '../console-ui/src/pages/endpoint-detail/chat-workspace-model.mjs'
 import * as listPrefs from '../console-ui/src/pages/endpoint-detail/conversation-list-prefs.mjs'
+import * as statusModel from '../console-ui/src/components/status-state-model.mjs'
 
 // #64 `chat-list-double-load`: opening an account's chat read every conversation list twice — once with the
 // account info still loading, again when `connected` arrived — because the list loader depended on it.
@@ -34,7 +35,8 @@ async function mountChat({ empty = false } = {}) {
     '../../i18n': { useI18n: () => i18n },
     './conversation-list-notice.mjs': notice,
     'lucide-react': new Proxy({}, { get: () => 'icon' }),
-    '../../components/toast': { useToast: () => ({ success() {}, error() {} }) },
+    '../../components/toast': { useToast: () => ({ success() {}, error() {}, warning() {} }) },
+    '../../components/status-state-model.mjs': statusModel,
     '../../contracts/zhin-console': { ENDPOINT_RPC: { FRIENDS: 'endpoint.friends', GROUPS: 'endpoint.groups', CHANNELS: 'endpoint.channels' }, SIDE_EVENT_PUSH: {} },
     '../../utils/console-rpc': { requestConsole: request },
     '../../utils/useInboxCacheScope': { useInboxCacheScope: () => 'scope-1' },

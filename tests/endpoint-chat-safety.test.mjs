@@ -16,6 +16,8 @@ const draftStore = await import('../console-ui/src/pages/endpoint-detail/chat-dr
 const richSegmentsModel = await import('../console-ui/src/pages/endpoint-detail/rich-segments-model.mjs').catch(() => ({}))
 const messageActionsModel = await import('../console-ui/src/pages/endpoint-detail/message-actions-model.mjs').catch(() => ({}))
 const messageReactionsModel = await import('../console-ui/src/pages/endpoint-detail/message-reactions-model.mjs')
+const { englishMessages } = await import('../console-ui/src/i18n/messages.en.mjs')
+const statusModel = await import('../console-ui/src/components/status-state-model.mjs')
 
 function hooks() {
   const slots = []; let cursor = 0, pending = [], dirty = false, render, value
@@ -94,14 +96,14 @@ test('group member list is cleared on switch, auto-loaded, and never fed a stale
   const runtime = hooks(); const reads = []; const actions = []
   const useGroupActions = await lifecycle('pages/endpoint-detail/useGroupActions.ts', 'useGroupActions', '  return {\n    members',
     'members, membersLoading, loadMembers, groupAction', {
-      ...runtime.api, ...memberModel, useI18n: () => i18n, useToast: () => toast,
+      ...runtime.api, ...memberModel, ...statusModel, useI18n: () => i18n, useToast: () => toast,
       GROUP_ACTION_LABELS: { kick: '已踢出群成员' }, ENDPOINT_RPC: { GROUP_MEMBERS: 'members', GROUP_KICK: 'kick', GROUP_MUTE: 'mute', GROUP_ADMIN: 'admin' },
       requestConsole: request => {
         if (request.type === 'members') { const d = deferred(); reads.push({ groupId: request.groupId, ...d }); return d.promise }
         actions.push(request); return Promise.resolve({})
       },
     })
-  const toast = { success() {}, error() {} }
+  const toast = { success() {}, error() {}, warning() {} }
   let selection = group('1')
   runtime.mount(() => useGroupActions({ adapter: 'icqq', endpointId: 'bot', selection })); await runtime.settle()
   assert.deepEqual(reads.map(r => r.groupId), ['1'], 'selecting a group loads its members automatically')
@@ -129,6 +131,56 @@ test('group member list is cleared on switch, auto-loaded, and never fed a stale
   assert.equal(reads.at(-1).groupId, '3', 'the list is re-read after a member action')
   reads.at(-1).resolve({ members: [] }); assert.equal(await done, true); await runtime.settle()
   assert.deepEqual(runtime.value.members, [])
+})
+
+// 巡检 12-21 chat-admin-unknown-outcome: a kick / mute / admin change that timed out may have run on
+// the Host. It must not be reported as 失败 (the operator would retry); the members are re-read instead.
+test('a group action with an unknown outcome re-reads the members instead of reporting failure', async () => {
+  const runtime = hooks(); let reads = 0; let answer
+  const toasts = []
+  const toast = { success: (...a) => toasts.push(['success', ...a]), error: (...a) => toasts.push(['error', ...a]), warning: (...a) => toasts.push(['warning', ...a]) }
+  const useGroupActions = await lifecycle('pages/endpoint-detail/useGroupActions.ts', 'useGroupActions', '  return {\n    members',
+    'members, groupAction', {
+      ...runtime.api, ...memberModel, ...statusModel, useI18n: () => i18n, useToast: () => toast,
+      GROUP_ACTION_LABELS: { kick: '已踢出群成员' }, ENDPOINT_RPC: { GROUP_MEMBERS: 'members', GROUP_KICK: 'kick', GROUP_MUTE: 'mute', GROUP_ADMIN: 'admin' },
+      requestConsole: async request => {
+        if (request.type === 'members') { reads++; return { members: reads === 1 ? [{ user_id: 7 }] : [] } }
+        throw answer()
+      },
+    })
+  runtime.mount(() => useGroupActions({ adapter: 'icqq', endpointId: 'bot', selection: group('1') })); await runtime.settle()
+  assert.equal(reads, 1)
+
+  answer = () => Object.assign(new Error('The instance did not answer in time'), { details: { httpStatus: 504, serverCode: 'instance_timeout', requestOutcome: 'unknown' } })
+  assert.equal(await runtime.value.groupAction('kick', 7), false); await runtime.settle()
+  assert.equal(reads, 2, 'the member list is read again')
+  assert.deepEqual(runtime.value.members, [], 'the re-read list shows the kick did happen')
+  assert.deepEqual(toasts.map(t => [t[0], t[2]]), [['warning', '群管理结果未确认']])
+
+  toasts.length = 0
+  answer = () => Object.assign(new Error('REST request failed'), { code: 'MESSAGE_ERROR', details: { transport: 'timeout' } })
+  assert.equal(await runtime.value.groupAction('kick', 7), false); await runtime.settle()
+  assert.equal(reads, 3); assert.deepEqual(toasts.map(t => t[0]), ['warning'], 'a transport timeout is unknown too')
+
+  // A Host refusal or an instance that never got the request is a real failure: no re-read.
+  for (const refusal of [
+    Object.assign(new Error('机器人不是群管理员'), { details: { httpStatus: 400 } }),
+    Object.assign(new Error('The Zhin instance is not running'), { details: { httpStatus: 503, serverCode: 'instance_unavailable', requestOutcome: 'not-dispatched' } }),
+  ]) {
+    toasts.length = 0; answer = () => refusal
+    assert.equal(await runtime.value.groupAction('kick', 7), false); await runtime.settle()
+    assert.equal(reads, 3)
+    assert.deepEqual(toasts.map(t => [t[0], t[2]]), [['error', '群管理操作失败']])
+  }
+})
+
+test('deleting a friend with an unknown outcome re-reads the lists instead of reporting failure', async () => {
+  const source = await readFile(new URL('../console-ui/src/pages/endpoint-detail/useChannelManager.tsx', import.meta.url), 'utf8')
+  const body = source.slice(source.indexOf('const deleteFriend = useCallback'), source.indexOf('const getChannelIcon'))
+  assert.match(body, /if \(outcomeUnknown\(statusFromError\(e\)\)\) \{\s*warning\([^]*?"删除好友结果未确认"\)\)\s*await loadLists\(\)\s*return false\s*\}\s*toastError\(/u)
+  for (const key of ['删除好友结果未确认', '请求已发出但没有收到确认，已重新读取好友列表，请核对「{0}」是否还在后再操作。', '群管理结果未确认', '请求已发出但没有收到确认，已重新读取群成员，请核对后再决定是否重试。']) {
+    assert.ok(Object.hasOwn(englishMessages, key), key)
+  }
 })
 
 test('attachments, quotes and forwards stay with their conversation', async () => {

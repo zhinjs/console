@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useToast } from '../../components/toast'
 import { ENDPOINT_RPC } from '../../contracts/zhin-console'
 import { requestConsole } from '../../utils/console-rpc'
+import { outcomeUnknown, statusFromError } from '../../components/status-state-model.mjs'
 import type { MemberRow, SidebarSelection } from './types'
 import { groupMembersKey, membersForGroup, membersPending, type GroupMembersState } from './group-members-model.mjs'
 
@@ -25,9 +26,9 @@ export function useGroupActions(params: {
 }) {
   const i18n = useI18n()
   const { adapter, endpointId, selection, canListGroupMembers = adapter === 'icqq' } = params
-  const { success, error: toastError } = useToast()
-  const messages = useRef({ i18n, success, toastError })
-  messages.current = { i18n, success, toastError }
+  const { success, error: toastError, warning } = useToast()
+  const messages = useRef({ i18n, success, toastError, warning })
+  messages.current = { i18n, success, toastError, warning }
 
   // Members are stored with the group they were read for; another group's selection sees an empty,
   // pending list instead of the previous group's members (which could be kicked by mistake).
@@ -95,6 +96,16 @@ export function useGroupActions(params: {
         messages.current.success(messages.current.i18n.t(GROUP_ACTION_LABELS[type]))
         return true
       } catch (e) {
+        // A timeout / dropped connection / instance_timeout with requestOutcome 'unknown' may have
+        // run on the Host: re-read the members so the operator checks them instead of retrying.
+        if (outcomeUnknown(statusFromError(e))) {
+          messages.current.warning(
+            messages.current.i18n.t("请求已发出但没有收到确认，已重新读取群成员，请核对后再决定是否重试。"),
+            messages.current.i18n.t("群管理结果未确认"),
+          )
+          await loadMembers()
+          return false
+        }
         messages.current.toastError((e as Error).message, messages.current.i18n.t("群管理操作失败"))
         return false
       }

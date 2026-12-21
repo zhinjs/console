@@ -5,6 +5,7 @@ import { Hash, MessageSquare, User, Users } from 'lucide-react'
 import { useToast } from '../../components/toast'
 import { ENDPOINT_RPC, SIDE_EVENT_PUSH } from '../../contracts/zhin-console'
 import { requestConsole } from '../../utils/console-rpc'
+import { outcomeUnknown, statusFromError } from '../../components/status-state-model.mjs'
 import type {
   ChannelParentRef,
   ConversationChannelType,
@@ -94,7 +95,7 @@ export function useChannelManager(params: {
   const i18n = useI18n()
   const { adapter, endpointId, info, initialChannelType, initialChannelId, initialView } = params
   const cacheScope = useInboxCacheScope()
-  const { success, error: toastError } = useToast()
+  const { success, error: toastError, warning } = useToast()
 
   const [friends, setFriends] = useState<FriendsEntry[]>([])
   const [groups, setGroups] = useState<GroupsEntry[]>([])
@@ -627,10 +628,17 @@ export function useChannelManager(params: {
       success(i18n.t("已删除好友「{0}」", [friend.name]))
       return true
     } catch (e) {
+      // The friend may already be gone (timeout, dropped connection, requestOutcome 'unknown'):
+      // re-read the lists so the operator checks before deleting again.
+      if (outcomeUnknown(statusFromError(e))) {
+        warning(i18n.t("请求已发出但没有收到确认，已重新读取好友列表，请核对「{0}」是否还在后再操作。", [friend.name]), i18n.t("删除好友结果未确认"))
+        await loadLists()
+        return false
+      }
       toastError((e as Error).message, i18n.t("删除好友失败"))
       return false
     }
-  }, [selection, adapter, endpointId, loadLists, success, toastError, i18n])
+  }, [selection, adapter, endpointId, loadLists, success, toastError, warning, i18n])
 
   const getChannelIcon = (channelType: string): ReactNode => {
     switch (channelType) {
