@@ -122,6 +122,25 @@ export async function signInWithPassword(
   return publishIssuedSession(apiBase, issued, login.status)
 }
 
+/** `POST /auth/ticket` (zhinjs/zhin#1637): a login ticket from an issuer the Host trusts, exchanged for a session. */
+const TICKET_ROUTE = (R as Readonly<Record<string, string>>).TICKET ?? '/auth/ticket'
+
+/** Exchanges a `#ticket=` login ticket for a session and stores it like a password sign-in. */
+export async function signInWithTicket(rawBase: string, ticket: string, persistent: boolean): Promise<PasswordSignIn> {
+  const apiBase = normalizeApiBase(rawBase)
+  const health = await probeHealth(apiBase)
+  if (!health.ok) return unreachableResult()
+  const exchanged = await call<ConsoleSessionIssued>(apiBase, TICKET_ROUTE, { method: 'POST', body: { ticket } })
+  if (!exchanged.ok) return exchanged
+  const issued = exchanged.data
+  if (!issued || typeof issued.token !== 'string' || !issued.token) return { ok: false, status: exchanged.status, code: 'failed', message: '' }
+  clearRuntimeToken()
+  setApiBase(apiBase)
+  setToken(issued.token, persistent)
+  stripApiBaseUrlFromQuery()
+  return publishIssuedSession(apiBase, issued, exchanged.status)
+}
+
 /**
  * Publishes the principal of a freshly issued session. When `/auth/me` cannot be read right now,
  * a user without permissions stands in (navigation stays minimal; the Host still decides).

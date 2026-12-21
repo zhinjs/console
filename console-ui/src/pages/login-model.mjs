@@ -7,6 +7,11 @@ export const LINK_API_BASE_PARAM = 'apiBaseUrl'
  * send to the server; a `?token=` is removed from the address bar and never used.
  */
 export const LINK_TOKEN_PARAM = 'token'
+/**
+ * `#ticket=` signs in with a login ticket from an issuer the Host trusts (`console.loginTickets`,
+ * `POST /auth/ticket`). Fragment only, like the token; a `?ticket=` is removed and never used.
+ */
+export const LINK_TICKET_PARAM = 'ticket'
 
 const SCHEME = /^([a-z][a-z0-9+.-]*):\/\//i
 
@@ -68,14 +73,15 @@ export function readLoginLink(location) {
   const fragment = fragmentParams(location?.hash)
   const apiBase = fragment.get(LINK_API_BASE_PARAM)?.trim() || query.get(LINK_API_BASE_PARAM)?.trim() || null
   const token = fragment.get(LINK_TOKEN_PARAM)?.trim() || null
-  return { apiBase, token, queryTokenRejected: query.has(LINK_TOKEN_PARAM) }
+  const ticket = fragment.get(LINK_TICKET_PARAM)?.trim() || null
+  return { apiBase, token, ticket, queryTokenRejected: query.has(LINK_TOKEN_PARAM) || query.has(LINK_TICKET_PARAM) }
 }
 
 /** The same address without login-link parameters (query and fragment), or `null` when there is nothing to remove. */
 export function withoutLoginLink(href) {
   const url = new URL(href)
   const fragment = fragmentParams(url.hash)
-  const names = [LINK_API_BASE_PARAM, LINK_TOKEN_PARAM]
+  const names = [LINK_API_BASE_PARAM, LINK_TOKEN_PARAM, LINK_TICKET_PARAM]
   const inQuery = names.some(name => url.searchParams.has(name)), inFragment = names.some(name => fragment.has(name))
   if (!inQuery && !inFragment) return null
   for (const name of names) { url.searchParams.delete(name); fragment.delete(name) }
@@ -89,17 +95,24 @@ export function withoutLoginLink(href) {
  * so the token never stays in the address bar or history, whatever the sign-in result.
  */
 export function consumeLoginLink(location, history) {
-  if (!location?.href) return { apiBase: null, token: null, queryTokenRejected: false }
+  if (!location?.href) return { apiBase: null, token: null, ticket: null, queryTokenRejected: false }
   const link = readLoginLink(location)
   const next = withoutLoginLink(location.href)
   if (next !== null) history.replaceState(history.state, '', next)
   return link
 }
 
-/** Whether a link may sign in without asking: only to a Host the person already saved. */
-export function linkNeedsConfirmation(apiBase, savedBases) {
+/**
+ * Whether a link may sign in without asking: only to a Host the person already saved, or (`pageOrigin`)
+ * to the Host that serves this Console page itself.
+ */
+export function linkNeedsConfirmation(apiBase, savedBases, pageOrigin) {
   const target = normalizeHostAddress(apiBase)
   if (!target.ok) return true
+  if (pageOrigin) {
+    const own = normalizeHostAddress(pageOrigin)
+    if (own.ok && own.value === target.value) return false
+  }
   return !savedBases.some(saved => { const known = normalizeHostAddress(saved); return known.ok && known.value === target.value })
 }
 

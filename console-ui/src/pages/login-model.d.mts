@@ -1,7 +1,8 @@
 export const LINK_API_BASE_PARAM: 'apiBaseUrl'
 export const LINK_TOKEN_PARAM: 'token'
+export const LINK_TICKET_PARAM: 'ticket'
 export type HostAddressResult = { ok: true; value: string } | { ok: false; reason: 'empty' | 'protocol' | 'invalid' }
-export interface LoginLink { apiBase: string | null; token: string | null; queryTokenRejected: boolean }
+export interface LoginLink { apiBase: string | null; token: string | null; ticket: string | null; queryTokenRejected: boolean }
 export type LoginField = 'apiBase' | 'token' | 'username' | 'password' | 'form'
 export function isLocalNetworkHost(hostname: string): boolean
 export function normalizeHostAddress(input: string | null | undefined): HostAddressResult
@@ -12,7 +13,7 @@ export function consumeLoginLink(
   history: Pick<History, 'replaceState' | 'state'>,
 ): LoginLink
 export function loginFailureField(result: { status?: number } | null | undefined): LoginField
-export function linkNeedsConfirmation(apiBase: string, savedBases: readonly string[]): boolean
+export function linkNeedsConfirmation(apiBase: string, savedBases: readonly string[], pageOrigin?: string | null): boolean
 export type LoginMode = 'password' | 'token'
 export const LOGIN_MODES: readonly LoginMode[]
 export const LOGIN_MODE_STORAGE_KEY: string
