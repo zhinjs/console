@@ -68,6 +68,7 @@ import { hasConsolePermission } from '../utils/console-access.mjs'
 import { useConsoleAccess } from '../hooks/use-console-access'
 import { useDeveloperMode } from '../hooks/useDeveloperMode'
 import { relativeUntil } from './cron-schedule.mjs'
+import { buildDeliveryTarget, readTargetFields, targetSceneKind } from './schedule-delivery-target.mjs'
 import {
   VISUAL_FREQUENCIES,
   WEEKDAY_OPTIONS,
@@ -421,7 +422,7 @@ function resolveTargetBadge(job: PersistentCron): { label: string; unresolved: b
   if (raw && typeof raw === 'object') {
     const t = raw as PersistentCronTarget
     const platform = t.scene?.platform ?? t.platform
-    const sceneType = t.scene?.sceneType ?? t.sceneType
+    const sceneType = targetSceneKind(t)
     const sceneId = t.scene?.sceneId ?? t.sceneId
     const parts = [platform, sceneType, sceneId].filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
     if (parts.length > 0) return { label: parts.join(' · '), unresolved: false }
@@ -430,29 +431,7 @@ function resolveTargetBadge(job: PersistentCron): { label: string; unresolved: b
 }
 
 function extractTargetFields(job: PersistentCron): { platform: string; accountId: string; sceneType: string; sceneId: string } {
-  const raw = job.context?.target ?? job.target
-  if (typeof raw === 'string') {
-    const parts = raw.split(':')
-    if (parts.length >= 4) {
-      return {
-        platform: parts[0] ?? '',
-        accountId: parts[1] ?? '',
-        sceneType: parts[2] || 'group',
-        sceneId: parts.slice(3).join(':'),
-      }
-    }
-    return { platform: '', accountId: '', sceneType: 'group', sceneId: raw }
-  }
-  if (raw && typeof raw === 'object') {
-    const t = raw as PersistentCronTarget
-    return {
-      platform: t.scene?.platform ?? t.platform ?? '',
-      accountId: t.scene?.endpointKey ?? t.botId ?? t.endpointId ?? t.selfId ?? t.accountId ?? '',
-      sceneType: t.scene?.sceneType ?? t.sceneType ?? 'group',
-      sceneId: t.scene?.sceneId ?? t.sceneId ?? '',
-    }
-  }
-  return { platform: '', accountId: '', sceneType: 'group', sceneId: '' }
+  return readTargetFields(job.context?.target ?? job.target)
 }
 
 function PersistentRunStatus({ state, job, now, onViewHistory }: { state?: AssistantJob['state']; job: PersistentCron; now: number; onViewHistory?: (job: PersistentCron) => void }) {
@@ -814,31 +793,11 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
     if (!isInboxCacheScopeActive(connectionScope) || !persistentAvailable || readOnly || submitting || !canSubmit) return
     setSubmitting(true)
     try {
-      const platform = form.platform.trim()
-      const accountId = form.accountId.trim()
-      const sceneType = form.sceneType.trim() || 'group'
-      const sceneId = form.sceneId.trim()
-      const hasDelivery = Boolean(platform || accountId || sceneId)
-      const deliveryPayload = hasDelivery ? {
-        context: {
-          target: {
-            channel: 'im',
-            platform,
-            ...(accountId ? { botId: accountId, endpointId: accountId } : {}),
-            sceneType,
-            sceneId,
-            ...(platform && accountId ? {
-              scene: {
-                platform,
-                endpointKey: accountId,
-                kind: sceneType,
-                sceneType,
-                sceneId,
-              },
-            } : {}),
-          },
-        },
-      } : {}
+      const deliveryTarget = buildDeliveryTarget(
+        { platform: form.platform, accountId: form.accountId, sceneType: form.sceneType, sceneId: form.sceneId },
+        editingJob ? (editingJob.context?.target ?? editingJob.target) : undefined,
+      )
+      const deliveryPayload = deliveryTarget ? { context: { target: deliveryTarget } } : {}
 
       let modePayload: Record<string, unknown>
       if (form.actionKind === 'template') {
