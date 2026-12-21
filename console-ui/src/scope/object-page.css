@@ -40,7 +40,7 @@
   border-bottom: var(--console-border-hairline) solid hsl(var(--console-line));
   background: hsl(var(--console-bg));
   /* No upward paint shield (box-shadow): the scrollport .console-main is flush (padding: 0), so the stuck bar
-     already sits at its top edge, and a shield painted over the badges and buttons just above the tabs. */
+     already sits at its top edge; a shield would only paint over the badges and buttons just above the tabs. */
 }
 .console-object-tablist-scroll::-webkit-scrollbar { display: none; }
 .console-object-tablist-scroll [role="tablist"] { justify-content: flex-start; }
