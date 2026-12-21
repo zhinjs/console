@@ -60,6 +60,9 @@ import {
   TooltipTrigger,
 } from '@zhin.js/console-ui'
 import { useToast } from '../components/toast'
+import { ActionReceipt, useActionReceipt } from '../components/ActionReceipt'
+import { receiptBlocksActions } from '../components/action-receipt-model.mjs'
+import { outcomeFromScheduleWrite } from '../components/apply-outcome-model.mjs'
 import { EmptyState } from '../components/EmptyState'
 import { UnderlineTabs } from '../components/UnderlineTabs'
 import { CONSOLE_REST, CONSOLE_RPC, ENDPOINT_RPC } from '../contracts/zhin-console'
@@ -87,6 +90,8 @@ import { apiFetch } from '../utils/auth'
 import { useInboxCacheScope } from '../utils/useInboxCacheScope'
 import { isInboxCacheScopeActive } from '../utils/inbox-cache'
 import { ScheduleExecutions } from './ScheduleExecutions'
+import { executionQuery, readExecutionPage } from './schedule-executions-model.mjs'
+import { scheduleAddApplied, scheduleRemoveApplied, scheduleRunApplied, scheduleToggleApplied, scheduleUpdateApplied } from './schedule-write-model.mjs'
 import './schedules.css'
 
 const CRON_PRESETS = [
@@ -195,6 +200,20 @@ function cronValidationMessage(error?: string, locale: 'zh-CN' | 'en' = 'zh-CN')
 function previewCronExpression(expression: string, locale: 'zh-CN' | 'en', scheduleKind: ScheduleKind = 'solar'): string | null {
   return describeSchedule(expression, scheduleKind, locale)
 }
+
+/** What a receipt on this page writes (`ReceiptPlan.payload`): kept with the receipt for 核对当前状态. */
+type ScheduleWrite =
+  | { kind: 'save'; request: { type: string } & Record<string, unknown>; before?: { cronExpression: string }; knownIds?: readonly string[] }
+  | { kind: 'run'; id: string; lastExecutedAt?: number }
+  | { kind: 'remove'; id: string }
+  | { kind: 'toggle'; id: string; enabled: boolean }
+
+/**
+ * The manual runs listed just before a 立即执行 request, by its receipt plan: after an unknown outcome a
+ * run that was not among them proves the request reached the engine. Module-level, like the receipt
+ * itself (`persistKey`), so a check after leaving and reopening the page still has them.
+ */
+const RUN_BASELINES = new WeakMap<object, readonly string[] | null>()
 
 interface MemoryCron {
   type: 'memory'
@@ -506,8 +525,6 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
   const [editorOpen, setEditorOpen] = useState(false)
   const [editingJob, setEditingJob] = useState<PersistentCron | null>(null)
   const [advancedOpen, setAdvancedOpen] = useState(false)
-  const [deleteTarget, setDeleteTarget] = useState<PersistentCron | null>(null)
-  const [submitting, setSubmitting] = useState(false)
   const [form, setForm] = useState<CronFormState>(EMPTY_FORM)
   const [visual, setVisual] = useState<VisualScheduleState>(createDefaultVisual)
   const [developerMode] = useDeveloperMode()
@@ -520,8 +537,6 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
   const [persistentAvailable, setPersistentAvailable] = useState(false)
   const [jobStates, setJobStates] = useState<Map<string, AssistantJob['state']>>(() => new Map())
   const [cronValidation, setCronValidation] = useState<{ expression: string; valid: boolean; error?: string } | null>(null)
-  const [togglePending, setTogglePending] = useState<string | null>(null)
-  const [runningId, setRunningId] = useState<string | null>(null)
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
@@ -545,7 +560,6 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
 
   const toast = useToast()
   const toastError = toast.error
-  const toastSuccess = toast.success
   const access = useConsoleAccess()
   const readOnly = !hasConsolePermission('ops.schedule.write', access)
 
@@ -686,7 +700,15 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
     })
   }
 
+  /** Editing starts a new write: not while another is in flight or unknown; a settled receipt closes. */
+  const startEditing = () => {
+    if (busy) return false
+    receipt.reset()
+    return true
+  }
+
   const openAddDialog = () => {
+    if (!startEditing()) return
     setEditingJob(null)
     setForm(EMPTY_FORM)
     setVisual(createDefaultVisual())
@@ -696,6 +718,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
   }
 
   const openAddDialogWithTemplate = (templateId: string) => {
+    if (!startEditing()) return
     const draft = buildTemplateFormDraft(templateId, i18n.locale)
     if (!draft) {
       openAddDialog()
@@ -717,6 +740,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
   }
 
   const openEditDialog = (job: PersistentCron) => {
+    if (!startEditing()) return
     const target = extractTargetFields(job)
     const kind = resolveJobActionKind(job)
     const scheduleKind = resolveJobScheduleKind(job)
@@ -810,154 +834,213 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
           : webhookUrlValid && webhookHeadersParsed.ok
   )
 
-  const handleSave = async () => {
-    if (!isInboxCacheScopeActive(connectionScope) || !persistentAvailable || readOnly || submitting || !canSubmit) return
-    setSubmitting(true)
-    try {
-      const platform = form.platform.trim()
-      const accountId = form.accountId.trim()
-      const sceneType = form.sceneType.trim() || 'group'
-      const sceneId = form.sceneId.trim()
-      const hasDelivery = Boolean(platform || accountId || sceneId)
-      const deliveryPayload = hasDelivery ? {
-        context: {
-          target: {
-            channel: 'im',
-            platform,
-            ...(accountId ? { botId: accountId, endpointId: accountId } : {}),
-            sceneType,
-            sceneId,
-            ...(platform && accountId ? {
-              scene: {
-                platform,
-                endpointKey: accountId,
-                kind: sceneType,
-                sceneType,
-                sceneId,
-              },
-            } : {}),
-          },
+  /** The `schedule:add` / `schedule:update` request for the editor's current form. */
+  const buildSaveRequest = (): { type: string } & Record<string, unknown> => {
+    const platform = form.platform.trim()
+    const accountId = form.accountId.trim()
+    const sceneType = form.sceneType.trim() || 'group'
+    const sceneId = form.sceneId.trim()
+    const hasDelivery = Boolean(platform || accountId || sceneId)
+    const deliveryPayload = hasDelivery ? {
+      context: {
+        target: {
+          channel: 'im',
+          platform,
+          ...(accountId ? { botId: accountId, endpointId: accountId } : {}),
+          sceneType,
+          sceneId,
+          ...(platform && accountId ? {
+            scene: {
+              platform,
+              endpointKey: accountId,
+              kind: sceneType,
+              sceneType,
+              sceneId,
+            },
+          } : {}),
         },
-      } : {}
+      },
+    } : {}
 
-      let modePayload: Record<string, unknown>
-      if (form.actionKind === 'template') {
-        modePayload = {
-          actionKind: 'template',
-          template: form.template.trim(),
-        }
-      } else if (form.actionKind === 'tool') {
-        modePayload = {
-          actionKind: 'tool',
-          tool: form.tool.trim(),
-          ...(toolArgsParsed.ok && toolArgsParsed.value && Object.keys(toolArgsParsed.value).length > 0
-            ? { toolArgs: toolArgsParsed.value }
-            : {}),
-        }
-      } else if (form.actionKind === 'webhook') {
-        const rawHeaders = webhookHeadersParsed.ok ? webhookHeadersParsed.value : undefined
-        const headers = rawHeaders && Object.keys(rawHeaders).length > 0
-          ? Object.fromEntries(Object.entries(rawHeaders).map(([k, v]) => [k, String(v)]))
-          : undefined
-        const body = form.webhookMethod !== 'GET' && form.webhookBody.trim() ? form.webhookBody : undefined
-        modePayload = {
-          actionKind: 'webhook',
-          webhook: {
-            url: form.webhookUrl.trim(),
-            method: form.webhookMethod,
-            ...(headers ? { headers } : {}),
-            ...(body !== undefined ? { body } : {}),
-          },
-        }
-      } else {
-        const shouldSendTools = form.tools.length > 0 || (editingJob != null && Array.isArray(editingJob.tools) && editingJob.tools.length > 0)
-        modePayload = {
-          ...(editingJob && editingJob.actionKind && editingJob.actionKind !== 'agent' ? { actionKind: 'agent' } : {}),
-          prompt: form.prompt.trim(),
-          ...(form.agent.trim() ? { agent: form.agent.trim() } : {}),
-          ...(shouldSendTools ? { tools: form.tools } : {}),
-        }
+    let modePayload: Record<string, unknown>
+    if (form.actionKind === 'template') {
+      modePayload = {
+        actionKind: 'template',
+        template: form.template.trim(),
       }
-
-      const shouldSendScheduleKind = form.scheduleKind !== 'solar'
-        || (editingJob != null && resolveJobScheduleKind(editingJob) !== 'solar')
-
-      const payload: { type: string } & Record<string, unknown> = {
-        type: editingJob ? 'schedule:update' : 'schedule:add',
-        ...(editingJob ? { id: editingJob.id } : {}),
-        cronExpression: form.cronExpression.trim(),
-        ...(shouldSendScheduleKind ? { scheduleKind: form.scheduleKind } : {}),
-        ...modePayload,
-        label: form.label,
-        ...deliveryPayload,
+    } else if (form.actionKind === 'tool') {
+      modePayload = {
+        actionKind: 'tool',
+        tool: form.tool.trim(),
+        ...(toolArgsParsed.ok && toolArgsParsed.value && Object.keys(toolArgsParsed.value).length > 0
+          ? { toolArgs: toolArgsParsed.value }
+          : {}),
       }
-      await requestConsole(payload)
-      if (!isInboxCacheScopeActive(connectionScope)) return
-      setEditorOpen(false)
-      setEditingJob(null)
-      setForm(EMPTY_FORM)
-      setVisual(createDefaultVisual())
-      setAdvancedOpen(false)
-      closeModalDropdowns()
-      toastSuccess?.(editingJob ? i18n.t("定时任务已更新") : i18n.t("定时任务已创建"))
-      await fetchCrons()
-    } catch (err) {
-      if (isInboxCacheScopeActive(connectionScope)) {
-        toastError((err as Error).message || i18n.t("保存失败，请检查当前 Host 是否支持该操作。"))
+    } else if (form.actionKind === 'webhook') {
+      const rawHeaders = webhookHeadersParsed.ok ? webhookHeadersParsed.value : undefined
+      const headers = rawHeaders && Object.keys(rawHeaders).length > 0
+        ? Object.fromEntries(Object.entries(rawHeaders).map(([k, v]) => [k, String(v)]))
+        : undefined
+      const body = form.webhookMethod !== 'GET' && form.webhookBody.trim() ? form.webhookBody : undefined
+      modePayload = {
+        actionKind: 'webhook',
+        webhook: {
+          url: form.webhookUrl.trim(),
+          method: form.webhookMethod,
+          ...(headers ? { headers } : {}),
+          ...(body !== undefined ? { body } : {}),
+        },
       }
-    } finally {
-      if (isInboxCacheScopeActive(connectionScope)) setSubmitting(false)
+    } else {
+      const shouldSendTools = form.tools.length > 0 || (editingJob != null && Array.isArray(editingJob.tools) && editingJob.tools.length > 0)
+      modePayload = {
+        ...(editingJob && editingJob.actionKind && editingJob.actionKind !== 'agent' ? { actionKind: 'agent' } : {}),
+        prompt: form.prompt.trim(),
+        ...(form.agent.trim() ? { agent: form.agent.trim() } : {}),
+        ...(shouldSendTools ? { tools: form.tools } : {}),
+      }
     }
+
+    const shouldSendScheduleKind = form.scheduleKind !== 'solar'
+      || (editingJob != null && resolveJobScheduleKind(editingJob) !== 'solar')
+
+    const payload: { type: string } & Record<string, unknown> = {
+      type: editingJob ? 'schedule:update' : 'schedule:add',
+      ...(editingJob ? { id: editingJob.id } : {}),
+      cronExpression: form.cronExpression.trim(),
+      ...(shouldSendScheduleKind ? { scheduleKind: form.scheduleKind } : {}),
+      ...modePayload,
+      label: form.label,
+      ...deliveryPayload,
+    }
+    return payload
   }
 
-  const handleRunNow = async (job: PersistentCron) => {
-    if (!isInboxCacheScopeActive(connectionScope) || !persistentAvailable || readOnly || runningId !== null) return
-    setRunningId(job.id)
-    try {
-      await requestConsole({ type: 'schedule:run', id: job.id })
-      if (!isInboxCacheScopeActive(connectionScope)) return
-      toastSuccess?.(i18n.t("已触发立即执行"))
-      await fetchCrons()
-    } catch (err) {
-      if (isInboxCacheScopeActive(connectionScope)) {
-        toastError((err as Error).message || i18n.t("立即执行失败，当前 Host 可能暂不支持此操作。"))
+  const readPersistent = async () => (await requestConsole<{ persistent?: PersistentCron[] }>({ type: CONSOLE_RPC.SCHEDULE_LIST })).persistent ?? []
+  const readManualRunIds = async (jobId: string) => {
+    const response = await apiFetch(executionQuery(jobId), { cache: 'no-store', signal: AbortSignal.timeout(8_000) })
+    if (!response.ok) return null
+    return readExecutionPage(await response.json(), jobId, i18n.locale).runs.map(run => ({ runId: run.runId, jobId: run.jobId, source: run.source }))
+  }
+  const jobName = (job: { label?: string; id: string }) => job.label || job.id
+  const nextRunMessage = (job: PersistentCron | undefined) => (typeof job?.nextExecution === 'number'
+    ? i18n.t('下次执行：{0}（按保存后的规则计算）', [i18n.date(job.nextExecution, { dateStyle: 'medium', timeStyle: 'short' })])
+    : undefined)
+
+  // Every write goes through one receipt (Console 重构规范 §8): while it is in flight or its outcome is
+  // unknown no other write starts, and an unknown outcome only offers a read-only check, never a replay
+  // (a replayed schedule:add creates a second job, a replayed schedule:run runs the job twice).
+  const receipt = useActionReceipt({
+    persistKey: `schedules:${connectionScope}`,
+    submit: async (plan) => {
+      const write = plan.payload as ScheduleWrite
+      if (write.kind === 'save') {
+        const reply = await requestConsole<{ job?: { id?: unknown } }>(write.request)
+        const id = typeof reply?.job?.id === 'string' ? reply.job.id : typeof write.request.id === 'string' ? write.request.id : null
+        const stored = id ? (await readPersistent().catch(() => [] as PersistentCron[])).find(job => job.id === id) : undefined
+        return { status: 'saved', apply: outcomeFromScheduleWrite(), ...(nextRunMessage(stored) ? { message: nextRunMessage(stored) } : {}) }
       }
-    } finally {
-      if (isInboxCacheScopeActive(connectionScope)) setRunningId(null)
-    }
+      if (write.kind === 'run') {
+        // The runs listed before the request: after an unknown outcome a new manual run proves it was sent.
+        const known = await readManualRunIds(write.id).catch(() => null)
+        RUN_BASELINES.set(plan, known ? known.map(run => run.runId) : null)
+        await requestConsole({ type: 'schedule:run', id: write.id })
+        return { status: 'saved', message: i18n.t('已开始执行一次，不影响原有的定时规则。结果见「执行记录」。') }
+      }
+      if (write.kind === 'remove') {
+        await requestConsole({ type: 'schedule:remove', id: write.id })
+        return { status: 'saved', apply: outcomeFromScheduleWrite() }
+      }
+      await requestConsole({ type: write.enabled ? 'schedule:resume' : 'schedule:pause', id: write.id })
+      return { status: 'saved', apply: outcomeFromScheduleWrite() }
+    },
+    verify: async (plan) => {
+      const write = plan.payload as ScheduleWrite
+      const jobs = await readPersistent()
+      if (write.kind === 'save') {
+        const applied = write.before
+          ? scheduleUpdateApplied(write.request, write.before, jobs)
+          : scheduleAddApplied(write.request, write.knownIds, jobs)
+        return { applied, ...(applied ? { apply: outcomeFromScheduleWrite() } : { message: write.before ? i18n.t('任务没有改成提交的内容。') : i18n.t('没有找到这次新建的任务。') }) }
+      }
+      if (write.kind === 'run') {
+        const runs = await readManualRunIds(write.id).catch(() => null)
+        const applied = scheduleRunApplied({ ...write, knownRunIds: RUN_BASELINES.get(plan) }, { jobs, runs })
+        return {
+          applied,
+          ...(applied === true ? {} : {
+            message: applied === undefined
+              ? i18n.t('读不到这个任务的执行记录，还不能确认是否已执行。请稍后再核对，或到「执行记录」查看。')
+              : i18n.t('没有找到这次手动执行的记录。'),
+          }),
+        }
+      }
+      if (write.kind === 'remove') {
+        const applied = scheduleRemoveApplied(write.id, jobs)
+        return { applied, ...(applied ? { apply: outcomeFromScheduleWrite() } : { message: i18n.t('任务仍在列表中。') }) }
+      }
+      const applied = scheduleToggleApplied(write.id, write.enabled, jobs)
+      return { applied, ...(applied ? { apply: outcomeFromScheduleWrite() } : {}) }
+    },
+    onSettled: (state) => {
+      if (!isInboxCacheScopeActive(connectionScope)) return
+      if ((state.plan?.payload as ScheduleWrite | undefined)?.kind === 'save') {
+        setEditorOpen(false)
+        setEditingJob(null)
+        setForm(EMPTY_FORM)
+        setVisual(createDefaultVisual())
+        setAdvancedOpen(false)
+        closeModalDropdowns()
+      }
+      void fetchCrons()
+    },
+  })
+  const busy = receiptBlocksActions(receipt.state)
+  const receiptWrite = receipt.state.phase === 'idle' ? undefined : receipt.state.plan?.payload as ScheduleWrite | undefined
+  const submittingWrite = receipt.state.phase === 'submitting' ? receiptWrite : undefined
+  const writesAllowed = isInboxCacheScopeActive(connectionScope) && persistentAvailable && !readOnly && !busy
+
+  const handleSave = () => {
+    if (!writesAllowed || !canSubmit) return
+    const request = buildSaveRequest()
+    const name = form.label.trim() || i18n.t('未命名任务')
+    receipt.prepare({
+      title: editingJob ? i18n.t('保存定时任务 {0}', [jobName(editingJob)]) : i18n.t('新建定时任务 {0}', [name]),
+      payload: editingJob
+        ? { kind: 'save', request, before: { cronExpression: editingJob.cronExpression } }
+        : { kind: 'save', request, knownIds: persistentCrons.map(job => job.id) },
+    })
+    // Pressing 保存 / 创建 is the confirmation: the receipt shows the answer in the dialog.
+    receipt.confirm()
   }
 
-  const handleDelete = async () => {
-    if (!isInboxCacheScopeActive(connectionScope) || !deleteTarget || !persistentAvailable || readOnly || submitting) return
-    setSubmitting(true)
-    try {
-      await requestConsole({ type: 'schedule:remove', id: deleteTarget.id })
-      if (!isInboxCacheScopeActive(connectionScope)) return
-      setDeleteTarget(null)
-      await fetchCrons()
-    } catch (err) {
-      if (isInboxCacheScopeActive(connectionScope)) toastError((err as Error).message)
-    } finally {
-      if (isInboxCacheScopeActive(connectionScope)) setSubmitting(false)
-    }
+  const handleRunNow = (job: PersistentCron) => {
+    if (!writesAllowed) return
+    receipt.prepare({
+      title: i18n.t('立即执行定时任务 {0}', [jobName(job)]),
+      payload: { kind: 'run', id: job.id, ...(typeof job.lastExecutedAt === 'number' ? { lastExecutedAt: job.lastExecutedAt } : {}) },
+    })
+    receipt.confirm()
   }
 
-  const handleToggle = async (job: PersistentCron) => {
-    if (!isInboxCacheScopeActive(connectionScope) || !persistentAvailable || readOnly || togglePending) return
-    setTogglePending(job.id)
-    try {
-      if (job.enabled) {
-        await requestConsole({ type: 'schedule:pause', id: job.id })
-      } else {
-        await requestConsole({ type: 'schedule:resume', id: job.id })
-      }
-      if (!isInboxCacheScopeActive(connectionScope)) return
-      await fetchCrons()
-    } catch (err) {
-      if (isInboxCacheScopeActive(connectionScope)) toastError((err as Error).message)
-    } finally {
-      if (isInboxCacheScopeActive(connectionScope)) setTogglePending(null)
-    }
+  const handleDelete = (job: PersistentCron) => {
+    if (!writesAllowed) return
+    receipt.prepare({
+      title: i18n.t('删除定时任务 {0}', [jobName(job)]),
+      changes: [i18n.t('任务从调度中移除，不会再按时执行'), i18n.t('删除不可撤销；需要时重新新建')],
+      danger: true,
+      confirmLabel: i18n.t('删除'),
+      payload: { kind: 'remove', id: job.id },
+    })
+  }
+
+  const handleToggle = (job: PersistentCron) => {
+    if (!writesAllowed) return
+    receipt.prepare({
+      title: job.enabled ? i18n.t('暂停定时任务 {0}', [jobName(job)]) : i18n.t('恢复定时任务 {0}', [jobName(job)]),
+      payload: { kind: 'toggle', id: job.id, enabled: !job.enabled },
+    })
+    receipt.confirm()
   }
 
   const totalCount = persistentCrons.length + memoryCrons.length
@@ -983,6 +1066,13 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
     (!query || [cron.displayName, cron.title, cron.description, cron.plugin, cron.id, cron.expression].some(value => value?.toLocaleLowerCase().includes(query)))
     && (statusFilter === 'all' || statusFilter === 'enabled' && cron.running || statusFilter === 'paused' && !cron.running
       || statusFilter === 'error' && (cron.lastStatus === 'failed' || cron.lastStatus === 'error')))
+
+  // The receipt stays next to what it acts on: in the editor while it is open, else on the job's
+  // row, else (a new job, a deleted one, a filtered-out row) under the page header.
+  const receiptInDialog = editorOpen && receiptWrite?.kind === 'save'
+  const receiptJobId = receiptWrite ? (receiptWrite.kind === 'save' ? (typeof receiptWrite.request.id === 'string' ? receiptWrite.request.id : null) : receiptWrite.id) : null
+  const receiptRowId = !receiptInDialog && receiptJobId && activeTab === 'tasks' && visiblePersistentCrons.some(job => job.id === receiptJobId) ? receiptJobId : null
+  const receiptOnPage = receipt.state.phase !== 'idle' && !receiptInDialog && !receiptRowId
 
   const formPreview = previewCronExpression(form.cronExpression, i18n.locale, form.scheduleKind)
 
@@ -1076,6 +1166,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                 type="button"
                 size="sm"
                 className="h-9 gap-1.5 rounded-lg px-3.5 text-sm font-medium"
+                disabled={busy}
                 onClick={openAddDialog}
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />
@@ -1085,6 +1176,8 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
           </div>
         }
       />
+
+      {receiptOnPage ? <ActionReceipt controller={receipt} /> : null}
 
       {/* 4 KPI Summary Cards — hidden when 0 tasks to keep empty state crisp and focused */}
       {loading ? (
@@ -1271,8 +1364,8 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                       const previewText = resolveJobPreview(job)
                       const targetBadge = resolveTargetBadge(job)
                       const toolsCount = Array.isArray(job.tools) ? job.tools.length : 0
-                      const isRunningNow = runningId === job.id
-                      const actionBusy = togglePending !== null || runningId !== null
+                      const isRunningNow = submittingWrite?.kind === 'run' && submittingWrite.id === job.id
+                      const actionBusy = busy
                       return (
                         <Card key={job.id} className="console-glass-card console-schedule-row rounded-[20px]">
                           <CardContent className="console-cron-item">
@@ -1308,7 +1401,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                                         title={i18n.t("立即执行")}
                                         aria-label={i18n.t("立即执行")}
                                         disabled={actionBusy}
-                                        onClick={() => void handleRunNow(job)}
+                                        onClick={() => handleRunNow(job)}
                                       >
                                         {isRunningNow ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Zap className="h-4 w-4" aria-hidden="true" />}
                                       </Button>
@@ -1344,7 +1437,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                                         title={job.enabled ? i18n.t("暂停") : i18n.t("恢复")}
                                         aria-label={job.enabled ? i18n.t("暂停") : i18n.t("恢复")}
                                         disabled={actionBusy}
-                                        onClick={() => void handleToggle(job)}
+                                        onClick={() => handleToggle(job)}
                                       >
                                         {job.enabled ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
                                       </Button>
@@ -1362,7 +1455,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                                         title={i18n.t("删除")}
                                         aria-label={i18n.t("删除")}
                                         disabled={actionBusy}
-                                        onClick={() => setDeleteTarget(job)}
+                                        onClick={() => handleDelete(job)}
                                       >
                                         <Trash2 className="h-4 w-4" aria-hidden="true" />
                                       </Button>
@@ -1372,6 +1465,8 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                                 </div>
                               )}
                             </div>
+
+                            {receiptRowId === job.id ? <ActionReceipt controller={receipt} className="mt-3" /> : null}
 
                             {label && previewText && <p className="console-cron-prompt">{previewText}</p>}
                             <div className="console-cron-meta-row">
@@ -2545,15 +2640,16 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
               </div>
             </div>
 
+            {receiptInDialog ? <ActionReceipt controller={receipt} className="mx-6 my-3" /> : null}
             <DialogFooter className="adapter-account-dialog-footer">
               <DialogClose asChild>
-                <Button variant="outline" disabled={submitting}>{i18n.t("取消")}</Button>
+                <Button variant="outline" disabled={submittingWrite?.kind === 'save'}>{i18n.t("取消")}</Button>
               </DialogClose>
               <Button
                 onClick={handleSave}
-                disabled={submitting || !canSubmit}
+                disabled={busy || !canSubmit}
               >
-                {submitting
+                {submittingWrite?.kind === 'save'
                   ? (editingJob ? i18n.t("保存中...") : i18n.t("创建中..."))
                   : (editingJob ? i18n.t("保存修改") : i18n.t("创建"))}
               </Button>
@@ -2562,27 +2658,6 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
         </Dialog>
       )}
 
-      {/* Delete Confirm Dialog */}
-      {!readOnly && persistentAvailable && (
-        <Dialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
-          <DialogContent className="console-dialog adapter-account-dialog sm:max-w-[440px]">
-            <DialogHeader className="adapter-account-dialog-header">
-              <DialogTitle>{i18n.t("确认删除")}</DialogTitle>
-              <DialogDescription>
-                {i18n.t("确定要删除任务「")}{deleteTarget?.label || deleteTarget?.id}{i18n.t("」吗？此操作不可撤销。")}
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter className="adapter-account-dialog-footer">
-              <DialogClose asChild>
-                <Button variant="outline" disabled={submitting}>{i18n.t("取消")}</Button>
-              </DialogClose>
-              <Button variant="destructive" onClick={handleDelete} disabled={submitting}>
-                {submitting ? i18n.t("删除中...") : i18n.t("删除")}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      )}
     </PageShell>
   )
 }
