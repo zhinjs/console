@@ -32,30 +32,30 @@ function load({ href, stored = { token: null, apiBase: null } }) {
 test('opening a #token= link removes the token from the address bar before anything else runs', () => {
   const { middleware, window, events } = load({ href: 'https://console.example/?lang=en#apiBaseUrl=127.0.0.1:8086&token=link-secret' })
   const link = middleware.takeLoginLink()
-  assert.deepEqual(link, { apiBase: '127.0.0.1:8086', token: 'link-secret', queryTokenRejected: false })
+  assert.deepEqual(link, { apiBase: '127.0.0.1:8086', token: 'link-secret', ticket: null, queryTokenRejected: false })
   assert.equal(window.location.href, 'https://console.example/?lang=en')
   const session = middleware.runQueryPrefillMiddleware(link)
   assert.deepEqual(events[0], ['replace', '/?lang=en'])
   // The prefilled Host is normalized before it is compared with the stored session.
   assert.deepEqual(events[1], ['reconcile', 'http://127.0.0.1:8086'])
-  assert.deepEqual(session, { authed: false, loginApiBase: 'http://127.0.0.1:8086', loginToken: 'link-secret', queryTokenRejected: false })
+  assert.deepEqual(session, { authed: false, loginApiBase: 'http://127.0.0.1:8086', loginToken: 'link-secret', loginTicket: null, queryTokenRejected: false })
 })
 
 test('a ?token= is removed from the address bar at once, is not used, and is reported', () => {
   const { middleware, window } = load({ href: 'https://console.example/?apiBaseUrl=127.0.0.1:8086&token=query-secret', stored: { token: 'old', apiBase: 'http://127.0.0.1:8086' } })
   const link = middleware.takeLoginLink()
   assert.equal(window.location.href, 'https://console.example/')
-  assert.deepEqual(middleware.runQueryPrefillMiddleware(link), { authed: true, loginApiBase: 'http://127.0.0.1:8086', loginToken: null, queryTokenRejected: true })
+  assert.deepEqual(middleware.runQueryPrefillMiddleware(link), { authed: true, loginApiBase: 'http://127.0.0.1:8086', loginToken: null, loginTicket: null, queryTokenRejected: true })
 })
 
 test('a token link opens the login page even when a stored session exists, and targets the stored Host', () => {
   const { middleware } = load({ href: 'https://console.example/#token=link-secret', stored: { token: 'old', apiBase: 'http://host-a:8086' } })
-  assert.deepEqual(middleware.runQueryPrefillMiddleware(middleware.takeLoginLink()), { authed: false, loginApiBase: 'http://host-a:8086', loginToken: 'link-secret', queryTokenRejected: false })
+  assert.deepEqual(middleware.runQueryPrefillMiddleware(middleware.takeLoginLink()), { authed: false, loginApiBase: 'http://host-a:8086', loginToken: 'link-secret', loginTicket: null, queryTokenRejected: false })
 })
 
 test('without a token the existing Host-only prefill is unchanged', () => {
   const { middleware, window } = load({ href: 'https://console.example/?apiBaseUrl=http://host-b:8086/', stored: { token: 'old', apiBase: 'http://host-b:8086' } })
-  assert.deepEqual(middleware.runQueryPrefillMiddleware(middleware.takeLoginLink()), { authed: true, loginApiBase: 'http://host-b:8086', loginToken: null, queryTokenRejected: false })
+  assert.deepEqual(middleware.runQueryPrefillMiddleware(middleware.takeLoginLink()), { authed: true, loginApiBase: 'http://host-b:8086', loginToken: null, loginTicket: null, queryTokenRejected: false })
   assert.equal(window.location.href, 'https://console.example/')
 })
 
@@ -66,4 +66,13 @@ test('the token is taken from the address bar at startup, before the session is 
   assert.match(mainSource, /initialToken=\{/)
   assert.match(mainSource, /initialSession\.loginToken = null/)
   assert.match(mainSource, /queryTokenRejected=\{/)
+})
+
+test('a #ticket= link opens the login page with the ticket and leaves the address bar clean', () => {
+  const { middleware, window } = load({ href: 'https://bot.example/#ticket=a.b.c', stored: { token: 'old', apiBase: 'https://bot.example' } })
+  const link = middleware.takeLoginLink()
+  assert.equal(window.location.href, 'https://bot.example/')
+  assert.deepEqual(middleware.runQueryPrefillMiddleware(link), { authed: false, loginApiBase: 'https://bot.example', loginToken: null, loginTicket: 'a.b.c', queryTokenRejected: false })
+  assert.match(mainSource, /initialTicket=\{linkTicket\}/)
+  assert.match(mainSource, /initialSession\.loginTicket = null/)
 })

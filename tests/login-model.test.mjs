@@ -45,22 +45,22 @@ test('local-network detection covers loopback and private ranges only', () => {
 const at = href => { const url = new URL(href); return { href: url.href, search: url.search, hash: url.hash } }
 
 test('a login link takes the token only from the fragment and the Host from the fragment or the query', () => {
-  assert.deepEqual(readLoginLink(at('https://c.example/#apiBaseUrl=127.0.0.1%3A8086&token=%20secret-1%20')), { apiBase: '127.0.0.1:8086', token: 'secret-1', queryTokenRejected: false })
-  assert.deepEqual(readLoginLink(at('https://c.example/?apiBaseUrl=http://host-q:8086#token=secret-1')), { apiBase: 'http://host-q:8086', token: 'secret-1', queryTokenRejected: false })
+  assert.deepEqual(readLoginLink(at('https://c.example/#apiBaseUrl=127.0.0.1%3A8086&token=%20secret-1%20')), { apiBase: '127.0.0.1:8086', token: 'secret-1', ticket: null, queryTokenRejected: false })
+  assert.deepEqual(readLoginLink(at('https://c.example/?apiBaseUrl=http://host-q:8086#token=secret-1')), { apiBase: 'http://host-q:8086', token: 'secret-1', ticket: null, queryTokenRejected: false })
   assert.deepEqual(readLoginLink(at('https://c.example/?apiBaseUrl=http://host-q#apiBaseUrl=http://host-f')).apiBase, 'http://host-f')
-  assert.deepEqual(readLoginLink(at('https://c.example/#token=')), { apiBase: null, token: null, queryTokenRejected: false })
-  assert.deepEqual(readLoginLink(at('https://c.example/#section')), { apiBase: null, token: null, queryTokenRejected: false })
+  assert.deepEqual(readLoginLink(at('https://c.example/#token=')), { apiBase: null, token: null, ticket: null, queryTokenRejected: false })
+  assert.deepEqual(readLoginLink(at('https://c.example/#section')), { apiBase: null, token: null, ticket: null, queryTokenRejected: false })
 })
 
 test('a ?token= is reported as rejected and never used as the link token', () => {
-  assert.deepEqual(readLoginLink(at('https://c.example/?token=query-secret')), { apiBase: null, token: null, queryTokenRejected: true })
+  assert.deepEqual(readLoginLink(at('https://c.example/?token=query-secret')), { apiBase: null, token: null, ticket: null, queryTokenRejected: true })
   assert.deepEqual(readLoginLink(at('https://c.example/?token=query-secret#token=fragment-secret')).token, 'fragment-secret')
 })
 
 test('the fragment token is removed from the address bar with replaceState, keeping other parameters and fragment values', () => {
   const calls = []
   const history = { state: { idx: 3 }, replaceState: (...args) => calls.push(args) }
-  assert.deepEqual(consumeLoginLink(at('https://console.example/app/?lang=en#tab=a&token=secret-1&apiBaseUrl=127.0.0.1:8086'), history), { apiBase: '127.0.0.1:8086', token: 'secret-1', queryTokenRejected: false })
+  assert.deepEqual(consumeLoginLink(at('https://console.example/app/?lang=en#tab=a&token=secret-1&apiBaseUrl=127.0.0.1:8086'), history), { apiBase: '127.0.0.1:8086', token: 'secret-1', ticket: null, queryTokenRejected: false })
   consumeLoginLink(at('https://console.example/app/?lang=en#token=secret-2'), history)
   assert.deepEqual(calls, [[{ idx: 3 }, '', '/app/?lang=en#tab=a'], [{ idx: 3 }, '', '/app/?lang=en']])
   assert.ok(calls.every(call => !call[2].includes('secret')))
@@ -87,6 +87,9 @@ test('empty token parameters are still removed, and a clean address is left unto
 test('a link signs in without asking only to a Host among the saved connections', () => {
   const saved = ['http://127.0.0.1:8086/', 'https://bot.example.com']
   assert.equal(linkNeedsConfirmation('127.0.0.1:8086', saved), false)
+  // The Host serving the Console page itself needs no confirmation.
+  assert.equal(linkNeedsConfirmation('https://bot.example', [], 'https://bot.example'), false)
+  assert.equal(linkNeedsConfirmation('https://other.example', [], 'https://bot.example'), true)
   assert.equal(linkNeedsConfirmation('https://bot.example.com/', saved), false)
   assert.equal(linkNeedsConfirmation('https://evil.example', saved), true)
   assert.equal(linkNeedsConfirmation('http://bot.example.com', saved), true, 'a different scheme is a different Host')
@@ -98,4 +101,10 @@ test('failed sign-ins are placed on the field that caused them', () => {
   assert.equal(loginFailureField({ ok: false, status: 401, message: '' }), 'token')
   assert.equal(loginFailureField({ ok: false, message: '' }), 'apiBase')
   assert.equal(loginFailureField({ ok: false, status: 500, message: '' }), 'form')
+})
+
+test('a #ticket= login link is read from the fragment only and removed from the address bar', () => {
+  assert.deepEqual(readLoginLink(at('https://c.example/#ticket=%20t.k.s%20')), { apiBase: null, token: null, ticket: 't.k.s', queryTokenRejected: false })
+  assert.deepEqual(readLoginLink(at('https://c.example/?ticket=q.k.s')), { apiBase: null, token: null, ticket: null, queryTokenRejected: true })
+  assert.equal(withoutLoginLink('https://console.example/app?ticket=q#apiBaseUrl=x&ticket=t&tab=1'), '/app#tab=1')
 })

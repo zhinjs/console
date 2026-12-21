@@ -93,6 +93,7 @@ function App() {
   const loginApiBase = initialSession.loginApiBase;
   // Used for one sign-in attempt only; a later sign-out must not retry the link token.
   const [linkToken, setLinkToken] = React.useState(initialSession.loginToken);
+  const [linkTicket, setLinkTicket] = React.useState(initialSession.loginTicket);
   const handleLogin = React.useCallback(() => {
     // The login page already showed the `?token=` notice; do not repeat it as a toast or after a sign-out.
     initialSession.queryTokenRejected = false;
@@ -100,7 +101,9 @@ function App() {
   }, []);
   const consumeLinkToken = React.useCallback(() => {
     initialSession.loginToken = null;
+    initialSession.loginTicket = null;
     setLinkToken(null);
+    setLinkTicket(null);
   }, []);
   const toast = useToast();
 
@@ -123,7 +126,7 @@ function App() {
   if (!authed) {
     return (
       <LoginPage onSuccess={handleLogin} initialApiBase={loginApiBase}
-        initialToken={linkToken} onInitialTokenConsumed={consumeLinkToken}
+        initialToken={linkToken} initialTicket={linkTicket} onInitialTokenConsumed={consumeLinkToken}
         queryTokenRejected={initialSession.queryTokenRejected} />
     );
   }

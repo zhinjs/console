@@ -7,7 +7,7 @@ import { consumeLoginLink, normalizeHostAddress, type LoginLink } from "@console
  * token 只能放在 # 片段中：`?token=` 同样会被立即移除，但不会被使用。
  */
 export function takeLoginLink(): LoginLink {
-  if (typeof window === "undefined") return { apiBase: null, token: null, queryTokenRejected: false };
+  if (typeof window === "undefined") return { apiBase: null, token: null, ticket: null, queryTokenRejected: false };
   return consumeLoginLink(window.location, window.history);
 }
 
@@ -16,6 +16,8 @@ export interface InitialSession {
   loginApiBase: string | null;
   /** 链接 token：只用于一次登录尝试，用完由调用方置空。 */
   loginToken: string | null;
+  /** 链接里的登录票据（`#ticket=`）：同样只用于一次登录尝试。 */
+  loginTicket: string | null;
   queryTokenRejected: boolean;
 }
 
@@ -31,6 +33,9 @@ export function runQueryPrefillMiddleware(link: LoginLink): InitialSession {
   }
   const session = reconcileAuthWithApiBase(incoming);
   const queryTokenRejected = link.queryTokenRejected;
-  if (!link.token) return { ...session, loginToken: null, queryTokenRejected };
-  return { authed: false, loginApiBase: session.loginApiBase ?? getStoredApiBase(), loginToken: link.token, queryTokenRejected };
+  if (!link.token && !link.ticket) return { ...session, loginToken: null, loginTicket: null, queryTokenRejected };
+  return {
+    authed: false, loginApiBase: session.loginApiBase ?? getStoredApiBase(),
+    loginToken: link.token, loginTicket: link.token ? null : link.ticket, queryTokenRejected,
+  };
 }

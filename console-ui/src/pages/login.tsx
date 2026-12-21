@@ -7,7 +7,7 @@ import {
   getSavedLogin, getStoredApiBase, listSavedLogins, normalizeApiBase, removeSavedLogin,
   touchSavedLogin, upsertSavedLogin, verifyAndStoreCredentials,
 } from '../utils/auth'
-import { fetchMe, signInWithPassword } from '../utils/console-auth-api'
+import { fetchMe, signInWithPassword, signInWithTicket } from '../utils/console-auth-api'
 import { authErrorMessage } from '../utils/console-auth-model.mjs'
 import {
   hostNeedsSetup, initialLoginMode, linkNeedsConfirmation, lockoutMs, loginFailureField, normalizeHostAddress, passwordFailureField, saveLoginMode,
@@ -21,9 +21,11 @@ interface LoginPageProps {
   initialApiBase?: string | null
   /** Token from a `#token=` link; the caller has already removed it from the address bar. */
   initialToken?: string | null
+  /** Login ticket from a `#ticket=` link (an issuer the Host trusts); already removed from the address bar. */
+  initialTicket?: string | null
   /** The link carried `?token=`, which was removed from the address bar and not used. */
   queryTokenRejected?: boolean
-  /** Called once the link token has been used, so it is not tried again after a later sign-out. */
+  /** Called once the link token or ticket has been used, so it is not tried again after a later sign-out. */
   onInitialTokenConsumed?: () => void
   /** Sign-in method to open with; defaults to {@link initialLoginMode}. */
   initialMode?: LoginMode
@@ -46,7 +48,7 @@ function browserStorage(): Storage | null {
   try { return typeof window === 'undefined' ? null : window.localStorage } catch { return null }
 }
 
-export default function LoginPage({ onSuccess, initialApiBase, initialToken, queryTokenRejected, onInitialTokenConsumed, initialMode }: LoginPageProps) {
+export default function LoginPage({ onSuccess, initialApiBase, initialToken, initialTicket, queryTokenRejected, onInitialTokenConsumed, initialMode }: LoginPageProps) {
   const i18n = useI18n()
   const [savedLogins, setSavedLogins] = useState(() => listSavedLogins())
   const [apiBase, setApiBaseValue] = useState(() => initialApiBase || getStoredApiBase() || 'http://localhost:8086')
@@ -63,7 +65,7 @@ export default function LoginPage({ onSuccess, initialApiBase, initialToken, que
     ? { form: i18n.t('token 不能放在 ? 参数里：它已从地址栏移除且未被使用。请改用 #token= 链接，或在下方手动输入。') }
     : {})
   // A link to a Host that is not among the saved connections waits for the person to confirm it.
-  const [pendingLink, setPendingLink] = useState<{ apiBase: string; token: string } | null>(null)
+  const [pendingLink, setPendingLink] = useState<{ apiBase: string; token: string; kind: 'token' | 'ticket' } | null>(null)
   const [loading, setLoading] = useState(false)
   // The linked Host has no owner yet: its initialization token is the way in (#64 `login-uninitialized-host`).
   const [needsSetup, setNeedsSetup] = useState(false)
@@ -130,6 +132,33 @@ export default function LoginPage({ onSuccess, initialApiBase, initialToken, que
     setFocusRequest({ field })
   }, [remember, onSuccess, i18n, loading, addressError])
 
+  // A `#ticket=` link: the Host exchanges the ticket for a session (`POST /auth/ticket`); it works once.
+  const handleTicketLogin = useCallback(async (rawBase: string, ticket: string) => {
+    if (loading) return
+    const address = normalizeHostAddress(rawBase)
+    if (!address.ok) {
+      setErrors({ apiBase: addressError(address) })
+      setFocusRequest({ field: 'apiBase' })
+      return
+    }
+    setApiBaseValue(address.value)
+    setErrors({})
+    setLoading(true)
+    const result = await signInWithTicket(address.value, ticket, remember)
+    setLoading(false)
+    if (result.ok) {
+      touchSavedLogin(address.value)
+      onSuccess()
+      return
+    }
+    const field: LoginField = result.code === 'unreachable' ? 'apiBase' : 'form'
+    const message = result.status === 401
+      ? i18n.t('登录链接无效、已用过或已过期：请回到打开它的系统重新进入，或在下方登录。')
+      : authErrorMessage(result, i18n.t, 'login')
+    setErrors({ [field]: message })
+    setFocusRequest({ field })
+  }, [loading, remember, onSuccess, i18n, addressError])
+
   const handlePasswordLogin = useCallback(async (rawBase: string) => {
     if (loading || lockedUntil > Date.now()) return
     const address = normalizeHostAddress(rawBase)
@@ -191,7 +220,7 @@ export default function LoginPage({ onSuccess, initialApiBase, initialToken, que
   // Opened for a given Host (`?apiBaseUrl=` / `#apiBaseUrl=`): ask it, without credentials, whether it still
   // needs its first owner; if so, open 访问令牌 and say which token to use. A Host that does not answer changes nothing.
   useEffect(() => {
-    if (!initialApiBase || initialToken) return
+    if (!initialApiBase || initialToken || initialTicket) return
     const address = normalizeHostAddress(initialApiBase)
     if (!address.ok) return
     let current = true
@@ -203,7 +232,7 @@ export default function LoginPage({ onSuccess, initialApiBase, initialToken, que
     return () => { current = false }
   }, [initialApiBase])
   useEffect(() => {
-    if (initialToken) return
+    if (initialToken || initialTicket) return
     const saved = getSavedLogin(initialApiBase || getStoredApiBase() || apiBase)
     if (saved) setTokenValue(saved.token)
   }, [initialApiBase])
@@ -214,20 +243,38 @@ export default function LoginPage({ onSuccess, initialApiBase, initialToken, que
     onInitialTokenConsumed?.()
     const target = initialApiBase || apiBase
     if (linkNeedsConfirmation(target, savedLogins.map(saved => saved.apiBase))) {
-      setPendingLink({ apiBase: target, token: initialToken })
+      setPendingLink({ apiBase: target, token: initialToken, kind: 'token' })
       return
     }
     setTokenValue(initialToken)
     void handleLogin(target, initialToken)
   }, [initialToken])
+  // A `#ticket=` link signs in once. Without `#apiBaseUrl=` it goes to the Host serving this page; a Host
+  // that is neither that one nor a saved connection is confirmed first.
+  useEffect(() => {
+    if (!initialTicket || initialToken || linkAttempted.current) return
+    linkAttempted.current = true
+    onInitialTokenConsumed?.()
+    const origin = typeof window === 'undefined' ? null : window.location.origin
+    const target = initialApiBase || getStoredApiBase() || origin || apiBase
+    if (linkNeedsConfirmation(target, savedLogins.map(saved => saved.apiBase), origin)) {
+      setPendingLink({ apiBase: target, token: initialTicket, kind: 'ticket' })
+      return
+    }
+    void handleTicketLogin(target, initialTicket)
+  }, [initialTicket])
 
   const confirmLink = useCallback(() => {
     if (!pendingLink) return
     setPendingLink(null)
+    if (pendingLink.kind === 'ticket') {
+      void handleTicketLogin(pendingLink.apiBase, pendingLink.token)
+      return
+    }
     setMode('token')
     setTokenValue(pendingLink.token)
     void handleLogin(pendingLink.apiBase, pendingLink.token)
-  }, [pendingLink, handleLogin])
+  }, [pendingLink, handleLogin, handleTicketLogin])
 
   const pendingHost = pendingLink ? normalizeHostAddress(pendingLink.apiBase) : null
 
@@ -330,7 +377,9 @@ export default function LoginPage({ onSuccess, initialApiBase, initialToken, que
         </form>
         {/* Cancelling (or closing after confirmLink ran) drops the link token; the address stays prefilled. */}
         <ConfirmDialog open={pendingLink !== null} title={i18n.t('连接到这个 Host？')}
-          description={i18n.t('此链接会用其中的访问令牌登录 {0}。该地址不在已保存的连接中，只有信任它时才继续；取消则只填入地址。', [pendingHost?.ok ? pendingHost.value : pendingLink?.apiBase ?? ''])}
+          description={pendingLink?.kind === 'ticket'
+            ? i18n.t('此链接会用其中的登录票据登录 {0}。该地址不在已保存的连接中，只有信任它时才继续；取消则只填入地址。', [pendingHost?.ok ? pendingHost.value : pendingLink?.apiBase ?? ''])
+            : i18n.t('此链接会用其中的访问令牌登录 {0}。该地址不在已保存的连接中，只有信任它时才继续；取消则只填入地址。', [pendingHost?.ok ? pendingHost.value : pendingLink?.apiBase ?? ''])}
           confirmLabel={i18n.t('连接')} onConfirm={confirmLink}
           onOpenChange={open => { if (!open) setPendingLink(null) }} />
       </section>

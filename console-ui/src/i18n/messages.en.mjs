@@ -3047,6 +3047,8 @@ export const englishMessages = Object.freeze({
   "token 不能放在 ? 参数里：它已从地址栏移除且未被使用。请改用 #token= 链接，或在下方手动输入。": "A token cannot go in a ? parameter. It was removed from the address bar and not used. Use a #token= link, or enter it below.",
   "token 不能放在 ? 参数里：它已从地址栏移除且未被使用。": "A token cannot go in a ? parameter. It was removed from the address bar and not used.",
   "连接到这个 Host？": "Connect to this Host?",
+  "此链接会用其中的登录票据登录 {0}。该地址不在已保存的连接中，只有信任它时才继续；取消则只填入地址。": "This link signs in to {0} with the login ticket it contains. That address is not among your saved connections, so continue only if you trust it. Cancel to fill in the address only.",
+  "登录链接无效、已用过或已过期：请回到打开它的系统重新进入，或在下方登录。": "This sign-in link is invalid, already used or expired: open it again from the system you came from, or sign in below.",
   "此链接会用其中的访问令牌登录 {0}。该地址不在已保存的连接中，只有信任它时才继续；取消则只填入地址。": "This link signs in to {0} with the access token it contains. That address is not among your saved connections, so continue only if you trust it. Cancel to fill in the address only.",
   "当前账号没有读取{0}的权限，请联系管理员开通。": "This account is not allowed to read {0}. Ask an administrator for access.",
   "{0}读取失败：{1}": "Could not read {0}: {1}",
