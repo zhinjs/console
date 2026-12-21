@@ -39,7 +39,9 @@ test('update: every field that was sent is stored', () => {
   // Calendar job: the stored cron moved away from the old one.
   const lunar = { ...request, scheduleKind: 'lunar', cronExpression: '0 0 10' }
   assert.equal(scheduleUpdateApplied(lunar, before, [job({ label: '早报', scheduleKind: 'lunar', cronExpression: '0 0 10 * * *' })]), true)
-  assert.equal(scheduleUpdateApplied(lunar, before, [job({ label: '早报', scheduleKind: 'lunar', cronExpression: '0 0 9 * * *' })]), false)
+  assert.equal(scheduleUpdateApplied(lunar, before, [job({ label: '早报', scheduleKind: 'lunar', cronExpression: '0 0 9 * * *' })]), undefined, 'still the old cron: cannot tell')
+  // Only the calendar changed (cron sent unchanged): the Host rewrote it, so it moved away from the old one.
+  assert.equal(scheduleUpdateApplied({ ...request, cronExpression: '0 0 9 * * 1', scheduleKind: 'holiday' }, { cronExpression: '0 0 9 * * 1' }, [job({ label: '早报', scheduleKind: 'holiday', cronExpression: '0 0 9 * * *' })]), true)
 })
 
 test('remove, pause and resume read the list', () => {
@@ -55,6 +57,7 @@ test('run: only a manual execution record that was not there before proves it; o
   assert.equal(scheduleRunApplied({ id: 'console-a', knownRunIds: ['r1'] }, { runs: [...runs, { runId: 'r2', jobId: 'console-a', source: 'manual' }] }), true)
   assert.equal(scheduleRunApplied({ id: 'console-a', knownRunIds: ['r1'] }, { runs: [...runs, { runId: 'r3', jobId: 'console-a', source: 'scheduled' }] }), false, 'a scheduled run is not this one')
   assert.equal(scheduleRunApplied({ id: 'console-a', knownRunIds: ['r1'] }, { runs: [...runs, { runId: 'r4', jobId: 'other', source: 'manual' }] }), false, 'another job')
+  assert.equal(scheduleRunApplied({ id: 'console-a', knownRunIds: ['r1'], heartbeat: true }, { runs }), undefined, 'an idle heartbeat leaves no record')
   assert.equal(scheduleRunApplied({ id: 'console-a', knownRunIds: null }, { runs }), undefined, 'no baseline')
   assert.equal(scheduleRunApplied({ id: 'console-a', knownRunIds: [] }, { runs: null }), undefined, 'no records')
 })
@@ -68,6 +71,14 @@ test('update: tools, tool arguments, webhook body and delivery target are compar
   assert.equal(scheduleUpdateApplied({ ...base, context: { target: { platform: 'qq', sceneId: 'g1', scene: { endpointKey: 'bot1' } } } }, before, [stored]), true)
   assert.equal(scheduleUpdateApplied({ ...base, context: { target: { platform: 'qq', sceneId: 'g2' } } }, before, [stored]), false, 'another group')
   assert.equal(scheduleUpdateApplied({ ...base, context: { target: { platform: 'qq', sceneId: 'g1' } } }, before, [job({ label: '早报' })]), false, 'no target stored')
+  assert.equal(scheduleUpdateApplied({ ...base, context: { target: { platform: 'qq', sceneId: 'g1', sceneType: 'private' } } }, before, [stored]), false, 'another scene kind')
+  const hook = { type: 'schedule:update', id: 'console-a', cronExpression: '0 0 9 * * *', actionKind: 'webhook', label: '早报' }
+  const storedHook = (webhook) => job({ label: '早报', actionKind: 'webhook', prompt: '', webhook: { url: 'https://a.example/x', method: 'POST', ...webhook } })
+  const sent = (webhook) => ({ ...hook, webhook: { url: 'https://a.example/x', method: 'POST', ...webhook } })
+  assert.equal(scheduleUpdateApplied(sent({}), before, [storedHook({ body: 'old' })]), false, 'a cleared body is still stored')
+  assert.equal(scheduleUpdateApplied(sent({ headers: { 'X-Env': 'prod' } }), before, [storedHook({ headers: { 'X-Env': 'prod' } })]), true)
+  assert.equal(scheduleUpdateApplied(sent({ headers: { 'X-Env': 'prod' } }), before, [storedHook({ headers: { 'X-Env': 'dev' } })]), false)
+  assert.equal(scheduleUpdateApplied(sent({ headers: { Authorization: 'Bearer new' } }), before, [storedHook({ headers: { Authorization: '***' } })]), undefined, 'masked value cannot be read back')
   const tool = { type: 'schedule:update', id: 'console-a', cronExpression: '0 0 9 * * *', actionKind: 'tool', tool: 'weather', label: '早报' }
   assert.equal(scheduleUpdateApplied({ ...tool, toolArgs: { city: 'sh', days: 1 } }, before, [job({ label: '早报', actionKind: 'tool', prompt: '', tool: 'weather', toolArgs: { days: 1, city: 'sh' } })]), true)
   assert.equal(scheduleUpdateApplied({ ...tool, toolArgs: { city: 'bj' } }, before, [job({ label: '早报', actionKind: 'tool', prompt: '', tool: 'weather', toolArgs: { city: 'sh' } })]), false)
@@ -86,5 +97,6 @@ test('schedules page sends every write through one ActionReceipt and never repla
   assert.match(source, /verify: async/)
   // An engine that is not wired lists nothing: that proves nothing, and a fresh 「not there」 stays unknown.
   assert.match(source, /capabilities\?\.persistent === true/)
-  assert.match(source, /Date\.now\(\) - write\.sentAt < VERIFY_GRACE_MS/)
+  assert.match(source, /SENT_AT\.set\(plan, Date\.now\(\)\)/, "the grace window starts when the request is sent")
+  assert.match(source, /Date\.now\(\) - \(SENT_AT\.get\(plan\) \?\? 0\) < VERIFY_GRACE_MS/)
 })

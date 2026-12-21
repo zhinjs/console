@@ -3568,6 +3568,8 @@ export const englishMessages = Object.freeze({
   "下次执行：{0}（按保存后的规则计算）": "Next run: {0} (by the saved schedule)",
   "任务仍在列表中。": "The task is still listed.",
   "任务仍是暂停状态。": "The task is still paused.",
+  "能读到的内容都已是新值，但有些内容 Host 不回读（如敏感请求头、被改写的日历 Cron），无法确认。请打开任务查看；刷新页面可关闭这张回执。": "Everything that can be read back has the new values, but the Host does not read back some of it (such as sensitive headers or a rewritten calendar cron), so this cannot be confirmed. Open the task to check; reloading the page closes this receipt.",
+  "没有新的执行记录；心跳任务没有待办时会直接跳过、不留记录，无法确认。请到「执行记录」或日志查看。": "No new run record. A heartbeat task with nothing to do is skipped without a record, so this cannot be confirmed. Check Execution history or the logs.",
   "任务仍在运行。": "The task is still running on its schedule.",
   "还没有看到这次修改，请求可能仍在处理。请过一会儿再核对，不要重新提交。": "The change is not visible yet; the request may still be in progress. Check again in a moment instead of submitting again.",
   "调度服务暂时读不到任务列表，还不能确认。请稍后再核对。": "The scheduler cannot list its tasks right now, so this cannot be confirmed yet. Check again later.",

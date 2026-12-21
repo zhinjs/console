@@ -202,9 +202,9 @@ function previewCronExpression(expression: string, locale: 'zh-CN' | 'en', sched
 }
 
 /** What a receipt on this page writes (`ReceiptPlan.payload`): kept with the receipt for 核对当前状态. */
-type ScheduleWrite = { sentAt: number } & (
+type ScheduleWrite = (
   | { kind: 'save'; request: { type: string } & Record<string, unknown>; before?: { cronExpression: string }; knownIds?: readonly string[] }
-  | { kind: 'run'; id: string }
+  | { kind: 'run'; id: string; heartbeat?: boolean }
   | { kind: 'remove'; id: string }
   | { kind: 'toggle'; id: string; enabled: boolean }
 )
@@ -218,6 +218,8 @@ const VERIFY_GRACE_MS = 60_000
  * itself (`persistKey`), so a check after leaving and reopening the page still has them.
  */
 const RUN_BASELINES = new WeakMap<object, readonly string[] | null>()
+/** When each receipt plan's request was actually sent (a danger plan waits for 确认执行 first). */
+const SENT_AT = new WeakMap<object, number>()
 
 interface MemoryCron {
   type: 'memory'
@@ -929,9 +931,11 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
   const checkWrite = async (plan: object, write: ScheduleWrite): Promise<{ applied?: boolean; message?: string }> => {
     if (write.kind === 'run') {
       const runs = await readManualRunIds(write.id).catch(() => null)
-      const applied = scheduleRunApplied({ id: write.id, knownRunIds: RUN_BASELINES.get(plan) }, { runs })
+      const applied = scheduleRunApplied({ id: write.id, knownRunIds: RUN_BASELINES.get(plan), heartbeat: write.heartbeat }, { runs })
       return applied === undefined
-        ? { message: i18n.t('读不到这个任务的执行记录，还不能确认是否已执行。请稍后再核对，或到「执行记录」查看。') }
+        ? { message: write.heartbeat && RUN_BASELINES.get(plan) && runs
+          ? i18n.t('没有新的执行记录；心跳任务没有待办时会直接跳过、不留记录，无法确认。请到「执行记录」或日志查看。')
+          : i18n.t('读不到这个任务的执行记录，还不能确认是否已执行。请稍后再核对，或到「执行记录」查看。') }
         : { applied, ...(applied ? {} : { message: i18n.t('没有找到这次手动执行的记录。') }) }
     }
     const jobs = await readJobsForCheck()
@@ -939,7 +943,8 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
     const applied = write.kind === 'save'
       ? write.before ? scheduleUpdateApplied(write.request, write.before, jobs) : scheduleAddApplied(write.request, write.knownIds, jobs)
       : write.kind === 'remove' ? scheduleRemoveApplied(write.id, jobs) : scheduleToggleApplied(write.id, write.enabled, jobs)
-    if (applied !== false) return { applied }
+    if (applied === undefined) return { message: i18n.t('能读到的内容都已是新值，但有些内容 Host 不回读（如敏感请求头、被改写的日历 Cron），无法确认。请打开任务查看；刷新页面可关闭这张回执。') }
+    if (applied) return { applied }
     const message = write.kind === 'save'
       ? write.before ? i18n.t('任务没有改成提交的内容。') : i18n.t('没有找到这次新建的任务。')
       : write.kind === 'remove' ? i18n.t('任务仍在列表中。')
@@ -963,6 +968,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
     persistKey: `schedules:${connectionScope}`,
     submit: async (plan) => {
       const write = plan.payload as ScheduleWrite
+      SENT_AT.set(plan, Date.now())
       if (write.kind === 'save') {
         const reply = await requestConsole<{ job?: { id?: unknown } }>(write.request)
         const id = typeof reply?.job?.id === 'string' ? reply.job.id : typeof write.request.id === 'string' ? write.request.id : null
@@ -989,7 +995,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
       if (verdict.applied === true) return { applied: true, ...(write.kind === 'run' ? {} : { apply: outcomeFromScheduleWrite() }) }
       // A 504 / timeout only says the answer did not arrive in time: the write may still land. Shortly
       // after sending, 「not there yet」 is not 「not applied」, so it stays unknown (no new write).
-      if (verdict.applied === false && Date.now() - write.sentAt < VERIFY_GRACE_MS) {
+      if (verdict.applied === false && Date.now() - (SENT_AT.get(plan) ?? 0) < VERIFY_GRACE_MS) {
         return { applied: undefined, message: i18n.t('还没有看到这次修改，请求可能仍在处理。请过一会儿再核对，不要重新提交。') }
       }
       return verdict
@@ -1019,8 +1025,8 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
     receipt.prepare({
       title: editingJob ? i18n.t('保存定时任务 {0}', [jobName(editingJob)]) : i18n.t('新建定时任务 {0}', [name]),
       payload: editingJob
-        ? { kind: 'save', request, before: { cronExpression: editingJob.cronExpression }, sentAt: Date.now() }
-        : { kind: 'save', request, knownIds: persistentCrons.map(job => job.id), sentAt: Date.now() },
+        ? { kind: 'save', request, before: { cronExpression: editingJob.cronExpression } }
+        : { kind: 'save', request, knownIds: persistentCrons.map(job => job.id) },
     })
     // Pressing 保存 / 创建 is the confirmation: the receipt shows the answer in the dialog.
     receipt.confirm()
@@ -1030,7 +1036,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
     if (!writesAllowed) return
     receipt.prepare({
       title: i18n.t('立即执行定时任务 {0}', [jobName(job)]),
-      payload: { kind: 'run', id: job.id, sentAt: Date.now() },
+      payload: { kind: 'run', id: job.id, ...(job.actionKind === 'heartbeat' ? { heartbeat: true } : {}) },
     })
     receipt.confirm()
   }
@@ -1042,7 +1048,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
       changes: [i18n.t('任务从调度中移除，不会再按时执行'), i18n.t('删除不可撤销；需要时重新新建')],
       danger: true,
       confirmLabel: i18n.t('删除'),
-      payload: { kind: 'remove', id: job.id, sentAt: Date.now() },
+      payload: { kind: 'remove', id: job.id },
     })
   }
 
@@ -1050,7 +1056,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
     if (!writesAllowed) return
     receipt.prepare({
       title: job.enabled ? i18n.t('暂停定时任务 {0}', [jobName(job)]) : i18n.t('恢复定时任务 {0}', [jobName(job)]),
-      payload: { kind: 'toggle', id: job.id, enabled: !job.enabled, sentAt: Date.now() },
+      payload: { kind: 'toggle', id: job.id, enabled: !job.enabled },
     })
     receipt.confirm()
   }

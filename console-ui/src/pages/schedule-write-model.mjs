@@ -54,6 +54,8 @@ function sameTarget(job, request) {
   if (!scene) return false
   if (text(sent.platform) && text(scene.platform) !== text(sent.platform)) return false
   if (text(sent.sceneId) && text(scene.sceneId) !== text(sent.sceneId)) return false
+  const kind = text(sent.sceneType) || text(sent.scene?.kind)
+  if (kind && text(scene.kind ?? scene.sceneType) && text(scene.kind ?? scene.sceneType) !== kind) return false
   const endpoint = text(sent.scene?.endpointKey) || text(sent.endpointId)
   return !(endpoint && text(scene.endpointKey) && text(scene.endpointKey) !== endpoint)
 }
@@ -96,16 +98,44 @@ export function scheduleUpdateApplied(request, before, jobs) {
   if (text(request?.agent) && text(job.agent) !== text(request.agent)) return false
   if (Array.isArray(request?.tools) && !sameList(job.tools, request.tools)) return false
   if (request?.toolArgs !== undefined && stableJson(job.toolArgs) !== stableJson(request.toolArgs)) return false
-  if (typeof request?.webhook?.body === 'string' && job.webhook?.body !== request.webhook.body) return false
   if (!sameTarget(job, request)) return false
+  // Uncertain: the stored job matches as far as can be read, but a sent field cannot be read back.
+  let uncertain = false
+  const webhook = request?.webhook
+  if (webhook && typeof webhook === 'object') {
+    // A body left out is dropped by the engine; a stored one means the change did not land.
+    if (typeof webhook.body === 'string' ? job.webhook?.body !== webhook.body : typeof job.webhook?.body === 'string' && job.webhook.body !== '') return false
+    const headers = compareHeaders(job.webhook?.headers, webhook.headers)
+    if (headers === false) return false
+    if (headers === undefined) uncertain = true
+  }
   const sentCron = text(request?.cronExpression)
   const storedCron = text(job.cronExpression)
   if (storedCron !== sentCron) {
     if (scheduleKindOf(request) === 'solar') return false
-    const oldCron = text(before?.cronExpression)
-    if (sentCron === oldCron || storedCron === oldCron) return false
+    // A calendar cron is rewritten by the Host: moved away from the old one = this write landed;
+    // still the old one = cannot tell (a typed cron may normalize back to it).
+    if (storedCron === text(before?.cronExpression)) uncertain = true
   }
-  return true
+  return uncertain ? undefined : true
+}
+
+/**
+ * Webhook headers as sent vs as listed: the Host lists sensitive ones (Authorization, tokens…) as
+ * `***`, so their values cannot be read back. `false` = certainly differs, `undefined` = a masked
+ * value was sent, `true` = same.
+ */
+function compareHeaders(stored, sent) {
+  const a = stored && typeof stored === 'object' ? stored : {}
+  const b = sent && typeof sent === 'object' ? sent : {}
+  const keys = Object.keys(b)
+  if (Object.keys(a).length !== keys.length || keys.some(key => !(key in a))) return false
+  let masked = false
+  for (const key of keys) {
+    if (a[key] === '***' && b[key] !== '***') masked = true
+    else if (String(a[key]) !== String(b[key])) return false
+  }
+  return masked ? undefined : true
 }
 
 /** `schedule:remove`: the job is no longer listed. */
@@ -128,8 +158,10 @@ export function scheduleToggleApplied(id, enabled, jobs) {
  * execution record that was not there before (`knownRunIds`) proves it. Without a readable execution
  * list (or no list read before the request) nothing proves either way: the answer stays unknown.
  */
-export function scheduleRunApplied({ id, knownRunIds }, { runs }) {
+export function scheduleRunApplied({ id, knownRunIds, heartbeat }, { runs }) {
   if (!Array.isArray(runs) || !Array.isArray(knownRunIds)) return undefined
   const known = new Set(knownRunIds)
-  return runs.some(run => run?.jobId === id && run.source === 'manual' && !known.has(run.runId))
+  if (runs.some(run => run?.jobId === id && run.source === 'manual' && !known.has(run.runId))) return true
+  // An idle heartbeat (no tasks in HEARTBEAT.md) is skipped without a record: no record proves nothing.
+  return heartbeat ? undefined : false
 }
