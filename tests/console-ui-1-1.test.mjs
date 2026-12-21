@@ -60,7 +60,6 @@ test('destructive: solid red only on confirm buttons; entry points are the ghost
     'console-ui/src/components/ActionReceipt.tsx': '确认执行',
     'console-ui/src/components/ApplyFeedback.tsx': '确认重启',
     'console-ui/src/pages/env.tsx': '确认清空',
-    'console-ui/src/pages/cron.tsx': '删除中...',
     'console-ui/src/pages/ScheduleExecutions.tsx': '清理过期记录',
     'console-ui/src/pages/access/users.tsx': '重置密码',
   }

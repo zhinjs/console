@@ -15,6 +15,8 @@ import * as scheduleTarget from '../console-ui/src/pages/schedule-target-model.m
 import * as scheduleAgent from '../console-ui/src/pages/schedule-agent-model.mjs'
 import * as featureDisabled from '../console-ui/src/utils/feature-disabled.mjs'
 import { createInboxCacheAuthority } from '../console-ui/src/utils/inbox-cache-scope.mjs'
+import { receiptBlocksActions } from '../console-ui/src/components/action-receipt-model.mjs'
+import { createReceiptStore } from '../console-ui/src/components/action-receipt-store.mjs'
 
 const require = createRequire(import.meta.url)
 const compilerOptions = { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX }
@@ -37,6 +39,20 @@ function fixture({ readOnly = false, available = true, jobs = [], deferJobs = fa
   let connection = { host: 'https://host-a', credential: 'credential-a' }, scopeCounter = 0, slots = [], mountedKey
   const authority = createInboxCacheAuthority(() => connection, () => `scope-${++scopeCounter}`)
   const calls = [], httpCalls = [], effects = [], timers = [], errors = [], saves = []; let cursor = 0, dirty = false
+  // useActionReceipt over the real reducer and store, without React: each dispatch re-renders.
+  const receipts = createReceiptStore()
+  const useActionReceipt = ({ submit, verify, onSettled, persistKey }) => {
+    const key = persistKey ?? 'local', send = event => { const next = receipts.dispatch(key, event); dirty = true; return next }
+    const run = plan => submit(plan).then(value => { const next = send({ type: 'resolve', value }); if (next.phase === 'succeeded' || next.phase === 'partial') onSettled?.(next) }, error => { send({ type: 'reject', error }) })
+    return {
+      state: receipts.get(key), canVerify: Boolean(verify),
+      prepare: plan => { send({ type: 'prepare', plan }) },
+      confirm: (now = Date.now()) => { const current = receipts.get(key); if (current.phase !== 'prepared' && current.phase !== 'confirming') return; const next = send({ type: current.phase === 'prepared' ? 'confirm' : 'submit', now }); if (next.phase === 'submitting') run(next.plan) },
+      cancel: () => { send({ type: 'cancel' }) },
+      verify: () => { const current = receipts.get(key); if (current.phase !== 'unknown' || !verify) return; send({ type: 'verify' }); verify(current.plan).then(value => { const next = send({ type: 'verified', value }); if (next.phase === 'succeeded') onSettled?.(next) }, error => { send({ type: 'verify-failed', error }) }) },
+      reset: () => { send({ type: 'reset' }) },
+    }
+  }
   const equal = (a, b) => a && b && a.length === b.length && a.every((value, index) => Object.is(value, b[index]))
   const hooks = {
     useState(initial) { const index = cursor++, owned = slots; if (!(index in owned)) owned[index] = typeof initial === 'function' ? initial() : initial; return [owned[index], value => { owned[index] = typeof value === 'function' ? value(owned[index]) : value; if (slots === owned) dirty = true }] },
@@ -49,6 +65,7 @@ function fixture({ readOnly = false, available = true, jobs = [], deferJobs = fa
     react: hooks, 'react-router-dom': { Link: 'a' }, 'lucide-react': new Proxy({}, { get: () => 'i' }),
     '@zhin.js/console-ui': { Button: 'button', Card: 'article', CardContent: 'section', Badge: 'span', Alert: 'aside', AlertDescription: 'p', Skeleton: 'div', Input: 'input', Textarea: 'textarea', Separator: 'hr', ...(select), Dialog: 'dialog', DialogContent: 'section', DialogHeader: 'header', DialogFooter: 'footer', DialogTitle: 'h2', DialogDescription: 'p', DialogClose: 'close', PageHeader: 'page-header', Tabs: 'tabs', TabsList: 'tab-list', TabsTrigger: 'tab-trigger', TabsContent: 'tab-panel' }, '../components/StatusState': { StatusState: 'status-state' },
     '../components/ApplyFeedback': { useSaveOutcome: () => ({ value: null, clear() {}, element: null, report: async (subject, outcome, check) => { saves.push({ subject, outcome, check }) } }) },
+    '../components/ActionReceipt': { ActionReceipt: 'action-receipt', useActionReceipt }, '../components/action-receipt-model.mjs': { receiptBlocksActions },
     '../components/apply-outcome-model.mjs': applyOutcome, '../components/toast': { useToast: () => ({ error: message => errors.push(message) }) }, '../contracts/zhin-console': { CONSOLE_RPC: { SCHEDULE_LIST: 'schedule:list', CRON_VALIDATE: 'cron:validate', CRON_ADD: 'cron:add', CRON_REMOVE: 'cron:remove', CRON_PAUSE: 'cron:pause', CRON_RESUME: 'cron:resume', CRON_SET_AGENT: 'cron:set-agent' } },
     '../utils/console-rpc': { requestConsole: input => new Promise((resolve, reject) => calls.push({ input, resolve, reject, answered: false, scope: authority.current() })) },
     '../utils/useInboxCacheScope': { useInboxCacheScope: () => authority.current() }, '../utils/inbox-cache': { isInboxCacheScopeActive: scope => authority.active(scope) },
@@ -59,7 +76,7 @@ function fixture({ readOnly = false, available = true, jobs = [], deferJobs = fa
     '../utils/auth': { apiFetch: (url, options) => new Promise((resolve, reject) => { httpCalls.push({ url, options, resolve, reject, scope: authority.current() }); if (!deferJobs) resolve({ ok: true, json: async () => ({ success: true, data: { jobs, eventsActive: false } }) }) }) }, './cron.css': {},
   }, { window: { setInterval: () => 1, clearInterval: () => {} }, setTimeout: callback => { timers.push(callback); return timers.length }, clearTimeout: () => {} })
   let tree
-  const f = { calls, httpCalls, module, timers, errors, authority, saves,
+  const f = { calls, httpCalls, module, timers, errors, authority, saves, receipts,
     render() { let count = 0; do {
       assert.ok(++count < 20); dirty = false; cursor = 0
       const root = module.default()
@@ -134,28 +151,83 @@ test('search and status filters use returned enablement and execution evidence, 
   f.close()
 })
 
-test('pause/resume retain their exact calls and delete first opens the existing confirmation', async () => {
+const receiptOf = tree => elements(tree).find(node => node.type === 'action-receipt')
+const control = (f, id, title) => elements(row(f.tree, id)).find(node => node.type === 'button' && node.props.title === title)
+const timeout = () => Object.assign(new Error('REST request failed'), { details: { transport: 'timeout' } })
+const listed = (rows = persistent) => ({ persistent: rows, memory, capabilities: { persistent: true } })
+
+test('pause/resume send their exact calls through the receipt; delete waits for the receipt\'s danger confirmation', async () => {
   const f = fixture(); await f.settle()
-  const pause = elements(row(f.tree, 'task:daily')).find(node => node.type === 'button' && node.props.title === '暂停')
-  pause.props.onClick(); f.render(); assert.equal(f.calls.at(-1).input.type, 'cron:pause'); assert.equal(f.calls.at(-1).input.id, 'task:daily')
-  f.answer('cron:pause', {}); await f.settle(); f.answer('schedule:list', { persistent, memory, capabilities: { persistent: true } }); await f.settle()
-  // The pause ends in one outcome (已生效, the engine disposes the timer on write) checked by a fresh list.
-  assert.equal(f.saves.length, 1)
-  assert.deepEqual([f.saves[0].outcome.kind, f.saves[0].outcome.basis], ['applied', 'scheduler'])
-  const paused = f.saves[0].check(); await f.settle()
-  f.answer('schedule:list', { persistent: persistent.map(job => job.id === 'task:daily' ? { ...job, enabled: false } : job), memory, capabilities: { persistent: true } })
-  assert.equal(await paused, null, 'the re-read shows the task paused')
-  const stillRunning = f.saves[0].check(); await f.settle()
-  f.answer('schedule:list', { persistent, memory, capabilities: { persistent: true } })
-  assert.deepEqual(await stillRunning, { path: 'enabled', submitted: 'false', readBack: 'true' }, 'a re-read that still runs it is a mismatch')
-  const resume = elements(row(f.tree, 'task:paused')).find(node => node.type === 'button' && node.props.title === '恢复')
-  resume.props.onClick(); f.render(); assert.equal(f.calls.at(-1).input.type, 'cron:resume'); assert.equal(f.calls.at(-1).input.id, 'task:paused')
-  f.answer('cron:resume', {}); await f.settle(); f.answer('schedule:list', { persistent, memory, capabilities: { persistent: true } }); await f.settle()
-  const remove = elements(row(f.tree, 'task:daily')).find(node => node.type === 'button' && node.props.title === '删除'), count = f.calls.length
-  remove.props.onClick(); f.render(); assert.equal(f.calls.length, count)
-  const confirmation = elements(f.tree).find(node => node.type === 'dialog' && node.props.open && text(node).includes('确认删除'))
-  assert.ok(confirmation); button(confirmation, '删除').props.onClick(); f.render()
+  control(f, 'task:daily', '暂停').props.onClick(); f.render()
+  assert.deepEqual(f.calls.at(-1).input, { type: 'cron:pause', id: 'task:daily' })
+  // While the write is in flight every row action is closed and the receipt sits on the job's row.
+  assert.equal(control(f, 'task:paused', '恢复').props.disabled, true); assert.equal(control(f, 'task:daily', '删除').props.disabled, true)
+  assert.ok(receiptOf(row(f.tree, 'task:daily')))
+  f.answer('cron:pause', {}); await f.settle()
+  const done = receiptOf(f.tree).props.controller.state
+  assert.equal(done.phase, 'succeeded'); assert.deepEqual([done.apply.kind, done.apply.basis], ['applied', 'scheduler'])
+  f.answer('schedule:list', listed()); await f.settle()
+  assert.equal(control(f, 'task:paused', '恢复').props.disabled, false)
+  control(f, 'task:paused', '恢复').props.onClick(); f.render()
+  assert.deepEqual(f.calls.at(-1).input, { type: 'cron:resume', id: 'task:paused' })
+  f.answer('cron:resume', {}); await f.settle(); f.answer('schedule:list', listed()); await f.settle()
+  const count = f.calls.length
+  control(f, 'task:daily', '删除').props.onClick(); f.render(); assert.equal(f.calls.length, count)
+  const receipt = () => receiptOf(row(f.tree, 'task:daily')).props.controller
+  assert.equal(receipt().state.phase, 'prepared'); assert.equal(receipt().state.plan.danger, true)
+  assert.equal(receipt().state.plan.title, '删除定时任务 早间摘要')
+  const now = Date.now()
+  receipt().confirm(now); f.render(); assert.equal(receipt().state.phase, 'confirming')
+  receipt().confirm(now + 10); f.render(); assert.equal(f.calls.length, count, 'a double click cannot run through 确认执行')
+  receipt().confirm(now + 1000); f.render()
   assert.deepEqual(f.calls.at(-1).input, { type: 'cron:remove', id: 'task:daily' })
+  assert.deepEqual(f.errors, []); assert.equal(f.saves.length, 0, 'no separate toast or save banner')
+  f.close()
+})
+
+test('an unknown outcome keeps every row action closed and only checks the list; it never replays the write', async () => {
+  for (const [action, id, title, type] of [['pause', 'task:daily', '暂停', 'cron:pause'], ['resume', 'task:paused', '恢复', 'cron:resume'], ['delete', 'task:daily', '删除', 'cron:remove']]) {
+    const f = fixture(); await f.settle()
+    control(f, id, title).props.onClick(); f.render()
+    if (action === 'delete') { const c = receiptOf(f.tree).props.controller; c.confirm(0); f.render(); receiptOf(f.tree).props.controller.confirm(Date.now()); f.render() }
+    const write = f.calls.at(-1); assert.equal(write.input.type, type); write.answered = true
+    write.reject(timeout()); await f.settle()
+    const receipt = () => receiptOf(f.tree).props.controller
+    assert.equal(receipt().state.phase, 'unknown', action)
+    for (const job of ['task:daily', 'task:paused']) for (const name of [job === 'task:daily' ? '暂停' : '恢复', '删除']) assert.equal(control(f, job, name).props.disabled, true, `${action}: ${job} ${name}`)
+    // Clicking again or preparing another write cannot replace the unknown receipt.
+    control(f, 'task:paused', '恢复').props.onClick(); f.render(); assert.equal(receipt().state.phase, 'unknown')
+    const writes = () => f.calls.filter(call => /^cron:(pause|resume|remove)$/.test(call.input.type)).length
+    assert.equal(writes(), 1)
+    // Right after sending, 「not there yet」 stays unknown: the instance may still apply it.
+    receipt().verify(); f.render(); f.answer('schedule:list', listed()); await f.settle()
+    assert.equal(receipt().state.phase, 'unknown'); assert.match(receipt().state.message, /请过一会儿再核对/)
+    // A list that shows the change settles it as done and refreshes the page.
+    const after = action === 'delete' ? persistent.filter(job => job.id !== id) : persistent.map(job => job.id === id ? { ...job, enabled: action === 'resume' } : job)
+    receipt().verify(); f.render(); f.answer('schedule:list', listed(after)); await f.settle()
+    assert.equal(receipt().state.phase, 'succeeded'); assert.equal(receipt().state.verified, true)
+    assert.equal(writes(), 1, `${action} was sent exactly once`)
+    assert.ok(f.calls.some(call => call.input.type === 'schedule:list' && !call.answered), 'the page re-reads after the check')
+    assert.deepEqual(f.errors, [])
+    f.close()
+  }
+})
+
+test('a check that cannot read the engine, or reads it long after sending, answers in the receipt', async () => {
+  const f = fixture(); await f.settle()
+  control(f, 'task:daily', '暂停').props.onClick(); f.render()
+  const write = f.calls.at(-1); write.answered = true; write.reject(timeout()); await f.settle()
+  const receipt = () => receiptOf(f.tree).props.controller
+  receipt().verify(); f.render(); f.answer('schedule:list', { persistent: [], memory, capabilities: { persistent: false } }); await f.settle()
+  assert.equal(receipt().state.phase, 'unknown', 'an engine that is not wired proves nothing'); assert.match(receipt().state.message, /调度服务暂时读不到任务列表/)
+  const realNow = Date.now
+  try {
+    Date.now = () => realNow() + 120_000
+    receipt().verify(); f.render(); f.answer('schedule:list', listed()); await f.settle()
+  } finally { Date.now = realNow }
+  assert.equal(receipt().state.phase, 'failed'); assert.equal(receipt().state.status.message, '任务仍在运行。')
+  // Certainly not applied: the buttons open again for a fresh, explicit attempt.
+  assert.equal(control(f, 'task:daily', '暂停').props.disabled, false)
   f.close()
 })
 
@@ -224,13 +296,13 @@ for (const change of ['switchHost', 'switchCredential']) {
       } else {
         const item = row(f.tree, action === 'resume' ? 'task:paused' : 'task:daily')
         const control = elements(item).find(node => node.type === 'button' && node.props.title === ({ pause: '暂停', resume: '恢复', delete: '删除' })[action])
-        if (action === 'delete') { control.props.onClick(); f.render(); handler = button(f.tree, '删除').props.onClick }
+        if (action === 'delete') { control.props.onClick(); f.render(); const receipt = receiptOf(f.tree).props.controller; receipt.confirm(0); f.render(); const confirming = receiptOf(f.tree).props.controller; handler = () => confirming.confirm(Date.now()) }
         else handler = control.props.onClick
       }
       const count = f.calls.length
       f[change](); handler(); await f.settle()
-      assert.equal(f.calls.length, count, `${action} cannot validate or write through a retired scope`)
-      f.render(); assert.equal(f.calls.length, count + 1, 'new scope starts its own single schedule read')
+      assert.deepEqual(f.calls.slice(count).filter(call => call.input.type !== 'schedule:list').map(call => call.input.type), [], `${action} cannot validate or write through a retired scope`)
+      f.render(); assert.deepEqual(f.calls.slice(count).map(call => [call.input.type, call.scope === f.authority.current()]), [['schedule:list', true]], 'new scope starts its own single schedule read')
       assert.equal(row(f.tree, 'task:daily'), undefined); f.close()
     }
   })
@@ -524,8 +596,11 @@ test('resuming a task whose delivery target the caller may not send to explains 
     elements(row(f.tree, 'task:paused')).find(node => node.type === 'button' && node.props.title === '恢复').props.onClick(); f.render()
     const call = f.calls.at(-1); assert.equal(call.input.type, 'cron:resume'); call.answered = true
     call.reject(error); await f.settle()
-    assert.equal(f.errors.length, 1); assert.ok(f.errors[0].includes(expected), `${expected} in ${f.errors[0]}`)
-    assert.doesNotMatch(f.errors[0], /schedule_target_forbidden/)
+    // A refusal is 未执行 (not 结果未知): the receipt on the row says why and the buttons open again.
+    const state = receiptOf(row(f.tree, 'task:paused')).props.controller.state
+    assert.equal(state.phase, 'failed'); assert.ok(state.status.message.includes(expected), `${expected} in ${state.status.message}`)
+    assert.doesNotMatch(state.status.message, /schedule_target_forbidden/)
+    assert.equal(control(f, 'task:paused', '恢复').props.disabled, false); assert.deepEqual(f.errors, [])
     f.close()
   }
 })
@@ -535,8 +610,9 @@ test('pausing an enabled task that fails shows the Host message, not the resume 
   elements(row(f.tree, 'task:daily')).find(node => node.type === 'button' && node.props.title === '暂停').props.onClick(); f.render()
   const call = f.calls.at(-1); assert.equal(call.input.type, 'cron:pause'); call.answered = true
   call.reject(refused('schedule_target_forbidden', '没有向该账号投递的权限：需要 icqq / bot-1 上的 endpoint.operate')); await f.settle()
-  assert.deepEqual(f.errors, ['没有向该账号投递的权限：需要 icqq / bot-1 上的 endpoint.operate'])
-  assert.doesNotMatch(f.errors[0], /无法恢复/)
+  const state = receiptOf(row(f.tree, 'task:daily')).props.controller.state
+  assert.equal(state.phase, 'failed'); assert.equal(state.status.message, '没有向该账号投递的权限：需要 icqq / bot-1 上的 endpoint.operate')
+  assert.doesNotMatch(state.status.message, /无法恢复/); assert.deepEqual(f.errors, [])
   f.close()
 })
 
