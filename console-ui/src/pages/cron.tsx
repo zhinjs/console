@@ -6,6 +6,8 @@ import { Activity, Clock, Plus, Trash2, AlertCircle, Pause, Play, RefreshCw, Tim
 import { Alert, AlertDescription, Badge, Button, Card, CardContent, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, SelectField, Separator, Skeleton, Textarea } from '@zhin.js/console-ui'
 import { StatusState } from '../components/StatusState'
 import { useSaveOutcome } from '../components/ApplyFeedback'
+import { ActionReceipt, useActionReceipt } from '../components/ActionReceipt'
+import { receiptBlocksActions } from '../components/action-receipt-model.mjs'
 import { outcomeFromScheduleWrite, recordReadBack } from '../components/apply-outcome-model.mjs'
 import { useToast } from '../components/toast'
 import { CONSOLE_RPC } from '../contracts/zhin-console'
@@ -105,6 +107,27 @@ function scheduleWriteError(err: unknown, locale: 'zh-CN' | 'en'): string {
   return scheduleAgentErrorMessage(err, locale) ?? (err as Error)?.message ?? String(err)
 }
 
+/** What a receipt on this page writes (`ReceiptPlan.payload`): kept with the receipt for 核对当前状态. */
+type CronWrite = { kind: 'remove'; id: string } | { kind: 'toggle'; id: string; enabled: boolean }
+
+/** How long after sending a 「not there」 check still reads as 结果未知 (the instance may still apply it). */
+const VERIFY_GRACE_MS = 60_000
+/** When each receipt plan's request was actually sent (a danger plan waits for 确认执行 first). */
+const SENT_AT = new WeakMap<object, number>()
+
+/**
+ * Whether a pause / resume / delete landed, from a fresh `schedule:list`: `true` (it did), `false`
+ * (it certainly did not) or `undefined` (the list cannot tell: the engine is not wired right now).
+ * Read-only: a check never writes.
+ */
+function cronWriteApplied(write: CronWrite, jobs: readonly { id: string; enabled?: boolean }[] | null): boolean | undefined {
+  if (!Array.isArray(jobs)) return undefined
+  const job = jobs.find(item => item?.id === write.id)
+  if (write.kind === 'remove') return !job
+  // Same reading as the row's 暂停 / 恢复 button: only `enabled: true` runs.
+  return job ? (job.enabled === true) === write.enabled : false
+}
+
 function PersistentRunStatus({ state, job, now, showAgent = false, onChangeAgent }: { state?: AssistantJob['state']; job: PersistentCron; now: number; showAgent?: boolean; onChangeAgent?: () => void }) {
   const i18n = useI18n()
   const agent = scheduleAgentView(job, i18n.locale)
@@ -148,7 +171,6 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [addDialogOpen, setAddDialogOpen] = useState(false)
-  const [deleteTarget, setDeleteTarget] = useState<PersistentCron | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [newCron, setNewCron] = useState<{ cronExpression: string; scheduleKind: ScheduleKind; prompt: string; label: string; agent: string }>({ cronExpression: '', scheduleKind: 'solar', prompt: '', label: '', agent: '' })
   // `agents` on `schedule:list` (#1250 b52); null = an older engine that only runs the default Agent.
@@ -168,7 +190,6 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
   // The Host reports the assistant as off (200 `status: 'disabled'`, #1250): show 「未启用」 and why.
   const [assistantOff, setAssistantOff] = useState<string | null>(null)
   const [cronValidation, setCronValidation] = useState<{ expression: string; valid: boolean; error?: string } | null>(null)
-  const [togglePending, setTogglePending] = useState<string | null>(null)
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
@@ -317,46 +338,76 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
     }
   }
 
-  const handleDelete = async () => {
-    if (!isInboxCacheScopeActive(connectionScope) || !deleteTarget || !persistentAvailable || readOnly || submitting) return
-    setSubmitting(true)
-    try {
-      const removed = deleteTarget
-      await requestConsole({ type: CONSOLE_RPC.CRON_REMOVE, id: removed.id })
+  // Pause / resume / delete go through one receipt (Console 重构规范 §8): while one is in flight or its
+  // outcome is unknown no other starts, and an unknown outcome only offers a read-only check, never a
+  // replay. The receipt outlives the tab (`persistKey`), so leaving and coming back cannot reopen the buttons.
+  const receipt = useActionReceipt({
+    persistKey: `cron:${connectionScope}`,
+    submit: async (plan) => {
+      const write = plan.payload as CronWrite
+      // A plan prepared under another Host or credential is never sent through the current one.
+      if (!isInboxCacheScopeActive(connectionScope)) return { status: 'failed', message: i18n.t('连接已切换，这次修改没有发送。') }
+      SENT_AT.set(plan, Date.now())
+      if (write.kind === 'remove') {
+        await requestConsole({ type: CONSOLE_RPC.CRON_REMOVE, id: write.id })
+        return { status: 'saved', apply: outcomeFromScheduleWrite() }
+      }
+      try {
+        await requestConsole({ type: write.enabled ? CONSOLE_RPC.CRON_RESUME : CONSOLE_RPC.CRON_PAUSE, id: write.id })
+      } catch (err) {
+        // A resume the delivery target refuses (`schedule_target_forbidden`, #1250 b55) says why; it was not applied.
+        const reason = write.enabled ? scheduleResumeErrorMessage(err, i18n.locale) : null
+        if (reason) return { status: 'failed', message: reason }
+        throw err
+      }
+      return { status: 'saved', apply: outcomeFromScheduleWrite() }
+    },
+    verify: async (plan) => {
+      const write = plan.payload as CronWrite
+      const data = await requestConsole<{ persistent?: PersistentCron[]; capabilities?: { persistent?: boolean } }>({ type: CONSOLE_RPC.SCHEDULE_LIST, locale: i18n.locale })
+      // An engine that is not wired right now lists nothing: its empty list proves nothing.
+      const jobs = data.capabilities?.persistent === true && Array.isArray(data.persistent) ? data.persistent : null
+      const applied = cronWriteApplied(write, jobs)
+      if (applied === undefined || !jobs) return { message: i18n.t('调度服务暂时读不到任务列表，还不能确认。请稍后再核对。') }
+      if (applied) return { applied, apply: outcomeFromScheduleWrite() }
+      // A timeout only says the answer did not arrive in time: shortly after sending, 「not there yet」 is not 「not applied」.
+      if (Date.now() - (SENT_AT.get(plan) ?? Date.now()) < VERIFY_GRACE_MS) return { message: i18n.t('还没有看到这次修改，请求可能仍在处理。请过一会儿再核对，不要重新提交。') }
+      if (write.kind === 'remove') return { applied, message: i18n.t('任务仍在列表中。') }
+      if (!jobs.some(job => job.id === write.id)) return { applied, message: i18n.t('任务已不在列表中，可能已被删除。') }
+      return { applied, message: write.enabled ? i18n.t('任务仍是暂停状态。') : i18n.t('任务仍在运行。') }
+    },
+    onSettled: (state) => {
       if (!isInboxCacheScopeActive(connectionScope)) return
-      setDeleteTarget(null)
-      void saved.report(i18n.t('已删除定时任务 {0}', [removed.label || removed.id]), outcomeFromScheduleWrite(),
-        async () => recordReadBack((await readPersistent()).find(item => item.id === removed.id) ?? null, null))
-      await fetchCrons()
-    } catch (err) {
-      if (isInboxCacheScopeActive(connectionScope)) toastError((err as Error).message)
-    } finally {
-      if (isInboxCacheScopeActive(connectionScope)) setSubmitting(false)
-    }
+      // The row shows the settled change at once, so its buttons cannot reopen on the old state (a second
+      // 暂停 or 删除) while the fresh list is on its way.
+      const write = state.plan?.payload as CronWrite | undefined
+      if (write) setPersistentCrons(rows => write.kind === 'remove' ? rows.filter(job => job.id !== write.id) : rows.map(job => job.id === write.id ? { ...job, enabled: write.enabled } : job))
+      void fetchCrons()
+    },
+  })
+  const busy = receiptBlocksActions(receipt.state)
+  const receiptWrite = receipt.state.phase === 'idle' ? undefined : receipt.state.plan?.payload as CronWrite | undefined
+  const jobName = (job: PersistentCron) => job.label || job.id
+
+  const handleDelete = (job: PersistentCron) => {
+    if (!isInboxCacheScopeActive(connectionScope) || !persistentAvailable || readOnly || busy) return
+    receipt.prepare({
+      title: i18n.t('删除定时任务 {0}', [jobName(job)]),
+      changes: [i18n.t('任务从调度中移除，不会再按时执行'), i18n.t('删除不可撤销；需要时重新新建')],
+      danger: true,
+      confirmLabel: i18n.t('删除'),
+      payload: { kind: 'remove', id: job.id },
+    })
   }
 
-  const handleToggle = async (job: PersistentCron) => {
-    if (!isInboxCacheScopeActive(connectionScope) || !persistentAvailable || readOnly || togglePending) return
-    setTogglePending(job.id)
-    try {
-      if (job.enabled) {
-        await requestConsole({ type: CONSOLE_RPC.CRON_PAUSE, id: job.id })
-      } else {
-        await requestConsole({ type: CONSOLE_RPC.CRON_RESUME, id: job.id })
-      }
-      if (!isInboxCacheScopeActive(connectionScope)) return
-      void saved.report(job.enabled ? i18n.t('已暂停定时任务 {0}', [job.label || job.id]) : i18n.t('已恢复定时任务 {0}', [job.label || job.id]), outcomeFromScheduleWrite(), async () => {
-        const found = (await readPersistent()).find(item => item.id === job.id)
-        return recordReadBack(found ? { enabled: found.enabled } : null, { enabled: !job.enabled })
-      })
-      await fetchCrons()
-    } catch (err) {
-      // A resume the delivery target refuses (`schedule_target_forbidden`, #1250 b55) says why.
-      const reason = job.enabled ? null : scheduleResumeErrorMessage(err, i18n.locale)
-      if (isInboxCacheScopeActive(connectionScope)) toastError(reason ?? (err as Error).message)
-    } finally {
-      if (isInboxCacheScopeActive(connectionScope)) setTogglePending(null)
-    }
+  const handleToggle = (job: PersistentCron) => {
+    if (!isInboxCacheScopeActive(connectionScope) || !persistentAvailable || readOnly || busy) return
+    receipt.prepare({
+      title: job.enabled ? i18n.t('暂停定时任务 {0}', [jobName(job)]) : i18n.t('恢复定时任务 {0}', [jobName(job)]),
+      payload: { kind: 'toggle', id: job.id, enabled: !job.enabled },
+    })
+    // Pressing 暂停 / 恢复 is the confirmation: the receipt shows the answer on the row.
+    receipt.confirm()
   }
 
   const query = search.trim().toLocaleLowerCase()
@@ -371,6 +422,10 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
   const visibleMemoryCrons = memoryCrons.filter(cron =>
     (!query || [memoryScheduleTitle(cron, i18n.locale), cron.description, cron.plugin, cron.id, cron.expression].some(value => value?.toLocaleLowerCase().includes(query)))
     && (statusFilter === 'all' || statusFilter === 'enabled' && cron.running || statusFilter === 'paused' && !cron.running))
+
+  // The receipt stays next to what it acts on: on the job's row, else (a deleted or filtered-out row) above the list.
+  const receiptRowId = receiptWrite && !loading && !error && visiblePersistentCrons.some(job => job.id === receiptWrite.id) ? receiptWrite.id : null
+  const receiptOnPage = receipt.state.phase !== 'idle' && !receiptRowId
 
   if (!isInboxCacheScopeActive(connectionScope)) return null
 
@@ -389,6 +444,8 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
         )}
       </div>
 
+      {/* Outside the loading / error states: an unknown outcome stays visible while the list is re-read or fails. */}
+      {receiptOnPage ? <ActionReceipt controller={receipt} /> : null}
       <div>
           {loading ? <StatusState kind="loading" placeholder={<div className="grid grid-cols-1 gap-4">{[...Array(3)].map((_, i) => <Skeleton key={i} className="h-32" />)}</div>} /> : error ? <div className="space-y-3">
             <Alert variant="destructive"><AlertCircle className="h-4 w-4" /><AlertDescription>{error}</AlertDescription></Alert>
@@ -455,12 +512,13 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
                       <span className="console-cron-schedule">{describeCron(job.cronExpression, i18n.locale) ?? i18n.t("自定义执行时间")}</span>
                     </button>
                     {!readOnly && persistentAvailable && <div className="console-cron-actions">
-                      <Button variant="ghost" size="icon" aria-label={job.enabled ? i18n.t("暂停") : i18n.t("恢复")} title={job.enabled ? i18n.t("暂停") : i18n.t("恢复")} disabled={togglePending !== null} onClick={() => handleToggle(job)}>
+                      <Button variant="ghost" size="icon" aria-label={job.enabled ? i18n.t("暂停") : i18n.t("恢复")} title={job.enabled ? i18n.t("暂停") : i18n.t("恢复")} disabled={busy} onClick={() => handleToggle(job)}>
                         {job.enabled ? <Pause /> : <Play />}
                       </Button>
-                      <Button variant="destructive" size="icon" aria-label={i18n.t("删除")} title={i18n.t("删除")} disabled={togglePending !== null} onClick={() => setDeleteTarget(job)}><Trash2 /></Button>
+                      <Button variant="destructive" size="icon" aria-label={i18n.t("删除")} title={i18n.t("删除")} disabled={busy} onClick={() => handleDelete(job)}><Trash2 /></Button>
                     </div>}
                   </div>
+                  {receiptRowId === job.id ? <ActionReceipt controller={receipt} className="mt-3" /> : null}
                   <PersistentRunStatus state={jobStates.get(job.id)} job={job} now={now} showAgent={!deterministic && (agents !== null || !agentView.isDefault)} onChangeAgent={agentEditable ? () => openAgentDialog(job) : undefined} />
                   <div id={detailsId} hidden={!isExpanded}>
                     {isExpanded && <div className="console-cron-details">
@@ -482,7 +540,7 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
                             <span>{agentView.label}</span>
                             {agentView.missing ? <Badge variant="warning">{i18n.t("⚠ Agent 不存在")}</Badge> : null}
                           </span>
-                          {canWrite && agents !== null ? <Button variant="secondary" size="sm" disabled={!agentEditable || togglePending !== null} aria-describedby={agentBlock ? agentNoteId : undefined} onClick={() => openAgentDialog(job)}><Bot />{i18n.t("修改 Agent")}</Button> : null}
+                          {canWrite && agents !== null ? <Button variant="secondary" size="sm" disabled={!agentEditable || busy} aria-describedby={agentBlock ? agentNoteId : undefined} onClick={() => openAgentDialog(job)}><Bot />{i18n.t("修改 Agent")}</Button> : null}
                           {agentBlock && canWrite && agents !== null ? <p id={agentNoteId} className="console-cron-agent-note">{agentBlock.reason}</p> : null}
                         </dd></div>}
                         <div><dt>{i18n.t("创建时间")}</dt><dd>{job.createdAt ? new Date(job.createdAt).toLocaleString(i18n.locale) : '—'}</dd></div>
@@ -653,24 +711,6 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
         </DialogContent>
       </Dialog>}
 
-      {/* Delete Confirm Dialog */}
-      {!readOnly && persistentAvailable && <Dialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{i18n.t("确认删除")}</DialogTitle>
-            <DialogDescription>
-              {i18n.t("确定要删除任务「")}{deleteTarget?.label || deleteTarget?.id}{i18n.t("」吗？此操作不可撤销。")}</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="secondary" disabled={submitting}>{i18n.t("取消")}</Button>
-            </DialogClose>
-            <Button variant="destructive-solid" onClick={handleDelete} disabled={submitting}>
-              {submitting ? i18n.t("删除中...") : i18n.t("删除")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>}
     </div>
   )
 }

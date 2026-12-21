@@ -1240,10 +1240,6 @@ export const englishMessages = Object.freeze({
   "触发时发送给 AI 的指令...": "Instructions to send to AI when triggered…",
   "创建中...": "Creating…",
   "创建": "Create",
-  "确认删除": "Confirm deletion",
-  "确定要删除任务「": "Delete the task “",
-  "」吗？此操作不可撤销。": "”? This cannot be undone.",
-  "删除中...": "Deleting…",
   "无法读取 Host 状态": "Could not read Host status",
   "Host 返回了无效状态": "The Host returned an invalid status",
   "Host 响应超时，请检查连接或服务状态": "The Host timed out. Check the connection or service status.",
@@ -3739,4 +3735,6 @@ export const englishMessages = Object.freeze({
   "取消置顶": "Unpin",
   "置顶 {0}": "Pin {0}",
   "取消置顶 {0}": "Unpin {0}",
+  "连接已切换，这次修改没有发送。": "The connection changed, so this change was not sent.",
+  "任务已不在列表中，可能已被删除。": "The task is no longer listed; it may have been deleted.",
 })
