@@ -1,6 +1,6 @@
 import { memo, type ElementType } from 'react'
 import { Crown, Loader2, RefreshCw, Search, Shield, User } from 'lucide-react'
-import { Badge, Button, cn, Input } from '@zhin.js/console-ui'
+import { Badge, Button, cn, Input } from '@zhin.js/ui'
 import { translate } from '../../i18n/locale.mjs'
 import { useI18n } from '../../i18n'
 import { ChatAvatar } from './ChatAvatar'

@@ -262,7 +262,7 @@ test('SandboxInstall enables the plugin after installing it, and stays quiet onc
       'react/jsx-runtime': jsxRuntime,
       'lucide-react': new Proxy({}, { get: () => 'icon' }),
       '../../i18n': localeModule,
-      '@zhin.js/console-ui': { Button: 'button', ConfirmDialog: 'confirm', Input: 'input' },
+      '@zhin.js/ui': { Button: 'button', ConfirmDialog: 'confirm', Input: 'input' },
       '../../components/toast': { useToast: () => ({ success() {} }) },
       '../ops/gateway-model.mjs': {
         GATEWAY_RPC: { PACKAGES_INSTALL: 'install', PLUGINS_ENABLE: 'enable' },
