@@ -1,5 +1,5 @@
 import { useI18n } from '../i18n'
-import { createContext, useContext, useState, useCallback, useEffect, useRef, type ReactNode } from 'react'
+import { createContext, useContext, useState, useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { X, CheckCircle, AlertCircle, Info, AlertTriangle } from 'lucide-react'
 import { appendToast, toastDuration } from './toast-policy.mjs'
 import './toast.css'
@@ -133,7 +133,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const warning = useCallback((description: string, title?: string) => { toast({ description, title, variant: 'warning' }) }, [toast])
   const info = useCallback((description: string, title?: string) => { toast({ description, title, variant: 'info' }) }, [toast])
 
-  return <ToastContext.Provider value={{ toast, success, error, warning, info }}>
+  // Kept while notices come and go: every component that can show one reads this value.
+  const value = useMemo(() => ({ toast, success, error, warning, info }), [toast, success, error, warning, info])
+  return <ToastContext.Provider value={value}>
     {children}
     <div className="console-notice-stack">
       {toasts.map(notification => {

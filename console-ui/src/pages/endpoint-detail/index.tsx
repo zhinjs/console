@@ -4,7 +4,7 @@ import { useI18n } from '../../i18n'
 import type * as React from 'react'
 import type { SetStateAction } from 'react'
 import type { ElementType, ReactNode } from 'react'
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ComposerAttachmentMenu } from './ComposerAttachmentMenu'
 import { ComposerEmojiPicker } from './ComposerEmojiPicker'
@@ -19,7 +19,6 @@ import {
   Bell,
   Check,
   Code2,
-  Crown,
   FileText,
   Forward,
   Image,
@@ -30,7 +29,6 @@ import {
   PanelRightOpen,
   Quote,
   RefreshCw,
-  Search,
   Send,
   Shield,
   ShieldOff,
@@ -68,6 +66,7 @@ import { GroupMembersDrawer } from './GroupMembersDrawer'
 import { useDeveloperMode } from '../../hooks/useDeveloperMode'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { useIsMobile } from '../../hooks/useIsMobile'
+import { useLatestCallback } from '../../hooks/use-latest-callback'
 import { scopeHref } from '../../scope/scope-tree.mjs'
 import { endpointHref } from '../../console-routes.mjs'
 import {
@@ -85,9 +84,12 @@ import {
   nextMemberDrawerTarget,
   shouldResetMemberDrawer,
 } from './group-panel-model.mjs'
-import { ChatMessageRow, type MessageDraftReference } from './ChatMessageRow'
+import type { MessageDraftReference } from './ChatMessageRow'
+import { ChatMessageListItem, type ChatMessageListContext } from './ChatMessageListItem'
+import { MemberPanel, memberRoleKind } from './MemberPanel'
+import { keepEqualMap } from './stable-value-model.mjs'
 import { ChatAvatar } from './ChatAvatar'
-import { ChatContextMenu, type ChatMenuItem } from './ChatContextMenu'
+import type { ChatMenuItem } from './ChatContextMenu'
 import { ConversationSettingsSheet } from './ConversationSettingsSheet'
 import { conversationAvatarUrl, knownAvatarIndex, userAvatarUrl, usesQqFaces } from './chat-avatar-model.mjs'
 import { nativeQuoteAvailable, referenceSendOptions } from './message-reference-model.mjs'
@@ -120,7 +122,6 @@ import { toRpcChannelParent } from './conversation-labels'
 import { CONSOLE_RPC, ENDPOINT_RPC } from '../../contracts/zhin-console'
 import { requestConsole } from '../../utils/console-rpc'
 import { canRecallMessage, messagePlatformId, reactionOptions, recallFacts } from './message-actions-model.mjs'
-import { reactionChips } from './message-reactions-model.mjs'
 import { useMessageReactions } from './useMessageReactions'
 import { hasConsolePermission } from '../../utils/console-access.mjs'
 import type { GroupAction } from './useGroupActions'
@@ -155,12 +156,6 @@ function createAttachmentId(type: ComposerAttachment['type']) {
 
 function memberRoleOf(member: Record<string, unknown>): string {
   return String(member.role ?? member.permission ?? member.level ?? 'member')
-}
-
-function memberRoleLabel(role: string, locale: 'zh-CN' | 'en' = 'zh-CN'): string {
-  if (role === 'owner' || role === 'leader') return translate(locale, "群主")
-  if (role === 'admin' || role === 'administrator') return translate(locale, "管理")
-  return translate(locale, "成员")
 }
 
 const DEFAULT_MUTE_MINUTES = 10
@@ -389,39 +384,49 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
     setSelection(next)
     onSelectionChange?.(next)
   }
-  const selectEntry = (entry: ConversationEntry) => select({
+  // The conversation list, the member list and the message rows are memoized: what they are given
+  // keeps its identity while the user types (useLatestCallback runs the latest version of a handler).
+  const selectEntry = useLatestCallback((entry: ConversationEntry) => select({
     type: 'channel',
     id: entry.id,
     name: entry.name,
     channelType: entry.channelType,
     ...(entry.parent ? { parent: entry.parent } : {}),
-  })
+  }))
+  const selectRequests = useLatestCallback(() => select({ type: 'requests' }))
+  const selectNotices = useLatestCallback(() => select({ type: 'notices' }))
+  const refreshLists = useLatestCallback(() => void loadLists())
+  const retryInfo = useLatestCallback(() => void reloadInfo())
 
   // The conversation settings sheet also opens from a row's 「会话设置」 (after selecting that row).
   // Keyed by conversation, so a sheet left open never pops up again on another conversation.
   const [settingsFor, setSettingsFor] = useState<string | null>(null)
   // Messages this Console recalled (platform ids): shown as QQ's 「你撤回了一条消息」 line until reload.
   const [recalledIds, setRecalledIds] = useState<ReadonlySet<string>>(() => new Set())
+  const copyConversationId = useLatestCallback((entry: ConversationEntry) => {
+    void copyText(entry.id, navigator.clipboard, document).then(ok => ok ? toast.success(i18n.t('已复制')) : toast.error(i18n.t('复制失败')))
+  })
+  const removeEntry = useLatestCallback((entry: ConversationEntry) => {
+    removeConversationFromList(entry)
+    // Removing the open conversation closes it, like QQ; otherwise it would stay listed while open.
+    if (selection?.type === 'channel' && selection.channelType === entry.channelType && selection.id === entry.id) select(null)
+  })
+  const deleteFriendEntry = useLatestCallback((entry: ConversationEntry) => { void handleDeleteFriend({ id: entry.id, name: entry.name }) })
+  const canDeleteFriend = !readOnly && !!capabilities?.deleteFriend
   /** QQ-style right-click (long-press) menu of a conversation row. */
-  const conversationMenu = (entry: ConversationEntry): ChatMenuItem[] => {
+  const conversationMenu = useCallback((entry: ConversationEntry): ChatMenuItem[] => {
     const group = entry.channelType === 'group'
     return [
       { key: 'pin', label: entry.pinned ? i18n.t('取消置顶') : i18n.t('置顶'), icon: entry.pinned ? PinOff : Pin, onSelect: () => togglePinnedConversation(entry) },
       ...(entry.unreadCount > 0 ? [{ key: 'read', label: i18n.t('标为已读'), icon: CheckCheck, onSelect: () => markEntryRead(entry) }] : []),
       { key: 'settings', label: group ? i18n.t('群聊设置') : entry.channelType === 'private' ? i18n.t('聊天设置') : i18n.t('频道设置'), icon: Settings2, onSelect: () => { selectEntry(entry); setSettingsFor(`${entry.channelType}:${entry.id}`) } },
-      { key: 'copy-id', label: i18n.t('复制会话 ID'), icon: Copy, onSelect: () => {
-        void copyText(entry.id, navigator.clipboard, document).then(ok => ok ? toast.success(i18n.t('已复制')) : toast.error(i18n.t('复制失败')))
-      } },
-      { key: 'remove', label: i18n.t('从列表中移除'), title: i18n.t('只在这个浏览器里隐藏；有新消息或搜索时会再出现。'), icon: EyeOff, separated: true, onSelect: () => {
-        removeConversationFromList(entry)
-        // Removing the open conversation closes it, like QQ; otherwise it would stay listed while open.
-        if (selection?.type === 'channel' && selection.channelType === entry.channelType && selection.id === entry.id) select(null)
-      } },
-      ...(!readOnly && entry.channelType === 'private' && capabilities.deleteFriend
-        ? [{ key: 'delete-friend', label: i18n.t('删除好友'), icon: UserMinus, danger: true, onSelect: () => { void handleDeleteFriend({ id: entry.id, name: entry.name }) } }]
+      { key: 'copy-id', label: i18n.t('复制会话 ID'), icon: Copy, onSelect: () => copyConversationId(entry) },
+      { key: 'remove', label: i18n.t('从列表中移除'), title: i18n.t('只在这个浏览器里隐藏；有新消息或搜索时会再出现。'), icon: EyeOff, separated: true, onSelect: () => removeEntry(entry) },
+      ...(canDeleteFriend && entry.channelType === 'private'
+        ? [{ key: 'delete-friend', label: i18n.t('删除好友'), icon: UserMinus, danger: true, onSelect: () => deleteFriendEntry(entry) }]
         : []),
     ]
-  }
+  }, [i18n, canDeleteFriend, togglePinnedConversation, markEntryRead, selectEntry, copyConversationId, removeEntry, deleteFriendEntry])
 
   const isMobile = useIsMobile()
   const pane = chatPane(mode, selection)
@@ -482,22 +487,25 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
   }
 
   /** QQ's member menu (right click on a member or on a sender's picture): @, then moderation; the owner cannot be moderated. */
-  const memberMenuItems = (uid: string, name: string, roleKind: 'owner' | 'admin' | 'member' | 'unknown'): ChatMenuItem[] => {
+  const mentionMember = useLatestCallback((uid: string, name: string) => { insertMention({ target: uid, name }); setMemberDrawerIsOpen(false) })
+  const mentionSender = useLatestCallback((mention: ComposerMention) => insertMention(mention))
+  const moderateMember = useLatestCallback((type: GroupAction, uid: string, name: string, extra?: { enable?: boolean }) => { void handleGroupAction(type, uid, name, extra) })
+  const memberMenuItems = useCallback((uid: string, name: string, roleKind: 'owner' | 'admin' | 'member' | 'unknown'): ChatMenuItem[] => {
     if (readOnly) return []
     const items: ChatMenuItem[] = [
-      { key: 'mention', label: i18n.t("提及此人"), icon: AtSign, onSelect: () => { insertMention({ target: uid, name }); setMemberDrawerIsOpen(false) } },
+      { key: 'mention', label: i18n.t("提及此人"), icon: AtSign, onSelect: () => mentionMember(uid, name) },
     ]
     // The owner cannot be moderated; an unknown role (members not loaded yet) offers nothing that depends on it.
     if (roleKind === 'owner' || roleKind === 'unknown') return items
-    if (capabilities.muteGroupMember) items.push({ key: 'mute', label: i18n.t("禁言"), icon: VolumeX, separated: true, onSelect: () => void handleGroupAction(ENDPOINT_RPC.GROUP_MUTE, uid, name) })
+    if (capabilities.muteGroupMember) items.push({ key: 'mute', label: i18n.t("禁言"), icon: VolumeX, separated: true, onSelect: () => moderateMember(ENDPOINT_RPC.GROUP_MUTE, uid, name) })
     if (capabilities.setGroupAdmin) items.push({
       key: 'admin', label: roleKind === 'admin' ? i18n.t("取消管理") : i18n.t("设为管理"), icon: roleKind === 'admin' ? ShieldOff : Shield,
       separated: !capabilities.muteGroupMember,
-      onSelect: () => void handleGroupAction(ENDPOINT_RPC.GROUP_ADMIN, uid, name, { enable: roleKind !== 'admin' }),
+      onSelect: () => moderateMember(ENDPOINT_RPC.GROUP_ADMIN, uid, name, { enable: roleKind !== 'admin' }),
     })
-    if (capabilities.kickGroupMember) items.push({ key: 'kick', label: i18n.t("踢出群成员"), icon: UserMinus, danger: true, separated: true, onSelect: () => void handleGroupAction(ENDPOINT_RPC.GROUP_KICK, uid, name) })
+    if (capabilities.kickGroupMember) items.push({ key: 'kick', label: i18n.t("踢出群成员"), icon: UserMinus, danger: true, separated: true, onSelect: () => moderateMember(ENDPOINT_RPC.GROUP_KICK, uid, name) })
     return items
-  }
+  }, [readOnly, i18n, capabilities, mentionMember, moderateMember])
 
   const insertAtCursor = (token: string) => {
     const el = textareaRef.current
@@ -556,7 +564,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
     setMentionActiveIndex(0)
   }
 
-  const handleJumpToMessage = (targetMessageId: string) => {
+  const handleJumpToMessage = useLatestCallback((targetMessageId: string) => {
     const matched = channelMessages.find(
       (m) => m.id === targetMessageId || m.messageId === targetMessageId || m.platformMessageId === targetMessageId,
     )
@@ -587,7 +595,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
       setHighlightedRowId(null)
       highlightTimerRef.current = null
     }, 1600)
-  }
+  })
 
   const readFileAsAttachment = (file: File, kind?: ComposerAttachment['type']) => {
     if (isAttachmentTooLarge(file)) {
@@ -776,7 +784,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
     && groupRoster != null && !groupRoster.ids.has(selection.id)
     && channelMessages.every((message) => message.timestamp < groupRoster.at)
   const recallKind = readOnly || leftGroup ? null : recallFacts(info?.kinds, openKind)
-  const reactionKind = readOnly || leftGroup ? null : reactionOptions(info?.kinds, openKind)
+  const reactionKind = useMemo(() => (readOnly || leftGroup ? null : reactionOptions(info?.kinds, openKind)), [readOnly, leftGroup, info?.kinds, openKind])
 
   /** The conversation address of `endpoint.recall_message` / `endpoint.react_message` (as a send names it). */
   const messageAddress = () => selection?.type === 'channel'
@@ -786,7 +794,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
       }
     : null
 
-  const recallMessage = async (message: ChatRow, own: boolean, senderName: string) => {
+  const recallMessage = useLatestCallback(async (message: ChatRow, own: boolean, senderName: string) => {
     const address = messageAddress()
     const messageId = messagePlatformId(message)
     if (!address || !messageId) return
@@ -806,9 +814,9 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
     } catch (error) {
       toast.error((error as Error).message, i18n.t('撤回失败'))
     }
-  }
+  })
 
-  const reactToMessage = async (message: ChatRow, emoji: string) => {
+  const reactToMessage = useLatestCallback(async (message: ChatRow, emoji: string) => {
     const address = messageAddress()
     const messageId = messagePlatformId(message)
     if (!address || !messageId) return
@@ -820,7 +828,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
     } catch (error) {
       toast.error((error as Error).message, i18n.t('回应失败'))
     }
-  }
+  })
 
   const handleSendWithDrafts = () => {
     const overrideSegments = buildComposerSegments()
@@ -854,14 +862,16 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
     !sending &&
     (hasRenderableComposerSegments(composerSegments) || (quoteDraft != null && !nativeQuoteDraft) || forwardDraft != null)
 
-  const normalizedMembers = members.map((m, i) => {
+  const normalizedMembers = useMemo(() => members.map((m, i) => {
     const record = m as Record<string, unknown>
     const uid = String(m.user_id ?? record.id ?? i)
     const name = String(m.nickname ?? record.name ?? record.card ?? uid)
     const role = memberRoleOf(record)
     return { raw: m, uid, name, role, index: i }
-  })
-  const avatarByUid = useMemo(() => knownAvatarIndex(members, channelMessages), [members, channelMessages])
+  }), [members])
+  // Rebuilt for every arriving message, but handed on only when an entry changed.
+  const avatarIndex = useRef<ReadonlyMap<string, string> | null>(null)
+  const avatarByUid = useMemo(() => (avatarIndex.current = keepEqualMap(avatarIndex.current, knownAvatarIndex(members, channelMessages))), [members, channelMessages])
   const mentionCandidates: MentionCandidate[] =
     mentionTrigger && selection?.type === 'channel' && selection.channelType !== 'private'
       ? filterMentionCandidates(normalizedMembers, mentionTrigger.query, {
@@ -870,128 +880,74 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
         })
       : []
   const safeMentionIndex = mentionCandidates.length > 0 ? Math.min(mentionActiveIndex, mentionCandidates.length - 1) : 0
-  const roleFilterValue = (raw: string): 'owner' | 'admin' | 'member' => {
-    const role = raw.trim().toLowerCase()
-    if (role === 'owner' || role === 'leader') return 'owner'
-    if (role === 'admin' || role === 'administrator') return 'admin'
-    return 'member'
-  }
-  // Like QQ: one list, 群主 first, then 管理员, then members (no role tabs or counts per role).
-  const ROLE_RANK = { owner: 0, admin: 1, member: 2 } as const
-  const memberQuery = memberSearch.trim().toLowerCase()
-  const filteredMembers = normalizedMembers
-    .filter((m) => !memberQuery || `${m.uid} ${m.name} ${m.role}`.toLowerCase().includes(memberQuery))
-    .map((member, index) => ({ member, index, rank: ROLE_RANK[roleFilterValue(member.role)] }))
-    .sort((a, b) => a.rank - b.rank || a.index - b.index)
-    .map(({ member }) => member)
   const memberCounts = { total: normalizedMembers.length }
 
+  const reloadMembers = useLatestCallback(() => void loadMembers())
   /** Member list and moderation, shown as the right column on wide screens and in a drawer below 900px. */
   const renderMemberPanel = (Title: ElementType, Description: ElementType) => (
-    <>
-      <div className="im-right-header p-3 border-b border-border/60">
-        <div className="im-member-panel-title items-center">
-          <div className="min-w-0 flex items-center gap-2">
-            <Title className="text-sm font-semibold">{i18n.t("群成员")}</Title>
-            <Description className="sr-only">{i18n.t("群成员")}</Description>
-            <Badge variant="secondary" className="im-member-total">
-              {memberCounts.total}
-            </Badge>
-          </div>
-          <Button
-            size="icon"
-            variant="ghost"
-            className="im-header-icon-button h-7 w-7 shrink-0"
-            onClick={() => void loadMembers()}
-            disabled={membersLoading}
-            aria-label={i18n.t("刷新成员列表")}
-            title={i18n.t("刷新成员列表")}
-          >
-            <RefreshCw className={cn('h-3.5 w-3.5', membersLoading && 'animate-spin')} aria-hidden />
-          </Button>
-        </div>
-      </div>
-      <div className="im-right-actions p-2 border-b border-border/60">
-        <div className="im-member-search">
-          <Search className="h-3.5 w-3.5" />
-          <Input
-            value={memberSearch}
-            onChange={(e) => setMemberSearch(e.target.value)}
-            aria-label={i18n.t("搜索成员")}
-            placeholder={i18n.t("搜索成员昵称、ID 或角色")}
-            className="h-8 border-0 bg-transparent px-0 text-xs shadow-none focus-visible:ring-0"
-          />
-        </div>
-      </div>
-      <div className="im-member-list flex-1 overflow-y-auto p-2 space-y-1 min-h-0">
-        {filteredMembers.length === 0 && (
-          <div className="im-member-empty">
-            <User className="h-8 w-8 opacity-30" />
-            <span>{membersLoading ? i18n.t("正在加载成员") : membersFailed ? i18n.t("成员加载失败，请点击「加载成员」重试") : i18n.t("暂无匹配成员")}</span>
-            {members.length === 0 ? (
-              <Button
-                size="sm"
-                variant="secondary"
-                className="im-secondary-action mt-2"
-                onClick={() => void loadMembers()}
-                disabled={membersLoading}
-              >
-                {membersLoading ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
-                {i18n.t("加载成员")}
-              </Button>
-            ) : null}
-          </div>
-        )}
-        {filteredMembers.map((item) => {
-          const uid = item.uid
-          const roleKind = roleFilterValue(item.role)
-          return (
-            <ChatContextMenu key={`${uid}-${item.index}`} items={memberMenuItems(uid, item.name, roleKind)} label={i18n.t("{0} 的操作", [item.name])}>
-              {({ menuButton, Trigger }) => (
-                <div className="im-member-card-wrap">
-                <Trigger asChild>
-                <div
-                  tabIndex={-1}
-                  className={cn('im-member-card text-xs', `im-member-card--${roleKind}`)}
-                  onDoubleClick={readOnly ? undefined : () => { insertMention({ target: uid, name: item.name }); setMemberDrawerIsOpen(false) }}
-                >
-                  <div className="im-member-card-main">
-                    <ChatAvatar name={item.name} src={userAvatarUrl(adapter, uid, avatarByUid.get(uid))} className="im-member-avatar" />
-                    <span className="im-member-identity">
-                      <span className="im-member-name-row">
-                        <span className="im-member-name" title={item.name}>{item.name}</span>
-                        {roleKind !== 'member' ? (
-                          <span className={cn('im-meta-role', roleKind === 'owner' ? 'im-meta-role--owner' : 'im-meta-role--admin')} title={memberRoleLabel(item.role, i18n.locale)}>
-                            {roleKind === 'owner' ? <Crown className="h-3 w-3" aria-hidden /> : <Shield className="h-3 w-3" aria-hidden />}
-                            {memberRoleLabel(item.role, i18n.locale)}
-                          </span>
-                        ) : null}
-                      </span>
-                      <span className="im-member-id" title={uid}>{uid}</span>
-                    </span>
-                  </div>
-                </div>
-                </Trigger>
-                {menuButton}
-                </div>
-              )}
-            </ChatContextMenu>
-          )
-        })}
-      </div>
-    </>
+    <MemberPanel
+      Title={Title}
+      Description={Description}
+      adapter={adapter}
+      members={normalizedMembers}
+      avatarByUid={avatarByUid}
+      loading={membersLoading}
+      failed={membersFailed}
+      search={memberSearch}
+      onSearchChange={setMemberSearch}
+      onReload={reloadMembers}
+      menuItems={memberMenuItems}
+      onMention={readOnly ? undefined : mentionMember}
+    />
   )
 
   const selfName = info?.nickname || endpointId || i18n.t("我")
   const selfAvatar = userAvatarUrl(adapter, endpointId, info?.avatarUrl)
 
   // One role source for the member list, the badges above bubbles and the sender-picture menu.
-  const memberRoleByUid = new Map(normalizedMembers.map((member) => [String(member.uid), roleFilterValue(member.role)] as const))
+  const memberRoleByUid = useMemo(() => new Map(normalizedMembers.map((member) => [String(member.uid), memberRoleKind(member.role)] as const)), [normalizedMembers])
 
-  const memberNameMap = useMemo(() => buildMemberNameMap(members, channelMessages), [members, channelMessages])
+  const memberNameIndex = useRef<ReadonlyMap<string, string> | null>(null)
+  const memberNameMap = useMemo(() => (memberNameIndex.current = keepEqualMap(memberNameIndex.current, buildMemberNameMap(members, channelMessages))), [members, channelMessages])
 
-  let lastDay = ''
-  const continued = continuationFlags(channelMessages)
+  const quoteMessage = useLatestCallback((ref: MessageDraftReference) => { setQuoteDraft(ref); setForwardDraft(null) })
+  const forwardMessage = useLatestCallback((ref: MessageDraftReference) => { setForwardDraft(ref); setQuoteDraft(null) })
+  const restoreMessage = useLatestCallback((id: string) => restoreLocal(id))
+  const messageListContext = useMemo((): ChatMessageListContext => ({
+    endpointId, selfAvatar, selfName, developerMode, nativeQuote, memberMenuItems,
+    groupChat: openKind === 'group',
+    showSenderName: openKind !== 'private',
+    qqFaces: usesQqFaces(adapter),
+    reactions: reactionKind ?? undefined,
+    onReact: reactToMessage,
+    onRecall: recallMessage,
+    onDismiss: dismissLocal,
+    onRestore: restoreMessage,
+    onMention: !readOnly && openKind !== 'private' ? mentionSender : undefined,
+    onQuote: quoteMessage,
+    onForward: forwardMessage,
+  }), [adapter, endpointId, selfAvatar, selfName, developerMode, nativeQuote, memberMenuItems, openKind, reactionKind, readOnly,
+    reactToMessage, recallMessage, dismissLocal, restoreMessage, mentionSender, quoteMessage, forwardMessage])
+
+  // Date formatting for up to 500 rows: once per change of the messages, not on every keystroke.
+  const rowLayout = useMemo(() => {
+    let lastDay = ''
+    const continued = continuationFlags(channelMessages)
+    return channelMessages.map((m, index) => {
+      const dk = dayKey(m.timestamp)
+      const showDate = dk !== lastDay
+      lastDay = dk
+      // QQ: a time line opens each day and any pause longer than five minutes.
+      const previous = index > 0 ? channelMessages[index - 1] : undefined
+      const showTime = !showDate && previous !== undefined && m.timestamp - previous.timestamp > TIME_SEPARATOR_GAP_MS
+      return {
+        continued: continued[index] && !showDate,
+        timeLine: showDate || showTime
+          ? `${showDate ? `${dayLabel(m.timestamp, i18n.locale)} ` : ''}${new Date(m.timestamp).toLocaleTimeString(i18n.locale, { hour: '2-digit', minute: '2-digit' })}`
+          : undefined,
+      }
+    })
+  }, [channelMessages, i18n.locale])
   const availability = composerAvailability({ canOperate: !readOnly, connected: info?.connected, leftGroup })
   const selectedEntry = selection?.type === 'channel'
     ? channels.find((entry) => entry.channelType === selection.channelType && entry.id === selection.id)
@@ -1012,7 +968,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
           endpointId={endpointId}
           backHref={endpointHref(adapter, endpointId)}
           loadErr={loadErr}
-          onRetryInfo={() => void reloadInfo()}
+          onRetryInfo={retryInfo}
           listLoading={listLoading}
           listNotice={listNotice}
           listSearch={listSearch}
@@ -1025,11 +981,12 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
           selection={selection}
           onSelectChannel={selectEntry}
           conversationMenu={conversationMenu}
-          onSelectRequests={() => select({ type: 'requests' })}
-          onSelectNotices={() => select({ type: 'notices' })}
+          onSelectRequests={selectRequests}
+          onSelectNotices={selectNotices}
           requestCount={requestList.length}
           noticeCount={noticeList.length}
-          onRefresh={() => void loadLists()}
+          onRefresh={refreshLists}
+          today={dayKey(Date.now())}
         />
       ) : null}
 
@@ -1171,18 +1128,10 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                 ) : (
                   <div ref={messageStackRef} className="im-message-stack">
                     {channelMessages.map((m, index) => {
-                      const dk = dayKey(m.timestamp)
-                      const showDate = dk !== lastDay
-                      if (showDate) lastDay = dk
-                      // QQ: a time line opens each day and any pause longer than five minutes.
-                      const previous = index > 0 ? channelMessages[index - 1] : undefined
-                      const showTime = !showDate && previous !== undefined && m.timestamp - previous.timestamp > TIME_SEPARATOR_GAP_MS
                       const senderId = m.sender?.id ? String(m.sender.id) : ''
                       const senderRoleKind = !m.outgoing && selection.channelType === 'group' && senderId
                         ? memberRoleByUid.get(senderId)
                         : undefined
-                      const senderRole = senderRoleKind === 'owner' || senderRoleKind === 'admin' ? senderRoleKind : undefined
-                      const senderLabel = m.sender?.name || senderId
                       const platformId = messagePlatformId(m)
                       // The account's own messages: sent from here, or by the account elsewhere (QQ numbers: endpoint key = own uid).
                       const own = m.outgoing === true || (senderId !== '' && senderId === String(endpointId))
@@ -1197,52 +1146,26 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
                       })
                       const recalled = platformId !== '' && recalledIds.has(platformId)
                       return (
-                        <Fragment key={m.id}>
-                          {showDate || showTime ? (
-                            <div className="im-date-pill">
-                              {showDate ? `${dayLabel(m.timestamp, i18n.locale)} ` : ''}
-                              {new Date(m.timestamp).toLocaleTimeString(i18n.locale, { hour: '2-digit', minute: '2-digit' })}
-                            </div>
-                          ) : null}
-                          {recalled ? (
-                            <div className="im-date-pill" role="status">
-                              {own ? i18n.t('你撤回了一条消息') : i18n.t('你撤回了「{0}」的一条消息', [senderLabel])}
-                            </div>
-                          ) : (
-                          <ChatMessageRow
-                            message={m}
-                            avatars={{ sender: userAvatarUrl(adapter, senderId, m.sender?.avatar ?? avatarByUid.get(String(senderId))), self: selfAvatar, selfName: selfName }}
-                            showSenderName={selection.channelType !== 'private'}
-                            memberMenu={!m.outgoing && selection.channelType === 'group' && senderId ? memberMenuItems(senderId, senderLabel, senderRoleKind ?? 'unknown') : undefined}
-                            developerMode={developerMode}
-                            continued={continued[index] && !showDate}
-                            highlighted={
-                              highlightedRowId != null &&
-                              (m.id === highlightedRowId ||
-                                m.messageId === highlightedRowId ||
-                                m.platformMessageId === highlightedRowId)
-                            }
-                            senderRole={senderRole}
-                            reactions={reactionKind !== null && platformId ? reactionKind : undefined}
-                            reactionCounts={reactionChips(reactionsFor(platformId), endpointId)}
-                            qqFaces={usesQqFaces(adapter)}
-                            onReact={(emoji) => void reactToMessage(m, emoji)}
-                            onRecall={recallable ? () => void recallMessage(m, own, senderLabel) : undefined}
-                            onDismiss={dismissLocal}
-                            onRestore={restoreLocal}
-                            nativeQuote={nativeQuote}
-                            onMention={!readOnly && selection.channelType !== 'private' ? (mention) => insertMention(mention) : undefined}
-                            onQuote={(ref) => {
-                              setQuoteDraft(ref)
-                              setForwardDraft(null)
-                            }}
-                            onForward={(ref) => {
-                              setForwardDraft(ref)
-                              setQuoteDraft(null)
-                            }}
-                          />
-                          )}
-                        </Fragment>
+                        <ChatMessageListItem
+                          key={m.id}
+                          message={m}
+                          timeLine={rowLayout[index].timeLine}
+                          own={own}
+                          recalled={recalled}
+                          recallable={recallable}
+                          continued={rowLayout[index].continued}
+                          highlighted={
+                            highlightedRowId != null &&
+                            (m.id === highlightedRowId ||
+                              m.messageId === highlightedRowId ||
+                              m.platformMessageId === highlightedRowId)
+                          }
+                          senderRole={senderRoleKind}
+                          senderAvatar={userAvatarUrl(adapter, senderId, m.sender?.avatar ?? avatarByUid.get(senderId))}
+                          reactable={platformId !== ''}
+                          messageReactions={reactionsFor(platformId)}
+                          context={messageListContext}
+                        />
                       )
                     })}
                   </div>

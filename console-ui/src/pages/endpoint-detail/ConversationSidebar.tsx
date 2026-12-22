@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { memo, useState } from 'react'
 import { useI18n } from '../../i18n'
 import { Link } from 'react-router-dom'
 import type { ConversationListNotice } from './conversation-list-notice.mjs'
@@ -42,15 +42,17 @@ interface ConversationSidebarProps {
   onRefresh: () => void
   /** Re-reads the account status after a failure. */
   onRetryInfo?: () => void
+  /** The current day (`dayKey`): the rows' times are worded relative to it. */
+  today?: string
 }
 
 /**
  * The account chat's conversation list — the only full one (概览 shows a summary). On a phone it is
  * the first pane and fills the workspace; picking a conversation opens the chat pane (and writes the
  * URL, so back returns here). Account switching and the connection test live in the page header and
- * the 接入 tab, not here.
+ * the 接入 tab, not here. Memoized: typing in the composer must not render the whole list again.
  */
-export function ConversationSidebar({
+export const ConversationSidebar = memo(function ConversationSidebar({
   adapter,
   endpointId,
   backHref,
@@ -74,6 +76,7 @@ export function ConversationSidebar({
   noticeCount,
   onRefresh,
   onRetryInfo,
+  today,
 }: ConversationSidebarProps) {
   const i18n = useI18n()
   const [directOpen, setDirectOpen] = useState(false)
@@ -236,6 +239,7 @@ export function ConversationSidebar({
               onSelectEntry={onSelectChannel}
               adapter={adapter}
               entryMenu={conversationMenu}
+              today={today}
             />
           ))}
 
@@ -251,4 +255,4 @@ export function ConversationSidebar({
       </div>
     </nav>
   )
-}
+})

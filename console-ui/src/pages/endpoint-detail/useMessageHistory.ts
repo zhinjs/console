@@ -233,9 +233,10 @@ export function useMessageHistory(params: {
     }
   }, [adapter, endpointId, endpoint?.id, endpoint?.adapter, cacheScope])
 
-  const channelMessages = useMemo((): ChatRow[] => {
+  // Apart from the live rows, so an arriving message does not rebuild (and re-render) the history rows.
+  const historyRows = useMemo((): ChatRow[] => {
     if (selection?.type !== 'channel') return []
-    const fromInbox: ChatRow[] = inboxMessages
+    return inboxMessages
       .filter((message) => message.channel.id === selection.id && message.channel.type === selection.channelType)
       .slice().sort((left, right) => left.timestamp - right.timestamp || left.id - right.id)
       .map((m) => {
@@ -259,6 +260,9 @@ export function useMessageHistory(params: {
           directionUnknown: m.direction === undefined,
         }
       }).filter(message => matchesMessageConversation(message, selection) && (!endpoint || !message.endpoint || message.endpoint.id === endpoint.id && message.endpoint.adapter === endpoint.adapter))
+  }, [selection, inboxMessages, endpoint, i18n])
+  const channelMessages = useMemo((): ChatRow[] => {
+    if (selection?.type !== 'channel') return []
     const fromRealtime: ChatRow[] = receivedMessages
       .filter((m) => matchesMessageConversation(m, selection))
     const outbound: ChatRow[] = localSent
@@ -273,8 +277,8 @@ export function useMessageHistory(params: {
         timestamp: m.timestamp,
         outgoing: true,
       }))
-    return correlateChatRows([...fromInbox, ...fromRealtime, ...outbound])
-  }, [selection, receivedMessages, inboxMessages, localSent, endpoint, i18n])
+    return correlateChatRows([...historyRows, ...fromRealtime, ...outbound])
+  }, [selection, receivedMessages, historyRows, localSent, i18n])
 
   const handleSend = useCallback(async (options?: SendMessageOptions) => {
     const targetId = selection?.type === 'channel' ? selection.id : ''
