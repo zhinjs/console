@@ -31,6 +31,7 @@ import { ENDPOINT_RPC, INBOX_RPC, SIDE_EVENT_PUSH, SIDE_EVENT_RPC } from '../../
 import { readEndpointList } from '../endpoint-list-model.mjs'
 import { readEndpointIdentity, endpointAddress, requestApproval, consumedRows } from './endpoint-request.mjs'
 import { requestConsole } from '../../utils/console-rpc'
+import { keepEqualFields } from './stable-value-model.mjs'
 import { resolveEndpointCapabilities } from '../../utils/endpoint-adapter'
 
 /** The account (and optionally the conversation) an embedded workspace shows, instead of route parameters. */
@@ -90,7 +91,9 @@ export function useEndpointConsole(target?: EndpointWorkspaceTarget) {
         ...endpointAddress(adapter, endpointId),
       })
       if (sequence !== infoSequence.current || !isInboxCacheScopeActive(cacheScope)) return
-      setInfo({ ...readEndpointList({ endpoints: [data] }, i18n.locale)[0], endpoint: readEndpointIdentity(data.endpoint, i18n.locale) })
+      const next: EndpointInfo = { ...readEndpointList({ endpoints: [data] }, i18n.locale)[0], endpoint: readEndpointIdentity(data.endpoint, i18n.locale) }
+      // Polled every 8 s: unchanged parts keep their identity, so the message list is not rebuilt each time.
+      setInfo((previous) => keepEqualFields(previous, next))
       setLoadErr(null)
     } catch (e) {
       if (sequence === infoSequence.current && isInboxCacheScopeActive(cacheScope)) setLoadErr(e ?? new Error(String(e)))

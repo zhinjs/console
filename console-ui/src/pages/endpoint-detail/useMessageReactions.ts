@@ -58,12 +58,11 @@ export function useMessageReactions({ adapter, endpointId, selection, inboxMessa
     })
   }, [adapter, endpointId, channelType, channelId, parentId, applyReaction])
 
-  const reactionsFor = useCallback((messageId: string | undefined): readonly MessageReaction[] | undefined => {
-    if (!messageId) return undefined
-    const base = history.get(messageId)
-    const pending = changes.get(messageId)
-    return pending ? pending.reduce<MessageReaction[]>((list, change) => applyReactionChange(list, change), base ?? []) : base
-  }, [history, changes])
+  // Replayed once per change, so an unchanged message keeps the same list (its row is memoized).
+  const changed = useMemo(() => new Map([...changes].map(([messageId, pending]) =>
+    [messageId, pending.reduce<MessageReaction[]>((list, change) => applyReactionChange(list, change), history.get(messageId) ?? [])] as const)), [history, changes])
+  const reactionsFor = useCallback((messageId: string | undefined): readonly MessageReaction[] | undefined =>
+    messageId ? changed.get(messageId) ?? history.get(messageId) : undefined, [history, changed])
 
   return { reactionsFor, applyReaction }
 }

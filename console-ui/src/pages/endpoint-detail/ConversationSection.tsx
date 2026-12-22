@@ -1,8 +1,10 @@
+import { memo } from 'react'
 import { useI18n } from '../../i18n'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import type { ConversationSection as ConversationSectionType } from './types'
 import { ConversationRow } from './ConversationRow'
 import type { ChatMenuItem } from './ChatContextMenu'
+import { sameFields } from './stable-value-model.mjs'
 
 interface ConversationSectionProps {
   section: ConversationSectionType
@@ -13,7 +15,19 @@ interface ConversationSectionProps {
   onSelectEntry: (entry: ConversationSectionType['entries'][number]) => void
   adapter?: string
   entryMenu?: (entry: ConversationSectionType['entries'][number]) => readonly ChatMenuItem[]
+  /** The current day: the rows' times (今天 HH:mm / 昨天) are worded relative to it. */
+  today?: string
 }
+
+type SectionEntryProps = Pick<ConversationSectionProps, 'onSelectEntry' | 'adapter' | 'entryMenu' | 'today'> & {
+  entry: ConversationSectionType['entries'][number]
+  active: boolean
+}
+
+/** Entries are rebuilt for every arriving message; only the conversations it changed render again. */
+const SectionEntry = memo(function SectionEntry({ entry, active, onSelectEntry, adapter, entryMenu }: SectionEntryProps) {
+  return <ConversationRow entry={entry} active={active} onSelect={() => onSelectEntry(entry)} adapter={adapter} menu={entryMenu?.(entry)} />
+}, ({ entry: previous, ...before }, { entry: next, ...after }) => sameFields(previous, next) && sameFields(before, after))
 
 export function ConversationSection({
   section,
@@ -24,6 +38,7 @@ export function ConversationSection({
   onSelectEntry,
   adapter,
   entryMenu,
+  today,
 }: ConversationSectionProps) {
   const i18n = useI18n()
   const count = section.entries.length
@@ -50,13 +65,14 @@ export function ConversationSection({
             section.entries.map((entry) => {
               const key = `${entry.channelType}-${entry.id}`
               return (
-                <ConversationRow
+                <SectionEntry
                   key={key}
                   entry={entry}
                   active={selectionKey === key}
-                  onSelect={() => onSelectEntry(entry)}
+                  onSelectEntry={onSelectEntry}
                   adapter={adapter}
-                  menu={entryMenu?.(entry)}
+                  entryMenu={entryMenu}
+                  today={today}
                 />
               )
             })

@@ -43,11 +43,12 @@ test('P0-1 & P2-5: scope pages use human-readable adapter title, StatusBadge ok,
 
 test('P1-10: group member panel refresh icon, guarded onLoadOlder, and delete-friend in the conversation settings', () => {
   const detail = read('console-ui/src/pages/endpoint-detail/index.tsx')
+  const members = read('console-ui/src/pages/endpoint-detail/MemberPanel.tsx')
   const settings = read('console-ui/src/pages/endpoint-detail/ConversationSettingsSheet.tsx')
 
-  assert.doesNotMatch(detail, /当前群聊成员/, 'removes redundant 当前群聊成员 description under 群成员')
-  assert.match(detail, /aria-label=\{i18n\.t\("刷新成员列表"\)\}/, 'compact refresh icon button lives in group members panel header')
-  assert.match(detail, /\{members\.length === 0 \? \(\s*<Button[\s\S]*?\{i18n\.t\("加载成员"\)\}/, 'body 加载成员 button only renders when members are not loaded / empty')
+  assert.doesNotMatch(detail + members, /当前群聊成员/, 'removes redundant 当前群聊成员 description under 群成员')
+  assert.match(members, /aria-label=\{i18n\.t\("刷新成员列表"\)\}/, 'compact refresh icon button lives in group members panel header')
+  assert.match(members, /\{members\.length === 0 \? \(\s*<Button[\s\S]*?\{i18n\.t\("加载成员"\)\}/, 'body 加载成员 button only renders when members are not loaded / empty')
   assert.match(detail, /onDeleteFriend=\{!readOnly && selection\.channelType === 'private' && capabilities\.deleteFriend \? \(\) => void handleDeleteFriend\(\) : undefined\}/, '删除好友 is offered only to operators, in private chats the account can delete')
   assert.match(settings, /label=\{i18n\.t\('删除好友'\)\} danger/, '删除好友 sits in 「更多」 as a danger row')
   assert.match(detail, /onLoadOlder=\{\(\) => \{\s*if \(inboxMessages\.length === 0\) return/, 'guards onLoadOlder against empty inboxMessages (Math.min(...[]) === Infinity)')

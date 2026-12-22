@@ -16,7 +16,7 @@ import {
   CONSOLE_SHARED_MODULES_KEY,
 } from "@zhin.js/contract";
 import { ConsoleClientProvider, useConsoleTransport } from "@zhin.js/client";
-import { getConsoleClient } from "@console/utils/console-client";
+import { app, getConsoleClient } from "@console/utils/console-client";
 import { resetConsoleRuntime } from "@console/utils/console-runtime";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import { getRouterBasename } from "./pagesBase";
@@ -24,6 +24,8 @@ import { registerBuiltinConsolePages } from "@console/registerBuiltinShell";
 import { initializeTheme } from "@console/theme";
 import LoginPage from "@console/pages/login";
 import { lazyPage } from "@console/lazy-page";
+import { preloadRoute, startLinkPreload, stripBasename } from "@console/route-preload";
+import { ensureConsoleUiShared } from "@console/bootstrap/console-ui-shared-module";
 import { PageErrorBoundary } from "@console/components/page-error-boundary";
 import { Toaster, TooltipProvider } from "@zhin.js/console-ui";
 import { ConsoleSessionGate } from "@console/components/console-session-gate";
@@ -67,6 +69,15 @@ const ConsoleWebHost = lazyPage(async () => {
   const { ConsoleWebHost: Shell } = await import("./host/ConsoleWebHost");
   return { default: Shell };
 });
+
+// Signed in already: download the shell, the library shared with plugin pages and the page in the address
+// bar together, while `/auth/me` and `/entries` are read, instead of one after the other.
+if (initialSession.authed) {
+  void ConsoleWebHost.preload();
+  void ensureConsoleUiShared().catch(() => undefined); // loadConsoleEntries tries again and reports it
+  const pathname = stripBasename(window.location.pathname, getRouterBasename());
+  if (pathname !== null) preloadRoute(app.getRoutes(), pathname);
+}
 
 function ConsoleConnection() {
   useConsoleTransport();
@@ -113,6 +124,8 @@ function App() {
     initialSession.queryTokenRejected = false;
     toast.warning(i18n.t("token 不能放在 ? 参数里：它已从地址栏移除且未被使用。"));
   }, [authed, toast, i18n]);
+
+  React.useEffect(() => authed ? startLinkPreload(() => app.getRoutes(), getRouterBasename()) : undefined, [authed]);
 
   React.useEffect(() => {
     const onAuthRequired = () => {

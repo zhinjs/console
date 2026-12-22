@@ -64,6 +64,7 @@ test('the size check follows the site base and ignores comments, queries and dat
 
 test('a page whose code failed to load is loaded again on retry', () => {
   const helper = read('lazy-page.tsx')
-  assert.match(helper, /const create = \(\) => lazy\(\(\) => load\(\)\.catch\(\(error: unknown\) => \{ Page = create\(\); throw error \}\)\)/)
+  assert.match(helper, /start\(\)\.catch\(\(error: unknown\) => \{ Page = create\(\); throw error \}\)/)
+  assert.match(helper, /\(error: unknown\) => \{ loading = null; throw error \}/)
   assert.match(helper, /let Page = create\(\)/)
 })

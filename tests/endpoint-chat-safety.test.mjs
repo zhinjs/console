@@ -7,6 +7,7 @@ import { matchesMessageConversation } from '../console-ui/src/pages/endpoint-det
 
 // The safety models are new; load them lazily so the lifecycle tests below still run (and fail on
 // behaviour, not on a missing import) against code that predates them.
+const stableValues = await import('../console-ui/src/pages/endpoint-detail/stable-value-model.mjs')
 const draftModel = await import('../console-ui/src/pages/endpoint-detail/composer-draft-model.mjs').catch(() => ({}))
 const memberModel = await import('../console-ui/src/pages/endpoint-detail/group-members-model.mjs').catch(() => ({}))
 const groupPanelModel = await import('../console-ui/src/pages/endpoint-detail/group-panel-model.mjs').catch(() => ({}))
@@ -201,8 +202,8 @@ test('deleting a friend with an unknown outcome re-reads the lists instead of re
 test('attachments, quotes and forwards stay with their conversation', async () => {
   const runtime = hooks(); const sent = []
   let ctx
-  const EndpointWorkspace = await lifecycle('pages/endpoint-detail/index.tsx', 'EndpointWorkspace', '  let lastDay', 'composerAttachments, quoteDraft, forwardDraft, setQuoteDraft, setForwardDraft, setComposerAttachments, handleSendWithDrafts, mediaUrl, setMediaUrl', {
-    ...runtime.api, ...draftModel, ...groupPanelModel, ...referenceModel, ...richSegmentsModel, ...messageActionsModel, ...messageReactionsModel, useMessageReactions: () => ({ reactionsFor: () => undefined, applyReaction() {} }), useDeveloperMode: () => [false, () => {}], useMediaQuery: () => false, userAvatarUrl: () => null, conversationAvatarUrl: () => null, knownAvatarIndex: () => new Map(), useI18n: () => i18n, useToast: () => ({ info() {}, error() {}, success() {} }), useEndpointConsole: () => ctx, hasConsolePermission: () => true, useConfirm: () => ({ confirm: async () => true, ConfirmDialog: null }),
+  const EndpointWorkspace = await lifecycle('pages/endpoint-detail/index.tsx', 'EndpointWorkspace', '  // Date formatting for up to 500 rows', 'composerAttachments, quoteDraft, forwardDraft, setQuoteDraft, setForwardDraft, setComposerAttachments, handleSendWithDrafts, mediaUrl, setMediaUrl', {
+    ...runtime.api, ...draftModel, ...groupPanelModel, ...referenceModel, ...richSegmentsModel, ...messageActionsModel, ...messageReactionsModel, useMessageReactions: () => ({ reactionsFor: () => undefined, applyReaction() {} }), useDeveloperMode: () => [false, () => {}], useMediaQuery: () => false, userAvatarUrl: () => null, conversationAvatarUrl: () => null, knownAvatarIndex: () => new Map(), ...stableValues, usesQqFaces: () => true, useLatestCallback: fn => fn, useI18n: () => i18n, useToast: () => ({ info() {}, error() {}, success() {} }), useEndpointConsole: () => ctx, hasConsolePermission: () => true, useConfirm: () => ({ confirm: async () => true, ConfirmDialog: null }),
     translate, DEFAULT_MUTE_MINUTES: 10, MAX_MUTE_MINUTES: 43200, ENDPOINT_RPC: {}, memberRoleOf: () => 'member', createAttachmentId: type => `${type}-fixture`,
     parseComposerToSegments: text => text ? [{ type: 'text', data: { text } }] : [], hasRenderableComposerSegments: segments => segments.length > 0,
     Alert: 'alert', AlertDescription: 'alert-description', ...chatModel, ...draftStore, useIsMobile: () => false,
@@ -360,8 +361,8 @@ test('URL requests, panes and the composer follow the chat rules', () => {
 test('a native quote draft is sent as replyTo where the Host says the kind quotes natively', async () => {
   const runtime = hooks(); const sent = []
   let ctx
-  const EndpointWorkspace = await lifecycle('pages/endpoint-detail/index.tsx', 'EndpointWorkspace', '  let lastDay', 'quoteDraft, setQuoteDraft, handleSendWithDrafts, canSend, nativeQuote', {
-    ...runtime.api, ...draftModel, ...groupPanelModel, ...referenceModel, ...richSegmentsModel, ...messageActionsModel, ...messageReactionsModel, useMessageReactions: () => ({ reactionsFor: () => undefined, applyReaction() {} }), useDeveloperMode: () => [false, () => {}], useMediaQuery: () => false, userAvatarUrl: () => null, conversationAvatarUrl: () => null, knownAvatarIndex: () => new Map(), useI18n: () => i18n, useToast: () => ({ info() {}, error() {}, success() {} }), useEndpointConsole: () => ctx, hasConsolePermission: () => true, useConfirm: () => ({ confirm: async () => true, ConfirmDialog: null }),
+  const EndpointWorkspace = await lifecycle('pages/endpoint-detail/index.tsx', 'EndpointWorkspace', '  // Date formatting for up to 500 rows', 'quoteDraft, setQuoteDraft, handleSendWithDrafts, canSend, nativeQuote', {
+    ...runtime.api, ...draftModel, ...groupPanelModel, ...referenceModel, ...richSegmentsModel, ...messageActionsModel, ...messageReactionsModel, useMessageReactions: () => ({ reactionsFor: () => undefined, applyReaction() {} }), useDeveloperMode: () => [false, () => {}], useMediaQuery: () => false, userAvatarUrl: () => null, conversationAvatarUrl: () => null, knownAvatarIndex: () => new Map(), ...stableValues, usesQqFaces: () => true, useLatestCallback: fn => fn, useI18n: () => i18n, useToast: () => ({ info() {}, error() {}, success() {} }), useEndpointConsole: () => ctx, hasConsolePermission: () => true, useConfirm: () => ({ confirm: async () => true, ConfirmDialog: null }),
     translate, DEFAULT_MUTE_MINUTES: 10, MAX_MUTE_MINUTES: 43200, ENDPOINT_RPC: {}, memberRoleOf: () => 'member', createAttachmentId: type => `${type}-fixture`,
     parseComposerToSegments: text => text ? [{ type: 'text', data: { text } }] : [], hasRenderableComposerSegments: segments => segments.length > 0,
     Alert: 'alert', AlertDescription: 'alert-description', ...chatModel, ...draftStore, useIsMobile: () => false,

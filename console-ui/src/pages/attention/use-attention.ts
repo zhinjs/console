@@ -282,8 +282,8 @@ export function useAttention(): UseAttention {
   const allowed = hasConsolePermission('status.view', access)
   usePrefsKey(attentionStorageKey(getApiBase(), session.me?.user?.id ?? null))
   useEffect(() => { setLocale(i18n.locale) }, [i18n.locale])
-  // Access arrives after sign-in: read again once the permission is known.
-  useEffect(() => { if (allowed && subscribers > 0) void refreshAttention() }, [allowed])
+  // Access arrives after sign-in: read once the permission is known, unless a mounted reader already did.
+  useEffect(() => { if (allowed && subscribers > 0 && state.status === 'idle') void refreshAttention() }, [allowed])
   const current = useSyncExternalStore(subscribeAttention, getAttentionState, getAttentionState)
   const viewerPrefs = useSyncExternalStore(subscribePrefs, () => prefs, () => prefs)
   const items = current.data?.items
