@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Download } from 'lucide-react'
 import { useI18n } from '../../i18n'
 import { Button, ConfirmDialog, Input } from '@zhin.js/console-ui'
@@ -97,14 +97,30 @@ export function AdapterInstallSection({
 }
 
 /** Installs the Sandbox adapter in one step, for projects whose try-it chat has no page to open. */
-export function SandboxInstall({ onReady }: { onReady: () => void }) {
+export function SandboxInstall({ onReady, onBusyChange }: { onReady: () => void; onBusyChange: (busy: boolean) => void }) {
   const i18n = useI18n()
-  const transaction = useGatewayTransaction()
+  // A failed install restarts the old instance, which asks the page to reload: keep the reason on screen.
+  const transaction = useGatewayTransaction({ keepPageUntilReset: true })
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
   const [confirming, setConfirming] = useState(false)
 
   const install = async () => {
+    onBusyChange(true)
     const { result } = await transaction.run(GATEWAY_RPC.PACKAGES_INSTALL, { packages: [SANDBOX_PACKAGE], enable: true })
-    if (result?.status === 'succeeded') onReady()
+    let ready = result?.status === 'succeeded'
+    if (ready) {
+      // Installing only declares the plugin; one the project had disabled stays off without this.
+      const enabled = await transaction.run(GATEWAY_RPC.PLUGINS_ENABLE, { plugin: SANDBOX_PACKAGE })
+      ready = enabled.result?.status === 'succeeded' || gatewayErrorKind(enabled.error) === 'unsupported'
+    }
+    // The user may have moved to another page meanwhile: do not pull them away from it.
+    if (!mounted.current) return
+    if (ready) onReady()
+    else onBusyChange(false)
   }
 
   return (

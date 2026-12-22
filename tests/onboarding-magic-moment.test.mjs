@@ -114,7 +114,7 @@ test('OnboardingPage renders live completion badges, popular channel actions, an
   const deps = {
     react: runtime.api,
     'react/jsx-runtime': jsxRuntime,
-    'react-router-dom': { Link: 'link', useNavigate: () => (to) => navigated.push(to) },
+    'react-router-dom': { Link: 'link', useHref: to => `/base${to}`, useNavigate: () => (to) => navigated.push(to) },
     'lucide-react': new Proxy({}, { get: () => 'icon' }),
     '../../i18n': localeModule,
     '@zhin.js/console-ui': {
@@ -150,6 +150,7 @@ test('OnboardingPage renders live completion badges, popular channel actions, an
     },
     '../../contracts/zhin-console': { CONSOLE_REST: { INTROSPECTION: '/api/introspection' }, ENDPOINT_RPC: { LIST: 'endpoint.list' } },
     '../../console-routes.mjs': { CONSOLE_PATHS, adapterHref: id => `/scope/${id}` },
+    '../../hooks/use-instance-recovery': { useInstanceRecovery: () => {} },
     './adapter-install': { AdapterInstallSection: 'adapter-install' },
     './onboarding-model.mjs': onboardingModel,
     './onboarding.css': {},

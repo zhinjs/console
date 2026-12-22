@@ -104,7 +104,7 @@ async function onboardingPageProgress(endpoints, hostState, requestConsole = asy
   const page = compile(source, {
     react: runtime.api,
     'react/jsx-runtime': jsxRuntime,
-    'react-router-dom': { Link: 'link', useNavigate: () => () => {} },
+    'react-router-dom': { Link: 'link', useHref: to => `/base${to}`, useNavigate: () => () => {} },
     'lucide-react': new Proxy({}, { get: () => 'icon' }),
     '../../i18n': localeModule,
     '@zhin.js/console-ui': {
@@ -121,6 +121,7 @@ async function onboardingPageProgress(endpoints, hostState, requestConsole = asy
     '../../utils/console-rpc': { requestConsole },
     '../../contracts/zhin-console': { CONSOLE_REST: { INTROSPECTION: '/api/introspection' }, ENDPOINT_RPC: { LIST: 'endpoint.list' } },
     '../../console-routes.mjs': { CONSOLE_PATHS, adapterHref: id => `/scope/${id}` },
+    '../../hooks/use-instance-recovery': { useInstanceRecovery: () => {} },
     './adapter-install': { AdapterInstallSection: 'adapter-install', SandboxInstall: 'sandbox-install' },
     './onboarding-model.mjs': onboardingModel,
     './onboarding.css': {},
@@ -234,16 +235,62 @@ test('a project without the Sandbox is offered the install instead of a page tha
       runtime.render()
       const channel = nodes(runtime.value).find(n => n.props?.['data-onboarding-step'] === 'channel')
       assert.equal(channel.props['data-done'], 'false')
+      const steps = nodes(runtime.value)
       assert.equal(find('sandbox-install'), undefined)
-      assert.ok(nodes(runtime.value).some(n => n.type === 'link' && n.props?.to === '/sandbox'))
+      assert.equal(steps.find(n => n.props?.['data-onboarding-step'] === 'sandbox').props['data-done'], 'false', 'the 404 visit does not count')
+      // The routes of this page load predate the plugin.
+      assert.equal(steps.find(n => n.type === 'link' && n.props?.to === '/sandbox').props.reloadDocument, true)
     })
     assert.deepEqual(page.done, [false, false, false])
 
     await onboardingPageProgress([], hostState, undefined, async runtime => {
       nodes(runtime.value).find(n => n.type === 'sandbox-install').props.onReady()
-      assert.deepEqual(navigations, ['/sandbox'])
+      assert.deepEqual(navigations, ['/base/sandbox'])
     })
   })
+})
+
+test('SandboxInstall enables the plugin after installing it, and stays quiet once the user left', async () => {
+  const source = await readFile(new URL('../console-ui/src/pages/onboarding/adapter-install.tsx', import.meta.url), 'utf8')
+  const install = async ({ replies, leave = false }) => {
+    const runtime = pageRuntime()
+    const calls = []
+    let ready = 0
+    const busy = []
+    const { SandboxInstall } = compile(source, {
+      react: runtime.api,
+      'react/jsx-runtime': jsxRuntime,
+      'lucide-react': new Proxy({}, { get: () => 'icon' }),
+      '../../i18n': localeModule,
+      '@zhin.js/console-ui': { Button: 'button', ConfirmDialog: 'confirm', Input: 'input' },
+      '../../components/toast': { useToast: () => ({ success() {} }) },
+      '../ops/gateway-model.mjs': {
+        GATEWAY_RPC: { PACKAGES_INSTALL: 'install', PLUGINS_ENABLE: 'enable' },
+        gatewayErrorKind: error => error?.kind ?? null, parsePackageSpecs: () => ({}), transactionSummary: () => ({}),
+      },
+      '../ops/ops-components': { GatewayLoadError: 'load-error', TransactionProgress: 'progress' },
+      '../ops/plugin-declare': { ConfigurationNeedsPanel: 'needs' },
+      '../ops/use-gateway': { useGatewayTransaction: options => {
+        assert.equal(options?.keepPageUntilReset, true)
+        return { running: false, progress: {}, error: null, run: async type => { calls.push(type); return replies[type] } }
+      } },
+      './onboarding-model.mjs': onboardingModel,
+    })
+    runtime.mount(() => ({ type: SandboxInstall, props: { onReady: () => { ready += 1 }, onBusyChange: value => busy.push(value) } }))
+    await runtime.settle()
+    nodes(runtime.value).find(n => n.type === 'button').props.onClick()
+    runtime.render()
+    nodes(runtime.value).find(n => n.type === 'confirm').props.onConfirm()
+    if (leave) runtime.unmount()
+    for (let i = 0; i < 5; i += 1) await new Promise(resolve => setImmediate(resolve))
+    if (!leave) runtime.unmount()
+    return { calls, ready, busy }
+  }
+  const ok = { result: { status: 'succeeded' }, error: null }
+  assert.deepEqual(await install({ replies: { install: ok, enable: ok } }), { calls: ['install', 'enable'], ready: 1, busy: [true] })
+  assert.equal((await install({ replies: { install: ok, enable: { result: null, error: { kind: 'unsupported' } } } })).ready, 1)
+  assert.deepEqual(await install({ replies: { install: { result: { status: 'rolledBack' }, error: null } } }), { calls: ['install'], ready: 0, busy: [true, false] })
+  assert.equal((await install({ replies: { install: ok, enable: ok }, leave: true })).ready, 0)
 })
 
 test('model: only Sandbox packages count as a Sandbox-only install', () => {
