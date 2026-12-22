@@ -57,7 +57,7 @@ Console 没有单独的演示构建：公开演示是一台真实 Host，访客�
 
 ## 导航
 
-导航按 zhinjs/zhin ADR 0052 分为六个区，前四个是「日常」，后两个是「管理」（`console-ui/src/navigation-sections.mjs`，路由表 `console-ui/src/console-routes.mjs`）。外壳按 `@zhin.js/ui` 1.3.0「柔光卡片」设计稿（Main）绘制：宽于 48rem 时，页面顶部是随页面滚动的顶栏——左边品牌，中间六个区（当前区是带名字的黑色 NavPill，其余是圆形 NavIcon，点开进入该区第一个页面），右边是快速跳转（Ctrl/⌘ K）、底部日志面板（Ctrl `）、需要你处理、实时连接状态和圆形账号按钮（个人设置、界面语言、显示模式、退出）。当前区的页面以 Chip 排在顶栏下方（「功能」分「核心」与「插件页面」两组；「访问控制」的四个页面用分段控件切换）；一级页面顶部有极光背景。手机（< 48rem）把区放进底部悬浮的 TabBar（前四个区 +「更多」，「更多」打开列出全部页面的抽屉，Esc 或点遮罩关闭）。内容最宽 1280px（组件库的 `data` 宽度）。
+导航按 zhinjs/zhin ADR 0052 分为六个区，前四个是「日常」，后两个是「管理」（`console-ui/src/navigation-sections.mjs`，路由表 `console-ui/src/console-routes.mjs`）。外壳按组件库 1.3.0（当时名为 `@zhin.js/console-ui`）的「柔光卡片」设计稿（Main）绘制：宽于 48rem 时，页面顶部是随页面滚动的顶栏——左边品牌，中间六个区（当前区是带名字的黑色 NavPill，其余是圆形 NavIcon，点开进入该区第一个页面），右边是快速跳转（Ctrl/⌘ K）、底部日志面板（Ctrl `）、需要你处理、实时连接状态和圆形账号按钮（个人设置、界面语言、显示模式、退出）。当前区的页面以 Chip 排在顶栏下方（「功能」分「核心」与「插件页面」两组；「访问控制」的四个页面用分段控件切换）；一级页面顶部有极光背景。手机（< 48rem）把区放进底部悬浮的 TabBar（前四个区 +「更多」，「更多」打开列出全部页面的抽屉，Esc 或点遮罩关闭）。内容最宽 1280px（组件库的 `data` 宽度）。
 
 | 区 | 菜单里的页面 | 不在菜单里、从上级页面进入 |
 |------|------|------|
@@ -102,11 +102,11 @@ Console 没有单独的演示构建：公开演示是一台真实 Host，访客�
 | `client/paths.ts` | UI 路由前缀（`VITE_CONSOLE_SHELL_PATH`、旧 `/console` 前缀） |
 | `scripts/prepare-github-pages.mjs` | Pages SPA 回退与 CNAME |
 
-运行时依赖 [@zhin.js/client](https://www.npmjs.com/package/@zhin.js/client)（SDK）、[@zhin.js/console](https://www.npmjs.com/package/@zhin.js/console)（Console RPC 名称、权限目录与网关协议常量；入口契约常量与类型在 `@zhin.js/console/entries`）与 [@zhin.js/ui](https://www.npmjs.com/package/@zhin.js/ui)（组件库）。zhin 1.11 之前它们分别叫 `@zhin.js/console-protocol`、`@zhin.js/contract` 与 `@zhin.js/console-ui`，3.1.0 / 1.3.3 起合并改名（zhinjs/zhin `docs/migrations/retired-packages.md`）。
+运行时依赖 [@zhin.js/client](https://www.npmjs.com/package/@zhin.js/client)（SDK）、[@zhin.js/console](https://www.npmjs.com/package/@zhin.js/console)（Console RPC 名称、权限目录与网关协议常量；入口契约常量与类型在 `@zhin.js/console/entries`）与 [@zhin.js/ui](https://www.npmjs.com/package/@zhin.js/ui)（组件库）。3.1.0 / 1.3.3 之前它们分别叫 `@zhin.js/console-protocol`、`@zhin.js/contract` 与 `@zhin.js/console-ui`，3.1.0 / 1.3.3 起合并改名（zhinjs/zhin `docs/migrations/retired-packages.md`）。
 
 ### SDK 版本
 
-`@zhin.js/ui` 1.3.0 起按「柔光卡片」规范绘制（zhinjs/zhin ADR 0063 D34–D41）：Console 不再定义自己的调色板、`data-palette` 配色与同名的尺寸变量，颜色、字号、圆角、阴影与动效全部来自组件库（`console-ui/src/theme-tokens.css` 只剩几条指向组件库令牌的旧名字）。`@zhin.js/client` 精确依赖 `@zhin.js/ui`，所以两者一起升级（client 1.5.17 依赖 ui 1.3.3 与 console 3.1.0），否则 lockfile 里会有两份组件库。
+组件库 1.3.0（当时名为 `@zhin.js/console-ui`）起按「柔光卡片」规范绘制（zhinjs/zhin ADR 0063 D34–D41）：Console 不再定义自己的调色板、`data-palette` 配色与同名的尺寸变量，颜色、字号、圆角、阴影与动效全部来自组件库（`console-ui/src/theme-tokens.css` 只剩几条指向组件库令牌的旧名字）。`@zhin.js/client` 精确依赖 `@zhin.js/ui`，所以两者一起升级（client 1.5.17 依赖 ui 1.3.3 与 console 3.1.0），否则 lockfile 里会有两份组件库。
 
 **最低支持 `@zhin.js/adapter-sandbox` 1.2.0。** 1.2.0 起 Sandbox 的远程 Entry 自带样式（用 `@zhin.js/ui` 组件），Console 删除了为旧版 Agent playground 保留的 `agent-playground.css` 与 Tailwind 类名清单 `remote-entry-style-contract.ts`；更早的 Sandbox 在本 Console 中会缺少样式，需要先升级。
 
