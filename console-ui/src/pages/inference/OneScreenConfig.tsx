@@ -35,7 +35,7 @@ import {
   ErrorAlert,
   SelectField,
   useConfirm,
-} from '@zhin.js/console-ui'
+} from '@zhin.js/ui'
 import { useI18n } from '../../i18n'
 import { useToast } from '../../components/toast'
 import { StatusState } from '../../components/StatusState'

@@ -1,6 +1,6 @@
 import { useI18n } from '../i18n'
 import { useSearchParams } from 'react-router-dom'
-import { PageHeader, PageShell } from '@zhin.js/console-ui'
+import { PageHeader, PageShell } from '@zhin.js/ui'
 import { hasConsolePermission } from '../utils/console-access.mjs'
 import { LogViewer } from './logs/LogViewer'
 import { logManageAccess } from './logs/read-state.mjs'

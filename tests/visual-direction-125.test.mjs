@@ -1,4 +1,4 @@
-// console#125 (visual direction, phase without the new @zhin.js/console-ui API).
+// console#125 (visual direction, phase without the new @zhin.js/ui API).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
@@ -19,7 +19,7 @@ test('one fixed soft-card palette (console-ui 1.3.0): no palette picker; Zhin gr
 
 test('one brand mark (the favicon shape) and one product name replace the lettered Z badges', () => {
   // The mark comes from the component library (console-ui 1.1); the local copy is gone.
-  const favicon = read('client/favicon.svg'), mark = read('node_modules/@zhin.js/console-ui/dist/components/BrandMark.js')
+  const favicon = read('client/favicon.svg'), mark = read('node_modules/@zhin.js/ui/dist/components/BrandMark.js')
   const path = /<path d="([^"]+)"/.exec(favicon)[1]
   assert.ok(mark.includes(`d: "${path}"`), 'BrandMark draws the favicon Z')
   assert.match(favicon, /fill="#76EEC6"/)
@@ -27,7 +27,7 @@ test('one brand mark (the favicon shape) and one product name replace the letter
   for (const file of ['console-ui/src/pages/login.tsx', 'console-ui/src/pages/setup/setup-wizard.tsx']) {
     const source = read(file)
     assert.match(source, /<BrandMark [^>]*withText/, file)
-    assert.match(source, /import \{[^}]*\bBrandMark\b[^}]*\} from '@zhin\.js\/console-ui'/, file)
+    assert.match(source, /import \{[^}]*\bBrandMark\b[^}]*\} from '@zhin\.js\/ui'/, file)
     assert.doesNotMatch(source, />Z<\//, `${file} no longer spells the mark`)
     assert.doesNotMatch(source, /Zhin\.js"|>Zhin\.js</, `${file} uses the product name`)
   }

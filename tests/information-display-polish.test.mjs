@@ -13,7 +13,7 @@ const require = createRequire(import.meta.url)
 test('cards and task rows read the card elevation token (the successor of --console-shadow-sm), not borders', async () => {
   const design = await readFile(new URL('../console-ui/src/design-system.css', import.meta.url), 'utf8')
   const resources = await readFile(new URL('../console-ui/src/pages/resource-pages.css', import.meta.url), 'utf8')
-  const library = await readFile(new URL('../node_modules/@zhin.js/console-ui/dist/styles.css', import.meta.url), 'utf8')
+  const library = await readFile(new URL('../node_modules/@zhin.js/ui/dist/styles.css', import.meta.url), 'utf8')
   assert.match(design, /--console-shadow-xl:/)
   assert.match(design, /--zc-shadow-ring:/)
   // Card, dialog and sheet are the library's (soft cards: borderless white card with shadow-sm; no blurred scrim).
@@ -25,8 +25,8 @@ test('cards and task rows read the card elevation token (the successor of --cons
 })
 
 test('Sheet primitive and DialogContent drawer variant expose accessible slide-over structure', async () => {
-  // The primitives ship in @zhin.js/console-ui (ADR 0063 P1a): check the published build.
-  const ui = new URL('../node_modules/@zhin.js/console-ui/dist/components/ui/', import.meta.url)
+  // The primitives ship in @zhin.js/ui (ADR 0063 P1a): check the published build.
+  const ui = new URL('../node_modules/@zhin.js/ui/dist/components/ui/', import.meta.url)
   const dialogSource = await readFile(new URL('dialog.js', ui), 'utf8')
   const sheetSource = await readFile(new URL('sheet.js', ui), 'utf8')
   assert.match(await readFile(new URL('dialog.d.ts', ui), 'utf8'), /variant\?:\s*"modal"\s*\|\s*"drawer"/)
@@ -42,7 +42,7 @@ test('upgraded Token Usage charts render rounded top stacks, area gradient fills
   }).outputText
   const mod = { exports: {} }
   const mocks = {
-    '@zhin.js/client': { cn: (...values) => values.filter(Boolean).join(' ') }, '@zhin.js/console-ui': { cn: (...values) => values.filter(Boolean).join(' ') },
+    '@zhin.js/client': { cn: (...values) => values.filter(Boolean).join(' ') }, '@zhin.js/ui': { cn: (...values) => values.filter(Boolean).join(' ') },
     './token-usage-model.mjs': usageModel,
   }
   new Function('require', 'module', 'exports', compiled)(

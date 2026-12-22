@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { Check, FileInput, KeyRound, Link2, RefreshCw, X } from 'lucide-react'
-import { Badge, Button, Card, Skeleton } from '@zhin.js/console-ui'
+import { Badge, Button, Card, Skeleton } from '@zhin.js/ui'
 import { useI18n } from '../i18n'
 import { StatusState } from '../components/StatusState'
 import { ActionReceipt, useActionReceipt } from '../components/ActionReceipt'

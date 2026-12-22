@@ -1,5 +1,5 @@
 /**
- * Capability-driven adapter helpers aligned with `@zhin.js/console-protocol`
+ * Capability-driven adapter helpers aligned with `@zhin.js/console`
  * `ENDPOINT_MANAGEMENT_CAPABILITIES`.
  *
  * When `managementCapabilities` is advertised by the Host (`endpoint.list` / `endpoint.info`),

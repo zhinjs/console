@@ -1,5 +1,5 @@
 import { useI18n } from '../../i18n'
-import { cn } from '@zhin.js/console-ui'
+import { cn } from '@zhin.js/ui'
 import { formatConversationTime } from './date-utils'
 import { conversationAvatarStyle } from './conversation-avatar'
 import { ChatAvatar } from './ChatAvatar'

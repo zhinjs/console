@@ -7,7 +7,7 @@ import { apiFetch } from '../../utils/auth'
 import { hasAnyConsolePermission, hasConsolePermission } from '../../utils/console-access.mjs'
 import { ROUTE_PERMISSIONS } from '../../navigation-sections.mjs'
 import { useConsoleAccess } from '../../hooks/use-console-access'
-import { Alert, AlertDescription, AlertTitle, Button } from '@zhin.js/console-ui'
+import { Alert, AlertDescription, AlertTitle, Button } from '@zhin.js/ui'
 import {
   MCP_CONFIG_HREF,
   isStdioMcp,

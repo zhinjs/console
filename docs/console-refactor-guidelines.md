@@ -54,7 +54,7 @@
 
 - **基础**（`design-system.css`，不分亮暗）：圆角 6 / 10 / 14 / 18 / 22px（`--console-radius-sm|md|lg|xl|2xl`）；控件高度三档 32 / 36 / 40px（`--console-control-height-sm|…|-lg`，手机统一 44px）；字体 Inter / MiSans，代码 JetBrains Mono（只用本机已有字体，不请求远程字体）；页面边距、区块间距；内容宽 1440px；动效时长与曲线。
 - **语义**（`theme-tokens.css`，分亮暗）：画布 `background`（浅灰）、卡片 `card`（白）、卡片内分组 `secondary` / `muted`（更浅的灰，不描边）、文字 `foreground` / `muted-foreground`、强调 `primary`、柔和主操作 `primary-action`（色相的浅色填充）+ `primary-action-foreground`（色相文字）+ `primary-action-border`、状态色与图表色。阴影 `--console-shadow-*`：一圈发丝描边加一层短而柔的投影。
-- **组件**（写在组件旁边）：导航栏 `--zc-header-h`、`--zc-nav-*`（`shell.css`）等。Console 自己定义的令牌一律用 `--zc-` 前缀；`--console-` 留给 `@zhin.js/console-ui`，stylelint 的 `console/no-unknown-tokens` 会拒绝组件库没有定义的 `--console-*` 名字。
+- **组件**（写在组件旁边）：导航栏 `--zc-header-h`、`--zc-nav-*`（`shell.css`）等。Console 自己定义的令牌一律用 `--zc-` 前缀；`--console-` 留给 `@zhin.js/ui`，stylelint 的 `console/no-unknown-tokens` 会拒绝组件库没有定义的 `--console-*` 名字。
 
 - 卡片 `Card` / `console-card`：白底、无边框、`--console-shadow-sm`，圆角 18px；卡片里的分组块用浅灰填充，不再描边、不再加阴影。可点击卡片悬停时阴影加深、上移 1px。
 - 按钮：主按钮是浅色强调填充 + 强调色描边与文字（不是实心色块）；次要按钮 `outline` 白底细边；`ghost` 只在悬停时出现浅灰底；危险操作仍用实心 `destructive`。

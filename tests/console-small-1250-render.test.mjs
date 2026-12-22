@@ -24,7 +24,7 @@ async function fixture({ modelModule = model } = {}) {
   const i18n = { useI18n: () => ({ locale: 'zh-CN', t: (message, values, context) => translate('zh-CN', message, values, context) }) }
   const dependencies = {
     react: runtime.api, 'react/jsx-runtime': jsxRuntime, '../../i18n': i18n,
-    '@zhin.js/console-ui': { Badge: 'badge', Button: 'button', Input: 'input', SelectField: 'select', SearchableSelectField: 'select', Card: 'card', ErrorAlert: 'error',
+    '@zhin.js/ui': { Badge: 'badge', Button: 'button', Input: 'input', SelectField: 'select', SearchableSelectField: 'select', Card: 'card', ErrorAlert: 'error',
       Dialog: props => props.open ? createElement('dialog', props) : null, DialogContent: 'content', DialogHeader: 'header', DialogTitle: 'title', DialogDescription: 'description',
       useConfirm: () => ({ confirm: async () => false, ConfirmDialog: null }), DropdownMenu: 'menu', DropdownMenuContent: 'menu-content', DropdownMenuItem: 'menu-item', DropdownMenuTrigger: 'menu-trigger' },
     '../../components/StatusState': { StatusState: 'status-state' }, './SchemaFields': { SchemaFields: 'schema' }, '../../components/toast': { useToast: () => ({ success: () => {} }) }, './ModelCapabilities': { ModelCapabilities: 'capabilities' },

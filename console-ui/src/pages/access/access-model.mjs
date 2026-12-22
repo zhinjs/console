@@ -2,14 +2,14 @@
  * 访问控制区（ADR 0049）的纯数据与校验。
  *
  * Protocol constants (`IAM_RPC`, the permission catalog, scoped permissions) come from
- * `@zhin.js/console-protocol`; reply readers follow the Host's `iam.*` shapes
+ * `@zhin.js/console`; reply readers follow the Host's `iam.*` shapes
  * (`packages/host/gateway/src/iam/{rpc,service}.ts` in zhinjs/zhin). Readers tolerate missing
  * fields and never invent data.
  */
 
 import {
   CONSOLE_BUILTIN_ROLE_NAMES, CONSOLE_PERMISSION_LIST as PROTOCOL_PERMISSION_LIST, CONSOLE_SCOPED_PERMISSIONS, IAM_RPC,
-} from '@zhin.js/console-protocol'
+} from '@zhin.js/console'
 
 export { IAM_RPC }
 

@@ -1,4 +1,4 @@
-// Inactive tabs (@zhin.js/console-ui Tabs, `.console-tabs-trigger`) wrote muted-foreground on the tab list fill —
+// Inactive tabs (@zhin.js/ui Tabs, `.console-tabs-trigger`) wrote muted-foreground on the tab list fill —
 // the page background with 6% foreground — and axe-core measured 4.45:1 in the light theme (#64 follow-up).
 import test from 'node:test'
 import assert from 'node:assert/strict'

@@ -18,7 +18,7 @@ import {
 import { CONSOLE_REST, FEATURE_RPC } from '../../contracts/zhin-console'
 import { apiFetch, getApiBase } from '../../utils/auth'
 import { requestConsole } from '../../utils/console-rpc'
-import { Button, PageHeader, PageShell, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from '@zhin.js/console-ui'
+import { Button, PageHeader, PageShell, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from '@zhin.js/ui'
 import { StatusState } from '../../components/StatusState'
 import { hasConsolePermission } from '../../utils/console-access.mjs'
 import { CONSOLE_PATHS, featureGlobalHref } from '../../console-routes.mjs'

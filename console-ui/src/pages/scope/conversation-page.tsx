@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { MessageSquare, MessagesSquare, Radio } from 'lucide-react'
 import { useI18n } from '../../i18n'
-import { Badge, Button } from '@zhin.js/console-ui'
+import { Badge, Button } from '@zhin.js/ui'
 import { StatusState } from '../../components/StatusState'
 import { ConversationChatPanel } from './chat-panels'
 import { useConversationList } from '../features/use-feature-data'

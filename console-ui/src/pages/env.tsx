@@ -7,7 +7,7 @@ import {
   KeyRound, AlertCircle, Save, Loader2,
   RefreshCw, FileWarning, Eye, EyeOff, Pencil, Trash2, Plus, Check, X
 } from 'lucide-react'
-import { Alert, AlertDescription, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, ConfirmDialog, Input, PageHeader, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, Textarea } from '@zhin.js/console-ui'
+import { Alert, AlertDescription, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, ConfirmDialog, Input, PageHeader, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, Textarea } from '@zhin.js/ui'
 import { OpsLoadState } from './ops/load-state'
 import { StatusState } from '../components/StatusState'
 import { createFileDraftSessions, type FileDraft } from './files/draft-session.mjs'

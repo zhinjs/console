@@ -1,7 +1,7 @@
 /**
  * Pure helpers of the 运维 → 实例 page: the gateway RPC envelope (ADR 0054 §4 / §5), status and
  * log readers, and the package transaction progress reducer. Shapes follow the payload types in
- * `contracts/gateway.ts` (constants: `@zhin.js/console-protocol`).
+ * `contracts/gateway.ts` (constants: `@zhin.js/console`).
  */
 
 import { translate } from '../../i18n/locale.mjs'
@@ -10,9 +10,9 @@ import { parseRetryAfterSeconds } from '../../utils/retry-after.mjs'
 
 import {
   GATEWAY_INSTANCE_RPC, GATEWAY_PACKAGES_RPC, GATEWAY_PLUGINS_RPC, GATEWAY_VERSION_MIGRATE_COMMAND, GATEWAY_VERSION_RPC,
-} from '@zhin.js/console-protocol'
+} from '@zhin.js/console'
 
-/** Gateway RPC names (`@zhin.js/console-protocol`) under the flat keys the ops pages use. */
+/** Gateway RPC names (`@zhin.js/console`) under the flat keys the ops pages use. */
 export const GATEWAY_RPC = Object.freeze({
   PACKAGES_LIST: GATEWAY_PACKAGES_RPC.LIST,
   PACKAGES_PLAN: GATEWAY_PACKAGES_RPC.PLAN,
@@ -31,7 +31,7 @@ export const GATEWAY_RPC = Object.freeze({
   VERSION_CHECK: GATEWAY_VERSION_RPC.CHECK,
 })
 
-export { GATEWAY_PACKAGES_PROGRESS } from '@zhin.js/console-protocol'
+export { GATEWAY_PACKAGES_PROGRESS } from '@zhin.js/console'
 
 export const INSTANCE_STATES = Object.freeze(['stopped', 'starting', 'running', 'stopping', 'backoff', 'crashed'])
 
@@ -608,7 +608,7 @@ export function parseDeclarationJson(text, t) {
 
 /**
  * The gateway's read-only version check (`status.view`, `GATEWAY_VERSION_RPC.CHECK` since
- * `@zhin.js/console-protocol` 1.8). Gateways before 1.7 do not know it — the pages then show
+ * the former `@zhin.js/console-protocol` 1.8). Gateways before 1.7 do not know it — the pages then show
  * nothing ({@link versionCheckUnsupported}).
  */
 export const GATEWAY_VERSION_CHECK_RPC = GATEWAY_RPC.VERSION_CHECK
@@ -662,12 +662,17 @@ export function versionCheckUnsupported(error) {
   return error.code === 'unsupported' || error.code === 'unknown_rpc' || error.code === 'unmapped' || error.status === 404
 }
 
-const versionRank = name => (name === 'zhin.js' ? 0 : name === '@zhin.js/gateway' ? 1 : name.startsWith('@zhin.js/console-') ? 2 : 3)
+/** The Console stack: `@zhin.js/console` and its component library `@zhin.js/ui` (older projects: `@zhin.js/console-*`). */
+const isConsolePackage = name => name === '@zhin.js/console' || name === '@zhin.js/ui' || name.startsWith('@zhin.js/console-')
+
+const versionRank = name => (name === 'zhin.js' ? 0 : name === '@zhin.js/gateway' ? 1 : isConsolePackage(name) ? 2 : 3)
 
 /** Display name of a checked package: Zhin / 网关 / Console … / the package name. */
 export function versionPackageLabel(name, t) {
   if (name === 'zhin.js') return 'Zhin'
   if (name === '@zhin.js/gateway') return t('网关')
+  if (name === '@zhin.js/console') return 'Console'
+  if (name === '@zhin.js/ui') return 'Console UI'
   if (name.startsWith('@zhin.js/console-')) return `Console ${name.slice('@zhin.js/console-'.length)}`
   return name.replace(/^@zhin\.js\//u, '')
 }

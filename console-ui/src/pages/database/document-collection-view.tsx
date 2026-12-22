@@ -10,7 +10,7 @@ import { documentFilterWhere } from './record-query.mjs'
 import { useState, useEffect, useCallback, useRef, type ChangeEvent, type FormEvent } from 'react'
 import type { SelectResult } from '@zhin.js/client'
 import { Plus, Trash2, Pencil, RefreshCw, Loader2, AlertCircle, CheckCircle, ChevronLeft, ChevronRight, Save, Search, X } from 'lucide-react'
-import { Alert, AlertDescription, Button, Card, CardContent, ConfirmDialog, Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input } from '@zhin.js/console-ui'
+import { Alert, AlertDescription, Button, Card, CardContent, ConfirmDialog, Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input } from '@zhin.js/ui'
 import { useToast } from '../../components/toast'
 
 export function DocumentCollectionView({

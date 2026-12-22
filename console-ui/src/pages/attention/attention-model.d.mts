@@ -1,4 +1,4 @@
-import type { ConsoleAttentionKind, ConsoleAttentionSeverity, ConsoleAttentionSubject } from '@zhin.js/console-protocol'
+import type { ConsoleAttentionKind, ConsoleAttentionSeverity, ConsoleAttentionSubject } from '@zhin.js/console'
 import type { Locale } from '../../i18n/locale.mjs'
 
 export type AttentionSeverity = ConsoleAttentionSeverity

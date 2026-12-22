@@ -22,7 +22,7 @@ test('attachment menu keeps all seven actions, correct media types, and a named 
   const calls = []
   const { ComposerAttachmentMenu } = compile(attachmentSource, {
     'lucide-react': new Proxy({}, { get: (_target, key) => key }), '../../i18n': { useI18n: () => i18n },
-    '@zhin.js/console-ui': { Button: 'button', ...(ui) }, })
+    '@zhin.js/ui': { Button: 'button', ...(ui) }, })
   const tree = ComposerAttachmentMenu({
     disabled: true,
     onImage: () => calls.push('image-file'),

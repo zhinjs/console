@@ -23,7 +23,7 @@ test('the page no longer gates the switch on endpoint.operate, and the note is t
 })
 
 test('rpc and bootstrap rules are closed, any other named permission (plugin ones too) is required as is', async () => {
-  const { CONSOLE_HTTP_PERMISSIONS } = await import('@zhin.js/console-protocol')
+  const { CONSOLE_HTTP_PERMISSIONS } = await import('@zhin.js/console')
   for (const rule of CONSOLE_HTTP_PERMISSIONS) {
     if (rule.method === '*' || rule.prefix) continue
     const expected = ['rpc', 'bootstrap'].includes(rule.permission) ? null : ['authenticated', 'public'].includes(rule.permission) ? '' : rule.permission

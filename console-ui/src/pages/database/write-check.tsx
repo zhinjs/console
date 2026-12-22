@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import { AlertCircle, CheckCircle, Loader2, SearchCheck } from 'lucide-react'
-import { Alert, AlertDescription, AlertTitle, Button } from '@zhin.js/console-ui'
+import { Alert, AlertDescription, AlertTitle, Button } from '@zhin.js/ui'
 import { useI18n } from '../../i18n'
 import { STATUS_COPY, statusFromError } from '../../components/status-state-model.mjs'
 import { runWriteCheck, writeCheckCopy, type WriteCheckPlan, type WriteCheckVerdict } from './write-check-model.mjs'

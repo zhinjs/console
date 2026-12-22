@@ -1,12 +1,12 @@
 /**
- * Login Assist v2 (ADR 0058): the enums are `@zhin.js/console-protocol` `login.ts`; the interfaces
+ * Login Assist v2 (ADR 0058): the enums are `@zhin.js/console` `login.ts`; the interfaces
  * below are what `readLoginFlow` returns — the protocol shapes after normalization (help steps as
  * objects, blocks grouped for rendering, unknown values dropped).
  */
 import type {
   ConsoleLoginChallengeKind, ConsoleLoginErrorCode, ConsoleLoginFlowState, ConsoleLoginNextAction, ConsoleLoginOutcomeResult,
   ConsoleLoginStepKind, ConsoleLoginStepStatus, LOGIN_RPC as PROTOCOL_LOGIN_RPC,
-} from '@zhin.js/console-protocol'
+} from '@zhin.js/console'
 export type LoginChallengeKind = ConsoleLoginChallengeKind
 export type LoginFlowState = ConsoleLoginFlowState
 export type LoginStepKind = ConsoleLoginStepKind

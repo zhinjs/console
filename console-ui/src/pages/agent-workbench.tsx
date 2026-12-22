@@ -19,7 +19,7 @@ import {
   Workflow,
   Wrench,
 } from 'lucide-react'
-import { Button, buttonVariants, cn, PageHeader, PageShell, Skeleton } from '@zhin.js/console-ui'
+import { Button, buttonVariants, cn, PageHeader, PageShell, Skeleton } from '@zhin.js/ui'
 import { CONSOLE_REST, ENDPOINT_RPC } from '../contracts/zhin-console'
 import { apiFetch } from '../utils/auth'
 import { requestConsole } from '../utils/console-rpc'

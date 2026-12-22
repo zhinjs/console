@@ -18,7 +18,7 @@ function render(props = {}) {
     '../../i18n': { useI18n: () => ({ t: (value, values) => values ? value.replace('{0}', values[0]) : value }) },
     'lucide-react': new Proxy({}, { get: (_object, key) => key }),
     '@zhin.js/client': { cn: (...values) => values.filter(Boolean).join(' ') },
-    '@zhin.js/console-ui': { cn: (...values) => values.filter(Boolean).join(' '), Button: 'button', Input: 'input' },
+    '@zhin.js/ui': { cn: (...values) => values.filter(Boolean).join(' '), Button: 'button', Input: 'input' },
     '../../components/StatusState': { StatusState: 'status-state' },
     './ConversationSection': { ConversationSection: 'conversation-section' },
     './SystemInboxSection': { SystemInboxSection: 'system-inbox-section' },

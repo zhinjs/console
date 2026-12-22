@@ -62,14 +62,14 @@ function fixture({ dropTable, loadTables = async () => [] }) {
   }
   const ui = { Tabs: 'tabs', TabsList: 'tabs-list', TabsTrigger: 'tab', ConfirmDialog: 'confirm-dialog', Card: 'article', CardContent: 'section', Button: 'button', Badge: 'span', Skeleton: 'div', ScrollArea: 'div', ErrorAlert: 'aside', EmptyState: 'empty', PageHeader: 'page-header', Alert: 'alert', AlertTitle: 'alert-title', AlertDescription: 'alert-description' }
   // The real 「结果未知」 hook and notice, on the same hook runtime as the page.
-  const ddl = compile(ddlSource, { react: { ...r.hooks }, '@zhin.js/console-ui': ui, 'lucide-react': new Proxy({}, { get: () => 'i' }) })
+  const ddl = compile(ddlSource, { react: { ...r.hooks }, '@zhin.js/ui': ui, 'lucide-react': new Proxy({}, { get: () => 'i' }) })
   const mocks = {
     react: { ...r.hooks, useId: () => ':r0:' },
     './use-database-console': { useDatabaseConsole: () => console, databaseAdmin: {} },
     './sql-console': { SqlConsole: 'sql-console' },
     './schema-editor': { SchemaEditor: 'schema-editor', CreateTableEditor: 'create-table' },
     './resizable-split': { SplitHandle: 'split-handle', useSplitWidth: () => ({ width: 240, setWidth() {}, commit() {} }) },
-    '@zhin.js/console-ui': ui,
+    '@zhin.js/ui': ui,
     './ddl-outcome': { useDdlCheck: ddl.useDdlCheck, DdlCheckNotice: 'ddl-check-notice', DdlErrorDetails: 'ddl-error-details' },
     '../../components/StatusState': { StatusState: 'status-state' },
     '../../utils/read-error.mjs': { readErrorSummary: value => String(value) },

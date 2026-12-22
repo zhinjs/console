@@ -62,7 +62,7 @@ async function renderReplay(catalog, { items = [row('a'), row('b', { scene_id: '
     '../utils/console-access.mjs': accessModel,
     '../hooks/use-console-access': { useConsoleAccess: () => accessModel.createConsoleAccess(env.permissions ? { permissions: env.permissions } : null) },
     '../hooks/use-console-session': { useConsoleSession: () => ({ me: env.me, legacy: false }) },
-    '@zhin.js/console-ui': new Proxy({}, { get: (_, name) => String(name) }),
+    '@zhin.js/ui': new Proxy({}, { get: (_, name) => String(name) }),
     '../components/StatusState': { StatusState: 'status' },
     './insights/ScopeFilterBar': { ScopeFilterBar: 'scope-bar', useScopeFilter: () => ({ scope: {}, identity: '' }) },
     './insights/scope-filter.mjs': scopeModel,

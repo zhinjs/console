@@ -3,8 +3,8 @@ import {
   INBOX_RPC,
   SIDE_EVENT_PUSH,
   SIDE_EVENT_RPC,
-} from '@zhin.js/contract'
-import { CONSOLE_MCP_TEST_PATH } from '@zhin.js/console-protocol'
+  CONSOLE_MCP_TEST_PATH,
+} from '@zhin.js/console'
 
 /**
  * Console 只面向当前 Zhin 协议。
@@ -40,7 +40,7 @@ export const CONSOLE_RPC = {
 } as const
 
 /** Layered feature configuration (ADR 0050 §8 / ADR 0055). Older Hosts answer "Unknown RPC type". */
-export { FEATURE_RPC } from '@zhin.js/console-protocol'
+export { FEATURE_RPC } from '@zhin.js/console'
 
 export const CONSOLE_REST = {
   SYSTEM_STATUS: '/api/system/status',

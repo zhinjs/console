@@ -6,7 +6,7 @@ import { requestConsole } from '../utils/console-rpc'
 import { useInboxCacheScope } from '../utils/useInboxCacheScope'
 import { isInboxCacheScopeActive } from '../utils/inbox-cache'
 import { ENDPOINT_RPC } from '../contracts/zhin-console'
-import { Badge, Button, ErrorAlert } from '@zhin.js/console-ui'
+import { Badge, Button, ErrorAlert } from '@zhin.js/ui'
 import { describeReadFailure } from './ambient-engagement-model.mjs'
 import {
   addManualGroups,

@@ -20,7 +20,7 @@ import {
   RefreshCw,
   Video,
 } from 'lucide-react'
-import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@zhin.js/console-ui'
+import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@zhin.js/ui'
 import { MarkdownContent, pickMediaRawUrl, resolveMediaSrc } from '@zhin.js/client'
 import type { ReceivedMessage } from './types'
 import { historyMediaKind, isUnsavedHistoryMedia, pickMessageMediaRaw, unsavedHistoryMediaLabel } from './media-source.mjs'

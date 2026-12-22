@@ -24,7 +24,7 @@ import {
   DialogHeader,
   DialogTitle,
   Input,
-} from '@zhin.js/console-ui'
+} from '@zhin.js/ui'
 import { useI18n } from '../i18n'
 import {
   buildSessionKey,

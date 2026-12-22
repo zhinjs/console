@@ -4,13 +4,13 @@
  * difference — import the file's account into the managed accounts (`endpoint-import`) or write the
  * managed accounts back into the file (`endpoint-writeback`). Read with `endpoint-drift`. Pure.
  */
-import { resolveConsoleRpcPermission } from '@zhin.js/console-protocol'
+import { resolveConsoleRpcPermission } from '@zhin.js/console'
 import { hasConsolePermission, GLOBAL_TARGET } from '../../utils/console-access.mjs'
 import { translate } from '../../i18n/locale.mjs'
 
 /**
  * Adapter account methods contributed by `defineAdapterConsoleRpc` (`plugin.<pluginId>.<method>`).
- * `@zhin.js/console-protocol` exports no constants for plugin methods — only its permission table
+ * `@zhin.js/console` exports no constants for plugin methods — only its permission table
  * knows these names — so they are listed here once and checked against that table in the tests
  * (`resolveConsoleRpcPermission` must classify each of them).
  */

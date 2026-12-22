@@ -12,6 +12,7 @@ export declare const CONSOLE_AUTH_ROUTES: Readonly<{
   SETUP: '/auth/setup'
   SETUP_DATABASE: '/auth/setup/database'
   SETUP_DATABASE_TEST: '/auth/setup/database/test'
+  TICKET: '/auth/ticket'
 }>
 export declare const ONBOARDING_RPC: Readonly<{ UPDATE: 'onboarding.update' }>
 export declare const API_PREFIX: '/api'

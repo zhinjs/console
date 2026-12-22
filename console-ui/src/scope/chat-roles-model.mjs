@@ -2,10 +2,10 @@ import { readBackMismatch } from '../components/apply-outcome-model.mjs'
 /**
  * Chat roles (ADR 0056): `owner` ⊃ `admin` ⊃ `trusted`, held by a platform identity
  * `(adapter alias, userId)` at one scope of the four-level chain. RPC names and roles come from
- * `@zhin.js/console-protocol`.
+ * `@zhin.js/console`.
  */
 import { SCOPE_LEVELS, parseScopeKey, scopeChain, scopeKey } from './scope-tree.mjs'
-import { CHAT_ROLES_RPC, CHAT_ROLES_RPC_PERMISSIONS, CONSOLE_CHAT_ROLES } from '@zhin.js/console-protocol'
+import { CHAT_ROLES_RPC, CHAT_ROLES_RPC_PERMISSIONS, CONSOLE_CHAT_ROLES } from '@zhin.js/console'
 
 export { CHAT_ROLES_RPC }
 

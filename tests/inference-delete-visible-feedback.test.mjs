@@ -118,7 +118,7 @@ async function mountPage(page, {
     },
     'lucide-react': new Proxy({}, { get: () => 'icon' }),
     '../../i18n': localeModule,
-    '@zhin.js/console-ui': {
+    '@zhin.js/ui': {
       Button: 'button',
       Input: 'input',
       SelectField: 'select',

@@ -184,7 +184,7 @@ test('the page is registered under 概览 and reads plugin.root.usage-stats', as
 })
 
 test('splitSessionKey reads keys with the protocol parser and does not guess malformed ones', async () => {
-  const { parseConversationSessionKey } = await import('@zhin.js/console-protocol')
+  const { parseConversationSessionKey } = await import('@zhin.js/console')
   // Empty account: the protocol parses it (#1250 b80), so the row keeps platform / scope / id.
   assert.deepEqual(splitSessionKey({ sessionKey: 'qq::private:1' }), { sessionKey: 'qq::private:1', platform: 'qq', endpoint: '', scope: 'private', sceneId: '1' })
   // Behaviour difference: a key with an empty platform, kind or id never parses in the protocol, so

@@ -1,6 +1,6 @@
 import { Image, Link2, Music, Paperclip, Video } from 'lucide-react'
 import { useI18n } from '../../i18n'
-import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@zhin.js/console-ui'
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@zhin.js/ui'
 
 export function ComposerAttachmentMenu({ disabled = false, onImage, onVideo, onAudio, onFile, onMedia }: {
   disabled?: boolean

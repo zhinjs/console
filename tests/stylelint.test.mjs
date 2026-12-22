@@ -1,4 +1,4 @@
-// The component library's style rules (@zhin.js/console-ui/stylelint, ADR 0063 D20) on the Console.
+// The component library's style rules (@zhin.js/ui/stylelint, ADR 0063 D20) on the Console.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'

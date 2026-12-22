@@ -39,7 +39,7 @@ function fixture(locale = 'en') {
     '../i18n': { useI18n: () => ({ locale, setLocale: value => calls.push(['locale', value]), t: (message, values) => translate(locale, message, values) }) },
     '../i18n/locale.mjs': { isLocale: value => value === 'en' || value === 'zh-CN' },
     '../hooks/useTheme': { useTheme: () => ({ ...state, setMode: mode => { calls.push(['mode', mode]); state.mode = mode }, resetTheme: () => calls.push(['reset']) }) },
-    '@zhin.js/console-ui': { cn: (...values) => values.filter(Boolean).join(' '), ...Object.fromEntries(uiNames.map(name => [name, name])) },
+    '@zhin.js/ui': { cn: (...values) => values.filter(Boolean).join(' '), ...Object.fromEntries(uiNames.map(name => [name, name])) },
   }
   new Function('require', 'module', 'exports', code)(name => Object.hasOwn(mocks, name) ? mocks[name] : require(name), module, module.exports)
   return {

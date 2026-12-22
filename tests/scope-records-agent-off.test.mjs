@@ -28,7 +28,7 @@ function fixture(reply) {
     'react-router-dom': { Link: 'a' },
     'lucide-react': new Proxy({}, { get: () => 'icon' }),
     '../../i18n': { useI18n: () => ({ locale: 'zh-CN', t: (message, values) => translate('zh-CN', message, values) }) },
-    '@zhin.js/console-ui': { Badge: 'badge', Button: 'button', Card: 'card', Skeleton: 'skeleton' },
+    '@zhin.js/ui': { Badge: 'badge', Button: 'button', Card: 'card', Skeleton: 'skeleton' },
     '../../components/StatusState': { StatusState: 'status-state' },
     '../../utils/auth': { apiFetch: async () => { if (reply instanceof Error) throw reply; return reply } },
     '../../console-routes.mjs': consoleRoutes, '../../utils/feature-disabled.mjs': featureDisabled,

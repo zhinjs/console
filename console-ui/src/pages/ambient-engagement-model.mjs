@@ -2,7 +2,7 @@ import { translate } from '../i18n/locale.mjs'
 import { configurationRuntimeStatus } from '../components/PluginConfigForm/config-live-status.mjs'
 import { outcomeFromConfigSave, readBackMismatch } from '../components/apply-outcome-model.mjs'
 import { statusFromError } from '../components/status-state-model.mjs'
-import { consoleRpcPermission } from '@zhin.js/console-protocol'
+import { consoleRpcPermission } from '@zhin.js/console'
 import { httpRouteAccess } from '../utils/http-permission.mjs'
 /**
  * 群聊插话页（zhinjs/zhin#970）的纯逻辑：校验 Host 状态、把设置翻成大白话、生成 config:patch。

@@ -1,5 +1,5 @@
 import { useI18n } from '../../i18n'
-import { Checkbox, Input, SelectField } from '@zhin.js/console-ui'
+import { Checkbox, Input, SelectField } from '@zhin.js/ui'
 import { withModelKind, withModelProtocol, type Driver, type Kind, type ModelDefinition } from './model.mjs'
 
 interface ModelCapabilitiesProps {

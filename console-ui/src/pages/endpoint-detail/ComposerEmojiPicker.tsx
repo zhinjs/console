@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Smile } from 'lucide-react'
-import { Button, cn, Popover, PopoverContent, PopoverTrigger } from '@zhin.js/console-ui'
+import { Button, cn, Popover, PopoverContent, PopoverTrigger } from '@zhin.js/ui'
 import { useI18n } from '../../i18n'
 
 const UNICODE_EMOJIS = [

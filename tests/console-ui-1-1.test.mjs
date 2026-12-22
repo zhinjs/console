@@ -94,7 +94,7 @@ const elements = node => node && typeof node === 'object' ? [node, ...[node.prop
 test('StatusState kind="empty" is the library EmptyState inside a status wrapper', async () => {
   const { StatusState } = compile('console-ui/src/components/StatusState.tsx', {
     './status-state-model.mjs': await import('../console-ui/src/components/status-state-model.mjs'),
-    '@zhin.js/console-ui': { Button: 'button', EmptyState: 'empty-state', cn: (...values) => values.filter(Boolean).join(' ') },
+    '@zhin.js/ui': { Button: 'button', EmptyState: 'empty-state', cn: (...values) => values.filter(Boolean).join(' ') },
     'react-router-dom': { Link: 'a' }, './status-surfaces.css': {},
   })
   const render = props => { const tree = StatusState(props); return typeof tree.type === 'function' ? tree.type(tree.props) : tree }
@@ -161,7 +161,7 @@ test('visual regressions found in the 1.1 screenshots stay fixed', () => {
 })
 
 test('the installed console-ui cn() keeps a text color next to its size classes (1.1.1)', async () => {
-  const { cn } = await import('@zhin.js/console-ui')
+  const { cn } = await import('@zhin.js/ui')
   assert.equal(cn('text-label', 'text-destructive'), 'text-label text-destructive')
   assert.equal(cn('text-label', 'text-body'), 'text-body')
 })

@@ -1,7 +1,7 @@
 import { useI18n } from '../../i18n'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Plus, Pencil, Trash2, RefreshCw, KeyRound, ListTree, Eye, X } from 'lucide-react'
-import { Badge, Button, Checkbox, ConfirmDialog, Input, SelectField, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@zhin.js/console-ui'
+import { Badge, Button, Checkbox, ConfirmDialog, Input, SelectField, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@zhin.js/ui'
 import { StatusState } from '../../components/StatusState'
 import { useToast } from '../../components/toast'
 import {

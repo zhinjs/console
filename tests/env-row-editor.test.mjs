@@ -74,7 +74,7 @@ function editorFixture({ file, fresh = () => file, readOnly = false, saveFails =
     '../utils/console-client': { getConsoleTransport: () => ({}) },
     '../utils/console-rpc': { requestConsole: async () => { throw new Error('legacy editor must not call env RPC directly') } },
     'lucide-react': ui('icon'),
-    '@zhin.js/console-ui': { Card: 'card', CardContent: 'card-content', CardDescription: 'card-description', CardHeader: 'card-header', CardTitle: 'card-title', PageHeader: 'page-header', Badge: 'badge', Button: 'button', Alert: 'alert', AlertDescription: 'alert-description', ErrorAlert: 'error-alert', ConfirmDialog: 'confirm-dialog', useConfirm: () => ({ confirm: async () => false, ConfirmDialog: null }), Tabs: 'tabs', TabsList: 'tabs-list', TabsTrigger: 'tabs-trigger', TabsContent: 'tabs-content', Skeleton: 'skeleton', Textarea: 'textarea', Input: 'input' },
+    '@zhin.js/ui': { Card: 'card', CardContent: 'card-content', CardDescription: 'card-description', CardHeader: 'card-header', CardTitle: 'card-title', PageHeader: 'page-header', Badge: 'badge', Button: 'button', Alert: 'alert', AlertDescription: 'alert-description', ErrorAlert: 'error-alert', ConfirmDialog: 'confirm-dialog', useConfirm: () => ({ confirm: async () => false, ConfirmDialog: null }), Tabs: 'tabs', TabsList: 'tabs-list', TabsTrigger: 'tabs-trigger', TabsContent: 'tabs-content', Skeleton: 'skeleton', Textarea: 'textarea', Input: 'input' },
     '../components/StatusState': { StatusState: 'status-state' },
     './ops/load-state': { OpsLoadState: 'error-alert' },
     './files/draft-session.mjs': draftSession,

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { createElement, createRef } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-// The controls ship in @zhin.js/console-ui (ADR 0063 P1a); these checks hold the Console to the published build.
-const { Checkbox, RadioGroup, RadioGroupItem, Switch } = await import('@zhin.js/console-ui')
+// The controls ship in @zhin.js/ui (ADR 0063 P1a); these checks hold the Console to the published build.
+const { Checkbox, RadioGroup, RadioGroupItem, Switch } = await import('@zhin.js/ui')
 
 test('state wrappers forward controlled/default values, refs, accessibility and callbacks directly to Radix', () => {
   for (const Control of [Checkbox, Switch]) {

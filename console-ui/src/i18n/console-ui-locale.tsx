@@ -1,9 +1,9 @@
 import { useMemo, type ReactNode } from 'react'
-import { ConsoleUiI18nProvider, type ConsoleUiMessages } from '@zhin.js/console-ui'
+import { ConsoleUiI18nProvider, type ConsoleUiMessages } from '@zhin.js/ui'
 import { useI18n } from './index'
 
 /**
- * Hands the Console's language and copy to `@zhin.js/console-ui` (ADR 0063 决策 1 第 5 条): the
+ * Hands the Console's language and copy to `@zhin.js/ui` (ADR 0063 决策 1 第 5 条): the
  * components never read the Console's i18n, so every built-in message is passed in from the
  * Console's own catalog, which keeps one English translation for both.
  */

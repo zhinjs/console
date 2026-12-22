@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 import { featureUnavailableState, featureDisabledState } from '../console-ui/src/utils/feature-disabled.mjs'
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
-const library = path => read(`node_modules/@zhin.js/console-ui/dist/${path}`)
+const library = path => read(`node_modules/@zhin.js/ui/dist/${path}`)
 
 // ── dashboard-online-ring-text-overflow ─────────────────────────────────────────────────────────
 

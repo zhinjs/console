@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { AlertTriangle, RotateCw, Settings2 } from 'lucide-react'
-import { Alert, AlertDescription, AlertTitle, Badge, Button } from '@zhin.js/console-ui'
+import { Alert, AlertDescription, AlertTitle, Badge, Button } from '@zhin.js/ui'
 import { useI18n } from '../i18n'
 import { adapterManageHref } from '../console-routes.mjs'
 import { readEndpointError, type EndpointErrorLike } from './endpoint-error-model.mjs'

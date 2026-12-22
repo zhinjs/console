@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { CONSOLE_REST } from '../console-ui/src/contracts/zhin-console.ts'
-import { resolveConsoleHttpPermission } from '@zhin.js/console-protocol'
+import { resolveConsoleHttpPermission } from '@zhin.js/console'
 import { TASK_WRITE_PERMISSIONS, TASK_WRITE_UNMAPPED, taskRoutePermission, taskWriteAccess } from '../console-ui/src/pages/task-center-model.mjs'
 import { translate } from '../console-ui/src/i18n/locale.mjs'
 

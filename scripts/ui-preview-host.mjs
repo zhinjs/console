@@ -741,12 +741,12 @@ function pluginPageModule(page) {
     : `export const meta = ${meta};\nexport default function PreviewPluginPage() { return ${JSON.stringify(`${page.title}（本地预览插件页）`)} }\n`
 }
 // A hand-written page that hands its header action and refresh control to the plugin header through
-// usePageChrome, reading @zhin.js/console-ui and React from the Console's shared modules like the
+// usePageChrome, reading @zhin.js/ui and React from the Console's shared modules like the
 // pagemanager host proxy does (ADR 0063 决策 2、D3).
 function chromePluginPageModule(meta, page) {
   return `export const meta = ${meta};
 const shared = globalThis.__ZHIN_CONSOLE_SHARED_MODULES__;
-const React = shared.get('react'), ui = shared.get('@zhin.js/console-ui');
+const React = shared.get('react'), ui = shared.get('@zhin.js/ui');
 export default function PreviewPluginPage() {
   const [updatedAt, setUpdatedAt] = React.useState(() => Date.now());
   const refresh = React.useMemo(() => ({ updatedAt, onRefresh: () => new Promise(resolve => setTimeout(() => { setUpdatedAt(Date.now()); resolve(); }, 300)) }), [updatedAt]);

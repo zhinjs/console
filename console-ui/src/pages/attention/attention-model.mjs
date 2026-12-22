@@ -10,7 +10,7 @@
  * until its fingerprint (`revision`) changes. Storage may be missing or throw; nothing here depends
  * on it succeeding.
  */
-import { ATTENTION_RPC as ATTENTION_RPC_NAMES, CONSOLE_ATTENTION_KINDS, CONSOLE_ATTENTION_SEVERITIES } from '@zhin.js/console-protocol'
+import { ATTENTION_RPC as ATTENTION_RPC_NAMES, CONSOLE_ATTENTION_KINDS, CONSOLE_ATTENTION_SEVERITIES } from '@zhin.js/console'
 import { translate } from '../../i18n/locale.mjs'
 import { isUnsupportedRpcError } from '../../utils/console-auth-model.mjs'
 import { CONSOLE_PATHS } from '../../console-routes.mjs'

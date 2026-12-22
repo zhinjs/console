@@ -50,7 +50,7 @@ function fixture(kind='list') {
     '../utils/inbox-cache':{getInboxCacheScope:()=>authority.current(),isInboxCacheScopeActive:scope=>authority.active(scope)},
     './endpoint-detail/message-diagnostics.mjs':{createDiagnosticRequestGate,diagnosticConversationKey},
     './conversation-trace-model.mjs':model,
-    '@zhin.js/console-ui': { Button:'button', ErrorAlert:'error-alert', ...(Object.fromEntries(['Accordion','AccordionContent','AccordionItem','AccordionTrigger'].map(key=>[key,key]))) }, '../components/StatusState':{StatusState:'status-state'}, './ConversationUsage':{UsageSummary:'usage-summary',ContextUsage:'context-usage'},
+    '@zhin.js/ui': { Button:'button', ErrorAlert:'error-alert', ...(Object.fromEntries(['Accordion','AccordionContent','AccordionItem','AccordionTrigger'].map(key=>[key,key]))) }, '../components/StatusState':{StatusState:'status-state'}, './ConversationUsage':{UsageSummary:'usage-summary',ContextUsage:'context-usage'},
   }
   const module=compile(kind==='list'?'useConversationTraces':'ConversationTrace',mocks)
   hooks.mount(()=>kind==='list'?module.useConversationTraces(props.sessionKey,props.connectionScope,props.conversation):kind==='request'?module.RequestDetails(props):module.TurnDetails(props))
@@ -118,7 +118,7 @@ test('prompt sections render complete escaped text and ordered message roles, wi
   const simple=({children})=>require('react').createElement('section',null,children)
   const module=compile('ConversationTrace',{
     '../utils/auth':{},'../utils/inbox-cache':{},'./conversation-trace-model.mjs':model,
-    '@zhin.js/console-ui': { Button:simple, ErrorAlert:simple, ...(Object.fromEntries(['Accordion','AccordionContent','AccordionItem','AccordionTrigger'].map(key=>[key,simple]))) },'../components/StatusState':{StatusState:simple},'./ConversationUsage':{UsageSummary:simple,ContextUsage:simple},
+    '@zhin.js/ui': { Button:simple, ErrorAlert:simple, ...(Object.fromEntries(['Accordion','AccordionContent','AccordionItem','AccordionTrigger'].map(key=>[key,simple]))) },'../components/StatusState':{StatusState:simple},'./ConversationUsage':{UsageSummary:simple,ContextUsage:simple},
     })
   const long='  <script>danger()</script>\n'+'complete '.repeat(2000)+'END\n'
   const html=renderToStaticMarkup(require('react').createElement(module.RequestBody,{request:{...detail.requests[0],body:{system:long,tools:[{name:'tool',input_schema:{type:'object'}}],messages:[{role:'user',content:'first'},{role:'assistant',content:'second'},{role:'tool',content:[{type:'image',omitted:'media'}]}]}}}))
@@ -130,7 +130,7 @@ test('usage summary distinguishes total, cached and non-cached input without inv
   const simple = ({ children }) => children
   const { UsageSummary } = compile('ConversationUsage', {
     './conversation-trace-model.mjs': model,
-    '@zhin.js/console-ui': { Button: simple, Popover: simple, PopoverContent: simple, PopoverTrigger: simple }, '../components/StatusState': { StatusState: simple },
+    '@zhin.js/ui': { Button: simple, Popover: simple, PopoverContent: simple, PopoverTrigger: simple }, '../components/StatusState': { StatusState: simple },
     })
   const render = calls => renderToStaticMarkup(require('react').createElement(UsageSummary, { turns: [{ usage_calls: calls }] }))
   const html = render([{ prompt_tokens: 13184, cache_read_tokens: 11083, completion_tokens: 54 }])

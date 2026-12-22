@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { CONSOLE_RPC_PERMISSIONS, FEATURE_RPC_PERMISSIONS } from '@zhin.js/console-protocol'
+import { CONSOLE_RPC_PERMISSIONS, FEATURE_RPC_PERMISSIONS } from '@zhin.js/console'
 import {
   CONFIG_SOURCE_READ_PERMISSION, CONFIG_SOURCE_RPC, CONFIG_SOURCE_WRITE_PERMISSION, GLOBAL_FEATURE_READ_PERMISSION, globalConfigDeniedMessage,
   globalConfigReadOnlyNote, globalConfigUnsupportedMessage, globalConfigView, globalFeatureReadRequest,

@@ -1,4 +1,4 @@
-import { cn } from '@zhin.js/console-ui'
+import { cn } from '@zhin.js/ui'
 import { PluginConfigForm, type EditableConfigProps } from './PluginConfigForm'
 
 export interface PluginSettingsSectionProps extends EditableConfigProps {

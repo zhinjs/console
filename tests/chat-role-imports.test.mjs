@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { CHAT_ROLES_RPC, CHAT_ROLES_RPC_PERMISSIONS } from '@zhin.js/console-protocol'
+import { CHAT_ROLES_RPC, CHAT_ROLES_RPC_PERMISSIONS } from '@zhin.js/console'
 import {
   CHAT_ROLE_IMPORT_COPY, CHAT_ROLE_IMPORTS_ANCHOR, CHAT_ROLE_IMPORTS_PERMISSION, CHAT_ROLE_IMPORTS_RPC,
   canResolveChatRoleImports, chatRoleImportEffect, chatRoleImportGranted, chatRoleImportIdentity, chatRoleImportOutcomeCopy,

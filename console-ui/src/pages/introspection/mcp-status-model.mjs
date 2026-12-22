@@ -1,4 +1,4 @@
-import { isConsolePermission } from '@zhin.js/console-protocol'
+import { isConsolePermission } from '@zhin.js/console'
 import { translate } from '../../i18n/locale.mjs'
 import { parseRetryAfterSeconds } from '../../utils/retry-after.mjs'
 

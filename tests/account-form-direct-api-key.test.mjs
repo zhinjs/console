@@ -63,7 +63,7 @@ async function mountAccountForm({ view = makeView(), saveKeyResult = true, skipO
     './model.mjs': model,
     '../../i18n': { useI18n: () => ({ locale: 'zh-CN', t: (message, values) => translate('zh-CN', message, values) }) },
     'lucide-react': new Proxy({}, { get: () => 'icon' }),
-    '@zhin.js/console-ui': {
+    '@zhin.js/ui': {
       Button: 'button',
       Input: 'input',
       SelectField: 'select',

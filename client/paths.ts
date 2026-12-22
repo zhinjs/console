@@ -1,4 +1,4 @@
-import { DEFAULT_CONSOLE_BASE_PATH } from "@zhin.js/contract";
+import { DEFAULT_CONSOLE_BASE_PATH } from "@zhin.js/console/entries";
 
 /** 旧版 UI 路由前缀（侧栏注册路径可能带 /console/…，用于剥离相对 path） */
 export const CONSOLE_UI_LEGACY_PREFIX = DEFAULT_CONSOLE_BASE_PATH;

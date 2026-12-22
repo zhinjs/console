@@ -1,7 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { Link } from 'react-router-dom'
 import { History, KeyRound, MessageSquare, Pencil, Plus, Settings2, SlidersHorizontal, Trash2, Users } from 'lucide-react'
-import { Badge, Button, Card, Skeleton, useConfirm } from '@zhin.js/console-ui'
+import { Badge, Button, Card, Skeleton, useConfirm } from '@zhin.js/ui'
 import { useI18n } from '../../i18n'
 import { BotAccountCard, type BotAccountCardMenuItem } from '../../components/BotAccountCard'
 import { StatusState } from '../../components/StatusState'

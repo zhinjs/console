@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight, FileText, Filter, MoreHorizontal, RefreshCw, Search } from 'lucide-react'
-import { Button, Checkbox, cn, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, ErrorAlert, Input, ListItemButton, SelectField } from '@zhin.js/console-ui'
+import { Button, Checkbox, cn, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, ErrorAlert, Input, ListItemButton, SelectField } from '@zhin.js/ui'
 import { useI18n } from '../../i18n'
 import { selectedHistoryEntry } from './history-model.mjs'
 import { formatLogTime, getLevelMeta, LogInspector, type LogEntry, type LogWorkbenchActions, type LogWorkbenchState } from './LogWorkbench'

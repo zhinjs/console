@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronDown, ChevronRight, Lock, RefreshCw, RotateCcw, Search } from 'lucide-react'
-import { Alert, AlertDescription, Badge, Button, Card, cn, Input, Skeleton, Switch } from '@zhin.js/console-ui'
+import { Alert, AlertDescription, Badge, Button, Card, cn, Input, Skeleton, Switch } from '@zhin.js/ui'
 import { useI18n } from '../../i18n'
 import { StatusState } from '../../components/StatusState'
 import { ActionReceipt, useActionReceipt } from '../../components/ActionReceipt'

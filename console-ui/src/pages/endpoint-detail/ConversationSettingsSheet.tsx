@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { Check, ChevronRight, Copy, History, MoreHorizontal, Radio, Sparkles, SquareArrowOutUpRight, Stethoscope, UserMinus, Users } from 'lucide-react'
 import {
   Button, cn, Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger,
-} from '@zhin.js/console-ui'
+} from '@zhin.js/ui'
 import { useI18n } from '../../i18n'
 import { StatusState } from '../../components/StatusState'
 import { useConsoleAccess } from '../../hooks/use-console-access'

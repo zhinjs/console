@@ -17,7 +17,7 @@
  * 已重启并生效, or a timeout that says what to check. Pure: tests and components share it.
  */
 import { configurationRuntimeStatus } from './PluginConfigForm/config-live-status.mjs'
-import { ENV_MASK_CHAR, ENV_MASK_RUN, maskConsoleEnvValue } from '@zhin.js/console-protocol'
+import { ENV_MASK_CHAR, ENV_MASK_RUN, maskConsoleEnvValue } from '@zhin.js/console'
 import { instanceLifecycleApplied } from '../pages/ops/gateway-model.mjs'
 
 export const APPLY_OUTCOME_KINDS = Object.freeze(['applied', 'next-message', 'restart', 'failed'])

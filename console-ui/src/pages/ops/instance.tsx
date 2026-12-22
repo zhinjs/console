@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDownToLine, Download, Pause, Play, RefreshCw, RotateCcw, Square, Trash2, Upload } from 'lucide-react'
 import { useI18n } from '../../i18n'
-import { Alert, AlertDescription, AlertTitle, Badge, Button, Card, Checkbox, Input, PageHeader, PageShell, Skeleton, StatusDot, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@zhin.js/console-ui'
+import { Alert, AlertDescription, AlertTitle, Badge, Button, Card, Checkbox, Input, PageHeader, PageShell, Skeleton, StatusDot, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@zhin.js/ui'
 import { StatusState } from '../../components/StatusState'
 import { AnsiLines, AnsiText } from '../../components/AnsiText'
 import { hasLeadingTime } from '../../utils/ansi-log.mjs'

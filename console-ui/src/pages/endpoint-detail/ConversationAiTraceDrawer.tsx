@@ -11,7 +11,7 @@ import {
   SquareArrowOutUpRight,
   Wrench,
 } from 'lucide-react'
-import { Badge, Button, cn, ErrorAlert } from '@zhin.js/console-ui'
+import { Badge, Button, cn, ErrorAlert } from '@zhin.js/ui'
 import { SlideOverDrawer } from '../../components/SlideOverDrawer'
 import { StatusState } from '../../components/StatusState'
 import { useI18n } from '../../i18n'

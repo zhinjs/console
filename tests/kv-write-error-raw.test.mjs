@@ -71,11 +71,11 @@ function fixture({ kvSet, kvDelete, entries = [{ key: 'greeting', value: 'hi' }]
   }
   const ui = new Proxy({ Alert: 'alert', AlertTitle: 'alert-title', AlertDescription: 'alert-description', Button: 'button', ConfirmDialog: 'confirm-dialog', Dialog: 'dialog', DialogContent: 'dialog-content', DialogFooter: 'dialog-footer', DialogHeader: 'dialog-header', DialogTitle: 'dialog-title', DialogClose: 'dialog-close', Input: 'input' }, { get: (target, name) => target[name] ?? String(name) })
   const icons = new Proxy({}, { get: () => 'i' })
-  const ddl = compile(ddlSource, { react: hooks, '@zhin.js/console-ui': ui, 'lucide-react': icons })
+  const ddl = compile(ddlSource, { react: hooks, '@zhin.js/ui': ui, 'lucide-react': icons })
   const toasts = []
   let current = entries
   const view = compile(viewSource, {
-    react: hooks, '@zhin.js/console-ui': ui, 'lucide-react': icons,
+    react: hooks, '@zhin.js/ui': ui, 'lucide-react': icons,
     './ddl-outcome': { useDdlCheck: ddl.useDdlCheck, DdlCheckNotice: 'ddl-check-notice' },
     './RecordValueDisclosure': { RecordValueDisclosure: 'record-value' },
     './use-mutation': { useMutation: () => ({ busy: false, gate: { pending: false }, run: fn => fn() }) },

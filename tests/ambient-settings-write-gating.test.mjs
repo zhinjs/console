@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { consoleRpcPermission } from '@zhin.js/console-protocol'
+import { consoleRpcPermission } from '@zhin.js/console'
 import { ambientSettingsPermissions, ambientSettingsWriteAccess } from '../console-ui/src/pages/ambient-engagement-model.mjs'
 
 // #64 `ambient-settings-write-gating`: the 群聊插话 settings save with config:patch (and write 「只观察」

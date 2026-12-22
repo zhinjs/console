@@ -39,7 +39,7 @@ async function fixture({ actualPicker = false } = {}) {
     return module.exports
   }
   const { PersonalSessionModelPicker: Picker } = actualPicker ? await load('../console-ui/src/pages/PersonalSessionModelPicker.tsx', {
-    'lucide-react': { RefreshCw: 'icon' }, '@zhin.js/console-ui': { Button: 'button', SelectField: 'select', ErrorAlert: 'error' },
+    'lucide-react': { RefreshCw: 'icon' }, '@zhin.js/ui': { Button: 'button', SelectField: 'select', ErrorAlert: 'error' },
     '../utils/inbox-cache': { isInboxCacheScopeActive: captured => captured === scope },
     '../hooks/use-console-access': { useConsoleAccess: () => UNRESTRICTED_ACCESS },
     './inference/model.mjs': model, './personal-session-model.mjs': personal,
@@ -51,7 +51,7 @@ async function fixture({ actualPicker = false } = {}) {
     } },
   }) : {}
   const page = await load('../console-ui/src/pages/PersonalSessionPanel.tsx', {
-    '@zhin.js/console-ui': { SelectField: 'select', ErrorAlert: 'error' }, './inference/useInferenceManagement': { useInferenceManagement: management },
+    '@zhin.js/ui': { SelectField: 'select', ErrorAlert: 'error' }, './inference/useInferenceManagement': { useInferenceManagement: management },
     './inference/model.mjs': { inferenceError: error => error.message },
     './PersonalSessionModelPicker': { PersonalSessionModelPicker: actualPicker ? Picker : props => ({ type: 'picker', props: { ...props, send: () => sent.push(props) } }) },
     './personal-session-model.mjs': personal,

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { MessagesSquare } from 'lucide-react'
 import { useI18n } from '../i18n'
-import { Button, Input, Skeleton } from '@zhin.js/console-ui'
+import { Button, Input, Skeleton } from '@zhin.js/ui'
 import { StatusState } from '../components/StatusState'
 import { CONVERSATION_KIND_LABELS } from '../scope/scope-tree.mjs'
 import { useConversationList } from './features/use-feature-data'

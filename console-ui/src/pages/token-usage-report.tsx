@@ -9,7 +9,7 @@ import {
   KeyValueList, ListItemButton, ProgressMeter, SelectField, Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle,
   StatCard, StatGrid, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tabs, TabsList, TabsTrigger, Tooltip, TooltipContent, TooltipTrigger,
   cn, useContainerAtLeast,
-} from '@zhin.js/console-ui'
+} from '@zhin.js/ui'
 import { CacheLineChart, ModelLegend, SegmentDonut, StackedBarChart } from './token-usage-charts'
 import {
   buildColorMap,

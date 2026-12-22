@@ -6,11 +6,11 @@
  * 'global'`; the adapter / endpoint / conversation levels stay on `feature.toggle`.
  *
  * The permission and the request test are `FEATURE_GLOBAL_SWITCH_PERMISSION` / `isGlobalFeatureSwitch`
- * of `@zhin.js/console-protocol`, re-exported here under the Console's names.
+ * of `@zhin.js/console`, re-exported here under the Console's names.
  *
  * Pure: the pages and the tests share it.
  */
-import { FEATURE_GLOBAL_SWITCH_PERMISSION, isGlobalFeatureSwitch } from '@zhin.js/console-protocol'
+import { FEATURE_GLOBAL_SWITCH_PERMISSION, isGlobalFeatureSwitch } from '@zhin.js/console'
 import { phaseLabel } from '../ops/gateway-model.mjs'
 
 /** Permission of the global plugin switch (`FEATURE_GLOBAL_SWITCH_PERMISSION`). */

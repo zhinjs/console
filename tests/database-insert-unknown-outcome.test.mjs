@@ -67,7 +67,7 @@ function mocks(r) {
     './write-check': writeCheckModule(r),
     './use-mutation': { useMutation: () => ({ busy: false, gate: { pending: false }, run: async fn => fn() }) },
     '../../components/toast': { useToast: () => ({ success() {}, error(message) { r.toasts.push(message) } }) },
-    '@zhin.js/console-ui': { ConfirmDialog: 'confirm-dialog', ErrorAlert: 'error-alert', Button: 'button', Input: 'input', SelectField: 'select-field', Table: 'table', TableBody: 'tbody', TableCell: 'td', TableHead: 'th', TableHeader: 'thead', TableRow: 'tr', Alert: 'div', AlertDescription: 'div', AlertTitle: 'h3', Card: 'article', CardContent: 'section', Dialog: 'dialog', DialogContent: 'div', DialogHeader: 'div', DialogTitle: 'h2', DialogFooter: 'div', DialogClose: 'div' },
+    '@zhin.js/ui': { ConfirmDialog: 'confirm-dialog', ErrorAlert: 'error-alert', Button: 'button', Input: 'input', SelectField: 'select-field', Table: 'table', TableBody: 'tbody', TableCell: 'td', TableHead: 'th', TableHeader: 'thead', TableRow: 'tr', Alert: 'div', AlertDescription: 'div', AlertTitle: 'h3', Card: 'article', CardContent: 'section', Dialog: 'dialog', DialogContent: 'div', DialogHeader: 'div', DialogTitle: 'h2', DialogFooter: 'div', DialogClose: 'div' },
     './json-field': { JsonField: 'json-field' },
     './RecordValueDisclosure': { RecordValueDisclosure: 'disclosure' },
     'lucide-react': new Proxy({}, { get: () => 'i' }),

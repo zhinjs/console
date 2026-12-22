@@ -221,7 +221,7 @@ async function loadQuickSetupWorkspace({ view = emptyView(), savePlan, save } = 
     react: runtime.api,
     'react/jsx-runtime': jsxRuntime,
     'lucide-react': new Proxy({}, { get: () => 'icon' }),
-    '@zhin.js/console-ui': uiMocks,
+    '@zhin.js/ui': uiMocks,
     '../../i18n': localeModule,
     '../../components/toast': { useToast: () => ({ success: (msg) => toasts.push(msg), error: () => {} }) },
     './model.mjs': model,
@@ -266,7 +266,7 @@ async function loadQuickSetupWorkspace({ view = emptyView(), savePlan, save } = 
     'react-router-dom': { useSearchParams: () => [new URLSearchParams(), () => {}] },
     'lucide-react': new Proxy({}, { get: () => 'icon' }),
     '../../i18n': localeModule,
-    '@zhin.js/console-ui': uiMocks,
+    '@zhin.js/ui': uiMocks,
     '../../components/StatusState': { StatusState: 'status-state' },
     yaml: { parse: JSON.parse, stringify: JSON.stringify },
     './useInferenceManagement': { useInferenceManagement: () => mgmt },
@@ -428,7 +428,7 @@ async function mountAiHub(probeResponse) {
       useSearchParams: () => [new URLSearchParams(), () => {}],
     },
     'lucide-react': new Proxy({}, { get: () => 'icon' }),
-    '@zhin.js/console-ui': {
+    '@zhin.js/ui': {
       Button: 'button',
       Card: 'card',
       DropdownMenu: 'dropdown-menu',
@@ -529,7 +529,7 @@ test('onboarding renders 3-step progress card linking to /sandbox, /ai, and popu
     'react-router-dom': { Link: 'link', useNavigate: () => () => {} },
     'lucide-react': new Proxy({}, { get: () => 'icon' }),
     '../../i18n': localeModule,
-    '@zhin.js/console-ui': {
+    '@zhin.js/ui': {
       Button: 'button',
       Card: 'card',
       CardContent: 'card-content',

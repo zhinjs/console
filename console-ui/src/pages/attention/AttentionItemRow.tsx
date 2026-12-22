@@ -3,7 +3,7 @@ import { AlertCircle, AlertTriangle, ArrowUpRight, BellOff, FlaskConical, Info, 
 import type { LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { CONSOLE_PATHS } from '../../console-routes.mjs'
-import { Button, cn } from '@zhin.js/console-ui'
+import { Button, cn } from '@zhin.js/ui'
 import { useI18n } from '../../i18n'
 import { formatAttentionSince, type AttentionItem, type AttentionSeverity } from './attention-model.mjs'
 import { AttentionMorePanel, AttentionMoreToggle, attentionMoreId } from './AttentionMore'

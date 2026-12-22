@@ -53,7 +53,7 @@ async function renderPage(updateItem) {
     'react-router-dom': { useParams: () => ({ name: 'alpha' }), useSearchParams: () => [new URLSearchParams()], Link: 'a' },
     'lucide-react': new Proxy({}, { get: () => 'icon' }),
     '../i18n': localeModule,
-    '@zhin.js/console-ui': { Alert: 'alert', AlertDescription: 'alert-description', Badge: 'badge', Button: 'button', Card: 'card', CardContent: 'card-content',
+    '@zhin.js/ui': { Alert: 'alert', AlertDescription: 'alert-description', Badge: 'badge', Button: 'button', Card: 'card', CardContent: 'card-content',
       createPageChromeStore: () => ({}), Disclosure: 'disclosure', InlineCode: 'code', PageChromeActions: 'chrome-actions', PageChromeProvider: 'chrome-provider', PageHeader: 'page-header',
       PageShell: 'main', Skeleton: 'skeleton', useConfirm: () => ({ confirm: async () => false, ConfirmDialog: 'confirm' }), usePageChromeState: () => null },
     '../hooks/useDeveloperMode': { useDeveloperMode: () => [false, () => {}] },

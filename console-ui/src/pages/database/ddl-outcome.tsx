@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { AlertCircle, CheckCircle, Loader2, SearchCheck } from 'lucide-react'
-import { Alert, AlertDescription, AlertTitle, Button } from '@zhin.js/console-ui'
+import { Alert, AlertDescription, AlertTitle, Button } from '@zhin.js/ui'
 import { useI18n } from '../../i18n'
 import type { DdlCheckResult } from './ddl-outcome-model.mjs'
 

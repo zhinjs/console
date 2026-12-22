@@ -23,7 +23,7 @@ const REPORT = {
   packages: [
     row('@zhin.js/adapter-sandbox', { latest: '1.0.3', wanted: '1.0.3', updateAvailable: true }),
     row('zhin.js', { range: '^1.6.0', installed: '1.6.0', latest: '2.0.0', wanted: '1.7.2', latestInRange: false, updateAvailable: true, needsMigrate: true }),
-    row('@zhin.js/console-ui', { range: '^1.2.0', installed: '1.2.0', latest: '1.2.0', wanted: '1.2.0' }),
+    row('@zhin.js/ui', { range: '^1.2.0', installed: '1.2.0', latest: '1.2.0', wanted: '1.2.0' }),
     row('@zhin.js/gateway', { range: null, installed: '1.6.1', latest: '1.7.0', wanted: null, latestInRange: false, needsMigrate: true }),
   ],
 }
@@ -55,7 +55,7 @@ test('readVersionReport is defensive', () => {
 test('rows: Zhin, gateway, Console, then plugins; migrate wins over update', () => {
   const rows = versionRows(readVersionReport(REPORT), zh)
   assert.deepEqual(rows.map(item => [item.label, item.state]), [
-    ['Zhin', 'migrate'], ['网关', 'migrate'], ['Console ui', 'current'], ['adapter-sandbox', 'update'],
+    ['Zhin', 'migrate'], ['网关', 'migrate'], ['Console UI', 'current'], ['adapter-sandbox', 'update'],
   ])
   const zhin = rows[0]
   assert.equal(zhin.update, true, 'an in-range update still applies next to the migrate hint')
@@ -65,6 +65,8 @@ test('rows: Zhin, gateway, Console, then plugins; migrate wins over update', () 
   assert.equal(gateway.dependency, false)
   assert.equal(rows[2].wanted, null)
   assert.equal(versionPackageLabel('@zhin.js/gateway', en), 'Gateway')
+  assert.equal(versionPackageLabel('@zhin.js/console', en), 'Console')
+  assert.equal(versionPackageLabel('@zhin.js/console-ui', en), 'Console ui', 'older projects still list the pre-3.1 names')
   assert.deepEqual(versionRows(null, zh), [])
 })
 

@@ -1,4 +1,4 @@
-import { resolveConsoleHttpPermission } from '@zhin.js/console-protocol'
+import { resolveConsoleHttpPermission } from '@zhin.js/console'
 import { translate, localizeSchemaField } from '../i18n/locale.mjs'
 import { validDiagnosticConversation } from './endpoint-detail/message-diagnostics.mjs'
 const string = value => typeof value === 'string' && value.length > 0

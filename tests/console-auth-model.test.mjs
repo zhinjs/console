@@ -16,7 +16,7 @@ test('auth routes sit under {apiBase}/api and match the Host contract', () => {
   assert.equal(authUrl('http://127.0.0.1:8086/', CONSOLE_AUTH_ROUTES.LOGIN), 'http://127.0.0.1:8086/api/auth/login')
   assert.deepEqual(Object.values(CONSOLE_AUTH_ROUTES).sort(), [
     '/auth/login', '/auth/logout', '/auth/me', '/auth/password', '/auth/setup', '/auth/setup/database',
-    '/auth/setup/database/test', '/auth/tokens', '/auth/tokens/revoke',
+    '/auth/setup/database/test', '/auth/ticket', '/auth/tokens', '/auth/tokens/revoke',
   ])
 })
 

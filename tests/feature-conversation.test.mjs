@@ -207,7 +207,7 @@ test('per-endpoint conversation override counts are optional on the matrix and i
 })
 
 test('conversation keys are the protocol helpers under the Console field names', async () => {
-  const protocol = await import('@zhin.js/console-protocol')
+  const protocol = await import('@zhin.js/console')
   const ref = { adapter: 'qq', endpoint: '10001', kind: 'group', id: 'a/b%c:d' }
   assert.equal(conversationKey(ref), protocol.formatFeatureConversationKey({ adapter: 'qq', endpointId: '10001', kind: 'group', id: 'a/b%c:d' }))
   assert.deepEqual(parseConversationKey(conversationKey(ref)), ref)

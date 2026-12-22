@@ -289,7 +289,7 @@ test('OneScreenConfig renders 服务商 · 模型名 across default chat, 更多
     react: runtime.api,
     'react/jsx-runtime': jsxRuntime,
     'lucide-react': new Proxy({}, { get: () => 'icon' }),
-    '@zhin.js/console-ui': {
+    '@zhin.js/ui': {
       Alert: 'alert',
       AlertDescription: 'alert-description',
       Badge: 'badge',

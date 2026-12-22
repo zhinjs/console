@@ -12,13 +12,13 @@ import { ROUTE_PERMISSIONS, buildNavigation } from '../console-ui/src/navigation
 import { CONSOLE_PATHS } from '../console-ui/src/console-routes.mjs'
 import { createConsoleAccess } from '../console-ui/src/utils/console-access.mjs'
 import { translate } from '../console-ui/src/i18n/locale.mjs'
-import { CONSOLE_PERMISSION_LIST as UPSTREAM_PERMISSION_LIST } from '@zhin.js/console-protocol'
+import { CONSOLE_PERMISSION_LIST as UPSTREAM_PERMISSION_LIST } from '@zhin.js/console'
 
 const zh = (message, values) => translate('zh-CN', message, values)
 const en = (message, values) => translate('en', message, values)
 const read = path => readFileSync(new URL(`../console-ui/src/${path}`, import.meta.url), 'utf8')
 
-// The protocol catalog, from the published `@zhin.js/console-protocol`.
+// The protocol catalog, from the published `@zhin.js/console`.
 const PROTOCOL_PERMISSIONS = [...UPSTREAM_PERMISSION_LIST]
 
 const user = (id, bindings, extra = {}) => ({ id, username: id, displayName: id, disabled: false, bindings, ...extra })

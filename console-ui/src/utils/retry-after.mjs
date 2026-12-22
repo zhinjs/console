@@ -1,5 +1,5 @@
 /**
- * The one `Retry-After` reader of the Console (console#124). Neither `@zhin.js/console-protocol` nor
+ * The one `Retry-After` reader of the Console (console#124). Neither `@zhin.js/console` nor
  * `@zhin.js/client` exports a parser, so this mirrors `parseRetryAfterMs` of `@zhin.js/plugin-runtime`
  * (#1250 b80, the parser the gateway and the instance use); `tests/retry-after.test.mjs` checks the
  * two agree whenever that package is installed.

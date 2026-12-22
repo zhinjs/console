@@ -1,7 +1,7 @@
 /*
  * Universal <BotAccountCard> v5 — Yunzai / Yenai-inspired Bot Status Card.
  * Squircle ambient-halo avatar + 3-layer structured info flow + translucent stats bar.
- * Built strictly on @zhin.js/console-ui soft-card tokens (ADR 0063 D34–D41).
+ * Built strictly on @zhin.js/ui soft-card tokens (ADR 0063 D34–D41).
  */
 @layer components {
   .console-bot-card {

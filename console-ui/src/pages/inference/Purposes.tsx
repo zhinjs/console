@@ -1,7 +1,7 @@
 import { useI18n } from '../../i18n'
 import { useEffect, useState } from 'react'
 import { ArrowDown, ArrowUp, MoreHorizontal, Plus, Trash2 } from 'lucide-react'
-import { Alert, AlertDescription, AlertTitle, Button, Card, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, InlineCode, Input, SearchableSelectField, type SearchableSelectOption, SelectField, Switch, useConfirm } from '@zhin.js/console-ui'
+import { Alert, AlertDescription, AlertTitle, Button, Card, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, InlineCode, Input, SearchableSelectField, type SearchableSelectOption, SelectField, Switch, useConfirm } from '@zhin.js/ui'
 import { pluginRpc } from '../../utils/plugin-rpc'
 import { useConsoleAccess } from '../../hooks/use-console-access'
 import { hasConsolePermission } from '../../utils/console-access.mjs'

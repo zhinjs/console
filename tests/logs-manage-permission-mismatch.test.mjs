@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { resolveConsoleHttpPermission } from '@zhin.js/console-protocol'
+import { resolveConsoleHttpPermission } from '@zhin.js/console'
 import { logManageAccess } from '../console-ui/src/pages/logs/read-state.mjs'
 
 // #64 `logs-manage-permission-mismatch`: 「清空」「清理」 (DELETE /logs, POST /logs/cleanup) were gated on

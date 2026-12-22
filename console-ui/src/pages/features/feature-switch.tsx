@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Loader2, Lock } from 'lucide-react'
 import { useI18n } from '../../i18n'
-import { Badge, Switch } from '@zhin.js/console-ui'
+import { Badge, Switch } from '@zhin.js/ui'
 import { adapterHref, endpointHref, featureGlobalHref } from '../../console-routes.mjs'
 import { featureSwitchState, type FeatureLock } from './feature-model.mjs'
 import type { ReactNode } from 'react'
