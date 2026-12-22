@@ -43,7 +43,7 @@ test('onboarding-model provides 7 popular channels and 3-step live completion tr
       { adapter: 'telegram', status: 'online', connected: true },
       { adapter: 'qq', status: 'offline', connected: false },
     ]),
-    { onlineChannelCount: 1, installedAdapters: ['qq', 'telegram'], sandboxMessageCount: null },
+    { onlineChannelCount: 1, installedAdapters: ['qq', 'telegram'], sandboxInstalled: true, sandboxMessageCount: null },
   )
 
   // Fresh state: 0/3 done, next step is sandbox
@@ -114,7 +114,7 @@ test('OnboardingPage renders live completion badges, popular channel actions, an
   const deps = {
     react: runtime.api,
     'react/jsx-runtime': jsxRuntime,
-    'react-router-dom': { Link: 'link', useNavigate: () => (to) => navigated.push(to) },
+    'react-router-dom': { Link: 'link', useHref: to => `/base${to}`, useNavigate: () => (to) => navigated.push(to) },
     'lucide-react': new Proxy({}, { get: () => 'icon' }),
     '../../i18n': localeModule,
     '@zhin.js/ui': {
@@ -150,6 +150,7 @@ test('OnboardingPage renders live completion badges, popular channel actions, an
     },
     '../../contracts/zhin-console': { CONSOLE_REST: { INTROSPECTION: '/api/introspection' }, ENDPOINT_RPC: { LIST: 'endpoint.list' } },
     '../../console-routes.mjs': { CONSOLE_PATHS, adapterHref: id => `/scope/${id}` },
+    '../../hooks/use-instance-recovery': { useInstanceRecovery: () => {} },
     './adapter-install': { AdapterInstallSection: 'adapter-install' },
     './onboarding-model.mjs': onboardingModel,
     './onboarding.css': {},

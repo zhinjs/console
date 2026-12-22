@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useHref, useNavigate } from 'react-router-dom'
 import { ArrowRight, CheckCircle2, MessageSquare, Radio, Sparkles } from 'lucide-react'
 import { useI18n } from '../../i18n'
 import { Button, Card, CardContent, CardHeader, CardTitle, PageHeader, PageShell, StatusBadge, Tile } from '@zhin.js/ui'
 import { StatusState } from '../../components/StatusState'
 import { useConsoleSession } from '../../hooks/use-console-session'
 import { useConsoleAccess } from '../../hooks/use-console-access'
+import { useInstanceRecovery } from '../../hooks/use-instance-recovery'
 import { hasConsolePermission } from '../../utils/console-access.mjs'
 import { currentOnboarding } from '../../utils/console-session.mjs'
 import { markOnboarding } from '../../utils/onboarding-store'
@@ -15,13 +16,14 @@ import { CONSOLE_REST, ENDPOINT_RPC } from '../../contracts/zhin-console'
 import { adapterHref, CONSOLE_PATHS as P } from '../../console-routes.mjs'
 import type { OnboardingFlowStep } from '../../utils/console-auth-model.mjs'
 import type { OnboardingStepStatus } from '../../contracts/console-auth'
-import { AdapterInstallSection } from './adapter-install'
+import { AdapterInstallSection, SandboxInstall } from './adapter-install'
 import {
   POPULAR_CHANNELS,
   SANDBOX_MESSAGED_STORAGE_KEY,
   SANDBOX_VISITED_STORAGE_KEY,
   buildOnboardingSteps,
   hasConfiguredAiModel,
+  installsOnlySandbox,
   summarizeLiveChannels,
   type OnboardingStepItem,
 } from './onboarding-model.mjs'
@@ -75,6 +77,13 @@ export default function OnboardingPage() {
   // `undefined` until the endpoint list loads (or without permission): saved progress is used meanwhile.
   const [onlineChannelCount, setOnlineChannelCount] = useState<number | undefined>(undefined)
   const [sandboxMessageCount, setSandboxMessageCount] = useState<number | null | undefined>(canReadChannels ? undefined : null)
+  const [sandboxInstalled, setSandboxInstalled] = useState<boolean | undefined>(undefined)
+  // The list once had no Sandbox: this page's routes predate it, so opening it needs a full load.
+  const [sandboxRouteStale, setSandboxRouteStale] = useState(false)
+  const [sandboxInstalling, setSandboxInstalling] = useState(false)
+  const sandboxUrl = useHref(P.sandbox)
+  const [reads, setReads] = useState(0)
+  useInstanceRecovery(() => setReads(count => count + 1))
   const [installedAdapters, setInstalledAdapters] = useState<readonly string[]>([])
   const [selectedPackage, setSelectedPackage] = useState<string>('')
   const [adapterReady, setAdapterReady] = useState(false)
@@ -106,10 +115,14 @@ export default function OnboardingPage() {
             ? payload
             : payload && typeof payload === 'object' && Array.isArray((payload as { endpoints?: unknown[] }).endpoints)
               ? (payload as { endpoints: unknown[] }).endpoints
-              : []
+              : null
+          // An unknown reply says nothing about what is installed: saved progress is used.
+          if (!rows) { setSandboxMessageCount(null); return }
           const summary = summarizeLiveChannels(rows)
           setOnlineChannelCount(summary.onlineChannelCount)
           setInstalledAdapters(summary.installedAdapters)
+          setSandboxInstalled(summary.sandboxInstalled)
+          if (!summary.sandboxInstalled) setSandboxRouteStale(true)
           setSandboxMessageCount(summary.sandboxMessageCount)
           if ((summary.sandboxMessageCount ?? 0) > 0) {
             writeFlag(SANDBOX_MESSAGED_STORAGE_KEY)
@@ -126,12 +139,13 @@ export default function OnboardingPage() {
       active = false
       controller.abort()
     }
-  }, [canReadAi, canReadChannels])
+  }, [canReadAi, canReadChannels, reads])
 
   const progress = buildOnboardingSteps(state, {
     sandboxVisited,
     sandboxMessaged,
     sandboxMessageCount,
+    sandboxInstalled,
     aiConfigured,
     onlineChannelCount: adapterReady ? Math.max(1, onlineChannelCount ?? 0) : onlineChannelCount,
     installedAdapters,
@@ -258,6 +272,10 @@ export default function OnboardingPage() {
                       </div>
                       <p className="console-onboarding-item-desc">{i18n.t(step.description)}</p>
 
+                      {step.id === 'sandbox' && canInstall && (step.needsInstall || sandboxInstalling) ? (
+                        <SandboxInstall onBusyChange={setSandboxInstalling} onReady={() => window.location.assign(sandboxUrl)} />
+                      ) : null}
+
                       {step.id === 'channel' ? (
                         <div className="console-onboarding-channel-section">
                           <div className="console-onboarding-channels" role="group" aria-label={i18n.t('常用聊天渠道')}>
@@ -312,7 +330,14 @@ export default function OnboardingPage() {
                             <div className="console-onboarding-installer">
                               <AdapterInstallSection
                                 selectedPackage={selectedPackage}
-                                onAdapterReady={() => {
+                                onAdapterReady={packages => {
+                                  if (installsOnlySandbox(packages)) {
+                                    setSandboxInstalled(true)
+                                    // Unknown until the list is read again: the earlier 404 visit must not count.
+                                    setSandboxMessageCount(undefined)
+                                    setReads(count => count + 1)
+                                    return
+                                  }
                                   setAdapterReady(true)
                                   void mark('adapters', 'done')
                                 }}
@@ -330,9 +355,9 @@ export default function OnboardingPage() {
                     </div>
 
                     <div className="console-onboarding-item-actions">
-                      {step.id === 'sandbox' ? (
+                      {step.id === 'sandbox' && !(canInstall && (step.needsInstall || sandboxInstalling)) ? (
                         <Button asChild variant={isNext ? 'primary' : 'secondary'} size="sm">
-                          <Link to={P.sandbox} onClick={handleSandboxLaunch}>
+                          <Link to={step.needsInstall ? P.marketplace : P.sandbox} reloadDocument={!step.needsInstall && sandboxRouteStale} onClick={step.needsInstall ? undefined : handleSandboxLaunch}>
                             {i18n.t(step.cta)}
                             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                           </Link>

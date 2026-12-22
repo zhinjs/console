@@ -50,6 +50,8 @@ export const progressiveOnboardingMessages = Object.freeze({
   "在内置体验区发一句「你好」，立刻确认机器人正常回复。": "Say \"Hello\" in the built-in Sandbox to see your bot reply immediately.",
   "还没接入 AI 时机器人只回应命令：在内置体验区发送 hello 命令（如 /hello，实际前缀见体验区「快捷操作与语法」），确认机器人正常回复。": "Without an AI model your bot only answers commands: send the hello command in the built-in Sandbox (e.g. /hello; the Sandbox's \"Shortcuts and syntax\" panel shows the actual prefix) to see it reply.",
   "打开试聊": "Open Sandbox",
+  "安装沙盒": "Install Sandbox",
+  "这个项目还没有装沙盒（浏览器里的模拟聊天窗口）。装上后不用任何平台账号，就能直接和机器人对话。": "This project does not have the Sandbox yet, a simulated chat window in the browser. Install it to talk to your bot without any platform account.",
   "接入 AI 模型": "Connect an AI model",
   "粘贴一个 API Key 并选定默认聊天模型，开启智能对话。": "Paste an API key and pick a default chat model to enable AI replies.",
   "前往 AI 中心": "Open AI Center",

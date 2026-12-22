@@ -526,7 +526,7 @@ test('onboarding renders 3-step progress card linking to /sandbox, /ai, and popu
   const deps = {
     react: runtime.api,
     'react/jsx-runtime': jsxRuntime,
-    'react-router-dom': { Link: 'link', useNavigate: () => () => {} },
+    'react-router-dom': { Link: 'link', useHref: to => `/base${to}`, useNavigate: () => () => {} },
     'lucide-react': new Proxy({}, { get: () => 'icon' }),
     '../../i18n': localeModule,
     '@zhin.js/ui': {
@@ -547,9 +547,10 @@ test('onboarding renders 3-step progress card linking to /sandbox, /ai, and popu
     '../../utils/console-session.mjs': { currentOnboarding: () => fresh },
     '../../utils/onboarding-store': { markOnboarding: async () => ({ saved: 'host' }) },
     '../../utils/auth': { apiFetch: async () => new Response('{}', { status: 404 }) },
-    '../../utils/console-rpc': { requestConsole: async () => [] },
+    '../../utils/console-rpc': { requestConsole: async () => [{ adapter: 'sandbox', status: 'online', connected: true }] },
     '../../contracts/zhin-console': { CONSOLE_REST: { INTROSPECTION: '/api/introspection' }, ENDPOINT_RPC: { LIST: 'endpoint.list' } },
     '../../console-routes.mjs': { CONSOLE_PATHS, adapterHref: id => `/scope/${id}` },
+    '../../hooks/use-instance-recovery': { useInstanceRecovery: () => {} },
     './adapter-install': { AdapterInstallSection: 'adapter-install' },
     './onboarding-model.mjs': onboardingModel,
     './onboarding.css': {},

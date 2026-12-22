@@ -3,6 +3,9 @@ import type { ConsoleOnboardingState } from '../../contracts/console-auth'
 export const SANDBOX_VISITED_STORAGE_KEY: string
 export const SANDBOX_MESSAGED_STORAGE_KEY: string
 
+export const SANDBOX_PACKAGE: string
+export function installsOnlySandbox(packages: readonly string[]): boolean
+
 export interface PopularChannel {
   readonly id: string
   readonly label: string
@@ -19,6 +22,8 @@ export interface OnboardingLiveStatus {
   sandboxMessaged?: boolean
   /** Messages the Sandbox received; `null` when the Host reports none, `undefined` before loading. */
   sandboxMessageCount?: number | null
+  /** `false` once the endpoint list is known to have no Sandbox; `undefined` when unknown. */
+  sandboxInstalled?: boolean
   aiConfigured?: boolean
   /** Online real channels; `undefined` when the endpoint list is unknown (saved progress is used). */
   onlineChannelCount?: number
@@ -39,6 +44,8 @@ export interface OnboardingStepItem {
   skipped: boolean
   optional: boolean
   liveDetected: boolean
+  /** Sandbox step only: the Sandbox adapter is missing, so there is no page to open yet. */
+  needsInstall?: boolean
   onlineChannelCount?: number
 }
 
@@ -55,6 +62,7 @@ export function hasConfiguredAiModel(inferencePayload: unknown, bindingsPayload?
 export function summarizeLiveChannels(endpoints: unknown): {
   onlineChannelCount: number
   installedAdapters: string[]
+  sandboxInstalled: boolean
   sandboxMessageCount: number | null
 }
 export function buildOnboardingSteps(
