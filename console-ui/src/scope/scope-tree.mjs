@@ -131,7 +131,7 @@ export function scopeKey(scope) {
   }
 }
 
-// Mirrors `@zhin.js/console-protocol` feature.ts (ADR 0055 §1).
+// Mirrors `@zhin.js/console` feature.ts (ADR 0055 §1).
 const ALIAS = /^[a-z0-9][a-z0-9-]*$/u
 const ENDPOINT_ID = /^[^/~\0]{1,128}$/u
 

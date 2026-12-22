@@ -59,7 +59,7 @@ import {
   TabsTrigger,
   Textarea,
   useConfirm,
-} from '@zhin.js/console-ui'
+} from '@zhin.js/ui'
 import { ConversationSidebar } from './ConversationSidebar'
 import { ConversationAiTraceDrawer } from './ConversationAiTraceDrawer'
 import { GroupMembersDrawer } from './GroupMembersDrawer'

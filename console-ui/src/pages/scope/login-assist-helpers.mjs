@@ -5,7 +5,7 @@
  * - the hosted captcha helper (`buildCaptchaHelperUrl`, `parseCaptchaHelperPayload`,
  *   `parseCaptchaHelperMessage`, …) — `packages/im/core/src/built/login-captcha.ts`
  *
- * The Console depends on the published `@zhin.js/console-protocol` only, which does not ship these.
+ * The Console depends on the published `@zhin.js/console` only, which does not ship these.
  * Keep the behaviour byte-for-byte identical to core (tests/login-assist-helpers.test.mjs checks the
  * same vectors and URLs core produces). Error texts are core's authored Chinese copy; the UI shows
  * them through `i18n.t`.

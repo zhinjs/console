@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Input } from '@zhin.js/console-ui'
+import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Input } from '@zhin.js/ui'
 import { useI18n } from '../../i18n'
 import { DEFAULT_REACTIONS, type ReactionOption } from './message-actions-model.mjs'
 

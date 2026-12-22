@@ -10,7 +10,7 @@ import { BEHAVIOR_CHOICES } from '../console-ui/src/pages/ambient-engagement-mod
 
 const require = createRequire(import.meta.url)
 const compilerOptions = { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX }
-const { RadioGroup, RadioGroupItem } = await import('@zhin.js/console-ui')
+const { RadioGroup, RadioGroupItem } = await import('@zhin.js/ui')
 
 async function page(file) {
   const source = await readFile(new URL(`../console-ui/src/pages/${file}.tsx`, import.meta.url), 'utf8')

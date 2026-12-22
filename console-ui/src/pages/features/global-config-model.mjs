@@ -7,10 +7,10 @@
  *   (secrets masked by the Host), for identities with only `feature.view` / `feature.configure`;
  * - `denied`: neither.
  *
- * Permissions come from `@zhin.js/console-protocol` (`CONSOLE_RPC_PERMISSIONS`,
+ * Permissions come from `@zhin.js/console` (`CONSOLE_RPC_PERMISSIONS`,
  * `FEATURE_RPC_PERMISSIONS`), never hard-coded. Pure: the page and the tests share it.
  */
-import { CONSOLE_RPC_PERMISSIONS, FEATURE_RPC, FEATURE_RPC_PERMISSIONS } from '@zhin.js/console-protocol'
+import { CONSOLE_RPC_PERMISSIONS, FEATURE_RPC, FEATURE_RPC_PERMISSIONS } from '@zhin.js/console'
 import { hasConsolePermission } from '../../utils/console-access.mjs'
 
 /** RPC that reads the raw configuration source. */

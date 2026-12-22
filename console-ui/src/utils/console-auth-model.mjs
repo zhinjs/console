@@ -3,9 +3,9 @@ import { parseRetryAfterSeconds } from './retry-after.mjs'
 
 /**
  * REST paths under `{apiBase}/api` (`CONSOLE_AUTH_ROUTES`) and `onboarding.update` (ADR 0053 §4),
- * from `@zhin.js/console-protocol`.
+ * from `@zhin.js/console`.
  */
-export { CONSOLE_AUTH_ROUTES, ONBOARDING_RPC } from '@zhin.js/console-protocol'
+export { CONSOLE_AUTH_ROUTES, ONBOARDING_RPC } from '@zhin.js/console'
 
 export const API_PREFIX = '/api'
 

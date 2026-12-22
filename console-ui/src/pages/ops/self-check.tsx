@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, CheckCircle2, CircleSlash, Loader2, RefreshCw, XCircle } from 'lucide-react'
 import { useI18n } from '../../i18n'
-import { Badge, Button, Card, PageHeader, PageShell } from '@zhin.js/console-ui'
+import { Badge, Button, Card, PageHeader, PageShell } from '@zhin.js/ui'
 import { getApiBase, getToken } from '../../utils/auth'
 import { CONSOLE_PATHS } from '../../console-routes.mjs'
 import {

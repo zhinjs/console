@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowRight, Eye, EyeOff, KeyRound, Loader2, Sparkles } from 'lucide-react'
-import { Alert, AlertDescription, AlertTitle, Button, Card, ErrorAlert, Input, SelectField } from '@zhin.js/console-ui'
+import { Alert, AlertDescription, AlertTitle, Button, Card, ErrorAlert, Input, SelectField } from '@zhin.js/ui'
 import { useI18n } from '../../i18n'
 import { useToast } from '../../components/toast'
 import {

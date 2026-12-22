@@ -51,13 +51,13 @@ https://console.zhin.dev/#apiBaseUrl=127.0.0.1:8086&token=<令牌>
 - 初始化令牌（`/api/system/status` 返回 403 且 `/auth/me` 报告 `bootstrap` + `setupRequired`）只打开初始化向导：第 1 步数据库（保持当前数据库，或选择驱动、填写连接、测试、保存后等待 Host 重启），第 2 步创建所有者；完成后改用所有者会话并进入 `/onboarding`。初始化令牌不会保存到「已保存的连接」，也只保留在本次浏览器会话。
 - 引导页 `/onboarding`：AI、聊天平台、完成三步，可跳过；进度优先读 Host 报告的 `onboarding`（`/auth/setup` 或 `/auth/me`），用 `onboarding.update` RPC 记录；Host 不支持时保存在本浏览器。未完成时页面顶部显示入口横幅。
 - 个人设置 `/account`（顶栏用户名进入）：修改密码（`POST /api/auth/password`，成功后换用 Host 返回的新会话），我的 API 令牌（`/api/auth/tokens` 列表 / 新建 / 吊销，明文只显示一次）。
-- 409 = 已初始化（初始化令牌失效，提示改用账号登录）；429 = 登录限速（读 `Retry-After`，期间禁用登录按钮）。路由常量来自 `@zhin.js/console-protocol`（`CONSOLE_AUTH_ROUTES`）；回复类型在 `console-ui/src/contracts/console-auth.ts`（协议包不导出网关的回复形状）。
+- 409 = 已初始化（初始化令牌失效，提示改用账号登录）；429 = 登录限速（读 `Retry-After`，期间禁用登录按钮）。路由常量来自 `@zhin.js/console`（`CONSOLE_AUTH_ROUTES`）；回复类型在 `console-ui/src/contracts/console-auth.ts`（协议包不导出网关的回复形状）。
 
 Console 没有单独的演示构建：公开演示是一台真实 Host，访客用只读身份登录，看到的分区与按钮由 Host 报告的权限决定（`console-ui/src/utils/console-access.mjs`）。
 
 ## 导航
 
-导航按 zhinjs/zhin ADR 0052 分为六个区，前四个是「日常」，后两个是「管理」（`console-ui/src/navigation-sections.mjs`，路由表 `console-ui/src/console-routes.mjs`）。外壳按 `@zhin.js/console-ui` 1.3.0「柔光卡片」设计稿（Main）绘制：宽于 48rem 时，页面顶部是随页面滚动的顶栏——左边品牌，中间六个区（当前区是带名字的黑色 NavPill，其余是圆形 NavIcon，点开进入该区第一个页面），右边是快速跳转（Ctrl/⌘ K）、底部日志面板（Ctrl `）、需要你处理、实时连接状态和圆形账号按钮（个人设置、界面语言、显示模式、退出）。当前区的页面以 Chip 排在顶栏下方（「功能」分「核心」与「插件页面」两组；「访问控制」的四个页面用分段控件切换）；一级页面顶部有极光背景。手机（< 48rem）把区放进底部悬浮的 TabBar（前四个区 +「更多」，「更多」打开列出全部页面的抽屉，Esc 或点遮罩关闭）。内容最宽 1280px（组件库的 `data` 宽度）。
+导航按 zhinjs/zhin ADR 0052 分为六个区，前四个是「日常」，后两个是「管理」（`console-ui/src/navigation-sections.mjs`，路由表 `console-ui/src/console-routes.mjs`）。外壳按组件库 1.3.0（当时名为 `@zhin.js/console-ui`）的「柔光卡片」设计稿（Main）绘制：宽于 48rem 时，页面顶部是随页面滚动的顶栏——左边品牌，中间六个区（当前区是带名字的黑色 NavPill，其余是圆形 NavIcon，点开进入该区第一个页面），右边是快速跳转（Ctrl/⌘ K）、底部日志面板（Ctrl `）、需要你处理、实时连接状态和圆形账号按钮（个人设置、界面语言、显示模式、退出）。当前区的页面以 Chip 排在顶栏下方（「功能」分「核心」与「插件页面」两组；「访问控制」的四个页面用分段控件切换）；一级页面顶部有极光背景。手机（< 48rem）把区放进底部悬浮的 TabBar（前四个区 +「更多」，「更多」打开列出全部页面的抽屉，Esc 或点遮罩关闭）。内容最宽 1280px（组件库的 `data` 宽度）。
 
 | 区 | 菜单里的页面 | 不在菜单里、从上级页面进入 |
 |------|------|------|
@@ -82,13 +82,13 @@ Console 没有单独的演示构建：公开演示是一台真实 Host，访客�
 
 「技能助手」（`/features/ai/skills`）：状态来自 `pluginRpc('root', 'skills')`（Host 方法 `plugin.root.skills`，需要令牌持有 `skills:read`），页面只读统计并提供“管理模型用途”入口。管理员在 `/features/ai?tab=purposes`（“用途”页）管理六种决策用途的模式与 Profile；不再读取、猜测或写入旧的 `ai.decisions`／插件 Provider 绑定。
 
-「运维 → 实例」（zhinjs/zhin ADR 0054 §4–§5，`pages/ops/instance.tsx`）：`gateway.instance.status` / `logs`（`status.view`，每 3 秒 / 2 秒轮询可见页）、`start` / `stop` / `restart`（`ops.restart`，先确认）；依赖面板 `gateway.packages.list`（`feature.view`），安装 / 卸载 / 更新（`plugin.manage`）先调 `gateway.packages.plan` 再确认，执行时订阅事件流 `gateway.packages.progress` 显示阶段、包管理器输出与回滚结果。安装结果带 `needsConfiguration` 时（插件 Schema 有无默认值的必填字段，ADR 0053 §2 第 4 步），每个插件显示「需要配置」卡片（缺少的配置项与环境变量），按钮打开按 Schema 生成的配置表单（`pages/ops/plugin-declare.tsx`，预填 Schema 默认值；Host 无字段定义时改为 JSON），提交调用 `gateway.plugins.declare { package, instanceKey, config }`（阶段含 `configure`，失败回滚配置；400 `invalid_input` 的字段错误就地显示并保留草稿）。引导第 4 步与插件市场安装后同样进入此表单。网关 RPC 名称与权限从 `@zhin.js/console-protocol` 导入（`contracts/gateway.ts` 重新导出，并定义回复载荷类型）；Host 不认识这些 RPC 时显示「需要新版网关」。
+「运维 → 实例」（zhinjs/zhin ADR 0054 §4–§5，`pages/ops/instance.tsx`）：`gateway.instance.status` / `logs`（`status.view`，每 3 秒 / 2 秒轮询可见页）、`start` / `stop` / `restart`（`ops.restart`，先确认）；依赖面板 `gateway.packages.list`（`feature.view`），安装 / 卸载 / 更新（`plugin.manage`）先调 `gateway.packages.plan` 再确认，执行时订阅事件流 `gateway.packages.progress` 显示阶段、包管理器输出与回滚结果。安装结果带 `needsConfiguration` 时（插件 Schema 有无默认值的必填字段，ADR 0053 §2 第 4 步），每个插件显示「需要配置」卡片（缺少的配置项与环境变量），按钮打开按 Schema 生成的配置表单（`pages/ops/plugin-declare.tsx`，预填 Schema 默认值；Host 无字段定义时改为 JSON），提交调用 `gateway.plugins.declare { package, instanceKey, config }`（阶段含 `configure`，失败回滚配置；400 `invalid_input` 的字段错误就地显示并保留草稿）。引导第 4 步与插件市场安装后同样进入此表单。网关 RPC 名称与权限从 `@zhin.js/console` 导入（`contracts/gateway.ts` 重新导出，并定义回复载荷类型）；Host 不认识这些 RPC 时显示「需要新版网关」。
 
 「运维 → 环境变量」（zhinjs/zhin#1250，`pages/env.tsx`）：`env:get` 在新版 Host 上只返回打码值（`format: 'masked'`，每个变量 `{ key, masked, hasValue, isReference? }`，不含长度），页面默认显示打码值；本页自己打码的值（新填写的待保存值、旧版 Host 的密钥行、保存后读回不一致的提示）与 Host 的 `maskConsoleEnvValue` 规则一致：按 dotenv 读到的值计算（去掉引号、行内注释与首尾空白），不足 16 个字符只显示固定宽度的 `●●●●●●●●`，16 个字符及以上显示首尾各 2 个字符，掩码宽度固定、不暴露长度；每行「显示」调用 `env:reveal { filename, key }`（需要 `ops.env.read` + `ops.env.write`，Host 记入审计），取回的原文只留在当前页面组件里，隐藏、保存、切换文件或离开页面即清除；保存只提交改动的变量（`env:save { filename, changes }`），打码占位在本地和 Host 都会被拒绝。未保存的改动（可能含密钥，包括显示后再编辑的值）在切换文件时保留，离开页面前先确认，离开后从内存中丢弃；编辑未显示过的已有值时留空不会直接应用，需点「确认清空」。旧 Host 没有「测试连接」路由时（推理视图不带 `environmentReferences`），AI 账号页不显示该按钮。旧版 Host（`env:get` 返回 `{ content }`）按旧方式编辑，并提示「当前 Host 版本会显示原文」。
 
 「运维 → 终端」（ADR 0051，`pages/ops/terminal.tsx`，需要 `ops.terminal`）：`GET /api/console/terminal/targets` 选目标 → `POST /api/console/terminal/tickets` 取一次性票据 → `WS /api/console/terminal?ticket=`；xterm.js + fit 插件，多标签各一个会话，断开后显示原因（空闲超时、被吊销、终端关闭、错误）与「重新连接」。票据不写日志、不留存。`insecureHostKey: true` 的 SSH 目标显示「未校验主机密钥」警示，打开前需再次确认。
 
-「访问控制」（zhinjs/zhin ADR 0049）：四个页面都走 `iam.*` RPC（`pages/access/`），需要 `iam.view`；新建、改角色、禁用、删除、重置密码、角色增删改、吊销令牌需要 `iam.manage`，没有时页面只读。删除、禁用、吊销先确认，删除用户/角色要输入名称。Host 拒绝移除最后一个所有者（`code: last_owner`）时显示专门的提示。权限目录与 `IAM_RPC` 从 `@zhin.js/console-protocol` 导入（`pages/access/access-model.mjs` 只按区域排列清单顺序）；插件声明的权限（`iam.roles.list` 回复里的 `pluginPermissions`）按插件分组显示，Host 没有报告时只显示内置目录。
+「访问控制」（zhinjs/zhin ADR 0049）：四个页面都走 `iam.*` RPC（`pages/access/`），需要 `iam.view`；新建、改角色、禁用、删除、重置密码、角色增删改、吊销令牌需要 `iam.manage`，没有时页面只读。删除、禁用、吊销先确认，删除用户/角色要输入名称。Host 拒绝移除最后一个所有者（`code: last_owner`）时显示专门的提示。权限目录与 `IAM_RPC` 从 `@zhin.js/console` 导入（`pages/access/access-model.mjs` 只按区域排列清单顺序）；插件声明的权限（`iam.roles.list` 回复里的 `pluginPermissions`）按插件分组显示，Host 没有报告时只显示内置目录。
 
 唯一留在顶栏的插件页面是 Sandbox：`PLUGIN_PAGE_PLACEMENT` 把 `/sandbox` 放在「会话」（ADR 0063 D12）。项目自己的页面（owner 为 `root`，路径 `/p-<名>`）没有插件详情可挂，仍按声明的分区落区、未声明的进「功能」的「插件页面」组。
 
@@ -102,17 +102,17 @@ Console 没有单独的演示构建：公开演示是一台真实 Host，访客�
 | `client/paths.ts` | UI 路由前缀（`VITE_CONSOLE_SHELL_PATH`、旧 `/console` 前缀） |
 | `scripts/prepare-github-pages.mjs` | Pages SPA 回退与 CNAME |
 
-运行时依赖 [@zhin.js/client](https://www.npmjs.com/package/@zhin.js/client)（SDK）、[@zhin.js/contract](https://www.npmjs.com/package/@zhin.js/contract)（契约常量/类型）与 [@zhin.js/console-protocol](https://www.npmjs.com/package/@zhin.js/console-protocol)（Console RPC 名称、权限目录与网关协议常量）。
+运行时依赖 [@zhin.js/client](https://www.npmjs.com/package/@zhin.js/client)（SDK）、[@zhin.js/console](https://www.npmjs.com/package/@zhin.js/console)（Console RPC 名称、权限目录与网关协议常量；入口契约常量与类型在 `@zhin.js/console/entries`）与 [@zhin.js/ui](https://www.npmjs.com/package/@zhin.js/ui)（组件库）。3.1.0 / 1.3.3 之前它们分别叫 `@zhin.js/console-protocol`、`@zhin.js/contract` 与 `@zhin.js/console-ui`，3.1.0 / 1.3.3 起合并改名（zhinjs/zhin `docs/migrations/retired-packages.md`）。
 
 ### SDK 版本
 
-`@zhin.js/console-ui` 1.3.0 起按「柔光卡片」规范绘制（zhinjs/zhin ADR 0063 D34–D41）：Console 不再定义自己的调色板、`data-palette` 配色与同名的尺寸变量，颜色、字号、圆角、阴影与动效全部来自组件库（`console-ui/src/theme-tokens.css` 只剩几条指向组件库令牌的旧名字）。`@zhin.js/client` 精确依赖 `@zhin.js/console-ui`，所以两者一起升级（client 1.5.2 依赖 console-ui 1.3.0），否则 lockfile 里会有两份 console-ui。
+组件库 1.3.0（当时名为 `@zhin.js/console-ui`）起按「柔光卡片」规范绘制（zhinjs/zhin ADR 0063 D34–D41）：Console 不再定义自己的调色板、`data-palette` 配色与同名的尺寸变量，颜色、字号、圆角、阴影与动效全部来自组件库（`console-ui/src/theme-tokens.css` 只剩几条指向组件库令牌的旧名字）。`@zhin.js/client` 精确依赖 `@zhin.js/ui`，所以两者一起升级（client 1.5.17 依赖 ui 1.3.3 与 console 3.1.0），否则 lockfile 里会有两份组件库。
 
-**最低支持 `@zhin.js/adapter-sandbox` 1.2.0。** 1.2.0 起 Sandbox 的远程 Entry 自带样式（用 console-ui 组件），Console 删除了为旧版 Agent playground 保留的 `agent-playground.css` 与 Tailwind 类名清单 `remote-entry-style-contract.ts`；更早的 Sandbox 在本 Console 中会缺少样式，需要先升级。
+**最低支持 `@zhin.js/adapter-sandbox` 1.2.0。** 1.2.0 起 Sandbox 的远程 Entry 自带样式（用 `@zhin.js/ui` 组件），Console 删除了为旧版 Agent playground 保留的 `agent-playground.css` 与 Tailwind 类名清单 `remote-entry-style-contract.ts`；更早的 Sandbox 在本 Console 中会缺少样式，需要先升级。
 
-只使用一代 SDK（zhin 1.11 发布线）：`@zhin.js/client` 1.5.x（≥ 1.5.2）、`@zhin.js/contract` 1.1.x、`@zhin.js/ai` 1.9.x、`@zhin.js/console-protocol` 1.10.x、`@zhin.js/console-ui` 1.3.x，与 zhin 仓库 `packages/console/*` 当前发布线一致（npm 的 `latest`）。`package.json` 对每个 `@zhin.js/*` 依赖都用 `~` 范围：npm 上还有不属于这条线的 `@zhin.js/client` 2.x，`^` 会把它装进来，并在 lockfile 里产生第二份 contract / console-protocol / ai；新的 minor 也要先在 Console 里核对后再升级。`tests/console-contract.test.mjs` 检查这些范围，以及 lockfile 里每个包只有一个版本。
+只使用一代 SDK（zhin 1.11 发布线）：`@zhin.js/client` 1.5.x（≥ 1.5.17）、`@zhin.js/console` 3.1.x、`@zhin.js/ai` 1.9.x、`@zhin.js/ui` 1.3.x（≥ 1.3.3），与 zhin 仓库 `packages/console/*` 当前发布线一致（npm 的 `latest`）。`package.json` 对每个 `@zhin.js/*` 依赖都用 `~` 范围：npm 上还有不属于这条线的 `@zhin.js/client` 2.x，`^` 会把它装进来，并在 lockfile 里产生第二份 console / ui / ai；新的 minor 也要先在 Console 里核对后再升级。`tests/console-contract.test.mjs` 检查这些范围，以及 lockfile 里每个包只有一个版本。
 
-Console 需要的协议常量、类型与打码规则都直接从已发布的包导入，不再保留本地替身：打码与占位判断（`maskConsoleEnvValue` / `isConsoleEnvMaskPlaceholder`）、聊天成员 RPC 与类型（`CHAT_PRINCIPALS_RPC`、`ConsoleChatPrincipal` 等）、「需要你处理」的 RPC 与类型（`ATTENTION_RPC`、`ConsoleAttentionKind`）、Login Assist 的 RPC 与枚举、全局插件开关的权限判断，以及 `@zhin.js/client` 的 headless 账号 API（`AdapterAccountsProvider` / `useAdapterAccounts` / `AdapterAccountRow`）。AI 与模型页的推理视图类型（`environmentReferences`、`lastCall`、拒绝原因等）定义在 Host 端的 `@zhin.js/agent`，`@zhin.js/console-protocol` 1.4.0 没有导出，所以仍在 `console-ui/src/pages/inference/model.d.mts` 里声明。对旧 Host 的检测与降级保持不变：缺少某个 RPC 或字段时，相应入口隐藏或退回旧界面。
+Console 需要的协议常量、类型与打码规则都直接从已发布的包导入，不再保留本地替身：打码与占位判断（`maskConsoleEnvValue` / `isConsoleEnvMaskPlaceholder`）、聊天成员 RPC 与类型（`CHAT_PRINCIPALS_RPC`、`ConsoleChatPrincipal` 等）、「需要你处理」的 RPC 与类型（`ATTENTION_RPC`、`ConsoleAttentionKind`）、Login Assist 的 RPC 与枚举、全局插件开关的权限判断，以及 `@zhin.js/client` 的 headless 账号 API（`AdapterAccountsProvider` / `useAdapterAccounts` / `AdapterAccountRow`）。AI 与模型页的推理视图类型（`environmentReferences`、`lastCall`、拒绝原因等）定义在 Host 端的 `@zhin.js/agent`，`@zhin.js/console` 没有导出，所以仍在 `console-ui/src/pages/inference/model.d.mts` 里声明。对旧 Host 的检测与降级保持不变：缺少某个 RPC 或字段时，相应入口隐藏或退回旧界面。
 
 - 路由/工具注册表（`createConsoleApp()`）和当前 Host 会话的 `ConsoleClient` 由 `console-ui/src/utils/console-client.ts` 持有；`client/main.tsx` 用 `ConsoleClientProvider` 把它交给 SDK 的 hooks（`useConsoleTransport`、`useEnvFiles`、`useEngagements` 等）。
 - React 之外的代码用 `getConsoleTransport()`。登出、401 或更换 Host 时 `resetConsoleRuntime()` 丢弃旧 transport，路由注册表保留。
@@ -122,7 +122,7 @@ Console 需要的协议常量、类型与打码规则都直接从已发布的包
 
 - `.github/workflows/ci.yml`：对 `main` 的 pull request 以及 push 到 `main` / `codex/**` 时运行 typecheck、test、build。
 - `.github/workflows/pages.yml`：push `main` 时先跑 typecheck 和 test，通过后构建并部署 GitHub Pages。
-- `ci.yml` 的 `layout-audit` job（只在 pull request 上运行，只出报告，`continue-on-error: true`，不拦合并）：用 `@zhin.js/console-ui/audit`（zhinjs/zhin ADR 0063 D20）对 Console 自己的主要页面跑布局审计，登录合成数据的 `scripts/ui-preview-host.mjs`，375 / 768 / 1280 / 1920 × 浅色 / 深色，报告写进 job summary。本地：`pnpm build`，启动 `node scripts/ui-preview-host.mjs` 与 `pnpm preview`，再 `pnpm exec playwright install chromium`（或设 `CHROME_PATH` 用本机 Chrome）后 `pnpm check:layout-audit [路由 …]`，报告写到 `layout-audit-report.txt`。
+- `ci.yml` 的 `layout-audit` job（只在 pull request 上运行，只出报告，`continue-on-error: true`，不拦合并）：用 `@zhin.js/ui/audit`（zhinjs/zhin ADR 0063 D20）对 Console 自己的主要页面跑布局审计，登录合成数据的 `scripts/ui-preview-host.mjs`，375 / 768 / 1280 / 1920 × 浅色 / 深色，报告写进 job summary。本地：`pnpm build`，启动 `node scripts/ui-preview-host.mjs` 与 `pnpm preview`，再 `pnpm exec playwright install chromium`（或设 `CHROME_PATH` 用本机 Chrome）后 `pnpm check:layout-audit [路由 …]`，报告写到 `layout-audit-report.txt`。
 
 可选仓库变量：
 
@@ -155,7 +155,7 @@ Console 需要的协议常量、类型与打码规则都直接从已发布的包
 
 ## 定时 AI 任务的 Agent
 
-「运维 → 定时任务」的 AI 定时任务可以指定由哪个 Agent 执行（zhinjs/zhin#1250 第 52 批，`@zhin.js/console-protocol` 1.7）。
+「运维 → 定时任务」的 AI 定时任务可以指定由哪个 Agent 执行（zhinjs/zhin#1250 第 52 批）。
 
 - 新建任务的表单有「执行的 Agent」下拉框，选项来自 `schedule:list` 返回的 `agents`，默认「zhin（默认）」（不发送 `agent`）。旧引擎不返回 `agents`，只能用默认 Agent，下拉框与「修改 Agent」都不显示。
 - 每个任务显示执行的 Agent；`agentMissing: true`（Agent 已从 `ai.agents` 删除，运行会失败）时显示「⚠ Agent 不存在」，并提供「修改 Agent」入口。

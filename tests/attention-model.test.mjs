@@ -285,7 +285,7 @@ test('a remembered unsupported Host skips attention.list; the memo follows the c
 })
 
 test('the RPC, severities and kinds are the published protocol ones; every protocol kind is kept', async () => {
-  const protocol = await import('@zhin.js/console-protocol')
+  const protocol = await import('@zhin.js/console')
   assert.equal(model.ATTENTION_RPC, protocol.ATTENTION_RPC.LIST)
   assert.equal(model.ATTENTION_SEVERITIES, protocol.CONSOLE_ATTENTION_SEVERITIES)
   assert.equal(model.ATTENTION_KINDS, protocol.CONSOLE_ATTENTION_KINDS)

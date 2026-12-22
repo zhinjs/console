@@ -1,6 +1,6 @@
 import { useI18n } from '../../i18n'
 import { useEffect, useId, useRef, useState } from 'react'
-import { Button, Input, SelectField } from '@zhin.js/console-ui'
+import { Button, Input, SelectField } from '@zhin.js/ui'
 import { ENDPOINT_RPC } from '../../contracts/zhin-console'
 import { requestConsole } from '../../utils/console-rpc'
 import { useInboxCacheScope } from '../../utils/useInboxCacheScope'

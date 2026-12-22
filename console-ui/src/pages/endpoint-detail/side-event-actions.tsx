@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Button } from '@zhin.js/console-ui'
+import { Button } from '@zhin.js/ui'
 import { useI18n } from '../../i18n'
 import { ActionReceipt, useActionReceipt } from '../../components/ActionReceipt'
 import { receiptBlocksActions } from '../../components/action-receipt-model.mjs'

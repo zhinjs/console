@@ -1,10 +1,10 @@
 /**
  * Chat members (ADR 0060 §2 / §7): people behind chat identities, their platform identities, roles
  * and the one-to-one link to a Console user. RPC names and wire shapes come from
- * `@zhin.js/console-protocol` (`CHAT_PRINCIPALS_RPC`, `ConsoleChatPrincipal`, …). Older Hosts do
+ * `@zhin.js/console` (`CHAT_PRINCIPALS_RPC`, `ConsoleChatPrincipal`, …). Older Hosts do
  * not serve these RPC; that is detected per call (`isMissingIdentityRpc`) and the entries are hidden.
  */
-import { CHAT_PRINCIPALS_RPC, CHAT_PRINCIPALS_RPC_PERMISSIONS, CONSOLE_CHAT_ROLES } from '@zhin.js/console-protocol'
+import { CHAT_PRINCIPALS_RPC, CHAT_PRINCIPALS_RPC_PERMISSIONS, CONSOLE_CHAT_ROLES } from '@zhin.js/console'
 import { statusFromError } from '../components/status-state-model.mjs'
 import { SCOPE_LEVELS, parseScopeKey, scopeKey } from './scope-tree.mjs'
 import { CHAT_ROLES_RPC } from './chat-roles-model.mjs'

@@ -4,7 +4,7 @@
  * unknown keeps the cell's switch disabled and offers only a read-only check, instead of a 「保存失败」
  * toast that lets the same write be sent again.
  */
-import { FEATURE_RPC } from '@zhin.js/console-protocol'
+import { FEATURE_RPC } from '@zhin.js/console'
 import { outcomeFromFeatureWrite } from '../../components/apply-outcome-model.mjs'
 import { readFeatureDetail, readFeatureWriteResult, setEnabledRequest } from './feature-model.mjs'
 import { featureChangeApplied, featureReadBackMismatch, featureReceiptOutcome } from './feature-scope-model.mjs'

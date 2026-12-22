@@ -31,7 +31,7 @@ async function fixture(page, committed, view = baseView, confirmed = true) {
     'react/jsx-runtime': { jsx: (type, p, key) => ({ type, props: p, key }), jsxs: (type, p, key) => ({ type, props: p, key }) },
     'lucide-react': new Proxy({}, { get: () => 'icon' }),
     '../../i18n': localeModule,
-    '@zhin.js/console-ui': { Button: 'button', Input: 'input', SelectField: 'select', Card: 'card', Dialog: p => p.open ? { type: 'dialog', props: p } : null, DialogContent: 'content', DialogHeader: 'header', DialogTitle: 'title', DialogDescription: 'description', ErrorAlert: 'error', useConfirm: () => ({ ConfirmDialog: null, confirm: async () => confirmed }) },
+    '@zhin.js/ui': { Button: 'button', Input: 'input', SelectField: 'select', Card: 'card', Dialog: p => p.open ? { type: 'dialog', props: p } : null, DialogContent: 'content', DialogHeader: 'header', DialogTitle: 'title', DialogDescription: 'description', ErrorAlert: 'error', useConfirm: () => ({ ConfirmDialog: null, confirm: async () => confirmed }) },
     '../../components/StatusState': { StatusState: 'status-state' },
     '../../components/toast': { useToast: () => ({ success: (description) => notices.push(description) }) },
     './SupportInfo': { SupportLabel: 'support-label', SupportNotice: 'support-notice', supportLabel: label => label },

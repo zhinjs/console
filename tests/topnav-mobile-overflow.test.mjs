@@ -46,7 +46,7 @@ test('phones and desktop reserve --zc-log-panel-reserve on <html>, .console-main
   const sources = {
     shell: postcss.parse(shell),
     toast: postcss.parse(read('console-ui/src/components/toast.css')),
-    library: postcss.parse(read('node_modules/@zhin.js/console-ui/dist/styles.css')),
+    library: postcss.parse(read('node_modules/@zhin.js/ui/dist/styles.css')),
   }
   const reads = (root, selector, prop) => {
     let value

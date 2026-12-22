@@ -63,7 +63,7 @@ function fixture({ verify = async () => ({ ok: true }), password = async () => (
   const mocks = {
     react: { ...r.hooks },
     '../components/LanguageSelect': { LanguageSelect: 'language-select' },
-    '@zhin.js/console-ui': { BrandMark: 'brand-mark', ConfirmDialog: 'confirm-dialog', Input: 'input', Button: 'button', Checkbox: 'checkbox', Select: 'select', SelectContent: 'select-content', SelectItem: 'option', SelectTrigger: 'select-trigger', SelectValue: 'select-value' },
+    '@zhin.js/ui': { BrandMark: 'brand-mark', ConfirmDialog: 'confirm-dialog', Input: 'input', Button: 'button', Checkbox: 'checkbox', Select: 'select', SelectContent: 'select-content', SelectItem: 'option', SelectTrigger: 'select-trigger', SelectValue: 'select-value' },
     '../utils/auth': auth,
     './login-model.mjs': loginModel,
     '../utils/console-auth-model.mjs': authModel,

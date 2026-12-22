@@ -22,7 +22,7 @@ import {
   PageHeader,
   PageShell,
   Skeleton,
-} from '@zhin.js/console-ui'
+} from '@zhin.js/ui'
 import { StatusState } from '../components/StatusState'
 import { readErrorSummary } from '../utils/read-error.mjs'
 import {

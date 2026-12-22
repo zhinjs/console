@@ -8,9 +8,9 @@ import { SCENARIO_PROFILES } from '../console-ui/src/pages/scenario-lab/scenario
 import { EXPORT_WINDOWS, REPLAY_KINDS, REPLAY_OUTCOMES, kindLabel, outcomeLabel } from '../console-ui/src/pages/bot-replay-model.mjs'
 
 const require = createRequire(import.meta.url)
-// The shared dropdown (published @zhin.js/console-ui), Radix components, encoding and page callbacks
+// The shared dropdown (published @zhin.js/ui), Radix components, encoding and page callbacks
 // all execute production code.
-const { SelectField, Select, SelectItem } = await import('@zhin.js/console-ui')
+const { SelectField, Select, SelectItem } = await import('@zhin.js/ui')
 const pages = new Map()
 async function page(file) {
   if (!pages.has(file)) {

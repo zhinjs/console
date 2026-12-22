@@ -77,7 +77,7 @@ test('ObjectPageLayout omits header and tablist on flush chat tab while keeping 
         useSearchParams: () => [searchParams, () => {}],
       },
       'lucide-react': new Proxy({}, { get: (_t, key) => key }),
-      '@zhin.js/console-ui': {
+      '@zhin.js/ui': {
         Badge: 'Badge',
         Button: 'Button',
         PageShell: 'PageShell',
@@ -217,7 +217,7 @@ test('ComposerEmojiPicker emits Unicode emoji and QQ face tokens', async () => {
     },
     'lucide-react': new Proxy({}, { get: (_t, key) => key }),
     '../../i18n': { useI18n: () => i18n },
-    '@zhin.js/console-ui': {
+    '@zhin.js/ui': {
       Button: 'button',
       cn: (...args) => args.filter(Boolean).join(' '),
       Popover: 'Popover',

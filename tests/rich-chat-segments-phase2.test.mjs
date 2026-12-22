@@ -62,7 +62,7 @@ test('messageContentSummary formats mention, at, @all, share, and card segments 
     'lucide-react': new Proxy({}, { get: (_t, key) => key }),
     '../../i18n': { useI18n: () => ({ locale: 'zh-CN', t: (m, v) => translate('zh-CN', m, v) }) },
     '../../i18n/locale.mjs': { translate },
-    '@zhin.js/console-ui': {
+    '@zhin.js/ui': {
       Button: 'button',
       Dialog: 'Dialog',
       DialogContent: 'DialogContent',
@@ -325,7 +325,7 @@ test('FileSegment renders download link for canonical data.media url and legacy 
     'lucide-react': new Proxy({}, { get: (_t, key) => (props) => createElement('span', { ...props, 'data-icon': String(key) }) }),
     '../../i18n': { useI18n: () => ({ locale: 'zh-CN', t: (m, v) => translate('zh-CN', m, v) }) },
     '../../i18n/locale.mjs': { translate },
-    '@zhin.js/console-ui': {
+    '@zhin.js/ui': {
       Button: 'button',
       Dialog: ({ open, children }) => (open ? children : null),
       DialogContent: 'div',

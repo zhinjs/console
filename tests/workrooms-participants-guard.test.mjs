@@ -31,7 +31,7 @@ async function renderWorkrooms({ engagements, detail }) {
       useVenues: () => ({ venues: [] }),
     },
     '../hooks/visible-polling.mjs': { startVisiblePolling: () => () => {} },
-    '@zhin.js/console-ui': { cn: (...parts) => parts.filter(Boolean).join(' '), PageHeader: 'header', PageShell: 'main', EmptyState: 'empty', Badge: 'badge', Button: 'button', Card: 'card', CardContent: 'card-content', Skeleton: 'skeleton', ListItemButton: 'button', Sheet: 'sheet', SheetContent: 'sheet-content', SheetDescription: 'p', SheetHeader: 'div', SheetTitle: 'h2' }, '../components/StatusState': { StatusState: 'status' },
+    '@zhin.js/ui': { cn: (...parts) => parts.filter(Boolean).join(' '), PageHeader: 'header', PageShell: 'main', EmptyState: 'empty', Badge: 'badge', Button: 'button', Card: 'card', CardContent: 'card-content', Skeleton: 'skeleton', ListItemButton: 'button', Sheet: 'sheet', SheetContent: 'sheet-content', SheetDescription: 'p', SheetHeader: 'div', SheetTitle: 'h2' }, '../components/StatusState': { StatusState: 'status' },
     '../hooks/useIsMobile': { useIsMobile: () => false },
     './engagements-model.mjs': model, '../utils/feature-disabled.mjs': featureDisabled, '../console-routes.mjs': consoleRoutes,
   }

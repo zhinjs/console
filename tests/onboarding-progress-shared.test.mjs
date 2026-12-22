@@ -73,7 +73,7 @@ async function dashboardProgress(endpoints, hostState, listState = { endpointsLo
     'react/jsx-runtime': jsxRuntime,
     'react-router-dom': { Link: 'link' },
     'lucide-react': new Proxy({}, { get: () => 'icon' }),
-    '@zhin.js/console-ui': { cn: (...names) => names.filter(Boolean).join(' ') },
+    '@zhin.js/ui': { cn: (...names) => names.filter(Boolean).join(' ') },
     '../i18n': localeModule,
     '../hooks/use-console-session': { useConsoleSession: () => null },
     '../hooks/use-console-access': { useConsoleAccess: () => null },
@@ -107,7 +107,7 @@ async function onboardingPageProgress(endpoints, hostState, requestConsole = asy
     'react-router-dom': { Link: 'link', useHref: to => `/base${to}`, useNavigate: () => () => {} },
     'lucide-react': new Proxy({}, { get: () => 'icon' }),
     '../../i18n': localeModule,
-    '@zhin.js/console-ui': {
+    '@zhin.js/ui': {
       Button: 'button', Card: 'card', CardContent: 'card-content', CardHeader: 'card-header', CardTitle: 'card-title',
       PageHeader: 'page-header', PageShell: 'page-shell', StatusBadge: 'status-badge', Tile: 'tile',
     },

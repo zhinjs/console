@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, CheckCircle2, CircleHelp, Clock, GitCompareArrows, Loader2, MessageSquare, RotateCw, Stethoscope, XCircle } from 'lucide-react'
-import { Button, cn } from '@zhin.js/console-ui'
+import { Button, cn } from '@zhin.js/ui'
 import './status-surfaces.css'
 import { useI18n } from '../i18n'
 import { useConsoleAccess } from '../hooks/use-console-access'

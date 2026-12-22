@@ -10,7 +10,7 @@
  */
 import { CONSOLE_PATHS, adapterHref } from './console-routes.mjs'
 
-/** A page's local name (`@zhin.js/console-contract` `assertPageLocalName`). */
+/** A page's local name (`@zhin.js/console/plugin` `assertPageLocalName`). */
 const LOCAL_NAME = /^[a-z0-9][a-z0-9-]*$/u
 /** The owner of pages declared by the project itself rather than by a plugin. */
 const ROOT_OWNER = 'root'

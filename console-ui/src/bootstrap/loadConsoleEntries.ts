@@ -9,7 +9,7 @@ import {
   type DeclarativePageSpec,
   type LoadConsoleEntriesOptions,
 } from '@zhin.js/client'
-import type { PluginRegisterHostApi } from '@zhin.js/contract'
+import type { PluginRegisterHostApi } from '@zhin.js/console/entries'
 import { app } from '../utils/console-client'
 import { createHostRegistration } from './host-registration.mjs'
 import { ensureConsoleUiShared } from './console-ui-shared-module'

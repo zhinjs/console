@@ -193,7 +193,7 @@ test('sidebar mounts installed adapters under 渠道 2-level submenu linking to 
     },
     '../components/LanguageSelect': { LanguageSelect: 'language-select' },
     '../components/UserMenu': { UserMenu: 'user-menu' },
-    '@zhin.js/console-ui': { cn: (...v) => v.filter(Boolean).join(' '), BrandMark: 'brand-mark', CONSOLE_PRODUCT_NAME: 'Zhin Console', ListItemButton: 'button', Button: 'button', buttonVariants: () => '', ScrollArea: 'scroll-area', ...(ui(['Tooltip', 'TooltipTrigger', 'TooltipContent', 'DropdownMenu', 'DropdownMenuTrigger', 'DropdownMenuContent', 'DropdownMenuGroup', 'DropdownMenuItem', 'DropdownMenuLabel', 'Dialog', 'DialogContent', 'DialogDescription', 'DialogTitle', 'Aurora', 'Chip', 'IconButton', 'NavIcon', 'NavPill', 'Segmented', 'StatusDot', 'TabBar', 'TabBarItem'])) },
+    '@zhin.js/ui': { cn: (...v) => v.filter(Boolean).join(' '), BrandMark: 'brand-mark', CONSOLE_PRODUCT_NAME: 'Zhin Console', ListItemButton: 'button', Button: 'button', buttonVariants: () => '', ScrollArea: 'scroll-area', ...(ui(['Tooltip', 'TooltipTrigger', 'TooltipContent', 'DropdownMenu', 'DropdownMenuTrigger', 'DropdownMenuContent', 'DropdownMenuGroup', 'DropdownMenuItem', 'DropdownMenuLabel', 'Dialog', 'DialogContent', 'DialogDescription', 'DialogTitle', 'Aurora', 'Chip', 'IconButton', 'NavIcon', 'NavPill', 'Segmented', 'StatusDot', 'TabBar', 'TabBarItem'])) },
     '../contracts/zhin-console': { CONSOLE_REST: { INTROSPECTION: '/api/introspection' } },
     '../components/ConsoleCommandCenter': { ConsoleCommandCenter: 'command-center' },
     './command-center-model.mjs': commandCenterModel,

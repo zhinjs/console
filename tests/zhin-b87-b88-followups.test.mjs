@@ -8,7 +8,7 @@ import { createRequire } from 'node:module'
 import ts from 'typescript'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import * as protocol from '@zhin.js/console-protocol'
+import * as protocol from '@zhin.js/console'
 import { translate } from '../console-ui/src/i18n/locale.mjs'
 import { englishMessages } from '../console-ui/src/i18n/messages.en.mjs'
 import { statusFromError } from '../console-ui/src/components/status-state-model.mjs'
@@ -88,7 +88,7 @@ function renderPicker({ recent = [], principals = [], omitted = [] } = {}, local
       useEffect: () => {},
     },
     'lucide-react': new Proxy({}, { get: () => 'i' }),
-    '@zhin.js/console-ui': { Badge: 'span', Button: 'button', Card: 'div', Input: 'input', Dialog: 'dialog', DialogContent: 'div', DialogDescription: 'p', DialogFooter: 'footer', DialogHeader: 'header', DialogTitle: 'h2' },
+    '@zhin.js/ui': { Badge: 'span', Button: 'button', Card: 'div', Input: 'input', Dialog: 'dialog', DialogContent: 'div', DialogDescription: 'p', DialogFooter: 'footer', DialogHeader: 'header', DialogTitle: 'h2' },
     '../components/StatusState': { StatusState: () => null },
     '../utils/console-rpc': { requestConsole: async () => { throw new Error('unexpected') } },
     './ObjectPageLayout': { ObjectSection: ({ children }) => React.createElement('section', null, children) },
@@ -173,7 +173,7 @@ test('chat-roles.no-owner keeps the Host detail and offers 打开 Sandbox only f
   const mocks = {
     'lucide-react': new Proxy({}, { get: () => 'i' }),
     'react-router-dom': { Link: ({ to, children }) => React.createElement('a', { href: to }, children) },
-    '@zhin.js/console-ui': { Button: ({ children, asChild: _asChild, ...props }) => React.createElement('span', props, children), cn: (...names) => names.filter(Boolean).join(' '), InlineCode: 'code' },
+    '@zhin.js/ui': { Button: ({ children, asChild: _asChild, ...props }) => React.createElement('span', props, children), cn: (...names) => names.filter(Boolean).join(' '), InlineCode: 'code' },
     '../../console-routes.mjs': { CONSOLE_PATHS: { sandbox: '/sandbox' } },
   }
   const more = component('pages/attention/AttentionMore.tsx', mocks)
@@ -212,7 +212,7 @@ test('an account added in the Console reads 「Console 新增」, keeps 写回�
       react: { ...React, useContext: () => value },
       'lucide-react': { FileDown: 'i', FileUp: 'i', ShieldOff: 'i' },
       '@zhin.js/client': { resolvePluginId: async () => 'root/qq' },
-      '@zhin.js/console-ui': { Alert: ({ variant, children }) => React.createElement('aside', { 'data-variant': variant }, children), AlertDescription: 'div', AlertTitle: 'h4', Badge: ({ variant, children }) => React.createElement('span', { 'data-variant': variant }, children), Button: 'button', useConfirm: () => ({ confirm: async () => true, ConfirmDialog: null }) },
+      '@zhin.js/ui': { Alert: ({ variant, children }) => React.createElement('aside', { 'data-variant': variant }, children), AlertDescription: 'div', AlertTitle: 'h4', Badge: ({ variant, children }) => React.createElement('span', { 'data-variant': variant }, children), Button: 'button', useConfirm: () => ({ confirm: async () => true, ConfirmDialog: null }) },
       '../../components/status-state-model.mjs': { statusFromError: () => ({ message: '' }) },
       '../../hooks/use-console-access': { useConsoleAccess: () => createConsoleAccess(null) },
       '../../utils/plugin-rpc': { pluginRpc: async () => { throw new Error('unexpected') } },
@@ -328,7 +328,7 @@ test('访问控制 never says 「只能查看」 next to a 无权限 panel', () 
   const render = (permissions, errorKind) => {
     const { ReadOnlyNotice } = component('pages/access/access-components.tsx', {
       'lucide-react': new Proxy({}, { get: () => 'i' }),
-      '@zhin.js/console-ui': { Badge: 'span', Button: 'button', Checkbox: 'input', Disclosure: 'details', Input: 'input', SelectField: 'select' },
+      '@zhin.js/ui': { Badge: 'span', Button: 'button', Checkbox: 'input', Disclosure: 'details', Input: 'input', SelectField: 'select' },
       '../../components/StatusState': { StatusState: () => null },
       '../../hooks/useDeveloperMode': { useDeveloperMode: () => [false, () => {}] },
       '../features/use-feature-data': { useEndpointList: () => ({ data: [] }) },

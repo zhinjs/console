@@ -15,7 +15,7 @@ import { CONSOLE_RPC } from '../contracts/zhin-console'
 import {
   Button, DateTimeField, ErrorAlert, Input, PageHeader, PageShell,
   SearchableSelectField, SelectField, Skeleton,
-} from '@zhin.js/console-ui'
+} from '@zhin.js/ui'
 import { AmbientJudgeUsage } from './ambient-judge-usage'
 import { UsageBasisHint, UsageReport, type UsageView } from './token-usage-report'
 import {

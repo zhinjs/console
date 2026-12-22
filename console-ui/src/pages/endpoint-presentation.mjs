@@ -1,4 +1,4 @@
-import { endpointTransportLabel } from '@zhin.js/console-protocol'
+import { endpointTransportLabel } from '@zhin.js/console'
 
 const TRANSPORT_STATES = new Set(['idle', 'connecting', 'open', 'reconnecting', 'closed', 'stopped', 'unknown'])
 

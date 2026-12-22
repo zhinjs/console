@@ -1,6 +1,6 @@
 import type * as React from "react"
 import * as Radix from "radix-ui"
-import { cn } from "@zhin.js/console-ui"
+import { cn } from "@zhin.js/ui"
 import { X } from "lucide-react"
 import { useI18n } from "../i18n"
 

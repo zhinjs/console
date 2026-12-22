@@ -73,7 +73,7 @@ const writeCheckSource = readFileSync(writeCheckUrl, 'utf8')
 export function writeCheckModule(r) {
   return compileView(writeCheckSource, {
     react: { ...r.hooks },
-    '@zhin.js/console-ui': { Alert: 'div', AlertDescription: 'div', AlertTitle: 'h3', Button: 'button' },
+    '@zhin.js/ui': { Alert: 'div', AlertDescription: 'div', AlertTitle: 'h3', Button: 'button' },
     'lucide-react': new Proxy({}, { get: () => 'i' }),
   }, writeCheckUrl)
 }

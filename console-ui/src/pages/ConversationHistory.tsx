@@ -1,7 +1,7 @@
 import { StatusState } from '../components/StatusState'
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { useI18n } from '../i18n'
-import { Button, ErrorAlert } from '@zhin.js/console-ui'
+import { Button, ErrorAlert } from '@zhin.js/ui'
 import { apiFetch } from '../utils/auth'
 import { getInboxCacheScope, isInboxCacheScopeActive } from '../utils/inbox-cache'
 import { createDiagnosticRequestGate } from './endpoint-detail/message-diagnostics.mjs'

@@ -1,6 +1,6 @@
 /**
  * The color tokens as the browser resolves them: the component library's tokens.css first
- * (@zhin.js/console-ui/styles.css is imported before the Console's stylesheet), then the Console's
+ * (@zhin.js/ui/styles.css is imported before the Console's stylesheet), then the Console's
  * theme-tokens.css, which only adds a few older names pointing at library roles (console-ui 1.3.0
  * 「柔光卡片」: no palette, no `data-palette`). Only top-level rules count (no @media / @container),
  * selected by theme: light reads every rule whose selector list has `:root`; dark adds the rules
@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs'
 import postcss from 'postcss'
 
 const root = new URL('../../', import.meta.url)
-const sheets = ['node_modules/@zhin.js/console-ui/dist/tokens.css', 'console-ui/src/theme-tokens.css']
+const sheets = ['node_modules/@zhin.js/ui/dist/tokens.css', 'console-ui/src/theme-tokens.css']
   .map(path => postcss.parse(readFileSync(new URL(path, root), 'utf8')))
 
 const topLevel = rule => { for (let node = rule.parent; node; node = node.parent) if (node.type === 'atrule' && node.name !== 'layer') return false; return true }

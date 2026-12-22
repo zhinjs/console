@@ -21,7 +21,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@zhin.js/console-ui'
+} from '@zhin.js/ui'
 
 /**
  * The top bar's account menu: full pill trigger (`UserRound` + username + `ChevronDown`),

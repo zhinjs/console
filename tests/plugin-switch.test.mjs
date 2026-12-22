@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import * as protocol from '@zhin.js/console-protocol'
+import * as protocol from '@zhin.js/console'
 import { ConsoleTransport } from '../node_modules/@zhin.js/client/dist/transport/console-transport.js'
 import {
   FEATURE_TOGGLE_PERMISSION, GLOBAL_PLUGIN_SWITCH_PERMISSION, featureSwitchPermission, globalSwitchDeniedTitle, globalSwitchPlanCopy,

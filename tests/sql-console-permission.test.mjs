@@ -3,7 +3,7 @@ import test from 'node:test'
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import ts from 'typescript'
-import { resolveConsoleRpcPermission } from '@zhin.js/console-protocol'
+import { resolveConsoleRpcPermission } from '@zhin.js/console'
 import { localeModule, isLocaleImport } from './locale-fixture.mjs'
 
 // #64 `sql-console-permission`: the protocol puts every SQL statement, read-only queries included, behind
@@ -73,7 +73,7 @@ function page(granted) {
     './schema-editor': { SchemaEditor: 'schema-editor', CreateTableEditor: 'create-table' },
     './ddl-outcome': { useDdlCheck: () => ({ held: null, checking: false, checkError: null, result: null, hold() {}, check: async () => {}, clearResult() {} }), DdlCheckNotice: 'ddl-check-notice', DdlErrorDetails: 'ddl-error-details' },
     './resizable-split': { SplitHandle: 'split-handle', useSplitWidth: () => ({ width: 240, setWidth() {}, commit() {} }) },
-    '@zhin.js/console-ui': { Tabs: 'tabs', TabsList: 'tabs-list', TabsTrigger: 'tab', ConfirmDialog: 'confirm-dialog', Card: 'article', CardContent: 'section', Button: 'button', Badge: 'span', Skeleton: 'div', ScrollArea: 'div', ErrorAlert: 'aside', EmptyState: 'empty', PageHeader: 'page-header' },
+    '@zhin.js/ui': { Tabs: 'tabs', TabsList: 'tabs-list', TabsTrigger: 'tab', ConfirmDialog: 'confirm-dialog', Card: 'article', CardContent: 'section', Button: 'button', Badge: 'span', Skeleton: 'div', ScrollArea: 'div', ErrorAlert: 'aside', EmptyState: 'empty', PageHeader: 'page-header' },
     '../../components/StatusState': { StatusState: 'status-state' },
     '../../utils/read-error.mjs': { readErrorSummary: value => String(value) },
     '../../utils/console-access.mjs': { hasConsolePermission: permission => granted.includes(permission) },

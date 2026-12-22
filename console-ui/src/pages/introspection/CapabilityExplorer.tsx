@@ -31,7 +31,7 @@ import {
   Unplug,
   Wrench,
 } from 'lucide-react'
-import { Badge, Button, cn, Dialog, DialogContent, DialogTitle, InlineCode, Input, ListItemButton, SelectField, Sheet, SheetClose, SheetContent, SheetTitle } from '@zhin.js/console-ui'
+import { Badge, Button, cn, Dialog, DialogContent, DialogTitle, InlineCode, Input, ListItemButton, SelectField, Sheet, SheetClose, SheetContent, SheetTitle } from '@zhin.js/ui'
 import { ENDPOINT_RPC } from '../../contracts/zhin-console'
 import { requestConsole } from '../../utils/console-rpc'
 import { useInboxCacheScope } from '../../utils/useInboxCacheScope'

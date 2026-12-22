@@ -1,7 +1,7 @@
 /**
  * MCP 服务的状态与「测试连接」契约（zhinjs/zhin #1250 第 28 批，PR #1294）。
  *
- * `@zhin.js/console-protocol` 1.9 起导出这些类型与常量（`status.ts`），这里只再导出，
+ * `@zhin.js/console` 导出这些类型与常量，这里只再导出，
  * 不再保留本地声明（`tests/mcp-status-model.test.mjs` 核对字段与路径）。
  */
 export {
@@ -11,9 +11,9 @@ export {
   type ConsoleMcpFailureCategory,
   type ConsoleMcpServerRow,
   type ConsoleMcpServerStatus,
-} from '@zhin.js/console-protocol'
+} from '@zhin.js/console'
 
-import type { ConsoleMcpFailureCategory as ProtocolFailureCategory, ConsoleMcpServerStatus as ProtocolServerStatus } from '@zhin.js/console-protocol'
+import type { ConsoleMcpFailureCategory as ProtocolFailureCategory, ConsoleMcpServerStatus as ProtocolServerStatus } from '@zhin.js/console'
 import type { MCP_FAILURE_CATEGORIES, MCP_SERVER_STATUSES } from '../pages/introspection/mcp-status-model.mjs'
 
 /**

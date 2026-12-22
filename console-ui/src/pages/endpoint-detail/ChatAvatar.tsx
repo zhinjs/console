@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react'
-import { cn } from '@zhin.js/console-ui'
+import { cn } from '@zhin.js/ui'
 import { conversationInitials } from './conversation-avatar'
 
 /**

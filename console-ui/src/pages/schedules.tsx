@@ -58,7 +58,7 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from '@zhin.js/console-ui'
+} from '@zhin.js/ui'
 import { useToast } from '../components/toast'
 import { ActionReceipt, useActionReceipt } from '../components/ActionReceipt'
 import { receiptBlocksActions } from '../components/action-receipt-model.mjs'

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { ArrowUpRight, Filter, PanelBottom, SquareArrowOutUpRight, X } from 'lucide-react'
-import { Button, cn } from '@zhin.js/console-ui'
+import { Button, cn } from '@zhin.js/ui'
 import { useI18n } from '../../i18n'
 import { LogViewer } from '../../pages/logs/LogViewer'
 import { clearScopeFilter, readScopeFilter, scopeObjectHref } from '../../pages/insights/scope-filter.mjs'

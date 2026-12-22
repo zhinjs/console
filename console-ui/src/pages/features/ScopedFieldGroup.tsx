@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronRight, RotateCcw, Save, X } from 'lucide-react'
-import { Badge, Button, cn } from '@zhin.js/console-ui'
+import { Badge, Button, cn } from '@zhin.js/ui'
 import { useI18n } from '../../i18n'
 import { SchemaFieldEditor } from '../../components/PluginConfigForm/SchemaFieldEditor'
 import type { SchemaEditorDrafts } from '../../components/PluginConfigForm/types'

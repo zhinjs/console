@@ -72,7 +72,7 @@ function fixture(initialQuery = '', treeRead = { data: [], loaded: true, error: 
     '../../hooks/use-console-read': { useConsoleRead: () => read },
     '../../utils/console-rpc': { requestConsole: async request => { rpcCalls.push(request); return rpc(request) } },
     './file-tree-model.mjs': fileTreeModel,
-    '@zhin.js/console-ui': { Input: 'input', ConfirmDialog: 'confirm-dialog', PageHeader: 'page-header', EmptyState: 'empty', Card: 'article', CardContent: 'section', Button: 'button', Badge: 'span', Alert: 'aside', AlertDescription: 'p', ErrorAlert: 'aside', ScrollArea: 'div' },
+    '@zhin.js/ui': { Input: 'input', ConfirmDialog: 'confirm-dialog', PageHeader: 'page-header', EmptyState: 'empty', Card: 'article', CardContent: 'section', Button: 'button', Badge: 'span', Alert: 'aside', AlertDescription: 'p', ErrorAlert: 'aside', ScrollArea: 'div' },
     '../../utils/read-error.mjs': { readErrorSummary: value => String(value) },
     './file-tree.css': {}, './file-icons': { getFileIcon: () => null }, './language': { getLanguage: () => 'text' },
     './file-editor': { FileEditor: 'file-editor' }, './tree-node': { TreeNode: 'tree-node' },

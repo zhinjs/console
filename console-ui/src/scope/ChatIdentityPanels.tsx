@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Copy, Crown, KeyRound, Link2, RefreshCw, Search, UserRound } from 'lucide-react'
 import { useI18n } from '../i18n'
-import { Badge, Button, Card, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input } from '@zhin.js/console-ui'
+import { Badge, Button, Card, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input } from '@zhin.js/ui'
 import { StatusState } from '../components/StatusState'
 import { requestConsole } from '../utils/console-rpc'
 import { copyText } from '../pages/clipboard-copy.mjs'

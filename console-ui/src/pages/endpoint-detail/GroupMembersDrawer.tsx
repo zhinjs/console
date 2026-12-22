@@ -1,7 +1,7 @@
 import type { ElementType, ReactNode } from 'react'
 import { Users } from 'lucide-react'
 import { useI18n } from '../../i18n'
-import { Button, Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@zhin.js/console-ui'
+import { Button, Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@zhin.js/ui'
 
 export interface MemberPanelSlots {
   /** Heading element: the panel title doubles as the drawer's accessible name. */

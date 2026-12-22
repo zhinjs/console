@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import ts from 'typescript'
-import { CONSOLE_BUILTIN_ROLES, resolveConsoleHttpPermission } from '@zhin.js/console-protocol'
+import { CONSOLE_BUILTIN_ROLES, resolveConsoleHttpPermission } from '@zhin.js/console'
 import { pageRuntime, nodes } from './helpers/inference-page-runtime.mjs'
 import { localeModule } from './locale-fixture.mjs'
 import * as model from '../console-ui/src/pages/inference/model.mjs'
@@ -62,7 +62,7 @@ async function mount(page, canConfigure) {
     'react/jsx-runtime': { jsx: (type, p, key) => ({ type, props: p, key }), jsxs: (type, p, key) => ({ type, props: p, key }) },
     'lucide-react': new Proxy({}, { get: () => 'icon' }),
     '../../i18n': localeModule,
-    '@zhin.js/console-ui': { Button: 'button', Input: 'input', SelectField: 'select', Card: 'card', Dialog: p => p.open ? { type: 'dialog', props: p } : null, DialogContent: 'content', DialogHeader: 'header', DialogTitle: 'title', DialogDescription: 'description', ErrorAlert: 'error', useConfirm: () => ({ ConfirmDialog: null, confirm: async () => true }) },
+    '@zhin.js/ui': { Button: 'button', Input: 'input', SelectField: 'select', Card: 'card', Dialog: p => p.open ? { type: 'dialog', props: p } : null, DialogContent: 'content', DialogHeader: 'header', DialogTitle: 'title', DialogDescription: 'description', ErrorAlert: 'error', useConfirm: () => ({ ConfirmDialog: null, confirm: async () => true }) },
     '../../components/StatusState': { StatusState: 'status-state' },
     './SupportInfo': { SupportLabel: 'support-label', SupportNotice: 'support-notice', supportLabel: label => label },
     './ModelCapabilities': { ModelCapabilities: 'capabilities' }, './SchemaFields': { SchemaFields: 'schema' }, '../../components/toast': { useToast: () => ({ success: () => {} }) }, './model.mjs': model,

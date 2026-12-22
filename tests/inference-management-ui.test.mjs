@@ -1,6 +1,6 @@
 import test from 'node:test'
 import { UNRESTRICTED_ACCESS, createConsoleAccess } from '../console-ui/src/utils/console-access.mjs'
-import { CONSOLE_BUILTIN_ROLES } from '@zhin.js/console-protocol'
+import { CONSOLE_BUILTIN_ROLES } from '@zhin.js/console'
 import { localeModule } from './locale-fixture.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -282,7 +282,7 @@ for (const lateResult of ['success', 'failure'])
       '../console-ui/src/pages/inference/PersonalSessions.tsx',
       {
         'react-router-dom': { Link: 'link' },
-        '@zhin.js/console-ui': { Button: 'button' },
+        '@zhin.js/ui': { Button: 'button' },
         '../../utils/agent-session': { agentSessionsPath: () => '/session' },
         '../PersonalSessionModelPicker': { PersonalSessionModelPicker: 'picker' },
         '../personal-session-model.mjs': personal,
@@ -359,7 +359,7 @@ test('confirming a rebound Profile saves its complete new account identity; nati
     '../console-ui/src/pages/PersonalSessionModelPicker.tsx',
     {
       'lucide-react': { RefreshCw: 'icon' },
-      '@zhin.js/console-ui': { Button: 'button', SelectField: 'select', ErrorAlert: 'error' },
+      '@zhin.js/ui': { Button: 'button', SelectField: 'select', ErrorAlert: 'error' },
       '../utils/auth': {
         apiFetch: async (url, init) => {
           calls.push({ url, init })
@@ -626,7 +626,7 @@ test('the single graph editor preserves sibling decision modes and model IDs acr
   management.source = { view: management.view, connectionScope: 'scope', base: 'https://host.test' }
   const { Purposes } = await component(runtime, '../console-ui/src/pages/inference/Purposes.tsx', {
     'lucide-react': { ArrowDown: 'icon', ArrowUp: 'icon', MoreHorizontal: 'icon', Plus: 'icon', Trash2: 'icon' }, './model.mjs': model,
-    '@zhin.js/console-ui': { DropdownMenu: 'dropdown-menu', DropdownMenuContent: 'dropdown-content', DropdownMenuItem: 'dropdown-item', DropdownMenuTrigger: 'dropdown-trigger', Button: 'button', Input: 'input', SelectField: 'select', SearchableSelectField: 'select', Card: 'card', useConfirm: () => ({ confirm: async () => true, ConfirmDialog: null }) }, 
+    '@zhin.js/ui': { DropdownMenu: 'dropdown-menu', DropdownMenuContent: 'dropdown-content', DropdownMenuItem: 'dropdown-item', DropdownMenuTrigger: 'dropdown-trigger', Button: 'button', Input: 'input', SelectField: 'select', SearchableSelectField: 'select', Card: 'card', useConfirm: () => ({ confirm: async () => true, ConfirmDialog: null }) }, 
     })
   runtime.mount(() => Purposes({ management })); await runtime.settle()
   const select = label => nodes(runtime.value).find(node => node.type === 'select' && node.props['aria-label'] === label)
@@ -778,7 +778,7 @@ async function purposeFixture() {
   f.answer('/inference', purposeView(1)); await f.runtime.settle()
   const { Purposes } = await component(runtime, '../console-ui/src/pages/inference/Purposes.tsx', {
     'lucide-react': { ArrowDown: 'icon', ArrowUp: 'icon', MoreHorizontal: 'icon', Plus: 'icon', Trash2: 'icon' }, './model.mjs': model,
-    '@zhin.js/console-ui': { DropdownMenu: 'dropdown-menu', DropdownMenuContent: 'dropdown-content', DropdownMenuItem: 'dropdown-item', DropdownMenuTrigger: 'dropdown-trigger', Button: 'button', Input: 'input', SelectField: 'select', SearchableSelectField: 'select', Card: 'card', useConfirm: () => ({ confirm: async () => true, ConfirmDialog: null }) }, 
+    '@zhin.js/ui': { DropdownMenu: 'dropdown-menu', DropdownMenuContent: 'dropdown-content', DropdownMenuItem: 'dropdown-item', DropdownMenuTrigger: 'dropdown-trigger', Button: 'button', Input: 'input', SelectField: 'select', SearchableSelectField: 'select', Card: 'card', useConfirm: () => ({ confirm: async () => true, ConfirmDialog: null }) }, 
     })
   runtime.mount(() => Purposes({ management: { ...f.runtime.value, savePlan: (plan, options) => {
     submissions.push({ plan, options }); return f.runtime.value.savePlan(plan, options)

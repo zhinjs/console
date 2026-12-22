@@ -34,7 +34,7 @@ import {
   StatusBadge,
   Switch,
   type StatusTone,
-} from '@zhin.js/console-ui'
+} from '@zhin.js/ui'
 import { adapterManageHref, endpointHref } from '../console-routes.mjs'
 import { useI18n } from '../i18n'
 import { readEndpointError } from './endpoint-error-model.mjs'

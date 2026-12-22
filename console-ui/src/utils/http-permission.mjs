@@ -1,4 +1,4 @@
-import { resolveConsoleHttpPermission } from '@zhin.js/console-protocol'
+import { resolveConsoleHttpPermission } from '@zhin.js/console'
 
 /** Rules any signed-in identity passes without a named permission. */
 const OPEN_RULES = new Set(['authenticated', 'public'])

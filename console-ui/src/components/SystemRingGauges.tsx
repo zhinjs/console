@@ -1,7 +1,7 @@
 import type * as React from 'react'
 import { useId } from 'react'
 import { Blocks, Clock, Cpu, HardDrive, Monitor, Terminal } from 'lucide-react'
-import { cn } from '@zhin.js/console-ui'
+import { cn } from '@zhin.js/ui'
 import { useI18n } from '../i18n'
 
 export interface SystemRingStatus {

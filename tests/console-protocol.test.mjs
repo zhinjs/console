@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
-import * as protocol from '@zhin.js/console-protocol'
+import * as protocol from '@zhin.js/console'
 import { CONSOLE_AUTH_ROUTES, ONBOARDING_RPC } from '../console-ui/src/utils/console-auth-model.mjs'
 import { CONSOLE_PERMISSION_LIST, IAM_RPC, SCOPED_PERMISSIONS, BUILTIN_ROLE_NAMES } from '../console-ui/src/pages/access/access-model.mjs'
 import { GATEWAY_PACKAGES_PROGRESS, GATEWAY_RPC } from '../console-ui/src/pages/ops/gateway-model.mjs'
@@ -15,7 +15,7 @@ import { LOGIN_FLOW_EVENT, LOGIN_RPC, LOGIN_UNSUPPORTED_CODE } from '../console-
 import { GLOBAL_PLUGIN_SWITCH_PERMISSION, isGlobalFeatureSwitch } from '../console-ui/src/pages/features/plugin-switch-model.mjs'
 import { sourceFilesUnder } from './cjk-fixture.mjs'
 
-test('models re-export @zhin.js/console-protocol instead of keeping their own copies', () => {
+test('models re-export @zhin.js/console instead of keeping their own copies', () => {
   assert.equal(CONSOLE_AUTH_ROUTES, protocol.CONSOLE_AUTH_ROUTES)
   assert.equal(ONBOARDING_RPC, protocol.ONBOARDING_RPC)
   assert.equal(IAM_RPC, protocol.IAM_RPC)
@@ -40,7 +40,7 @@ test('models re-export @zhin.js/console-protocol instead of keeping their own co
   }
   const contracts = ['contracts/gateway.ts', 'contracts/zhin-console.ts', 'utils/console-auth-model.mjs']
   for (const file of contracts) {
-    assert.match(readFileSync(new URL(`../console-ui/src/${file}`, import.meta.url), 'utf8'), /from '@zhin\.js\/console-protocol'/u, file)
+    assert.match(readFileSync(new URL(`../console-ui/src/${file}`, import.meta.url), 'utf8'), /from '@zhin\.js\/console'/u, file)
   }
 })
 
@@ -75,5 +75,5 @@ test('no other source file spells a protocol RPC name or auth route', () => {
       offenders.push(`${relative}: ${name}`)
     }
   }
-  assert.deepEqual(offenders, [], "import these from '@zhin.js/console-protocol'")
+  assert.deepEqual(offenders, [], "import these from '@zhin.js/console'")
 })

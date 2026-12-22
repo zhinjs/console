@@ -63,7 +63,7 @@ test('CI runs the console-ui layout audit as a report-only job', () => {
   assert.match(job, /- uses: actions\/checkout@[0-9a-f]{40}\n\s+with:\n\s+persist-credentials: false/u)
   assert.match(job, /GITHUB_STEP_SUMMARY/u)
   const script = read('scripts/layout-audit.mjs')
-  assert.match(script, /from '@zhin\.js\/console-ui\/audit'/u)
+  assert.match(script, /from '@zhin\.js\/ui\/audit'/u)
   assert.match(script, /runLayoutAudit/u)
   // After a theme switch it measures once the finite animations are done (bounded), not after a fixed sleep.
   assert.match(script, /setConsoleTheme\(target, theme\)\n\s+await settleAnimations\(target\)/u)

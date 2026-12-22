@@ -46,7 +46,7 @@ const { RawMessageDataAction } = compileTsx(messageDiagSrc, {
   '../../components/StatusState': { StatusState: 'div' },
   '../../i18n': { useI18n: () => i18nStub },
   'lucide-react': iconProxy,
-  '@zhin.js/console-ui': {
+  '@zhin.js/ui': {
     Button: (props) => createElement('button', props),
     Dialog: ({ children }) => createElement('div', { 'data-dialog': 'true' }, children),
     DialogContent: ({ children, ...rest }) => createElement('div', rest, children),
@@ -74,7 +74,7 @@ const { ChatMessageRow } = compileTsx(chatRowSrc, {
   '../../i18n/locale.mjs': { translate },
   '../../i18n': { useI18n: () => i18nStub },
   'lucide-react': iconProxy,
-  '@zhin.js/console-ui': { cn },
+  '@zhin.js/ui': { cn },
   './RenderingDiagnostics': { RenderingDiagnostics },
   './MessageBody': {
     MessageBody: ({ content }) => createElement('span', { className: 'mock-body' }, content.map((s) => s.data?.text ?? `[${s.type}]`).join('')),
@@ -193,7 +193,7 @@ function loadDrawerModule({ turns = [], loading = false, error = null, scopeActi
       Link: ({ to, children, ...rest }) => createElement('a', { href: to, ...rest }, children),
     },
     'lucide-react': iconProxy,
-    '@zhin.js/console-ui': {
+    '@zhin.js/ui': {
       Badge: ({ children, ...rest }) => createElement('span', { 'data-badge': 'true', ...rest }, children),
       Button: ({ asChild, children, ...rest }) => (asChild ? children : createElement('button', rest, children)),
       cn,

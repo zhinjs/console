@@ -61,7 +61,7 @@ function statefulHooks() {
 
 const ui = {
   'lucide-react': new Proxy({}, { get: () => 'icon' }),
-  '@zhin.js/console-ui': { Badge: 'badge', Button: 'button', Checkbox: 'checkbox', Input: 'input', Textarea: 'textarea', Card: 'article', CardContent: 'section', CardDescription: 'p', CardHeader: 'header', CardTitle: 'h2', Table: 'table', TableBody: 'tbody', TableCell: 'td', TableHead: 'th', TableHeader: 'thead', TableRow: 'tr', Skeleton: 'skeleton', RadioGroup: 'radio-group', RadioGroupItem: 'radio', ErrorAlert: 'error-alert', PageHeader: 'page-header', PageShell: 'page-shell' },
+  '@zhin.js/ui': { Badge: 'badge', Button: 'button', Checkbox: 'checkbox', Input: 'input', Textarea: 'textarea', Card: 'article', CardContent: 'section', CardDescription: 'p', CardHeader: 'header', CardTitle: 'h2', Table: 'table', TableBody: 'tbody', TableCell: 'td', TableHead: 'th', TableHeader: 'thead', TableRow: 'tr', Skeleton: 'skeleton', RadioGroup: 'radio-group', RadioGroupItem: 'radio', ErrorAlert: 'error-alert', PageHeader: 'page-header', PageShell: 'page-shell' },
   '../components/StatusState': { StatusState: 'status-state' },
   './insights/ScopeFilterBar': { ScopeFilterBar: 'scope-filter-bar', useScopeFilter: () => ({ active: false, scope: { level: 'global' }, identity: '' }) },
   './insights/scope-filter.mjs': { ambientGroupKey: () => null },

@@ -117,7 +117,7 @@ test('OnboardingPage renders live completion badges, popular channel actions, an
     'react-router-dom': { Link: 'link', useHref: to => `/base${to}`, useNavigate: () => (to) => navigated.push(to) },
     'lucide-react': new Proxy({}, { get: () => 'icon' }),
     '../../i18n': localeModule,
-    '@zhin.js/console-ui': {
+    '@zhin.js/ui': {
       Button: 'button',
       Card: 'card',
       CardContent: 'card-content',

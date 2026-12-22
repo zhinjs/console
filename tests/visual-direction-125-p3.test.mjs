@@ -35,7 +35,7 @@ test('Inter and JetBrains Mono are self-hosted (Latin subset, swap) and the stac
   const families = faces.map(face => /font-family: '([^']+)'/.exec(face)[1])
   assert.deepEqual(families, ['Inter', 'JetBrains Mono'])
   // The stacks are the library's tokens (console-ui 1.3.0); the Console loads the fonts and does not redefine them.
-  const tokens = read('node_modules/@zhin.js/console-ui/dist/tokens.css')
+  const tokens = read('node_modules/@zhin.js/ui/dist/tokens.css')
   assert.match(tokens, /--console-font-sans: 'Inter', /)
   assert.match(tokens, /--console-font-mono: 'JetBrains Mono', /)
   assert.doesNotMatch(read('console-ui/src/design-system.css'), /--console-font-(sans|mono):/)
@@ -50,7 +50,7 @@ test('Inter and JetBrains Mono are self-hosted (Latin subset, swap) and the stac
 test('short identifiers use the library InlineCode (console-ui 1.1): one .console-code, no local copy', () => {
   // The Console no longer redefines .console-code over the component library's rule.
   assert.doesNotMatch(read('console-ui/src/design-system.css'), /\.console-code \{/)
-  const library = readFileSync(new URL('../node_modules/@zhin.js/console-ui/dist/styles.css', import.meta.url), 'utf8')
+  const library = readFileSync(new URL('../node_modules/@zhin.js/ui/dist/styles.css', import.meta.url), 'utf8')
   const rule = /\.console-code \{([^}]*)\}/.exec(library)[1]
   assert.match(rule, /font-family: var\(--console-font-mono\);/)
   assert.doesNotMatch(rule, /border:/)
@@ -78,7 +78,7 @@ test('two surface levels: the model list sits in one panel, and panels hold hair
 
 test('motion has three durations on one curve; no CSS hard-codes a transition or animation time', () => {
   // The durations and curves are the library's (console-ui 1.3.0: fast 120 / base 200 / slow 280 / exit 180).
-  const library = read('node_modules/@zhin.js/console-ui/dist/tokens.css')
+  const library = read('node_modules/@zhin.js/ui/dist/tokens.css')
   for (const [name, value] of [['fast', '120ms'], ['base', '200ms'], ['slow', '280ms'], ['exit', '180ms']]) assert.match(library, new RegExp(`--console-motion-${name}: ${value};`))
   const tokens = read('console-ui/src/design-system.css')
   assert.doesNotMatch(tokens, /--console-motion-(fast|base|slow):/, 'not redefined by the Console')

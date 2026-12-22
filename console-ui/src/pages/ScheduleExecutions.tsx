@@ -8,7 +8,7 @@ import { isInboxCacheScopeActive } from '../utils/inbox-cache'
 import { hasConsolePermission } from '../utils/console-access.mjs'
 
 const canCleanup = () => hasConsolePermission('ops.schedule.write')
-import { Alert, AlertDescription, Badge, Button, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Tabs, TabsContent, TabsList, TabsTrigger } from '@zhin.js/console-ui'
+import { Alert, AlertDescription, Badge, Button, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Tabs, TabsContent, TabsList, TabsTrigger } from '@zhin.js/ui'
 import { readTraceDetail, traceFailure, traceQuery, traceStatus, type TraceDetail } from './conversation-trace-model.mjs'
 import {
   readExecutionPage, readExecutionDetail, readExecutionCleanup, executionQuery, executionDetailQuery,

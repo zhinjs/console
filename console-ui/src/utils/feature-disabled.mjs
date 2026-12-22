@@ -4,7 +4,7 @@
  * payload beside it) instead of failing. Callers show 「未启用」 with the reason, not a read failure.
  * Older Hosts never send it, so their replies keep their previous meaning. Pure.
  */
-import { isConsoleFeatureDisabled } from '@zhin.js/console-protocol'
+import { isConsoleFeatureDisabled } from '@zhin.js/console'
 import { translate } from '../i18n/locale.mjs'
 
 const REASONS = Object.freeze({

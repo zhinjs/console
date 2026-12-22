@@ -7,10 +7,10 @@
 import { DEFAULT_INSTANCE_RETRY_SECONDS, outcomeUnknown, statusFromError } from '../components/status-state-model.mjs'
 import {
   CONSOLE_RPC_PERMISSIONS, GATEWAY_INSTANCE_RPC, GATEWAY_RPC, IAM_RPC, ONBOARDING_RPC,
-} from '@zhin.js/console-protocol'
+} from '@zhin.js/console'
 
 /**
- * RPC types the gateway answers itself on `POST {base}/console/request`, from `@zhin.js/console-protocol`:
+ * RPC types the gateway answers itself on `POST {base}/console/request`, from `@zhin.js/console`:
  * every `gateway.*` type (the gateway refuses unknown ones itself, `GATEWAY_RPC_PREFIX`), `iam.*`
  * (`IAM_RPC`), `terminal.*` (`CONSOLE_RPC_PERMISSIONS`) and `onboarding.update` (`gateway-console.ts`
  * `createGatewayAccountRpc`). They work

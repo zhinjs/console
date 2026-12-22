@@ -41,7 +41,7 @@ function mount() {
   const mocks = {
     react, 'react/jsx-runtime': { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }), Fragment: 'fragment' },
     'lucide-react': new Proxy({}, { get: () => 'icon' }), 'react-router-dom': { useSearchParams: () => [new URLSearchParams({ tab }), next => { tab = next.tab }] },
-    '@zhin.js/console-ui': new Proxy({}, { get: (_, name) => tag(String(name)) }),
+    '@zhin.js/ui': new Proxy({}, { get: (_, name) => tag(String(name)) }),
     '../utils/useInboxCacheScope': { useInboxCacheScope: () => scope }, '../utils/inbox-cache': { isInboxCacheScopeActive: value => value === scope },
     './task-center': { default: 'task-center' }, './cron': { default: 'cron' }, './assistant-jobs': { default: 'assistant-jobs' },
     './ScheduleExecutions': { ScheduleExecutions: 'schedule-executions' }, './TaskOverview': { TaskOverview: 'task-overview' },

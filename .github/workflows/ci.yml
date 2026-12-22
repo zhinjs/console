@@ -32,7 +32,7 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
-  # c111-layout-audit-console-pages: zhinjs/zhin ADR 0063 D20 layout audit (`@zhin.js/console-ui/audit`)
+  # c111-layout-audit-console-pages: zhinjs/zhin ADR 0063 D20 layout audit (`@zhin.js/ui/audit`)
   # over the Console's own main pages, against the read-only UI fixture. Report only, never blocks a
   # merge: the report goes to the job summary. Pull requests only (a push would repeat the same report).
   # Locally: see scripts/layout-audit.mjs.

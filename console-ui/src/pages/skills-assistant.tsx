@@ -8,7 +8,7 @@ import { RefreshCw } from 'lucide-react'
 import { pluginRpc } from '../utils/plugin-rpc'
 import { readErrorSummary } from '../utils/read-error.mjs'
 import { useConsoleRead } from '../hooks/use-console-read'
-import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, PageHeader, PageShell, Skeleton } from '@zhin.js/console-ui'
+import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, PageHeader, PageShell, Skeleton } from '@zhin.js/ui'
 import { StatusState } from '../components/StatusState'
 import { describeSkillsStatus, isPermissionDenied, validateSkillsStatus, SKILLS_STATUS_PERMISSION, type SkillsStatus } from './skills-assistant-model.mjs'
 

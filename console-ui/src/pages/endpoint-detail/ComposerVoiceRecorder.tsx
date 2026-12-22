@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Mic, X } from 'lucide-react'
-import { Button } from '@zhin.js/console-ui'
+import { Button } from '@zhin.js/ui'
 import { useI18n } from '../../i18n'
 import { useToast } from '../../components/toast'
 import { formatRecordingDuration, isAttachmentTooLarge } from './rich-segments-model.mjs'

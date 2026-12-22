@@ -1,8 +1,8 @@
 import { isPersonalSessionKey } from '../pages/personal-session-model.mjs'
-import { formatConversationSessionKey } from '@zhin.js/console-protocol'
+import { formatConversationSessionKey } from '@zhin.js/console'
 import { isKeyOnlySessionKey, parseImConversationKey } from './session-label.mjs'
 
-/** 聊天记录（Agent 会话）sessionKey 与深链；格式与解析来自 @zhin.js/console-protocol 的 session-key（与 resolveIMSceneSessionId 一致） */
+/** 聊天记录（Agent 会话）sessionKey 与深链；格式与解析来自 @zhin.js/console 的 session-key（与 resolveIMSceneSessionId 一致） */
 
 export type ImSessionScope = 'private' | 'group' | 'channel'
 

@@ -161,13 +161,13 @@ test('read-back after a per-key save checks presence only and never shows values
   assert.equal(maskedModel.maskedEnvReadBackMismatch([{ key: 'A', delete: true }], MASKED_VIEW).path, 'A')
 })
 
-// ---- the Host's masking rule (zhinjs/zhin#1250, `@zhin.js/console-protocol` `maskConsoleEnvValue`) ----
+// ---- the Host's masking rule (zhinjs/zhin#1250, `@zhin.js/console` `maskConsoleEnvValue`) ----
 
 test('masking matches the Host: under 16 characters only the mask, longer ones 2 + mask + 2, by characters', () => {
   const { maskEnvValueAsRead: mask, ENV_MASK_REVEAL_MIN_LENGTH, ENV_MASK_RUN } = maskedModel
   assert.equal(ENV_MASK_REVEAL_MIN_LENGTH, 16)
   assert.equal(ENV_MASK_RUN, 8)
-  // The Host's own test vectors (packages/console/protocol/tests/env.test.ts).
+  // The Host's own test vectors (packages/console/console/tests/env.test.ts in zhinjs/zhin).
   assert.equal(mask(''), '')
   assert.equal(mask('1'), RUN)
   assert.equal(mask('12345678'), RUN)
@@ -252,8 +252,8 @@ test('a secret read back differently is shown by the Host mask, never with its l
   assert.deepEqual(envReadBackMismatch('PORT=1\n', 'PORT=2\n'), { path: 'PORT', submitted: '"1"', readBack: '"2"' })
 })
 
-test('the Console masks with the published Host rule (`@zhin.js/console-protocol`), not a copy of it', async () => {
-  const protocol = await import('@zhin.js/console-protocol')
+test('the Console masks with the published Host rule (`@zhin.js/console`), not a copy of it', async () => {
+  const protocol = await import('@zhin.js/console')
   assert.equal(maskedModel.ENV_MASK_CHAR, protocol.ENV_MASK_CHAR)
   assert.equal(maskedModel.ENV_MASK_RUN, protocol.ENV_MASK_RUN)
   assert.equal(maskedModel.ENV_MASK_REVEAL_MIN_LENGTH, protocol.ENV_MASK_REVEAL_MIN_LENGTH)

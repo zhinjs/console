@@ -1,5 +1,5 @@
 import { useId, type ChangeEvent } from 'react'
-import { Input } from '@zhin.js/console-ui'
+import { Input } from '@zhin.js/ui'
 
 export function JsonField({ label, value, onChange, disabled, error }: { label: string; value: string; onChange: (v: string) => void; disabled?: boolean; error?: string }) {
   const id = useId()

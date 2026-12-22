@@ -2,7 +2,7 @@ import { LocaleProvider } from '@console/i18n'
 import { useI18n } from '../console-ui/src/i18n'
 import { ConsoleUiLocale } from '@console/i18n/console-ui-locale'
 // Component styles first: the Console's own Tailwind build (style.css) comes after and wins within a layer.
-import "@zhin.js/console-ui/styles.css";
+import "@zhin.js/ui/styles.css";
 import "./style.css";
 import "../console-ui/src/fonts.css";
 import * as React from "react";
@@ -14,7 +14,7 @@ import * as ReactRouterDOM from "react-router-dom";
 import {
   CONSOLE_HOST_REACT_NAMESPACE_KEY,
   CONSOLE_SHARED_MODULES_KEY,
-} from "@zhin.js/contract";
+} from "@zhin.js/console/entries";
 import { ConsoleClientProvider, useConsoleTransport } from "@zhin.js/client";
 import { app, getConsoleClient } from "@console/utils/console-client";
 import { resetConsoleRuntime } from "@console/utils/console-runtime";
@@ -27,7 +27,7 @@ import { lazyPage } from "@console/lazy-page";
 import { preloadRoute, startLinkPreload, stripBasename } from "@console/route-preload";
 import { ensureConsoleUiShared } from "@console/bootstrap/console-ui-shared-module";
 import { PageErrorBoundary } from "@console/components/page-error-boundary";
-import { Toaster, TooltipProvider } from "@zhin.js/console-ui";
+import { Toaster, TooltipProvider } from "@zhin.js/ui";
 import { ConsoleSessionGate } from "@console/components/console-session-gate";
 import { ToastProvider, useToast } from "@console/components/toast";
 import { runQueryPrefillMiddleware, takeLoginLink, type InitialSession } from "./middleware/queryPrefill";
@@ -51,7 +51,7 @@ sharedModules.set("react-dom", ReactDOM);
 sharedModules.set("react-dom/client", ReactDOMClient);
 sharedModules.set("react-router", ReactRouterDOM);
 sharedModules.set("react-router-dom", ReactRouterDOM);
-// Plugin pages import @zhin.js/console-ui through the host proxy and get this very instance (ADR 0063 D3);
+// Plugin pages import @zhin.js/ui through the host proxy and get this very instance (ADR 0063 D3);
 // loadConsoleEntries registers it (and its version, for the proxy's peer-range check) right before the
 // first plugin entry loads, so the whole library stays off the sign-in page (ensureConsoleUiShared).
 (globalThis as Record<string, unknown>)[CONSOLE_SHARED_MODULES_KEY] = sharedModules;
@@ -159,7 +159,7 @@ ReactDOMClient.createRoot(document.getElementById("root")!).render(
     <LocaleProvider>
       <ConsoleUiLocale>
         <TooltipProvider>
-          {/* The library's Toaster (console-ui 1.3.0): `useToast()` from @zhin.js/console-ui shows its
+          {/* The library's Toaster (console-ui 1.3.0): `useToast()` from @zhin.js/ui shows its
               one-line toasts here, for plugin pages and the shell alike. The Console's own titled
               notices (errors stay until dismissed) keep their ToastProvider. */}
           <Toaster>

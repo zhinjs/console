@@ -1,7 +1,7 @@
 import { translate } from '../../i18n/locale.mjs'
 import { useI18n } from '../../i18n'
 import { AlertTriangle, AtSign, Check, CircleHelp, Code, Copy, Forward, Loader2, Quote, RotateCcw, SmilePlus, Stethoscope, Undo2, X } from 'lucide-react'
-import { cn } from '@zhin.js/console-ui'
+import { cn } from '@zhin.js/ui'
 import type { ChatRow } from './types'
 import { RenderingDiagnostics } from './RenderingDiagnostics'
 import { MessageBody, messageContentSummary, messageCopyMedia, messageCopyText, messageCopyTextWithoutMedia } from './MessageBody'

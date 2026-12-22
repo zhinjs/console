@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Cable, ChevronsUpDown, Globe2, MessagesSquare, ShieldCheck, UserRound } from 'lucide-react'
-import { Button, cn, Input, Popover, PopoverContent, PopoverTrigger, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, Skeleton } from '@zhin.js/console-ui'
+import { Button, cn, Input, Popover, PopoverContent, PopoverTrigger, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, Skeleton } from '@zhin.js/ui'
 import { useI18n } from '../i18n'
 import { useIsMobile } from '../hooks/useIsMobile'
 import { useConversationList, useEndpointList } from '../pages/features/use-feature-data'
