@@ -10,7 +10,7 @@ import { ROUTE_PERMISSIONS, buildNavigation, canSeeRoute } from '../console-ui/s
 import { CONSOLE_PATHS } from '../console-ui/src/console-routes.mjs'
 import { createConsoleAccess } from '../console-ui/src/utils/console-access.mjs'
 import { translate } from '../console-ui/src/i18n/locale.mjs'
-import { GATEWAY_RPC as PROTOCOL_GATEWAY_RPC } from '@zhin.js/console-protocol'
+import { GATEWAY_RPC as PROTOCOL_GATEWAY_RPC } from '@zhin.js/console'
 
 const zh = (message, values) => translate('zh-CN', message, values)
 const en = (message, values) => translate('en', message, values)
@@ -22,7 +22,7 @@ test('the gateway model names the gateway RPCs of ADR 0054 §4–§5', () => {
     'gateway.packages.install', 'gateway.packages.list', 'gateway.packages.plan', 'gateway.packages.reinstall', 'gateway.packages.uninstall', 'gateway.packages.update',
     'gateway.plugins.declare', 'gateway.plugins.disable', 'gateway.plugins.enable', 'gateway.version.check',
   ])
-  assert.match(read('contracts/gateway.ts'), /from '@zhin\.js\/console-protocol'/u, 'constants come from the protocol package')
+  assert.match(read('contracts/gateway.ts'), /from '@zhin\.js\/console'/u, 'constants come from the protocol package')
   for (const name of Object.values(GATEWAY_RPC)) assert.ok(Object.values(PROTOCOL_GATEWAY_RPC).includes(name), name)
   assert.deepEqual(gatewayRequestBody('gateway.instance.logs', { lines: 10 }, 7), { type: 'gateway.instance.logs', requestId: 7, data: { lines: 10 } })
   assert.deepEqual(gatewayRequestBody('gateway.instance.status', undefined, 1).data, {})

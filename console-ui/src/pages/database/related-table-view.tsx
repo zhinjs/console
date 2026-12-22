@@ -1,5 +1,5 @@
 import { useI18n } from '../../i18n'
-import { Alert, AlertDescription, Button, ConfirmDialog, Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle, ErrorAlert, Input, SelectField, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@zhin.js/console-ui'
+import { Alert, AlertDescription, Button, ConfirmDialog, Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle, ErrorAlert, Input, SelectField, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@zhin.js/ui'
 import { readErrorSummary } from '../../utils/read-error.mjs'
 import { relatedUpdateReadback } from './related-update-result.mjs'
 import { relatedPrimaryKeys, relatedRowIdentity } from './related-row-identity.mjs'

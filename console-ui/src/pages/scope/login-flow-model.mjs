@@ -2,12 +2,12 @@
  * Login Assist v2 (zhinjs/zhin ADR 0058) in the Console: one login flow per account, a timeline of
  * steps, and the open challenge rendered purely from its descriptor.
  *
- * RPC and event names come from `@zhin.js/console-protocol`. Replies are read defensively
+ * RPC and event names come from `@zhin.js/console`. Replies are read defensively
  * (`readLoginFlow`: unknown values dropped, older Hosts tolerated) into the normalized shapes of
  * `login-flow-model.d.mts`. Everything here is pure: the card (`login-flow-card.tsx`) and the hook
  * (`use-login-flow.ts`) hold the state. Authored copy is Chinese and shown through `i18n.t`.
  */
-import { CONSOLE_LOGIN_UNSUPPORTED, LOGIN_RPC, SIDE_EVENT_PUSH } from '@zhin.js/console-protocol'
+import { CONSOLE_LOGIN_UNSUPPORTED, LOGIN_RPC, SIDE_EVENT_PUSH } from '@zhin.js/console'
 import { parseLoginTicket, isValidCaptchaHelperUrl } from './login-assist-helpers.mjs'
 
 export const LOGIN_FLOW_EVENT = SIDE_EVENT_PUSH.LOGIN_FLOW

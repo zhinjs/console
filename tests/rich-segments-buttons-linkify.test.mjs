@@ -30,7 +30,7 @@ async function loadMessageBody(locale = 'zh-CN') {
     'lucide-react': new Proxy({}, { get: (_t, key) => (props) => createElement('svg', { 'data-icon': String(key), ...props }) }),
     '../../i18n': { useI18n: () => ({ locale, t: (m, v) => translate(locale, m, v) }) },
     '../../i18n/locale.mjs': { translate },
-    '@zhin.js/console-ui': {
+    '@zhin.js/ui': {
       Button: 'button',
       Dialog: ({ open, children }) => (open ? children : null),
       DialogContent: 'div',

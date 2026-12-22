@@ -1,9 +1,9 @@
 /**
- * Style rules of the component library (ADR 0063 D20, `@zhin.js/console-ui/stylelint`).
+ * Style rules of the component library (ADR 0063 D20, `@zhin.js/ui/stylelint`).
  *
  * `console/motion-tokens` is an error: every transition and animation reads the motion tokens
  * (--console-motion-fast / -base / -slow, --console-ease-out; zhinjs/console#125).
- * `console/no-unknown-tokens` is an error: `--console-*` names belong to @zhin.js/console-ui; the
+ * `console/no-unknown-tokens` is an error: `--console-*` names belong to @zhin.js/ui; the
  * Console's own tokens use the `--zc-` prefix. `console/no-deprecated-tokens` is an error: the
  * Console reads the successors of the P1b aliases. `console/scale-values` is an error: font sizes,
  * weights, spacing, radii, border widths and shadows read the scale (a value the scale cannot
@@ -19,7 +19,7 @@
  * scale; choosing a semantic token per declaration is a design change per component, not part of
  * the lint cleanup.
  */
-import { createConsoleStylelintConfig } from '@zhin.js/console-ui/stylelint'
+import { createConsoleStylelintConfig } from '@zhin.js/ui/stylelint'
 
 /**
  * Stylesheets that still follow the viewport (@media) instead of their container. ADR 0063 D18 wants

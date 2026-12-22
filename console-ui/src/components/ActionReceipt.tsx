@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, CheckCircle2, CircleHelp, GitCompareArrows, Loader2, RefreshCw, RotateCcw, ServerOff, X, XCircle } from 'lucide-react'
-import { Button, cn } from '@zhin.js/console-ui'
+import { Button, cn } from '@zhin.js/ui'
 import './status-surfaces.css'
 import { useI18n } from '../i18n'
 import { StatusState } from './StatusState'

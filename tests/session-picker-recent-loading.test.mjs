@@ -9,7 +9,7 @@ import { translate } from '../console-ui/src/i18n/locale.mjs'
 import * as recentModel from '../console-ui/src/pages/agent-session-recent.mjs'
 import * as sessionLabel from '../console-ui/src/utils/session-label.mjs'
 import * as personalModel from '../console-ui/src/pages/personal-session-model.mjs'
-import * as protocol from '@zhin.js/console-protocol'
+import * as protocol from '@zhin.js/console'
 import { SLOW_LOADING_MS } from '../console-ui/src/components/status-state-model.mjs'
 
 // #64 `session-picker-recent-loading-false-empty`: while the 「最近会话」 read had not answered, the
@@ -44,13 +44,13 @@ test('the picker shows the empty state only once the list has answered empty', (
 })
 
 const agentSession = load(read('utils/agent-session.ts'), {
-  '../pages/personal-session-model.mjs': personalModel, './session-label.mjs': sessionLabel, '@zhin.js/console-protocol': protocol,
+  '../pages/personal-session-model.mjs': personalModel, './session-label.mjs': sessionLabel, '@zhin.js/console': protocol,
 })
 const loadingStates = []
 const Picker = load(read('components/AgentSessionPicker.tsx'), {
   '../i18n': { useI18n: () => ({ locale: 'zh-CN', t: (key, values) => translate('zh-CN', key, values) }) },
   'react-router-dom': { Link: ({ to, children }) => React.createElement('a', { href: to }, children), useNavigate: () => () => {}, useLocation: () => ({ pathname: '/agent/sessions' }) },
-  '@zhin.js/console-ui': {
+  '@zhin.js/ui': {
     Button: ({ asChild, children, ...props }) => asChild ? children : React.createElement('button', props, children), Input: props => React.createElement('input', props), cn: (...names) => names.filter(Boolean).join(' '),
     // The 浏览渠道会话 dialog stays closed in these renders.
     Dialog: () => null, DialogClose: () => null, DialogContent: () => null, DialogDescription: () => null, DialogFooter: () => null, DialogHeader: () => null, DialogTitle: () => null,

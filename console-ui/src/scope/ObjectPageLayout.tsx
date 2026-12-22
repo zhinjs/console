@@ -1,7 +1,7 @@
 import { useCallback, useId, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Check, Copy, Lock, type LucideIcon } from 'lucide-react'
-import { Badge, Button, cn, PageShell, Tabs, TabsContent, TabsList, TabsTrigger } from '@zhin.js/console-ui'
+import { Badge, Button, cn, PageShell, Tabs, TabsContent, TabsList, TabsTrigger } from '@zhin.js/ui'
 import { useI18n } from '../i18n'
 import { StatusState } from '../components/StatusState'
 import { useConsoleAccess } from '../hooks/use-console-access'

@@ -4,7 +4,7 @@ import {
   AlertCircle, CircleHelp, DatabaseZap, Hourglass, Inbox, Loader2, Lock, PackageX, PlugZap, RefreshCw, ServerOff, Settings2, ShieldOff, Sparkles, GitCompareArrows, Stethoscope,
   type LucideIcon,
 } from 'lucide-react'
-import { Button, cn, EmptyState, type EmptyIllustrationName, type EmptyStateAction } from '@zhin.js/console-ui'
+import { Button, cn, EmptyState, type EmptyIllustrationName, type EmptyStateAction } from '@zhin.js/ui'
 import './status-surfaces.css'
 import { useI18n } from '../i18n'
 import {

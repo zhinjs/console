@@ -57,7 +57,7 @@ import {
   Tile,
   useConfirm,
   type CategoryTone,
-} from '@zhin.js/console-ui'
+} from '@zhin.js/ui'
 import { adapterManageHref } from '../console-routes.mjs'
 import { getAdapterWorkbenchRevision, hasCustomAdapterWorkbench, subscribeAdapterWorkbenches } from '../plugin-pages.mjs'
 import { app } from '../utils/console-client'

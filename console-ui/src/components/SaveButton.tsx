@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { Check, Loader2 } from 'lucide-react'
-import { Button } from '@zhin.js/console-ui'
+import { Button } from '@zhin.js/ui'
 import { useI18n } from '../i18n'
 import { SAVED_HOLD_MS, saveButtonPhase } from './save-feedback-model.mjs'
 import './save-button.css'

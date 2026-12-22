@@ -45,7 +45,7 @@ function fixture({ readOnly = false } = {}) {
   const mocks = {
     react: runtime.react,
     'lucide-react': { RefreshCw: 'icon' },
-    '@zhin.js/console-ui': { Button: 'button', Card: 'article', CardHeader: 'header', CardTitle: 'h2', CardContent: 'section', Alert: 'aside', AlertDescription: 'p', ConfirmDialog: 'confirm-dialog' }, '../components/StatusState': { StatusState: 'status-state' },
+    '@zhin.js/ui': { Button: 'button', Card: 'article', CardHeader: 'header', CardTitle: 'h2', CardContent: 'section', Alert: 'aside', AlertDescription: 'p', ConfirmDialog: 'confirm-dialog' }, '../components/StatusState': { StatusState: 'status-state' },
     '../utils/auth': { captureApiRequestContext: () => ({ apiBase: connection.host, token: connection.credential }) },
     '../utils/plugin-rpc': { pluginRpc: request },
     '../utils/console-access.mjs': { hasConsolePermission: () => !readOnly },

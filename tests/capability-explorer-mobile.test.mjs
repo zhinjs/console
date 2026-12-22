@@ -104,7 +104,7 @@ function loadExplorer(runtime, media) {
     '../features/feature-model.mjs': featureModel,
     '../../utils/useInboxCacheScope': { useInboxCacheScope: () => 'scope' },
     '../../utils/inbox-cache': { isInboxCacheScopeActive: () => true },
-    '@zhin.js/console-ui': { cn: (...names) => names.filter(Boolean).join(' '), Badge: 'badge', Button: 'button', Dialog: 'dialog', DialogContent: 'dialog-content', DialogTitle: 'dialog-title', Input: 'input', SelectField: 'select-field', Sheet: 'sheet', SheetContent: 'sheet-content', SheetTitle: 'sheet-title', SheetDescription: 'sheet-description', SheetClose: 'sheet-close', ListItemButton: 'list-item-button' },
+    '@zhin.js/ui': { cn: (...names) => names.filter(Boolean).join(' '), Badge: 'badge', Button: 'button', Dialog: 'dialog', DialogContent: 'dialog-content', DialogTitle: 'dialog-title', Input: 'input', SelectField: 'select-field', Sheet: 'sheet', SheetContent: 'sheet-content', SheetTitle: 'sheet-title', SheetDescription: 'sheet-description', SheetClose: 'sheet-close', ListItemButton: 'list-item-button' },
     '../../hooks/useMediaQuery': { useMediaQuery: query => { assert.equal(query, CAPABILITY_DETAIL_SHEET_QUERY); return media.narrow } },
     './empty-state.mjs': emptyState,
     './target-preview.mjs': targetPreview,

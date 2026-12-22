@@ -1,7 +1,7 @@
 import { useI18n } from '../../i18n'
 import { useState, type FormEvent } from 'react'
 import { Plus, Pencil, Trash2 } from 'lucide-react'
-import { Button, Card, Dialog, DialogContent, DialogHeader, DialogTitle, ErrorAlert, Input, SelectField, useConfirm } from '@zhin.js/console-ui'
+import { Button, Card, Dialog, DialogContent, DialogHeader, DialogTitle, ErrorAlert, Input, SelectField, useConfirm } from '@zhin.js/ui'
 import { SchemaFields } from './SchemaFields'
 import { useToast } from '../../components/toast'
 import { SupportLabel, SupportNotice, supportLabel } from './SupportInfo'

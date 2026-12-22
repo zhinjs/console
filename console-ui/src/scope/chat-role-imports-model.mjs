@@ -1,10 +1,10 @@
 /**
  * 待确认的导入 (ADR 0060 §4.2): people lists and `ai.personalPrincipals` links named again in the
  * configuration wait for a global `iam.manage` holder to 「导入」 or 「忽略」 them one by one. RPC
- * names and the permission come from `@zhin.js/console-protocol`; nothing is granted until a
+ * names and the permission come from `@zhin.js/console`; nothing is granted until a
  * candidate is imported here.
  */
-import { CHAT_ROLES_RPC, CHAT_ROLES_RPC_PERMISSIONS } from '@zhin.js/console-protocol'
+import { CHAT_ROLES_RPC, CHAT_ROLES_RPC_PERMISSIONS } from '@zhin.js/console'
 import { hasConsolePermission } from '../utils/console-access.mjs'
 import { isUnsupportedRpcError } from '../utils/console-auth-model.mjs'
 import { statusFromError } from '../components/status-state-model.mjs'

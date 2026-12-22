@@ -1,7 +1,7 @@
 import { useId, useMemo, useState, type ReactNode } from 'react'
 import { Plus, X } from 'lucide-react'
 import { useI18n } from '../../i18n'
-import { Badge, Button, Checkbox, Disclosure, Input, SelectField } from '@zhin.js/console-ui'
+import { Badge, Button, Checkbox, Disclosure, Input, SelectField } from '@zhin.js/ui'
 import { StatusState } from '../../components/StatusState'
 import { useDeveloperMode } from '../../hooks/useDeveloperMode'
 import { useEndpointList } from '../features/use-feature-data'

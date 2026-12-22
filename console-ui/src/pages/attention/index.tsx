@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { CheckCircle2, Loader2, RefreshCw, ServerOff } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { Button, cn, PageHeader, PageShell, Skeleton } from '@zhin.js/console-ui'
+import { Button, cn, PageHeader, PageShell, Skeleton } from '@zhin.js/ui'
 import { useI18n } from '../../i18n'
 import { StatusState } from '../../components/StatusState'
 import { attentionInstanceNotice, attentionSeverityLabel, groupAttention } from './attention-model.mjs'

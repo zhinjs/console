@@ -12,7 +12,7 @@
  * insights/scope-filter.mjs); 审计日志 takes its audit `target`.
  * - `all`     全局: everything, no filter
  */
-import { formatConversationSessionKey, parseConversationSessionKey } from '@zhin.js/console-protocol'
+import { formatConversationSessionKey, parseConversationSessionKey } from '@zhin.js/console'
 import { scopeLevel } from '../../scope/scope-tree.mjs'
 import { scopeFilterHref } from '../insights/scope-filter.mjs'
 

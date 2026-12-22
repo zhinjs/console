@@ -2,7 +2,7 @@ import { translate } from '../i18n/locale.mjs'
 import { useI18n } from '../i18n'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Download } from 'lucide-react'
-import { Button, Card, Checkbox, Input, PageHeader, PageShell, SelectField, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Textarea } from '@zhin.js/console-ui'
+import { Button, Card, Checkbox, Input, PageHeader, PageShell, SelectField, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Textarea } from '@zhin.js/ui'
 import { readScenario, readScenarioJson, readScenarioSegments, scenarioPreviewItems, scenarioMarkdownBlocks, scenarioExportIssues, scenarioJson, exportScenarioRegression, SCENARIO_PROFILES, type Scenario, type ScenarioTarget } from './scenario-lab/scenario-model.mjs'
 
 function download(name: string, content: string) {

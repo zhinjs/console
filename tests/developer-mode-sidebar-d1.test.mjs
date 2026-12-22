@@ -48,7 +48,7 @@ function renderLogWorkbench({ developerMode = false, level = 'all', logs = [] } 
       '../../i18n': { useI18n: () => i18n },
       '../../hooks/useDeveloperMode': { useDeveloperMode: () => [developerMode, () => {}] },
       './history-model.mjs': historyModel,
-      '@zhin.js/console-ui': { cn: (...parts) => parts.filter(Boolean).join(' '), ...ui },
+      '@zhin.js/ui': { cn: (...parts) => parts.filter(Boolean).join(' '), ...ui },
     })
     const state = {
       loading: false,

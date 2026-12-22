@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useI18n } from '../../i18n'
-import { Badge, Card, CardContent } from '@zhin.js/console-ui'
+import { Badge, Card, CardContent } from '@zhin.js/ui'
 import { ActionReceipt } from '../../components/ActionReceipt'
 import { adapterHref } from '../../console-routes.mjs'
 import { useConsoleAccess } from '../../hooks/use-console-access'

@@ -1,9 +1,9 @@
 import { readBackMismatch, secretLikeKey } from '../components/apply-outcome-model.mjs'
 import {
   ENV_MASK_CHAR, ENV_MASK_REVEAL_MIN_LENGTH, ENV_MASK_RUN, isConsoleEnvFileView, isConsoleEnvMaskPlaceholder, maskConsoleEnvValue,
-} from '@zhin.js/console-protocol'
+} from '@zhin.js/console'
 const secretName = /PASSWORD|SECRET|TOKEN|KEY|PRIVATE|CREDENTIAL/i
-// ---- Masking: the Host's rule (`@zhin.js/console-protocol` `maskConsoleEnvValue`, zhinjs/zhin#1250) ----
+// ---- Masking: the Host's rule (`@zhin.js/console` `maskConsoleEnvValue`, zhinjs/zhin#1250) ----
 // Every masked value is built with it, so the Console never shows more than the Host would.
 // Values are masked as dotenv reads them (quotes, inline comments and surrounding spaces removed).
 

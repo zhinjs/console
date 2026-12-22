@@ -271,7 +271,7 @@ async function mountOneScreen(env) {
     react: env.runtime.api,
     'react/jsx-runtime': jsxRuntime,
     'lucide-react': new Proxy({}, { get: () => 'icon' }),
-    '@zhin.js/console-ui': {
+    '@zhin.js/ui': {
       Alert: 'alert',
       AlertDescription: 'alert-description',
       Badge: 'badge',
@@ -477,7 +477,7 @@ test('Purposes.tsx (AI → 高级管理 → 用途) sends { version: 1, purposes
     react: env.runtime.api,
     'react/jsx-runtime': jsxRuntime,
     'lucide-react': new Proxy({}, { get: () => 'icon' }),
-    '@zhin.js/console-ui': {
+    '@zhin.js/ui': {
       Alert: 'alert',
       AlertDescription: 'alert-description',
       AlertTitle: 'alert-title',

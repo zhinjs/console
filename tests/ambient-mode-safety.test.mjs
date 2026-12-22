@@ -59,7 +59,7 @@ async function ambientPage({ config, judge, ambient, apply = 'committed' }) {
   const mocks = {
     react: runtime.api, 'react/jsx-runtime': jsxRuntime,
     'react-router-dom': { Link: 'a' }, 'lucide-react': new Proxy({}, { get: () => 'icon' }),
-    '@zhin.js/console-ui': new Proxy({}, { get: (_target, name) => typeof name === 'string' ? name.toLowerCase() : undefined }),
+    '@zhin.js/ui': new Proxy({}, { get: (_target, name) => typeof name === 'string' ? name.toLowerCase() : undefined }),
     yaml: require('yaml'),
     '../components/StatusState': { StatusState: 'status-state' },
     './insights/ScopeFilterBar': { ScopeFilterBar: 'scope-filter-bar', useScopeFilter: () => ({ scope: { level: 'global' } }) },

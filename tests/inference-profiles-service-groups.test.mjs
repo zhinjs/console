@@ -190,7 +190,7 @@ async function renderProfiles(view, { locale = 'zh-CN', onOpenPurpose } = {}) {
     react: runtime.api,
     'react/jsx-runtime': jsxRuntime,
     '../../i18n': { useI18n: () => ({ locale, t: (message, values, context) => translate(locale, message, values, context) }) },
-    '@zhin.js/console-ui': {
+    '@zhin.js/ui': {
       Badge: 'badge',
       Button: 'button',
       Input: 'input',

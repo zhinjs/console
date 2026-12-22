@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router-dom'
 import { Loader2, RefreshCw, Stethoscope, Unplug } from 'lucide-react'
-import { Button, cn, Popover, PopoverContent, PopoverTrigger } from '@zhin.js/console-ui'
+import { Button, cn, Popover, PopoverContent, PopoverTrigger } from '@zhin.js/ui'
 import { useConsoleClient } from '@zhin.js/client'
 import { useI18n } from '../i18n'
 import { CONSOLE_PATHS } from '../console-routes.mjs'

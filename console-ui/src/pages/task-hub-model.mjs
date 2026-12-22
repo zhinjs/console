@@ -1,5 +1,5 @@
 import { httpRoutePermission } from '../utils/http-permission.mjs'
-import { consoleRpcPermission } from '@zhin.js/console-protocol'
+import { consoleRpcPermission } from '@zhin.js/console'
 // Task hub: one /tasks entry that opens on a unified list of every task, then hosts the administrator task catalog, scheduled reminders,
 // assistant job status and execution history. Tab state lives in the URL (?tab=...).
 export const TASK_HUB_PATH = '/ops/schedules'

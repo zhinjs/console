@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { FileDown, ShieldOff } from 'lucide-react'
 import { resolvePluginId } from '@zhin.js/client'
 import { useI18n } from '../../i18n'
-import { Alert, AlertDescription, AlertTitle, Badge, Button, useConfirm } from '@zhin.js/console-ui'
+import { Alert, AlertDescription, AlertTitle, Badge, Button, useConfirm } from '@zhin.js/ui'
 import { statusFromError } from '../../components/status-state-model.mjs'
 import { useConsoleAccess } from '../../hooks/use-console-access'
 import { pluginRpc } from '../../utils/plugin-rpc'

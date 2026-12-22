@@ -1,6 +1,6 @@
 import { useI18n } from '../i18n'
 import { useEffect, useRef, useState } from 'react'
-import { ErrorAlert, SelectField } from '@zhin.js/console-ui'
+import { ErrorAlert, SelectField } from '@zhin.js/ui'
 import { useInferenceManagement, type InferenceManagement } from './inference/useInferenceManagement'
 import { inferenceError } from './inference/model.mjs'
 import { PersonalSessionModelPicker } from './PersonalSessionModelPicker'

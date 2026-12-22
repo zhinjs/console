@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { AtSign, Crown, Shield, Users } from 'lucide-react'
-import { cn } from '@zhin.js/console-ui'
+import { cn } from '@zhin.js/ui'
 import { useI18n } from '../../i18n'
 import type { MentionCandidate } from './rich-segments-model.mjs'
 

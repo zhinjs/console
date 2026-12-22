@@ -84,7 +84,7 @@ function mocks(runtime, { readOnly = false, guards = [] } = {}) {
     '../utils/console-client': { getConsoleTransport: () => ({}) },
     '../utils/console-rpc': { requestConsole: async () => { throw new Error('tests pass request explicitly') } },
     'lucide-react': new Proxy({}, { get: (_, key) => key === '__esModule' ? false : `icon:${String(key)}` }),
-    '@zhin.js/console-ui': { Card: 'card', CardContent: 'card-content', CardDescription: 'card-description', CardHeader: 'card-header', CardTitle: 'card-title', PageHeader: 'page-header', Badge: 'badge', Button: 'button', Alert: 'alert', AlertDescription: 'alert-description', ConfirmDialog: 'confirm-dialog', Tabs: 'tabs', TabsList: 'tabs-list', TabsTrigger: 'tabs-trigger', TabsContent: 'tabs-content', Skeleton: 'skeleton', Textarea: 'textarea', Input: 'input' },
+    '@zhin.js/ui': { Card: 'card', CardContent: 'card-content', CardDescription: 'card-description', CardHeader: 'card-header', CardTitle: 'card-title', PageHeader: 'page-header', Badge: 'badge', Button: 'button', Alert: 'alert', AlertDescription: 'alert-description', ConfirmDialog: 'confirm-dialog', Tabs: 'tabs', TabsList: 'tabs-list', TabsTrigger: 'tabs-trigger', TabsContent: 'tabs-content', Skeleton: 'skeleton', Textarea: 'textarea', Input: 'input' },
     '../components/StatusState': { StatusState: 'status-state' },
     './ops/load-state': { OpsLoadState: 'error-alert' },
     './files/draft-session.mjs': draftSession,

@@ -1,5 +1,5 @@
 import { AlertCircle, Lock } from 'lucide-react'
-import { Alert, AlertDescription, Button, Card, CardContent, Skeleton } from '@zhin.js/console-ui'
+import { Alert, AlertDescription, Button, Card, CardContent, Skeleton } from '@zhin.js/ui'
 import { useI18n } from '../../i18n'
 import { StatusState } from '../../components/StatusState'
 import { readErrorSummary } from '../../utils/read-error.mjs'

@@ -1,7 +1,7 @@
 import { useI18n } from '../i18n'
 import { Link } from 'react-router-dom'
 import { KeyRound, RefreshCw, Settings } from 'lucide-react'
-import { Badge, Button, Disclosure } from '@zhin.js/console-ui'
+import { Badge, Button, Disclosure } from '@zhin.js/ui'
 import { managementLabel, plainPluginStatus, type PluginManagementState } from './plugin-management-model.mjs'
 import { CONSOLE_PATHS, featureGlobalHref } from '../console-routes.mjs'
 import { useDeveloperMode } from '../hooks/useDeveloperMode'

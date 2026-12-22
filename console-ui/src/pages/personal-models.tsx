@@ -1,5 +1,5 @@
 import { useI18n } from '../i18n'
-import { PageHeader, PageShell } from '@zhin.js/console-ui'
+import { PageHeader, PageShell } from '@zhin.js/ui'
 import { useInboxCacheScope } from '../utils/useInboxCacheScope'
 import { InferenceWorkspace } from './inference/Workspace'
 

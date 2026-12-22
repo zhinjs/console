@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Layout audit of the Console's own pages (c111-layout-audit-console-pages, zhinjs/zhin ADR 0063 D20 第 3 条):
- * runs `@zhin.js/console-ui/audit` over the main pages of the production build, signed in to the read-only
+ * runs `@zhin.js/ui/audit` over the main pages of the production build, signed in to the read-only
  * UI fixture (`scripts/ui-preview-host.mjs`, synthetic token `ui-preview`). Report only: it writes the
  * report and always exits 0 unless the audit itself could not run (CI also marks the job continue-on-error).
  *
@@ -17,7 +17,7 @@
  */
 import { writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
-import { AUDIT_WIDTHS, formatAuditReport, runLayoutAudit, setConsoleTheme } from '@zhin.js/console-ui/audit'
+import { AUDIT_WIDTHS, formatAuditReport, runLayoutAudit, setConsoleTheme } from '@zhin.js/ui/audit'
 
 const consoleUrl = (process.env.CONSOLE_URL ?? 'http://127.0.0.1:5173').replace(/\/$/u, '')
 const host = process.env.UI_PREVIEW_HOST ?? 'http://127.0.0.1:18087'

@@ -27,7 +27,7 @@ function render(props, { routes, locale = 'zh-CN', search = '' }) {
     '../i18n': { useI18n: () => ({ locale, t: (message, values) => translate(locale, message, values) }) },
     '../i18n/navigation': navigation,
     '../utils/console-client': { app: { subscribe() {}, getRoutes: () => routes } },
-    '@zhin.js/console-ui': { Tabs: 'Tabs', TabsList: 'TabsList', TabsTrigger: 'TabsTrigger', TabsContent: 'TabsContent' },
+    '@zhin.js/ui': { Tabs: 'Tabs', TabsList: 'TabsList', TabsTrigger: 'TabsTrigger', TabsContent: 'TabsContent' },
     '../plugin-pages.mjs': pluginPages,
   }
   const { PluginPageTabs } = compile(tabsSource, mocks)

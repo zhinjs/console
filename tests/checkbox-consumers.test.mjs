@@ -7,7 +7,7 @@ import { defaultI18n } from './locale-fixture.mjs'
 import { welcomeTargetKey } from '../console-ui/src/pages/welcome-use-case-model.mjs'
 
 const require = createRequire(import.meta.url)
-const { Checkbox } = await import('@zhin.js/console-ui')
+const { Checkbox } = await import('@zhin.js/ui')
 const pages = new Map()
 async function checkbox(file, state, bindings) {
   if (!pages.has(file)) {

@@ -32,7 +32,7 @@ const cn = (...names) => names.filter(Boolean).join(' ')
 function attentionModules({ state } = {}) {
   const t = (message, values) => translate('zh-CN', message, values)
   const react = { useState: initial => [state ?? (typeof initial === 'function' ? initial() : initial), () => {}] }
-  const common = { react, 'lucide-react': icons, 'react-router-dom': { Link: 'Link' }, '../../i18n': { useI18n: () => ({ t, locale: 'zh-CN' }) }, '@zhin.js/console-ui': { cn, Button: 'Button' }, './attention-model.mjs': model, '../../console-routes.mjs': { CONSOLE_PATHS: { sandbox: '/sandbox' } } }
+  const common = { react, 'lucide-react': icons, 'react-router-dom': { Link: 'Link' }, '../../i18n': { useI18n: () => ({ t, locale: 'zh-CN' }) }, '@zhin.js/ui': { cn, Button: 'Button' }, './attention-model.mjs': model, '../../console-routes.mjs': { CONSOLE_PATHS: { sandbox: '/sandbox' } } }
   const more = compile('pages/attention/AttentionMore.tsx', common)
   const row = compile('pages/attention/AttentionItemRow.tsx', { ...common, './AttentionMore': more })
   const list = compile('pages/attention/AttentionSummaryList.tsx', { ...common, './AttentionMore': more, './AttentionItemRow': row })
@@ -148,7 +148,7 @@ test('the sign-in button is the component library primary (console-ui 1.1); the 
   const css = read('pages/login.css')
   assert.doesNotMatch(css, /console-login-submit|--console-login-primary/)
   // primary: the solid brand (#76EEC6 / #7FFFD4) with the brand's near-black green; both well above 4.5:1.
-  const tokens = readFileSync(new URL('../node_modules/@zhin.js/console-ui/dist/tokens.css', import.meta.url), 'utf8')
+  const tokens = readFileSync(new URL('../node_modules/@zhin.js/ui/dist/tokens.css', import.meta.url), 'utf8')
   const triples = name => [...tokens.matchAll(new RegExp(`${name}: (\\d+(?:\\.\\d+)?) (\\d+(?:\\.\\d+)?)% (\\d+(?:\\.\\d+)?)%;`, 'g'))].map(match => hslToRgb(...match.slice(1).map(Number)))
   const [lightBg, darkBg] = triples('--console-brand'), [lightFg, darkFg] = triples('--console-brand-foreground')
   assert.equal(hex(darkBg), '#7FFFD4')

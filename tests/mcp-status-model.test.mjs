@@ -140,9 +140,9 @@ test('Host attention items for MCP are rendered with the title and detail the Ho
 
 test('the MCP contract is the published protocol, re-exported', async () => {
   const contract = await read('contracts/mcp.ts')
-  assert.match(contract, /from '@zhin\.js\/console-protocol'/)
+  assert.match(contract, /from '@zhin\.js\/console'/)
   assert.doesNotMatch(contract, /export const CONSOLE_MCP_TEST_PATH =/, 'no local copy of the path')
-  const protocol = await import('@zhin.js/console-protocol')
+  const protocol = await import('@zhin.js/console')
   assert.equal(protocol.CONSOLE_MCP_TEST_PATH, '/introspection/mcp/test')
   assert.deepEqual([...mcp.MCP_SERVER_STATUSES], ['connected', 'failed', 'idle', 'not_loaded'])
   const rest = await read('contracts/zhin-console.ts')
@@ -152,7 +152,7 @@ test('the MCP contract is the published protocol, re-exported', async () => {
 
 test('the local category and status lists equal the protocol types (compile time and run time)', async () => {
   // The protocol exports only the types: read its declaration and compare the union members.
-  const declaration = await readFile(new URL('./status.d.ts', import.meta.resolve('@zhin.js/console-protocol')), 'utf8')
+  const declaration = await readFile(new URL('./status.d.ts', import.meta.resolve('@zhin.js/console')), 'utf8')
   const union = name => {
     const body = new RegExp(`export type ${name} = ([^;]+);`, 'u').exec(declaration)?.[1]
     assert.ok(body, `${name} is declared by the protocol`)
@@ -236,7 +236,7 @@ function mountDetail(item, { permissions = ['agent.configure', 'ops.config.read'
     '../../utils/console-access.mjs': { hasConsolePermission: name => permissions.includes(name), hasAnyConsolePermission: names => names.some(name => permissions.includes(name)) },
     '../../navigation-sections.mjs': { ROUTE_PERMISSIONS },
     '../../hooks/use-console-access': { useConsoleAccess: () => ({}) },
-    '@zhin.js/console-ui': { Alert: 'alert', AlertTitle: 'alert-title', AlertDescription: 'alert-description', Button: 'button' },
+    '@zhin.js/ui': { Alert: 'alert', AlertTitle: 'alert-title', AlertDescription: 'alert-description', Button: 'button' },
     './mcp-status-model.mjs': mcp,
   }
   const module = { exports: {} }

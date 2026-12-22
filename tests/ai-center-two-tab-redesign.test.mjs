@@ -173,7 +173,7 @@ async function mountAiHubWithOptions({ developerMode = false, query = '' } = {})
       useSearchParams: () => [new URLSearchParams(query), () => {}],
     },
     'lucide-react': new Proxy({}, { get: () => 'icon' }),
-    '@zhin.js/console-ui': {
+    '@zhin.js/ui': {
       Button: 'button',
       Card: 'card',
       DropdownMenu: 'dropdown-menu',
@@ -346,7 +346,7 @@ test('OneScreenConfig renders 3 soft cards (正在使用 / 我的模型 / 群聊
     react: runtime.api,
     'react/jsx-runtime': jsxRuntime,
     'lucide-react': new Proxy({}, { get: () => 'icon' }),
-    '@zhin.js/console-ui': {
+    '@zhin.js/ui': {
       Alert: 'alert',
       AlertDescription: 'alert-description',
       Badge: 'badge',

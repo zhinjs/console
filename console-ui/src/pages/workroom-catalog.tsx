@@ -16,7 +16,7 @@ import {
   Trash2,
   UsersRound,
 } from 'lucide-react'
-import { Badge, Button, Card, CardContent, Checkbox, cn, ConfirmDialog, EmptyState, ErrorAlert, Input, PageHeader, PageShell, SelectField, Skeleton, Textarea } from '@zhin.js/console-ui'
+import { Badge, Button, Card, CardContent, Checkbox, cn, ConfirmDialog, EmptyState, ErrorAlert, Input, PageHeader, PageShell, SelectField, Skeleton, Textarea } from '@zhin.js/ui'
 import { getConsoleTransport } from '../utils/console-client'
 import { createWorkroomDraftSessions } from './workroom-draft-session.mjs'
 import { CONSOLE_RPC, ENDPOINT_RPC } from '../contracts/zhin-console'

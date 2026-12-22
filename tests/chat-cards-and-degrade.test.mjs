@@ -23,7 +23,7 @@ async function loadMessageBody() {
     'lucide-react': new Proxy({}, { get: (_t, key) => (props) => createElement('span', { ...props, 'data-icon': String(key) }) }),
     '../../i18n': { useI18n: () => ({ locale: 'zh-CN', t: (m, v) => translate('zh-CN', m, v) }) },
     '../../i18n/locale.mjs': { translate },
-    '@zhin.js/console-ui': { Button: 'button', Dialog: ({ open, children }) => (open ? children : null), DialogContent: 'div', DialogDescription: 'div', DialogHeader: 'div', DialogTitle: 'div' },
+    '@zhin.js/ui': { Button: 'button', Dialog: ({ open, children }) => (open ? children : null), DialogContent: 'div', DialogDescription: 'div', DialogHeader: 'div', DialogTitle: 'div' },
     '@zhin.js/client': { MarkdownContent: 'div', pickMediaRawUrl: () => undefined, resolveMediaSrc: () => undefined },
     './media-source.mjs': mediaSource,
     './forward-history-model.mjs': { extractForwardMeta, normalizeForwardResponse: () => [] },

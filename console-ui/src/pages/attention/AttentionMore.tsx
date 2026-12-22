@@ -1,5 +1,5 @@
 import { ChevronDown } from 'lucide-react'
-import { Button, cn, InlineCode } from '@zhin.js/console-ui'
+import { Button, cn, InlineCode } from '@zhin.js/ui'
 import { useI18n } from '../../i18n'
 import { attentionLinkLines, type AttentionItem } from './attention-model.mjs'
 

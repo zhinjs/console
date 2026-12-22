@@ -65,9 +65,9 @@ function hookRuntime() {
 test('an apply with an unknown outcome closes the confirmation, blocks 应用 and offers 「核对」', async () => {
   const rt = hookRuntime(), toasts = []
   const ui = { ConfirmDialog: 'confirm-dialog', Alert: 'alert', AlertTitle: 'alert-title', AlertDescription: 'alert-description', Button: 'button' }
-  const ddl = compile(ddlSource, { react: rt.hooks, '@zhin.js/console-ui': ui, 'lucide-react': new Proxy({}, { get: () => 'i' }) })
+  const ddl = compile(ddlSource, { react: rt.hooks, '@zhin.js/ui': ui, 'lucide-react': new Proxy({}, { get: () => 'i' }) })
   const editor = compile(editorSource, {
-    react: rt.hooks, '@zhin.js/console-ui': new Proxy(ui, { get: (target, name) => target[name] ?? String(name) }), 'lucide-react': new Proxy({}, { get: () => 'i' }),
+    react: rt.hooks, '@zhin.js/ui': new Proxy(ui, { get: (target, name) => target[name] ?? String(name) }), 'lucide-react': new Proxy({}, { get: () => 'i' }),
     '../../components/StatusState': { StatusState: 'status-state' },
     '../../components/toast': { useToast: () => ({ success: message => toasts.push(message) }) },
     './ddl-outcome': ddl,
@@ -106,9 +106,9 @@ test('an apply with an unknown outcome closes the confirmation, blocks 应用 an
 test('a plain failure keeps the confirmation open with the reason, the Host text under 技术详情', async () => {
   const rt = hookRuntime()
   const ui = { ConfirmDialog: 'confirm-dialog', Alert: 'alert', AlertTitle: 'alert-title', AlertDescription: 'alert-description', Button: 'button' }
-  const ddl = compile(ddlSource, { react: rt.hooks, '@zhin.js/console-ui': ui, 'lucide-react': new Proxy({}, { get: () => 'i' }) })
+  const ddl = compile(ddlSource, { react: rt.hooks, '@zhin.js/ui': ui, 'lucide-react': new Proxy({}, { get: () => 'i' }) })
   const editor = compile(editorSource, {
-    react: rt.hooks, '@zhin.js/console-ui': new Proxy(ui, { get: (target, name) => target[name] ?? String(name) }), 'lucide-react': new Proxy({}, { get: () => 'i' }),
+    react: rt.hooks, '@zhin.js/ui': new Proxy(ui, { get: (target, name) => target[name] ?? String(name) }), 'lucide-react': new Proxy({}, { get: () => 'i' }),
     '../../components/StatusState': { StatusState: 'status-state' }, '../../components/toast': { useToast: () => ({ success() {} }) }, './ddl-outcome': ddl,
   })
   const plan = { change: { kind: 'add-column', table: 'users' }, statements: [], destructive: false }

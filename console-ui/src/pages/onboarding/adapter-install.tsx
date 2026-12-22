@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Download } from 'lucide-react'
 import { useI18n } from '../../i18n'
-import { Button, ConfirmDialog, Input } from '@zhin.js/console-ui'
+import { Button, ConfirmDialog, Input } from '@zhin.js/ui'
 import { useToast } from '../../components/toast'
 import type { GatewayPluginConfigurationNeed } from '../../contracts/gateway'
 import { GATEWAY_RPC, gatewayErrorKind, parsePackageSpecs, transactionSummary } from '../ops/gateway-model.mjs'

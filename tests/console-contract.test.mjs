@@ -409,7 +409,7 @@ test('full config editor uses revision-checked source RPCs', () => {
 test('released Zhin rich-message renderer is the single Markdown implementation', () => {
   const source = sourceText(join(SOURCE_ROOT, 'pages', 'endpoint-detail', 'MessageBody.tsx'))
   assert.match(source, /import \{ MarkdownContent, pickMediaRawUrl, resolveMediaSrc \} from '@zhin\.js\/client'/)
-  assert.match(source, /import \{[^}]+\} from '@zhin\.js\/console-ui'/)
+  assert.match(source, /import \{[^}]+\} from '@zhin\.js\/ui'/)
   assert.doesNotMatch(source, /function MarkdownContent\(/)
 })
 
@@ -417,20 +417,22 @@ test('package manifest targets the released Zhin contract generation', () => {
   const manifest = JSON.parse(sourceText(join(ROOT, 'package.json')))
   // One SDK generation (zhin 1.11): the tilde ranges keep npm from resolving the unrelated client 2.x line
   // or a later minor that has not been checked against this Console.
-  // client 1.5.13 (holdReload) depends on console-ui 1.3.1, contract 1.1.42 and console-protocol 1.10.8
-  // (one version of each in the lockfile).
-  assert.equal(manifest.dependencies['@zhin.js/client'], '~1.5.13')
-  assert.equal(manifest.dependencies['@zhin.js/contract'], '~1.1.42')
+  // client 1.5.17 pins @zhin.js/console 3.1.0 (the former console-protocol, console-contract and contract)
+  // and @zhin.js/ui 1.3.3 (the former console-ui): one version of each in the lockfile.
+  assert.equal(manifest.dependencies['@zhin.js/client'], '~1.5.17')
+  assert.equal(manifest.dependencies['@zhin.js/console'], '~3.1.0')
   assert.equal(manifest.dependencies['@zhin.js/ai'], '~1.9.5')
-  assert.equal(manifest.dependencies['@zhin.js/console-protocol'], '~1.10.8')
-  // The component library (ADR 0063 P1a); 1.3.1 adds the high-craft Workbench Kit.
-  assert.equal(manifest.dependencies['@zhin.js/console-ui'], '~1.3.1')
+  // The component library (ADR 0063 P1a), published as @zhin.js/ui since 1.3.3.
+  assert.equal(manifest.dependencies['@zhin.js/ui'], '~1.3.3')
+  for (const retired of ['@zhin.js/console-protocol', '@zhin.js/console-ui', '@zhin.js/contract']) {
+    assert.equal(retired in manifest.dependencies, false, `${retired} was merged or renamed`)
+  }
   for (const [name, range] of Object.entries(manifest.dependencies)) {
     if (name.startsWith('@zhin.js/')) assert.match(range, /^~\d+\.\d+\.\d+$/, `${name} uses a tilde range`)
   }
   assert.equal(Object.keys(manifest.dependencies).some(name => name.startsWith('@zhin.js/client-')), false)
   const lock = sourceText(join(ROOT, 'pnpm-lock.yaml'))
-  for (const name of ['client', 'contract', 'console-protocol', 'console-ui', 'ai', 'logger', 'plugin-runtime']) {
+  for (const name of ['client', 'console', 'ui', 'ai', 'logger', 'plugin-runtime']) {
     const versions = new Set([...lock.matchAll(new RegExp(`^  '@zhin\\.js/${name}@([^'(]+)`, 'gm'))].map(match => match[1]))
     assert.equal(versions.size, 1, `@zhin.js/${name} resolves to ${[...versions].join(', ')}`)
   }

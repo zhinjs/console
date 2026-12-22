@@ -3,10 +3,10 @@ import test from 'node:test'
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import ts from 'typescript'
-import { createConsoleUiI18n } from '@zhin.js/console-ui'
+import { createConsoleUiI18n } from '@zhin.js/ui'
 
-// ConfirmDialog ships in @zhin.js/console-ui (ADR 0063 P1a): run the published build with zh-CN copy.
-const componentUrl = new URL('../node_modules/@zhin.js/console-ui/dist/components/confirm-dialog.js', import.meta.url)
+// ConfirmDialog ships in @zhin.js/ui (ADR 0063 P1a): run the published build with zh-CN copy.
+const componentUrl = new URL('../node_modules/@zhin.js/ui/dist/components/confirm-dialog.js', import.meta.url)
 const source = await readFile(componentUrl, 'utf8')
 const requireFromComponent = createRequire(componentUrl)
 

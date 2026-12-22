@@ -123,7 +123,7 @@ export async function signInWithPassword(
 }
 
 /** `POST /auth/ticket` (zhinjs/zhin#1637): a login ticket from an issuer the Host trusts, exchanged for a session. */
-const TICKET_ROUTE = (R as Readonly<Record<string, string>>).TICKET ?? '/auth/ticket'
+const TICKET_ROUTE = R.TICKET
 
 /** Exchanges a `#ticket=` login ticket for a session and stores it like a password sign-in. */
 export async function signInWithTicket(rawBase: string, ticket: string, persistent: boolean): Promise<PasswordSignIn> {

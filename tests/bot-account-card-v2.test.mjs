@@ -70,7 +70,7 @@ function compileBotAccountCard(locale = 'zh-CN') {
       Link: ({ to, children, ...rest }) => React.createElement('a', { href: to, ...rest }, children),
     },
     'lucide-react': lucide,
-    '@zhin.js/console-ui': ui,
+    '@zhin.js/ui': ui,
     '../console-routes.mjs': consoleRoutes,
     '../i18n': {
       useI18n: () => ({
@@ -328,7 +328,7 @@ test('Dashboard and Scope GlobalOverview wire BotAccountCard v2 densities and en
   assert.deepEqual(parsed[0].contacts, { friends: 5, groups: 3 })
 })
 
-test('BotAccountCard strictly follows @zhin.js/console-ui soft-card primitives and CSS tokens', () => {
+test('BotAccountCard strictly follows @zhin.js/ui soft-card primitives and CSS tokens', () => {
   const cardTsx = read('components/BotAccountCard.tsx')
   const cardCss = read('components/bot-account-card.css')
   assert.match(cardTsx, /<StatusBadge\b/)

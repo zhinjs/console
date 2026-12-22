@@ -1,7 +1,7 @@
 import { useI18n } from '../../i18n'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Plus, Pencil, KeyRound, LogIn, Unplug, Trash2, Activity, Eye, EyeOff } from 'lucide-react'
-import { Button, Card, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, ErrorAlert, Input, SelectField, useConfirm } from '@zhin.js/console-ui'
+import { Button, Card, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, ErrorAlert, Input, SelectField, useConfirm } from '@zhin.js/ui'
 import { SupportLabel, SupportNotice, supportLabel } from './SupportInfo'
 import { accountFailureDetails, accountHasModels, driverLabel, effectiveAuthMethod, isEnvApiKeyReference, oauthCallbackProblem, serviceDriver } from './model.mjs'
 import {

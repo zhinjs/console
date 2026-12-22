@@ -6,7 +6,7 @@
 import {
   CONSOLE_FEATURE_CONVERSATION_KINDS, FEATURE_CONVERSATION_ID_MAX_LENGTH, escapeFeatureConversationId, formatFeatureConversationKey,
   parseFeatureConversationKey, unescapeFeatureConversationId,
-} from '@zhin.js/console-protocol'
+} from '@zhin.js/console'
 import { translate } from '../../i18n/locale.mjs'
 
 /** How a failed `feature.*` call should be read. */
@@ -436,7 +436,7 @@ export function featureSwitchState({ enabled, lockedBy }, canToggle, pending = f
   return { checked: !locked && enabled === true, disabled: locked || canToggle !== true || pending === true, locked }
 }
 
-// The conversation resolution key grammar (ADR 0055 §1 / §6) is `@zhin.js/console-protocol`'s:
+// The conversation resolution key grammar (ADR 0055 §1 / §6) is `@zhin.js/console`'s:
 // these wrappers only keep the Console's field name (`endpoint`, the protocol says `endpointId`)
 // and its `null` for "not a conversation key".
 export const CONVERSATION_KINDS = CONSOLE_FEATURE_CONVERSATION_KINDS

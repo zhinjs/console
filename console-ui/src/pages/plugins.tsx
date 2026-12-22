@@ -11,7 +11,7 @@ import { hasConsolePermission } from '../utils/console-access.mjs'
 import { CONSOLE_PATHS, featureGlobalHref } from '../console-routes.mjs'
 import {
   Alert, AlertDescription, Badge, Banner, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, InlineCode, Input, PageHeader, PageShell, Popover, PopoverContent, PopoverTrigger, Segmented, SelectField, Skeleton,
-} from '@zhin.js/console-ui'
+} from '@zhin.js/ui'
 import { useDeveloperMode } from '../hooks/useDeveloperMode'
 import { PluginSettingsSection } from '../components/PluginSettingsSection'
 import { SlideOverDrawer } from '../components/SlideOverDrawer'

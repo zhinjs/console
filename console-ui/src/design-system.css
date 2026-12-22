@@ -454,7 +454,7 @@
 }
 
 @layer components {
-  /* Inactive tabs (@zhin.js/console-ui Tabs, also used by plugin pages) need ≥4.5:1 on the tab list fill. */
+  /* Inactive tabs (@zhin.js/ui Tabs, also used by plugin pages) need ≥4.5:1 on the tab list fill. */
   .console-tabs-trigger[data-state="inactive"]:not(:hover, :disabled) { color: hsl(var(--zc-tab-inactive)); }
   .console-main {
     max-width: 100%;

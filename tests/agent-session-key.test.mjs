@@ -30,7 +30,7 @@ test('hashed keys of every kind and schedule:<id> are session keys; their deep l
 })
 
 test('session keys are the protocol grammar; the Console still needs an account to name a conversation', async () => {
-  const { formatConversationSessionKey, parseConversationSessionKey } = await import('@zhin.js/console-protocol')
+  const { formatConversationSessionKey, parseConversationSessionKey } = await import('@zhin.js/console')
   const { buildSessionKey } = await import('../console-ui/src/utils/agent-session.ts')
   const { sessionConversationScope } = await import('../console-ui/src/pages/scope/records-model.mjs')
   assert.equal(buildSessionKey('qq', '10001', 'group', 'room:1'), formatConversationSessionKey({ adapter: 'qq', endpointKey: '10001', kind: 'group', id: 'room:1' }))

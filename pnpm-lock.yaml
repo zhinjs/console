@@ -28,17 +28,14 @@ importers:
         specifier: ~1.9.5
         version: 1.9.5(ai@7.0.173(zod@4.6.7))(zod@4.6.7)
       '@zhin.js/client':
-        specifier: ~1.5.13
-        version: 1.5.13(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(stylelint@17.16.0(typescript@6.0.3))
-      '@zhin.js/console-protocol':
-        specifier: ~1.10.8
-        version: 1.10.8
-      '@zhin.js/console-ui':
-        specifier: ~1.3.1
-        version: 1.3.1(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(stylelint@17.16.0(typescript@6.0.3))
-      '@zhin.js/contract':
-        specifier: ~1.1.42
-        version: 1.1.42(react@19.2.6)
+        specifier: ~1.5.17
+        version: 1.5.17(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(stylelint@17.16.0(typescript@6.0.3))
+      '@zhin.js/console':
+        specifier: ~3.1.0
+        version: 3.1.0(react@19.2.6)
+      '@zhin.js/ui':
+        specifier: ~1.3.3
+        version: 1.3.3(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(stylelint@17.16.0(typescript@6.0.3))
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -1357,35 +1354,14 @@ packages:
       zod:
         optional: true
 
-  '@zhin.js/client@1.5.13':
-    resolution: {integrity: sha512-fEhwtM6L0m7jvrg/svF8pI2BPhahaPdOqqjnuiImJQveArb2b8GaYL8RAK4RfjEhYdOy2KSw3rreJAnqazFiMw==}
+  '@zhin.js/client@1.5.17':
+    resolution: {integrity: sha512-MTqbhRexoBnIE+X4jBa/HHb60EyL1no3tTuIqzULoKEW5c8Me7Igky4mkQaBU8XajRI1qDsAizAcyehGAiknUA==}
     engines: {node: '>=22.19.0'}
     peerDependencies:
       react: '>=18'
 
-  '@zhin.js/console-protocol@1.10.8':
-    resolution: {integrity: sha512-EqUh2LzPSzXt3oC/jPDDa+cbHemOuALMuFBp3UmeRh3aKAeOzv9uSAeqTj2o/9Z8LKvIKkNnGEid9CAkEc1EMg==}
-    engines: {node: '>=22.19.0'}
-
-  '@zhin.js/console-ui@1.3.1':
-    resolution: {integrity: sha512-wByvo7DamJ4kNiChkG0LbLr3M3T2bxlmEIZHdwowy2UYHQW+pWQ99MSQsCJTrR15jX82WzQ4vEG0UBuyxl1n7g==}
-    engines: {node: '>=22.19.0'}
-    peerDependencies:
-      '@playwright/test': '>=1.50'
-      esbuild: '>=0.25'
-      react: '>=18'
-      react-dom: '>=18'
-      stylelint: '>=16'
-    peerDependenciesMeta:
-      '@playwright/test':
-        optional: true
-      esbuild:
-        optional: true
-      stylelint:
-        optional: true
-
-  '@zhin.js/contract@1.1.42':
-    resolution: {integrity: sha512-Cralulxrc0K3j2doNXyV1cgpeqtP+z8OO8Lbconj8h0oTr3au20Yji4jwHgNBR9JsUVGJ4ojuicj9J95r2sCmg==}
+  '@zhin.js/console@3.1.0':
+    resolution: {integrity: sha512-CP8iF1DnKyabej4ogRN3g2FP7UkwOwRx5S6OrANuBYBqR4A1MtoM24CU8z3QggBSgXz9m2wIR776iKVl+ulXDg==}
     engines: {node: '>=22.19.0'}
     peerDependencies:
       react: '>=18'
@@ -1412,6 +1388,23 @@ packages:
       ioredis: '>=5.0.0'
     peerDependenciesMeta:
       ioredis:
+        optional: true
+
+  '@zhin.js/ui@1.3.3':
+    resolution: {integrity: sha512-8EvlmKiHkCBIKso1PWPgIrberTI1zAxvbV4bQhnsCuC9lLLhjafnNaFZGPNMM7dJYb2VaAgX2v7Fg4G/EtSINg==}
+    engines: {node: '>=22.19.0'}
+    peerDependencies:
+      '@playwright/test': '>=1.50'
+      esbuild: '>=0.25'
+      react: '>=18'
+      react-dom: '>=18'
+      stylelint: '>=16'
+    peerDependenciesMeta:
+      '@playwright/test':
+        optional: true
+      esbuild:
+        optional: true
+      stylelint:
         optional: true
 
   accepts@1.3.8:
@@ -4525,11 +4518,10 @@ snapshots:
     transitivePeerDependencies:
       - ioredis
 
-  '@zhin.js/client@1.5.13(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(stylelint@17.16.0(typescript@6.0.3))':
+  '@zhin.js/client@1.5.17(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(stylelint@17.16.0(typescript@6.0.3))':
     dependencies:
-      '@zhin.js/console-protocol': 1.10.8
-      '@zhin.js/console-ui': 1.3.1(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(stylelint@17.16.0(typescript@6.0.3))
-      '@zhin.js/contract': 1.1.42(react@19.2.6)
+      '@zhin.js/console': 3.1.0(react@19.2.6)
+      '@zhin.js/ui': 1.3.3(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(stylelint@17.16.0(typescript@6.0.3))
       react: 19.2.6
     transitivePeerDependencies:
       - '@playwright/test'
@@ -4539,26 +4531,7 @@ snapshots:
       - react-dom
       - stylelint
 
-  '@zhin.js/console-protocol@1.10.8': {}
-
-  '@zhin.js/console-ui@1.3.1(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(stylelint@17.16.0(typescript@6.0.3))':
-    dependencies:
-      class-variance-authority: 0.7.1
-      clsx: 2.1.1
-      lucide-react: 1.16.0(react@19.2.6)
-      radix-ui: 1.4.3(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
-      react: 19.2.6
-      react-dom: 19.2.6(react@19.2.6)
-      tailwind-merge: 3.6.0
-    optionalDependencies:
-      stylelint: 17.16.0(typescript@6.0.3)
-    transitivePeerDependencies:
-      - '@types/react'
-      - '@types/react-dom'
-
-  '@zhin.js/contract@1.1.42(react@19.2.6)':
-    dependencies:
-      '@zhin.js/console-protocol': 1.10.8
+  '@zhin.js/console@3.1.0(react@19.2.6)':
     optionalDependencies:
       react: 19.2.6
 
@@ -4577,6 +4550,21 @@ snapshots:
   '@zhin.js/plugin-runtime@1.5.1': {}
 
   '@zhin.js/schedule@1.1.5': {}
+
+  '@zhin.js/ui@1.3.3(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(stylelint@17.16.0(typescript@6.0.3))':
+    dependencies:
+      class-variance-authority: 0.7.1
+      clsx: 2.1.1
+      lucide-react: 1.16.0(react@19.2.6)
+      radix-ui: 1.4.3(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+      react: 19.2.6
+      react-dom: 19.2.6(react@19.2.6)
+      tailwind-merge: 3.6.0
+    optionalDependencies:
+      stylelint: 17.16.0(typescript@6.0.3)
+    transitivePeerDependencies:
+      - '@types/react'
+      - '@types/react-dom'
 
   accepts@1.3.8:
     dependencies:

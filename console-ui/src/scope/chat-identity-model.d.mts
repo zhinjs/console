@@ -1,10 +1,10 @@
 import type {
   ConsoleChatBindCodeResult, ConsoleChatConsoleLink, ConsoleChatIdentity, ConsoleChatIdentityLinkMethod,
   ConsoleChatPrincipal, ConsoleChatRoleEntry,
-} from '@zhin.js/console-protocol'
+} from '@zhin.js/console'
 import type { ScopeRef } from './scope-tree.mjs'
 
-export { CHAT_PRINCIPALS_RPC } from '@zhin.js/console-protocol'
+export { CHAT_PRINCIPALS_RPC } from '@zhin.js/console'
 export const CHAT_IDENTITY_SELF_PERMISSION: 'self.chat-identity'
 
 /** How an identity came to its person (the protocol's `ConsoleChatIdentityLinkMethod`). */

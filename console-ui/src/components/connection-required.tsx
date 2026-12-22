@@ -1,7 +1,7 @@
 import { useI18n } from '../i18n'
 import { LogIn, Unplug } from 'lucide-react'
 import { notifyAuthRequired } from '../utils/auth'
-import { Card, CardContent, EmptyState, PageHeader, PageShell } from '@zhin.js/console-ui'
+import { Card, CardContent, EmptyState, PageHeader, PageShell } from '@zhin.js/ui'
 
 interface ConnectionRequiredStateProps {
   /** 页面标题；传入时保留页头，让用户知道自己在哪个页面 */

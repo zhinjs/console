@@ -8,7 +8,7 @@ import type { SchemaField, SchemaEditorDrafts } from './types.js'
 import { objectFields, initialSchemaValue, matchingSchemaBranches, updateObjectField, updateListItem, numericDraft, isMillisecondField, secondsText, millisecondsFromSecondsText, formatSchemaFieldPresentation } from './schema-model.mjs'
 import { CodeEditor } from '../../pages/files/code-editor'
 import { numericFieldIssue } from './numeric-validation.mjs'
-import { Button, Checkbox, Input, RadioGroup, RadioGroupItem, Switch, Textarea } from '@zhin.js/console-ui'
+import { Button, Checkbox, Input, RadioGroup, RadioGroupItem, Switch, Textarea } from '@zhin.js/ui'
 
 interface FieldEditorProps {
   name: string; field: SchemaField; value: unknown; onChange: (value: unknown) => void; allowEnvironmentReferences?: boolean

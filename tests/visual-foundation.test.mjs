@@ -68,7 +68,7 @@ test('the Console defines no colors of its own: theme-tokens.css only points old
 })
 
 test('design-system.css no longer redefines the library’s same-named --console-* scale (ADR 0063 第 37 条)', () => {
-  const library = new Set([...read('node_modules/@zhin.js/console-ui/dist/tokens.css').matchAll(/(--console-[\w-]+):/g)].map(match => match[1]))
+  const library = new Set([...read('node_modules/@zhin.js/ui/dist/tokens.css').matchAll(/(--console-[\w-]+):/g)].map(match => match[1]))
   for (const path of ['console-ui/src/design-system.css', 'console-ui/src/shell.css', 'console-ui/src/theme-tokens.css']) {
     const own = [...read(path).matchAll(/^\s*(--console-[\w-]+):/gm)].map(match => match[1])
     const same = own.filter(name => library.has(name))
@@ -78,7 +78,7 @@ test('design-system.css no longer redefines the library’s same-named --console
 })
 
 test('primary buttons and the composer use the solid primary; destructive controls keep their roles', () => {
-  const button = read('node_modules/@zhin.js/console-ui/dist/components/ui/button.js')
+  const button = read('node_modules/@zhin.js/ui/dist/components/ui/button.js')
   const composer = read('console-ui/src/im-workspace.css')
   // console-ui 1.3.0: `primary` is solid black / white, `soft` (the default) the sunken secondary,
   // `destructive` a text button, and only `destructive-solid` / `danger` are filled red.

@@ -1,4 +1,4 @@
-import { parseConversationSessionKey } from '@zhin.js/console-protocol'
+import { parseConversationSessionKey } from '@zhin.js/console'
 import { translate } from '../i18n/locale.mjs'
 
 /**
@@ -38,7 +38,7 @@ export function middleEllipsis(text, max = 32) {
 
 /**
  * 拆 sessionKey：真实格式是 `platform:endpoint:scope:sceneId`（sceneId 里允许再有冒号），由
- * `@zhin.js/console-protocol` 的 `parseConversationSessionKey` 解析。
+ * `@zhin.js/console` 的 `parseConversationSessionKey` 解析。
  * 优先用 Host 给的 platform / endpoint / scope / sceneId；缺失时按上面拆，
  * 拆不出来（少于 4 段，如 `schedule:assistant-profile-weatherReport`；或平台、类型、会话 ID 为空）不猜，
  * 整条 key 当作会话 ID 显示。

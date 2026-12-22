@@ -347,7 +347,7 @@ async function judgeUsagePanel(data, locale = 'zh-CN', props = {}) {
     { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText
   const deps = {
     react: runtime.api, 'react/jsx-runtime': jsxRuntime, 'react-router-dom': { Link: 'a' }, 'lucide-react': new Proxy({}, { get: () => 'icon' }),
-    '@zhin.js/console-ui': {
+    '@zhin.js/ui': {
       Badge: 'badge',
       Button: 'button',
       Disclosure: ({ summary, description, badge, children, defaultOpen }) => ({ type: 'disclosure', props: { defaultOpen, children: [summary, description, badge, children] } }),
@@ -546,7 +546,7 @@ async function purposesPage(v, { judgeRead = judgeView(), request: answer, permi
     '../../utils/console-access.mjs': { hasConsolePermission: name => permissions === null || permissions.includes(name) },
     '../../i18n': { useI18n: () => ({ locale: 'zh-CN', t: (m, values) => translate('zh-CN', m, values) }) },
     'lucide-react': new Proxy({}, { get: () => 'icon' }),
-    '@zhin.js/console-ui': { Alert: 'alert', AlertTitle: 'alert-title', AlertDescription: 'alert-description', Button: 'button', Input: 'input', InlineCode: 'code', Switch: 'switch',
+    '@zhin.js/ui': { Alert: 'alert', AlertTitle: 'alert-title', AlertDescription: 'alert-description', Button: 'button', Input: 'input', InlineCode: 'code', Switch: 'switch',
       SelectField: 'select', SearchableSelectField: 'select', Card: 'card', useConfirm: () => ({ confirm: async () => true, ConfirmDialog: null }),
       DropdownMenu: 'menu', DropdownMenuContent: 'menu-content', DropdownMenuItem: 'menu-item', DropdownMenuTrigger: 'menu-trigger' },
     './SupportInfo': { supportLabel: label => label },

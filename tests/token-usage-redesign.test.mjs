@@ -314,7 +314,7 @@ const chartsSource = await readFile(new URL('../console-ui/src/pages/token-usage
 function renderReport(stats, { narrow = false, locale = 'zh-CN', selection = null, view = 'models' } = {}) {
   const i18n = { locale, t: (message, values) => translate(locale, message, values) }
   const ui = consoleUi({ narrow })
-  const base = { '../utils/tab-panel-link.mjs': tabPanelLink, '../i18n': { useI18n: () => i18n }, '@zhin.js/console-ui': ui, './token-usage-model.mjs': usageModel, 'lucide-react': new Proxy({}, { get: () => 'svg' }) }
+  const base = { '../utils/tab-panel-link.mjs': tabPanelLink, '../i18n': { useI18n: () => i18n }, '@zhin.js/ui': ui, './token-usage-model.mjs': usageModel, 'lucide-react': new Proxy({}, { get: () => 'svg' }) }
   const charts = compile(chartsSource, base)
   const report = compile(reportSource, { ...base, './token-usage-charts': charts, './features/conversation-list': { ConversationKindBadge: ({ kind }) => h('kind-badge', null, kind) }, './clipboard-copy.mjs': { copyText: async () => true } })
   const merged = mergeUsageModels(validateUsageStats(stats, locale), locale)
@@ -516,7 +516,7 @@ const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(reso
 function reportParts(runtime, locale = 'zh-CN') {
   const i18n = { locale, t: (message, values) => translate(locale, message, values) }
   const ui = consoleUi({ narrow: false })
-  const base = { react: runtime.react, '../utils/tab-panel-link.mjs': tabPanelLink, '../i18n': { useI18n: () => i18n }, '@zhin.js/console-ui': ui, './token-usage-model.mjs': usageModel, 'lucide-react': new Proxy({}, { get: () => 'svg' }) }
+  const base = { react: runtime.react, '../utils/tab-panel-link.mjs': tabPanelLink, '../i18n': { useI18n: () => i18n }, '@zhin.js/ui': ui, './token-usage-model.mjs': usageModel, 'lucide-react': new Proxy({}, { get: () => 'svg' }) }
   return compile(`${reportSource}\nexport { SessionTable, ModelTable, UsageIdList, UsageDetails };`, {
     ...base, './token-usage-charts': {}, './features/conversation-list': { ConversationKindBadge: 'kind-badge' }, './clipboard-copy.mjs': { copyText: async () => true },
   })
@@ -626,7 +626,7 @@ function pageFixture(rpc, { scheduleList = null, scheduleReadable = true, signed
     './insights/scope-filter.mjs': { usageSessionPattern: () => '' },
     'lucide-react': new Proxy({}, { get: () => 'svg' }),
     '../utils/plugin-rpc': { pluginRpc: (plugin, method, input) => { calls.push({ plugin, method, input }); return rpc(input, calls.length) } },
-    '@zhin.js/console-ui': new Proxy({}, { get: (_, name) => tag(String(name)) }),
+    '@zhin.js/ui': new Proxy({}, { get: (_, name) => tag(String(name)) }),
     './ambient-judge-usage': { AmbientJudgeUsage: 'ambient-judge-usage' },
     './token-usage-report': { UsageBasisHint: 'usage-basis-hint', UsageReport: 'usage-report' },
     './token-usage-model.mjs': usageModel,

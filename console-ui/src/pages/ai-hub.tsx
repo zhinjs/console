@@ -24,7 +24,7 @@ import {
   DropdownMenuTrigger,
   PageHeader,
   PageShell,
-} from '@zhin.js/console-ui'
+} from '@zhin.js/ui'
 import { useI18n } from '../i18n'
 import { useDeveloperMode } from '../hooks/useDeveloperMode'
 import { useInboxCacheScope } from '../utils/useInboxCacheScope'

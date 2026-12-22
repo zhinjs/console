@@ -1,6 +1,6 @@
 import { Link, useLocation } from 'react-router-dom'
 import { Home, Search } from 'lucide-react'
-import { Button, EmptyIllustration } from '@zhin.js/console-ui'
+import { Button, EmptyIllustration } from '@zhin.js/ui'
 import { useI18n } from '../i18n'
 import { commandCenterShortcut, openCommandCenter } from '../components/ConsoleCommandCenter'
 import './not-found.css'

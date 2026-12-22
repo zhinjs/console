@@ -5,7 +5,7 @@ import { apiFetch } from '../utils/auth'
 import { isInboxCacheScopeActive } from '../utils/inbox-cache'
 import { useConsoleAccess } from '../hooks/use-console-access'
 import { supportLabel, SupportNotice } from './inference/SupportInfo'
-import { Button, ErrorAlert, SelectField } from '@zhin.js/console-ui'
+import { Button, ErrorAlert, SelectField } from '@zhin.js/ui'
 import {
   inferenceRequest,
   inferenceError,

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-// SelectField ships in @zhin.js/console-ui (ADR 0063 P1a); these checks hold the Console to the published build.
-const { SelectField, Select, SelectTrigger, SelectValue, SelectContent, SelectItem } = await import('@zhin.js/console-ui')
+// SelectField ships in @zhin.js/ui (ADR 0063 P1a); these checks hold the Console to the published build.
+const { SelectField, Select, SelectTrigger, SelectValue, SelectContent, SelectItem } = await import('@zhin.js/ui')
 const options = [
   { value: '', label: '全部' },
   { value: '\0', label: 'NUL' },
