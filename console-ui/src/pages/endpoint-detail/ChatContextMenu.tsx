@@ -14,9 +14,12 @@ const LONG_PRESS_MS = 700
 
 // The element a menu was last opened from: 「复制选中内容」 only offers text selected inside that region.
 let lastMenuTarget: EventTarget | null = null
+// Whether the last input was a key: Shift+F10 and the menu key open a menu without a pointer press.
+let lastInputWasKey = false
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
   const remember = (event: Event) => { lastMenuTarget = event.target }
-  document.addEventListener('pointerdown', remember, true)
+  document.addEventListener('pointerdown', (event) => { remember(event); lastInputWasKey = false }, true)
+  document.addEventListener('keydown', () => { lastInputWasKey = true }, true)
   document.addEventListener('contextmenu', remember, true)
 }
 
@@ -124,6 +127,20 @@ function renderItems(items: readonly ChatMenuItem[], Item: ItemPrimitive, Separa
   return out
 }
 
+/**
+ * Focuses the first entry of a menu that was opened by keyboard and mounted for it: Radix does so only
+ * for a key press it has seen, and this one came before it was mounted.
+ */
+function useFocusFirstEntry(byKeyboard: boolean) {
+  const content = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!byKeyboard) return
+    const frame = requestAnimationFrame(() => content.current?.querySelector<HTMLElement>('[role="menuitem"]:not([data-disabled])')?.focus())
+    return () => cancelAnimationFrame(frame)
+  }, [byKeyboard])
+  return content
+}
+
 /** The Radix menu of a region, mounted on first use and opened where each request points. */
 function RegionMenu({ request, label, onOpenChange, children }: {
   request: { x: number; y: number }
@@ -132,6 +149,8 @@ function RegionMenu({ request, label, onOpenChange, children }: {
   children: ReactNode
 }) {
   const anchor = useRef<HTMLSpanElement>(null)
+  const [byKeyboard] = useState(() => lastInputWasKey) // later openings are seen by Radix itself
+  const content = useFocusFirstEntry(byKeyboard)
   // Radix opens a context menu from its trigger's `contextmenu` event only, at the event's position.
   useLayoutEffect(() => {
     anchor.current?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: request.x, clientY: request.y }))
@@ -140,7 +159,7 @@ function RegionMenu({ request, label, onOpenChange, children }: {
     <ContextMenu.Root modal={false} onOpenChange={onOpenChange}>
       <ContextMenu.Trigger ref={anchor} hidden />
       <ContextMenu.Portal>
-        <ContextMenu.Content data-slot="popover" aria-label={label} className={cn('console-popover im-context-menu min-w-44')}>
+        <ContextMenu.Content ref={content} data-slot="popover" aria-label={label} className={cn('console-popover im-context-menu min-w-44')}>
           {children}
         </ContextMenu.Content>
       </ContextMenu.Portal>
@@ -151,13 +170,7 @@ function RegionMenu({ request, label, onOpenChange, children }: {
 /** Keyboard entry to the menu: a plain button until it is first used, then the Radix menu's trigger. */
 function KeyboardMenu({ label, children }: { label: string; children: () => ReactNode }) {
   const [used, setUsed] = useState<{ byKeyboard: boolean } | null>(null)
-  const content = useRef<HTMLDivElement>(null)
-  // Radix focuses the first entry of a menu opened by a key press it has seen; this one came before it was mounted.
-  useEffect(() => {
-    if (!used?.byKeyboard) return
-    const frame = requestAnimationFrame(() => content.current?.querySelector<HTMLElement>('[role="menuitem"]:not([data-disabled])')?.focus())
-    return () => cancelAnimationFrame(frame)
-  }, [used])
+  const content = useFocusFirstEntry(used?.byKeyboard ?? false)
   const icon = <MoreHorizontal className="size-4" aria-hidden />
   if (!used) {
     return (

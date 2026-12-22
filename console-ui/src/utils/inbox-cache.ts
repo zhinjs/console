@@ -108,7 +108,7 @@ const PRUNE_INTERVAL_MS = 60 * 60 * 1000
 const DELETE_BATCH = 500
 
 /**
- * Deletes the rows no read can return (`staleInboxKeys`). Both this UI and the SDK add a row per event and
+ * Deletes the rows this tab cannot read any more (`staleInboxKeys`). Both this UI and the SDK add a row per event and
  * neither removes any, so the store grew for as long as the browser profile existed.
  */
 export async function pruneInboxCache(now = Date.now()): Promise<number> {
@@ -129,7 +129,7 @@ export async function pruneInboxCache(now = Date.now()): Promise<number> {
         }
         req.onerror = () => reject(req.error)
       })
-      const stale = staleInboxKeys(entries, now)
+      const stale = staleInboxKeys(entries, now, authority.current())
       // Short transactions: messages arriving meanwhile are written between them.
       for (let start = 0; start < stale.length; start += DELETE_BATCH) {
         await new Promise<void>((resolve, reject) => {

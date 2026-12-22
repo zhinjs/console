@@ -4,4 +4,4 @@ export interface InboxCacheEntry { id: string; scope?: string; adapter: string; 
 export const INBOX_CACHE_ROWS: number
 export const INBOX_CACHE_MAX_AGE_MS: number
 export function inboxCacheKeyRange(adapter: string, endpointId: string, kind: string): [string, string]
-export function staleInboxKeys(entries: InboxCacheEntry[], now: number): string[]
+export function staleInboxKeys(entries: InboxCacheEntry[], now: number, scope?: string): string[]
