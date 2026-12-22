@@ -8,6 +8,7 @@ import { GATEWAY_RPC, gatewayErrorKind, parsePackageSpecs, transactionSummary } 
 import { GatewayLoadError, TransactionProgress } from '../ops/ops-components'
 import { ConfigurationNeedsPanel } from '../ops/plugin-declare'
 import { useGatewayTransaction } from '../ops/use-gateway'
+import { SANDBOX_PACKAGE } from './onboarding-model.mjs'
 
 /**
  * Installs channel adapter packages through the gateway and prompts for first-account
@@ -18,7 +19,8 @@ export function AdapterInstallSection({
   onAdapterReady,
 }: {
   selectedPackage?: string
-  onAdapterReady?: () => void
+  /** The packages (or the plugin just configured) that are now enabled. */
+  onAdapterReady?: (packages: readonly string[]) => void
 }) {
   const i18n = useI18n()
   const toast = useToast()
@@ -52,7 +54,7 @@ export function AdapterInstallSection({
     if (result.needsConfiguration?.length) setNeeds(result.needsConfiguration)
     else if (result.status === 'succeeded') {
       toast.success(transactionSummary(result, i18n.t).title)
-      onAdapterReady?.()
+      onAdapterReady?.(packages)
     }
   }
 
@@ -81,7 +83,7 @@ export function AdapterInstallSection({
       <ConfigurationNeedsPanel needs={needs} disabled={transaction.running} onBusyChange={setDeclaring}
         onDeclared={need => {
           setNeeds(previous => previous.filter(item => item.instanceKey !== need.instanceKey))
-          onAdapterReady?.()
+          onAdapterReady?.([need.name])
         }} />
       {confirming ? (
         <ConfirmDialog open onOpenChange={open => { if (!open) setConfirming(null) }}
@@ -89,6 +91,35 @@ export function AdapterInstallSection({
           description={i18n.t("将自动备份配置、安装依赖并重启机器人，安装失败会自动恢复。")}
           confirmLabel={i18n.t("确认安装")}
           onConfirm={() => { const packages = confirming; setConfirming(null); void install(packages) }} />
+      ) : null}
+    </div>
+  )
+}
+
+/** Installs the Sandbox adapter in one step, for projects whose try-it chat has no page to open. */
+export function SandboxInstall({ onReady }: { onReady: () => void }) {
+  const i18n = useI18n()
+  const transaction = useGatewayTransaction()
+  const [confirming, setConfirming] = useState(false)
+
+  const install = async () => {
+    const { result } = await transaction.run(GATEWAY_RPC.PACKAGES_INSTALL, { packages: [SANDBOX_PACKAGE], enable: true })
+    if (result?.status === 'succeeded') onReady()
+  }
+
+  return (
+    <div className="mt-2 space-y-3">
+      <Button type="button" variant="primary" size="sm" disabled={transaction.running} onClick={() => setConfirming(true)}>
+        <Download aria-hidden="true" />{i18n.t("安装沙盒")}
+      </Button>
+      {transaction.running || transaction.progress.id || transaction.error
+        ? <TransactionProgress progress={transaction.progress} running={transaction.running} error={transaction.error} /> : null}
+      {confirming ? (
+        <ConfirmDialog open onOpenChange={open => { if (!open) setConfirming(false) }}
+          title={i18n.t("安装 {0}？", [SANDBOX_PACKAGE])}
+          description={i18n.t("将自动备份配置、安装依赖并重启机器人，安装失败会自动恢复。")}
+          confirmLabel={i18n.t("确认安装")}
+          onConfirm={() => { setConfirming(false); void install() }} />
       ) : null}
     </div>
   )

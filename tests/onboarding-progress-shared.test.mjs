@@ -32,12 +32,14 @@ function memoryStorage() {
 
 function withWindow(storage, fn) {
   const previous = globalThis.window
-  globalThis.window = { localStorage: storage }
+  globalThis.window = { localStorage: storage, location: { assign: to => navigations.push(to) } }
   return Promise.resolve().then(fn).finally(() => {
     if (previous === undefined) delete globalThis.window
     else globalThis.window = previous
   })
 }
+
+const navigations = []
 
 const jsxRuntime = {
   jsx: (type, props, key) => ({ type, props, key }),
@@ -89,13 +91,14 @@ async function dashboardProgress(endpoints, hostState, listState = { endpointsLo
     const items = all.filter(n => n.type === 'li')
     // A done step's title is struck through.
     const done = items.map(li => nodes(li).some(n => /line-through/.test(n.props?.className ?? '')))
-    return { completed: bar.props['aria-valuenow'], done }
+    const sandboxLink = nodes(items[0]).find(n => n.type === 'link').props.to
+    return { completed: bar.props['aria-valuenow'], done, sandboxLink }
   } finally {
     runtime.unmount()
   }
 }
 
-async function onboardingPageProgress(endpoints, hostState, requestConsole = async () => endpoints) {
+async function onboardingPageProgress(endpoints, hostState, requestConsole = async () => endpoints, inspect = async () => {}) {
   const runtime = pageRuntime()
   const source = await readFile(new URL('../console-ui/src/pages/onboarding/index.tsx', import.meta.url), 'utf8')
   const page = compile(source, {
@@ -118,7 +121,7 @@ async function onboardingPageProgress(endpoints, hostState, requestConsole = asy
     '../../utils/console-rpc': { requestConsole },
     '../../contracts/zhin-console': { CONSOLE_REST: { INTROSPECTION: '/api/introspection' }, ENDPOINT_RPC: { LIST: 'endpoint.list' } },
     '../../console-routes.mjs': { CONSOLE_PATHS, adapterHref: id => `/scope/${id}` },
-    './adapter-install': { AdapterInstallSection: 'adapter-install' },
+    './adapter-install': { AdapterInstallSection: 'adapter-install', SandboxInstall: 'sandbox-install' },
     './onboarding-model.mjs': onboardingModel,
     './onboarding.css': {},
     '../admin-pages.css': {},
@@ -128,6 +131,7 @@ async function onboardingPageProgress(endpoints, hostState, requestConsole = asy
     await runtime.settle()
     const steps = nodes(runtime.value).filter(n => n.type === 'li' && n.props?.['data-onboarding-step'])
     const done = steps.map(li => li.props['data-done'] === 'true')
+    await inspect(runtime)
     return { completed: done.filter(Boolean).length, done }
   } finally {
     runtime.unmount()
@@ -208,4 +212,42 @@ test('a failed account list falls back to the opened-Sandbox flag on both cards'
   assert.equal(page.done[0], true)
   const loading = await withWindow(storage(), () => dashboardProgress([], sandboxOnlyHostState(), { endpointsLoaded: false }))
   assert.equal(loading.done[0], false, 'still loading: wait for the Host counter')
+})
+
+test('a project without the Sandbox is offered the install instead of a page that does not exist', async () => {
+  const storage = memoryStorage()
+  // The earlier click that led to the 404 must not tick the step.
+  storage.setItem(onboardingModel.SANDBOX_VISITED_STORAGE_KEY, '1')
+  const hostState = { version: 1, steps: { database: 'done', owner: 'done', ai: 'pending', adapters: 'pending' } }
+  await withWindow(storage, async () => {
+    const dashboard = await dashboardProgress([], hostState)
+    assert.deepEqual(dashboard.done, [false, false, false])
+    assert.equal(dashboard.sandboxLink, '/onboarding')
+    assert.equal((await dashboardProgress([sandboxRow(0)], hostState)).sandboxLink, '/chat')
+
+    navigations.length = 0
+    const page = await onboardingPageProgress([], hostState, undefined, async runtime => {
+      const find = type => nodes(runtime.value).find(n => n.type === type)
+      assert.ok(!nodes(runtime.value).some(n => n.type === 'link' && n.props?.to === '/sandbox'))
+      // Installing the Sandbox by hand in the channel field is not a connected channel either.
+      find('adapter-install').props.onAdapterReady(['@zhin.js/adapter-sandbox'])
+      runtime.render()
+      const channel = nodes(runtime.value).find(n => n.props?.['data-onboarding-step'] === 'channel')
+      assert.equal(channel.props['data-done'], 'false')
+      assert.equal(find('sandbox-install'), undefined)
+      assert.ok(nodes(runtime.value).some(n => n.type === 'link' && n.props?.to === '/sandbox'))
+    })
+    assert.deepEqual(page.done, [false, false, false])
+
+    await onboardingPageProgress([], hostState, undefined, async runtime => {
+      nodes(runtime.value).find(n => n.type === 'sandbox-install').props.onReady()
+      assert.deepEqual(navigations, ['/sandbox'])
+    })
+  })
+})
+
+test('model: only Sandbox packages count as a Sandbox-only install', () => {
+  assert.equal(onboardingModel.installsOnlySandbox(['@zhin.js/adapter-sandbox@^1.3.0']), true)
+  assert.equal(onboardingModel.installsOnlySandbox(['@zhin.js/adapter-sandbox', '@zhin.js/adapter-qq']), false)
+  assert.equal(onboardingModel.installsOnlySandbox([]), false)
 })

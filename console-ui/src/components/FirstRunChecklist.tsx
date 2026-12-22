@@ -124,9 +124,11 @@ export function FirstRunChecklist({
     sandboxVisited,
     sandboxMessaged,
     sandboxMessageCount,
+    sandboxInstalled: endpointsLoaded ? live.sandboxInstalled : undefined,
     aiConfigured,
     onlineChannelCount: endpointsLoaded ? live.onlineChannelCount : undefined,
   })
+  const sandboxMissing = progress.steps.some((step) => step.needsInstall)
   const done = (id: OnboardingStepId) => progress.steps.some((step) => step.id === id && step.done)
 
   const steps: ChecklistStep[] = [
@@ -134,9 +136,10 @@ export function FirstRunChecklist({
       id: "sandbox",
       title: i18n.t("发第一条测试消息"),
       description: i18n.t("在内置 Sandbox 中直接向机器人发消息，验证对话与命令响应。"),
-      to: "/chat",
+      // Without the Sandbox there is no chat page yet: the「开始使用」page installs it.
+      to: sandboxMissing ? "/onboarding" : "/chat",
       done: done("sandbox"),
-      onSelect: handleSandboxSelect,
+      onSelect: sandboxMissing ? undefined : handleSandboxSelect,
     },
     {
       id: "ai",

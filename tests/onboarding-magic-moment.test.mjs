@@ -43,7 +43,7 @@ test('onboarding-model provides 7 popular channels and 3-step live completion tr
       { adapter: 'telegram', status: 'online', connected: true },
       { adapter: 'qq', status: 'offline', connected: false },
     ]),
-    { onlineChannelCount: 1, installedAdapters: ['qq', 'telegram'], sandboxMessageCount: null },
+    { onlineChannelCount: 1, installedAdapters: ['qq', 'telegram'], sandboxInstalled: true, sandboxMessageCount: null },
   )
 
   // Fresh state: 0/3 done, next step is sandbox

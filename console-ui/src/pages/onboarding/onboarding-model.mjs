@@ -8,6 +8,14 @@ export const SANDBOX_VISITED_STORAGE_KEY = 'zhin.console.onboarding.sandbox-visi
 /** Set once the Host has reported a message received on the Sandbox (its counters reset on restart). */
 export const SANDBOX_MESSAGED_STORAGE_KEY = 'zhin.console.onboarding.sandbox-messaged'
 
+/** The built-in try-it chat. Projects created before it became a default may not have it installed. */
+export const SANDBOX_PACKAGE = '@zhin.js/adapter-sandbox'
+
+/** True when an install only brought the Sandbox: that is not a connected chat channel. */
+export function installsOnlySandbox(packages) {
+  return packages.length > 0 && packages.every(spec => spec === SANDBOX_PACKAGE || spec.startsWith(`${SANDBOX_PACKAGE}@`))
+}
+
 export const POPULAR_CHANNELS = Object.freeze([
   Object.freeze({ id: 'qq', label: 'QQ', packageName: '@zhin.js/adapter-qq', hint: '官方机器人' }),
   Object.freeze({ id: 'icqq', label: 'ICQQ', packageName: '@zhin.js/adapter-icqq', hint: 'QQ 个人号' }),
@@ -50,19 +58,22 @@ export function hasConfiguredAiModel(inferencePayload, bindingsPayload) {
 /**
  * Summarizes live channel state from `endpoint.list` rows. Real channels exclude the built-in
  * `sandbox`; `sandboxMessageCount` is the messages the Sandbox received (`messageStats.received`),
- * or `null` when no Sandbox row reports counters (older Host, no Sandbox).
+ * or `null` when no Sandbox row reports counters (older Host, no Sandbox). `sandboxInstalled` is
+ * whether any Sandbox row exists.
  */
 export function summarizeLiveChannels(endpoints) {
   if (!Array.isArray(endpoints)) {
-    return { onlineChannelCount: 0, installedAdapters: [], sandboxMessageCount: null }
+    return { onlineChannelCount: 0, installedAdapters: [], sandboxInstalled: false, sandboxMessageCount: null }
   }
   let onlineChannelCount = 0
+  let sandboxInstalled = false
   let sandboxMessageCount = null
   const adapters = new Set()
   for (const item of endpoints) {
     if (!isRecord(item)) continue
     const adapter = typeof item.adapter === 'string' ? item.adapter.trim().toLowerCase() : ''
     if (adapter === 'sandbox') {
+      sandboxInstalled = true
       const received = isRecord(item.messageStats) ? item.messageStats.received : undefined
       if (typeof received === 'number' && Number.isFinite(received) && received >= 0) {
         sandboxMessageCount = (sandboxMessageCount ?? 0) + received
@@ -78,6 +89,7 @@ export function summarizeLiveChannels(endpoints) {
   return {
     onlineChannelCount,
     installedAdapters: [...adapters].sort(),
+    sandboxInstalled,
     sandboxMessageCount,
   }
 }
@@ -90,7 +102,8 @@ export function summarizeLiveChannels(endpoints) {
  * - Sandbox: done once the Host reports a message received on the Sandbox
  *   (`sandboxMessageCount > 0`, remembered as `sandboxMessaged`). Only when the Host reports
  *   no counters (`sandboxMessageCount === null`) does opening the Sandbox (`sandboxVisited`) count.
- *   `undefined` means not loaded yet.
+ *   `undefined` means not loaded yet. When the list shows no Sandbox (`sandboxInstalled === false`)
+ *   opening it cannot count (the page is a 404) and the step asks to install it (`needsInstall`).
  * - Channel: when the live endpoint list is known (`onlineChannelCount` is a number), a real
  *   channel must be online; the Host's saved `adapters` step also counts a Sandbox-only project,
  *   so it is only the fallback when the list is unknown.
@@ -104,7 +117,8 @@ export function buildOnboardingSteps(onboardingState, live = {}) {
   const sandboxMessageCount = live.sandboxMessageCount
   const sandboxMessaged = Boolean(live.sandboxMessaged)
     || (typeof sandboxMessageCount === 'number' && sandboxMessageCount > 0)
-  const sandboxTried = sandboxMessaged || (sandboxMessageCount === null && Boolean(live.sandboxVisited))
+  const sandboxTried = sandboxMessaged 
+    || (live.sandboxInstalled !== false && sandboxMessageCount === null && Boolean(live.sandboxVisited))
 
   const aiSaved = onboardingState?.steps?.ai
   const adaptersSaved = onboardingState?.steps?.adapters
@@ -117,6 +131,8 @@ export function buildOnboardingSteps(onboardingState, live = {}) {
 
   const sandboxDone = sandboxTried || (aiDone && channelDone)
 
+  const sandboxNeedsInstall = live.sandboxInstalled === false
+
   const steps = [
     {
       id: 'sandbox',
@@ -125,12 +141,15 @@ export function buildOnboardingSteps(onboardingState, live = {}) {
       title: '先聊一句试试',
       // Without an AI model the bot answers commands only: free text such as 「你好」 is not
       // addressed (inbound outcome `not_addressed`), so the first step must point at a command.
-      description: aiDone
+      description: sandboxNeedsInstall
+        ? '这个项目还没有装沙盒（浏览器里的模拟聊天窗口）。装上后不用任何平台账号，就能直接和机器人对话。'
+        : aiDone
         ? '在内置体验区发一句「你好」，立刻确认机器人正常回复。'
         : '还没接入 AI 时机器人只回应命令：在内置体验区发送 hello 命令（如 /hello，实际前缀见体验区「快捷操作与语法」），确认机器人正常回复。',
       to: CONSOLE_PATHS.sandbox,
-      cta: '打开试聊',
+      cta: sandboxNeedsInstall ? '安装沙盒' : '打开试聊',
       done: sandboxDone,
+      needsInstall: sandboxNeedsInstall,
       skipped: false,
       optional: false,
       liveDetected: sandboxMessaged,
