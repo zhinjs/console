@@ -5,6 +5,7 @@ import { loadConsoleEntries } from "../bootstrap/loadConsoleEntries";
 import { ConsoleView } from "../console-app/ConsoleView";
 import { useConsoleRouteElements } from "../console-app/ConsoleRoutes";
 import { app } from "@console/utils/console-client";
+import { startInboxCachePruning } from "@console/utils/inbox-cache";
 import NotFoundPage from "@console/pages/not-found";
 import { resolveConsoleEntry } from "@console/bootstrap/default-entry.mjs";
 import { CONSOLE_SHELL_PATH, CONSOLE_UI_LEGACY_PREFIX, normalizeShellBase } from "../paths";
@@ -50,6 +51,8 @@ export function ConsoleWebHost() {
         setReady(true);
       });
   }, []);
+
+  React.useEffect(() => startInboxCachePruning(), []);
 
   if (!ready) return <ShellLoading />;
 

@@ -15,8 +15,32 @@ export function createInboxCacheAuthority(readConnection, newId = () => crypto.r
     active(expected) { return Boolean(expected) && this.current() === expected },
   }
 }
+/** Rows a read can return per connection, account and kind; nothing older is ever shown. */
+export const INBOX_CACHE_ROWS = 500
+/** Rows of an earlier page load cannot be read again (the scope is new); other open tabs still use theirs. */
+export const INBOX_CACHE_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000
+
+/** Key range holding the rows `putInboxCache` wrote for one account and kind. */
+export function inboxCacheKeyRange(adapter, endpointId, kind) {
+  const prefix = `${adapter}:${endpointId}:${kind}:`
+  return [prefix, `${prefix}\uffff`]
+}
+
+/** Ids no read can return any more: past the newest 500 of their group, or older than three days. */
+export function staleInboxKeys(entries, now) {
+  const groups = new Map()
+  for (const entry of entries) {
+    const key = JSON.stringify([entry.scope ?? null, entry.adapter, entry.endpoint_id ?? null, entry.kind])
+    const group = groups.get(key)
+    if (group) group.push(entry)
+    else groups.set(key, [entry])
+  }
+  return [...groups.values()].flatMap(group => group.sort((a, b) => b.updatedAt - a.updatedAt)
+    .filter((entry, index) => index >= INBOX_CACHE_ROWS || !(now - entry.updatedAt <= INBOX_CACHE_MAX_AGE_MS))
+    .map(entry => entry.id))
+}
 export function selectInboxCache(records, scope, adapter, endpointId, kind) {
   if (!scope) return []
   return records.filter(record => record.scope === scope && record.adapter === adapter && record.endpoint_id === endpointId && record.kind === kind)
-    .sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 500)
+    .sort((a, b) => b.updatedAt - a.updatedAt).slice(0, INBOX_CACHE_ROWS)
 }
