@@ -16,6 +16,7 @@ import * as scheduleAgent from '../console-ui/src/pages/schedule-agent-model.mjs
 import * as featureDisabled from '../console-ui/src/utils/feature-disabled.mjs'
 import { createInboxCacheAuthority } from '../console-ui/src/utils/inbox-cache-scope.mjs'
 import { receiptBlocksActions } from '../console-ui/src/components/action-receipt-model.mjs'
+import { CONSOLE_RPC } from '../console-ui/src/contracts/zhin-console.ts'
 import { createReceiptStore } from '../console-ui/src/components/action-receipt-store.mjs'
 
 const require = createRequire(import.meta.url)
@@ -66,7 +67,7 @@ function fixture({ readOnly = false, available = true, jobs = [], deferJobs = fa
     '@zhin.js/ui': { Button: 'button', Card: 'article', CardContent: 'section', Badge: 'span', Alert: 'aside', AlertDescription: 'p', Skeleton: 'div', Input: 'input', Textarea: 'textarea', Separator: 'hr', ...(select), Dialog: 'dialog', DialogContent: 'section', DialogHeader: 'header', DialogFooter: 'footer', DialogTitle: 'h2', DialogDescription: 'p', DialogClose: 'close', PageHeader: 'page-header', Tabs: 'tabs', TabsList: 'tab-list', TabsTrigger: 'tab-trigger', TabsContent: 'tab-panel' }, '../components/StatusState': { StatusState: 'status-state' },
     '../components/ApplyFeedback': { useSaveOutcome: () => ({ value: null, clear() {}, element: null, report: async (subject, outcome, check) => { saves.push({ subject, outcome, check }) } }) },
     '../components/ActionReceipt': { ActionReceipt: 'action-receipt', useActionReceipt }, '../components/action-receipt-model.mjs': { receiptBlocksActions },
-    '../components/apply-outcome-model.mjs': applyOutcome, '../components/toast': { useToast: () => ({ error: message => errors.push(message) }) }, '../contracts/zhin-console': { CONSOLE_RPC: { SCHEDULE_LIST: 'schedule:list', CRON_VALIDATE: 'cron:validate', CRON_ADD: 'cron:add', CRON_REMOVE: 'cron:remove', CRON_PAUSE: 'cron:pause', CRON_RESUME: 'cron:resume', CRON_SET_AGENT: 'cron:set-agent' } },
+    '../components/apply-outcome-model.mjs': applyOutcome, '../components/toast': { useToast: () => ({ error: message => errors.push(message) }) }, '../contracts/zhin-console': { CONSOLE_RPC },
     '../utils/console-rpc': { requestConsole: input => new Promise((resolve, reject) => calls.push({ input, resolve, reject, answered: false, scope: authority.current() })) },
     '../utils/useInboxCacheScope': { useInboxCacheScope: () => authority.current() }, '../utils/inbox-cache': { isInboxCacheScopeActive: scope => authority.active(scope) },
     '../utils/console-access.mjs': { hasConsolePermission: () => !readOnly }, './cron-schedule.mjs': { describeCron, relativeUntil },
@@ -162,18 +163,18 @@ const listed = (rows = persistent) => ({ persistent: rows, memory, capabilities:
 test('pause/resume send their exact calls through the receipt; delete waits for the receipt\'s danger confirmation', async () => {
   const f = fixture(); await f.settle()
   control(f, 'task:daily', '暂停').props.onClick(); f.render()
-  assert.deepEqual(f.calls.at(-1).input, { type: 'cron:pause', id: 'task:daily' })
+  assert.deepEqual(f.calls.at(-1).input, { type: 'schedule:pause', id: 'task:daily' })
   // While the write is in flight every row action is closed and the receipt sits on the job's row.
   assert.equal(control(f, 'task:paused', '恢复').props.disabled, true); assert.equal(control(f, 'task:daily', '删除').props.disabled, true)
   assert.ok(receiptOf(row(f.tree, 'task:daily')))
-  f.answer('cron:pause', {}); await f.settle()
+  f.answer('schedule:pause', {}); await f.settle()
   const done = receiptOf(f.tree).props.controller.state
   assert.equal(done.phase, 'succeeded'); assert.deepEqual([done.apply.kind, done.apply.basis], ['applied', 'scheduler'])
   f.answer('schedule:list', listed()); await f.settle()
   assert.equal(control(f, 'task:paused', '恢复').props.disabled, false)
   control(f, 'task:paused', '恢复').props.onClick(); f.render()
-  assert.deepEqual(f.calls.at(-1).input, { type: 'cron:resume', id: 'task:paused' })
-  f.answer('cron:resume', {}); await f.settle(); f.answer('schedule:list', listed()); await f.settle()
+  assert.deepEqual(f.calls.at(-1).input, { type: 'schedule:resume', id: 'task:paused' })
+  f.answer('schedule:resume', {}); await f.settle(); f.answer('schedule:list', listed()); await f.settle()
   const count = f.calls.length
   control(f, 'task:daily', '删除').props.onClick(); f.render(); assert.equal(f.calls.length, count)
   const receipt = () => receiptOf(row(f.tree, 'task:daily')).props.controller
@@ -182,13 +183,13 @@ test('pause/resume send their exact calls through the receipt; delete waits for 
   receipt().confirm(); f.render(); assert.equal(receipt().state.phase, 'confirming')
   receipt().confirm(); f.render(); assert.equal(f.calls.length, count, 'a double click cannot run through 确认执行')
   later(1000, () => receipt().confirm()); f.render()
-  assert.deepEqual(f.calls.at(-1).input, { type: 'cron:remove', id: 'task:daily' })
+  assert.deepEqual(f.calls.at(-1).input, { type: 'schedule:remove', id: 'task:daily' })
   assert.deepEqual(f.errors, []); assert.equal(f.saves.length, 0, 'no separate toast or save banner')
   f.close()
 })
 
 test('an unknown outcome keeps every row action closed and only checks the list; it never replays the write', async () => {
-  for (const [action, id, title, type] of [['pause', 'task:daily', '暂停', 'cron:pause'], ['resume', 'task:paused', '恢复', 'cron:resume'], ['delete', 'task:daily', '删除', 'cron:remove']]) {
+  for (const [action, id, title, type] of [['pause', 'task:daily', '暂停', 'schedule:pause'], ['resume', 'task:paused', '恢复', 'schedule:resume'], ['delete', 'task:daily', '删除', 'schedule:remove']]) {
     const f = fixture(); await f.settle()
     control(f, id, title).props.onClick(); f.render()
     if (action === 'delete') confirmDanger(f)
@@ -199,7 +200,7 @@ test('an unknown outcome keeps every row action closed and only checks the list;
     for (const job of ['task:daily', 'task:paused']) for (const name of [job === 'task:daily' ? '暂停' : '恢复', '删除']) assert.equal(control(f, job, name).props.disabled, true, `${action}: ${job} ${name}`)
     // Clicking again or preparing another write cannot replace the unknown receipt.
     control(f, 'task:paused', '恢复').props.onClick(); f.render(); assert.equal(receipt().state.phase, 'unknown')
-    const writes = () => f.calls.filter(call => /^cron:(pause|resume|remove)$/.test(call.input.type)).length
+    const writes = () => f.calls.filter(call => /^schedule:(pause|resume|remove)$/.test(call.input.type)).length
     assert.equal(writes(), 1)
     // Right after sending, 「not there yet」 stays unknown: the instance may still apply it.
     receipt().verify(); f.render(); f.answer('schedule:list', listed()); await f.settle()
@@ -236,11 +237,11 @@ test('a check that cannot read the engine, or reads it long after sending, answe
 test('after a success the row shows the change at once, so its buttons cannot send the same write again', async () => {
   const f = fixture(); await f.settle()
   control(f, 'task:daily', '暂停').props.onClick(); f.render()
-  f.answer('cron:pause', {}); await f.settle()
+  f.answer('schedule:pause', {}); await f.settle()
   // The fresh list has not arrived yet: the row already reads as paused and offers 恢复, not a second 暂停.
   assert.equal(control(f, 'task:daily', '暂停'), undefined); assert.ok(control(f, 'task:daily', '恢复'))
   control(f, 'task:paused', '删除').props.onClick(); f.render(); confirmDanger(f)
-  f.answer('cron:remove', {}); await f.settle()
+  f.answer('schedule:remove', {}); await f.settle()
   assert.equal(row(f.tree, 'task:paused'), undefined, 'a deleted row leaves before the re-read')
   f.close()
 })
@@ -276,14 +277,33 @@ test('creating a task still validates the expression and submits only the origin
   const prompt = elements(dialog()).find(node => node.type === 'textarea')
   prompt.props.onChange({ target: { value: ' 整理今天的重要消息 ' } }); f.render()
   assert.equal(button(dialog(), '创建').props.disabled, true)
-  f.timers.at(-1)(); assert.deepEqual(f.calls.at(-1).input, { type: 'cron:validate', cronExpression: '0 0 9 * * *' })
-  f.answer('cron:validate', { valid: true }); await f.settle()
-  assert.equal(f.calls.filter(call => call.input.type === 'cron:add').length, 0)
+  f.timers.at(-1)(); assert.deepEqual(f.calls.at(-1).input, { type: 'schedule:validate', cronExpression: '0 0 9 * * *' })
+  f.answer('schedule:validate', { valid: true }); await f.settle()
+  assert.equal(f.calls.filter(call => call.input.type === 'schedule:add').length, 0)
   assert.equal(button(dialog(), '创建').props.disabled, false)
   button(dialog(), '创建').props.onClick(); f.render()
-  assert.deepEqual(f.calls.at(-1).input, { type: 'cron:add', cronExpression: '0 0 9 * * *', prompt: '整理今天的重要消息', label: '' })
+  assert.deepEqual(f.calls.at(-1).input, { type: 'schedule:add', cronExpression: '0 0 9 * * *', prompt: '整理今天的重要消息', label: '' })
   f.close()
 })
+
+for (const [kind, mismatch] of [['workday', false], ['lunar', true], ['solar', true]]) {
+  test(`a new ${kind} task whose stored cron differs ${mismatch ? 'reports' : 'does not report'} a read-back mismatch`, async () => {
+    const f = fixture(); await f.settle(); f.render()
+    button(f.tree, '新建任务').props.onClick(); f.render()
+    const dialog = () => elements(f.tree).find(node => node.type === 'dialog' && node.props.open)
+    elements(dialog()).find(node => node.props?.['aria-labelledby']?.endsWith('-schedule-kind')).props.onValueChange(kind); f.render()
+    elements(dialog()).find(node => node.type === 'input' && node.props.placeholder.includes('秒 分 时 日 月 周')).props.onChange({ target: { value: '0 0 9 * * 1-5' } }); f.render()
+    elements(dialog()).find(node => node.type === 'textarea').props.onChange({ target: { value: '早报' } }); f.render()
+    f.timers.at(-1)(); f.answer('schedule:validate', { valid: true }); await f.settle()
+    button(dialog(), '创建').props.onClick(); f.render()
+    f.answer('schedule:add', { job: { id: 'console-new' }, success: true }); await f.settle()
+    f.answer('schedule:list', { persistent, memory, capabilities: { persistent: true } }); await f.settle()
+    const check = f.saves.at(-1).check(); await f.settle()
+    f.answer('schedule:list', { persistent: [{ id: 'console-new', prompt: '早报', cronExpression: '0 0 9 * * *', scheduleKind: kind, enabled: true }], memory, capabilities: { persistent: true } })
+    assert.equal(Boolean(await check), mismatch)
+    f.close()
+  })
+}
 
 for (const change of ['switchHost', 'switchCredential']) {
   test(`actual page masks old task rows, cancels assistant reads and rejects late schedule results after ${change}`, async () => {
@@ -317,7 +337,7 @@ for (const change of ['switchHost', 'switchCredential']) {
         const dialog = elements(f.tree).find(node => node.type === 'dialog' && node.props.open && text(node).includes('新建定时任务'))
         elements(dialog).find(node => node.type === 'input' && node.props.placeholder.includes('秒 分 时 日 月 周')).props.onChange({ target: { value: '0 0 9 * * *' } })
         elements(dialog).find(node => node.type === 'textarea').props.onChange({ target: { value: 'A 私人任务内容' } }); f.render()
-        f.timers.at(-1)(); f.answer('cron:validate', { valid: true }); await f.settle()
+        f.timers.at(-1)(); f.answer('schedule:validate', { valid: true }); await f.settle()
         handler = button(f.tree, '创建').props.onClick
       } else {
         const item = row(f.tree, action === 'resume' ? 'task:paused' : 'task:daily')
@@ -337,7 +357,7 @@ for (const change of ['switchHost', 'switchCredential']) {
     for (const reject of [false, true]) {
       const f = fixture(); await f.settle()
       elements(row(f.tree, 'task:daily')).find(node => node.type === 'button' && node.props.title === '暂停').props.onClick()
-      const write = f.calls.at(-1); assert.equal(write.input.type, 'cron:pause')
+      const write = f.calls.at(-1); assert.equal(write.input.type, 'schedule:pause')
       f[change](); f.render(); const count = f.calls.length
       reject ? write.reject(new Error('old private write failure')) : write.resolve({})
       await f.settle(); assert.equal(f.calls.length, count); assert.deepEqual(f.errors, [])
@@ -434,14 +454,14 @@ test('Profile routines and heartbeat tasks explain why their Agent cannot be cha
   f.close()
 })
 
-test('修改 Agent calls cron:set-agent with the chosen Agent, and 恢复默认 clears it with null', async () => {
+test('修改 Agent calls schedule:set-agent with the chosen Agent, and 恢复默认 clears it with null', async () => {
   const f = await agentFixture()
   expand(f, 'task:plain'); button(row(f.tree, 'task:plain'), '修改 Agent').props.onClick(); f.render()
   assert.equal(button(agentDialog(f), '恢复默认'), undefined, 'a task on the default Agent has nothing to restore')
   chooseIn(agentDialog(f), '执行的 Agent', 'writer', f)
   button(agentDialog(f), '保存').props.onClick(); f.render()
-  assert.deepEqual(f.calls.at(-1).input, { type: 'cron:set-agent', id: 'task:plain', agent: 'writer' })
-  f.answer('cron:set-agent', { success: true }); await f.settle()
+  assert.deepEqual(f.calls.at(-1).input, { type: 'schedule:set-agent', id: 'task:plain', agent: 'writer' })
+  f.answer('schedule:set-agent', { success: true }); await f.settle()
   assert.equal(agentDialog(f), undefined)
   assert.equal(f.saves.at(-1).subject, '定时任务 普通任务 改由 Agent writer 执行')
   f.answer('schedule:list', { persistent: agentRows, memory, capabilities: { persistent: true }, agents: ['zhin', 'researcher', 'writer'] }); await f.settle()
@@ -450,8 +470,8 @@ test('修改 Agent calls cron:set-agent with the chosen Agent, and 恢复默认 
   assert.equal(await check, null, 'the re-read shows the new Agent')
   expand(f, 'task:daily'); button(row(f.tree, 'task:daily'), '修改 Agent').props.onClick(); f.render()
   button(agentDialog(f), '恢复默认').props.onClick(); f.render()
-  assert.deepEqual(f.calls.at(-1).input, { type: 'cron:set-agent', id: 'task:daily', agent: null })
-  f.answer('cron:set-agent', { success: true }); await f.settle()
+  assert.deepEqual(f.calls.at(-1).input, { type: 'schedule:set-agent', id: 'task:daily', agent: null })
+  f.answer('schedule:set-agent', { success: true }); await f.settle()
   assert.equal(f.saves.at(-1).subject, '定时任务 早间摘要 已恢复由默认 Agent 执行')
   f.close()
 })
@@ -487,9 +507,9 @@ test('the creation form offers the Host Agents, sends the choice, and shows a de
   elements(dialog()).find(node => node.type === 'input' && node.props.placeholder.includes('秒 分 时 日 月 周')).props.onChange({ target: { value: '0 0 9 * * *' } }); f.render()
   elements(dialog()).find(node => node.type === 'textarea').props.onChange({ target: { value: '写周报' } }); f.render()
   chooseIn(dialog(), '执行的 Agent', 'researcher', f)
-  f.timers.at(-1)(); f.answer('cron:validate', { valid: true }); await f.settle()
+  f.timers.at(-1)(); f.answer('schedule:validate', { valid: true }); await f.settle()
   button(dialog(), '创建').props.onClick(); f.render()
-  assert.deepEqual(f.calls.at(-1).input, { type: 'cron:add', cronExpression: '0 0 9 * * *', prompt: '写周报', label: '', agent: 'researcher' })
+  assert.deepEqual(f.calls.at(-1).input, { type: 'schedule:add', cronExpression: '0 0 9 * * *', prompt: '写周报', label: '', agent: 'researcher' })
   const call = f.calls.at(-1); call.answered = true
   call.reject(refused('schedule_target_forbidden', '没有向该账号投递的权限：需要 icqq / bot-1 上的 endpoint.operate')); await f.settle()
   assert.ok(dialog(), 'the draft stays open')
@@ -510,7 +530,7 @@ test('a refused creation Agent names the available ones, narrows the dropdown to
   elements(dialog()).find(node => node.type === 'input' && node.props.placeholder.includes('秒 分 时 日 月 周')).props.onChange({ target: { value: '0 0 9 * * *' } }); f.render()
   elements(dialog()).find(node => node.type === 'textarea').props.onChange({ target: { value: '写周报' } }); f.render()
   chooseIn(dialog(), '执行的 Agent', 'writer', f)
-  f.timers.at(-1)(); f.answer('cron:validate', { valid: true }); await f.settle()
+  f.timers.at(-1)(); f.answer('schedule:validate', { valid: true }); await f.settle()
   button(dialog(), '创建').props.onClick(); f.render()
   const call = f.calls.at(-1); call.answered = true
   call.reject(agentNotFound('writer', ['zhin', 'researcher'])); await f.settle()
@@ -541,7 +561,7 @@ test('closing the creation dialog drops a refused Agent from the draft; reopenin
   elements(dialog()).find(node => node.type === 'input' && node.props.placeholder.includes('秒 分 时 日 月 周')).props.onChange({ target: { value: '0 0 9 * * *' } }); f.render()
   elements(dialog()).find(node => node.type === 'textarea').props.onChange({ target: { value: '写周报' } }); f.render()
   chooseIn(dialog(), '执行的 Agent', 'writer', f)
-  f.timers.at(-1)(); f.answer('cron:validate', { valid: true }); await f.settle()
+  f.timers.at(-1)(); f.answer('schedule:validate', { valid: true }); await f.settle()
   button(dialog(), '创建').props.onClick(); f.render()
   const call = f.calls.at(-1); call.answered = true
   call.reject(agentNotFound('writer', ['zhin', 'researcher'])); await f.settle()
@@ -620,7 +640,7 @@ test('resuming a task whose delivery target the caller may not send to explains 
   for (const [error, expected] of cases) {
     const f = fixture(); await f.settle()
     elements(row(f.tree, 'task:paused')).find(node => node.type === 'button' && node.props.title === '恢复').props.onClick(); f.render()
-    const call = f.calls.at(-1); assert.equal(call.input.type, 'cron:resume'); call.answered = true
+    const call = f.calls.at(-1); assert.equal(call.input.type, 'schedule:resume'); call.answered = true
     call.reject(error); await f.settle()
     // A refusal is 未执行 (not 结果未知): the receipt on the row says why and the buttons open again.
     const state = receiptOf(row(f.tree, 'task:paused')).props.controller.state
@@ -634,7 +654,7 @@ test('resuming a task whose delivery target the caller may not send to explains 
 test('pausing an enabled task that fails shows the Host message, not the resume explanation (#1250 b61)', async () => {
   const f = fixture(); await f.settle()
   elements(row(f.tree, 'task:daily')).find(node => node.type === 'button' && node.props.title === '暂停').props.onClick(); f.render()
-  const call = f.calls.at(-1); assert.equal(call.input.type, 'cron:pause'); call.answered = true
+  const call = f.calls.at(-1); assert.equal(call.input.type, 'schedule:pause'); call.answered = true
   call.reject(refused('schedule_target_forbidden', '没有向该账号投递的权限：需要 icqq / bot-1 上的 endpoint.operate')); await f.settle()
   const state = receiptOf(row(f.tree, 'task:daily')).props.controller.state
   assert.equal(state.phase, 'failed'); assert.equal(state.status.message, '没有向该账号投递的权限：需要 icqq / bot-1 上的 endpoint.operate')

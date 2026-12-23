@@ -4,8 +4,8 @@
  * `schedule:list` persistent rows carry `agent` (absent = the default Agent `zhin`) and
  * `agentMissing: true` when the named Agent is no longer configured; the reply carries `agents`
  * (the names a job may run on). Older Hosts send neither: the Agent field and the 「修改 Agent」 action
- * stay hidden, because such an engine only accepts the default. `cron:add` takes `agent`;
- * `cron:set-agent { id, agent }` changes it (`agent: null` = back to the default). Pure.
+ * stay hidden, because such an engine only accepts the default. `schedule:add` takes `agent`;
+ * `schedule:set-agent { id, agent }` changes it (`agent: null` = back to the default). Pure.
  */
 import { translate } from '../i18n/locale.mjs'
 
@@ -138,7 +138,7 @@ export function scheduleAgentNotFound(error) {
 }
 
 /**
- * Readable text for a refused `cron:add` / `cron:set-agent`, or null to show the Host's own message.
+ * Readable text for a refused `schedule:add` / `schedule:set-agent`, or null to show the Host's own message.
  * The Host words its errors in Chinese; the Console rewords the known refusals in the UI language and
  * keeps the account / Agent names they carry.
  */
@@ -174,7 +174,7 @@ export function scheduleAgentErrorMessage(error, locale = 'zh-CN') {
 }
 
 /**
- * Readable text for a refused `cron:resume` (zhinjs/zhin#1250 b55), or null to show the Host's own
+ * Readable text for a refused `schedule:resume` (zhinjs/zhin#1250 b55), or null to show the Host's own
  * message. `schedule_target_forbidden`: the job delivers to an account the caller may not send from
  * (`endpoint.operate`), so resuming it would send on their behalf; the account is named when the
  * Host said which. The Host's message is matched too, for a reply whose code was not captured.

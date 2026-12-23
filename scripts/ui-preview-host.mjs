@@ -984,7 +984,7 @@ const server = createServer(async (request, response) => {
       if (result.timeout) { await new Promise(resolve => setTimeout(resolve, 300)); json({ success: false, code: 'instance_timeout', error: 'The instance did not answer in time' }, 504); return }
       json(envelope(result.data)); return
     }
-    if (type === 'cron:set-agent') {
+    if (type === 'schedule:set-agent') {
       const input = body.data && typeof body.data === 'object' ? { ...body, ...body.data } : body
       const job = scheduleList.persistent.find(item => item.id === input.id)
       if (!job) { json({ success: false, error: `任务不存在: ${input.id}` }, 400); return }

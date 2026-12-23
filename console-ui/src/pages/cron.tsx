@@ -251,7 +251,7 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
     const expression = newCron.cronExpression.trim()
     const timer = setTimeout(() => {
       if (!active || !isInboxCacheScopeActive(connectionScope)) return
-      void requestConsole<{ valid: boolean; error?: string }>({ type: CONSOLE_RPC.CRON_VALIDATE, cronExpression: expression })
+      void requestConsole<{ valid: boolean; error?: string }>({ type: CONSOLE_RPC.SCHEDULE_VALIDATE, cronExpression: expression })
         .then((result) => { if (active && isInboxCacheScopeActive(connectionScope)) setCronValidation({ expression, ...result }) })
         .catch(() => { if (active && isInboxCacheScopeActive(connectionScope)) setCronValidation({ expression, valid: false, error: i18n.t("无法校验表达式，请检查连接后重试。") }) })
     }, 250)
@@ -268,7 +268,7 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
     const agent = agents ? scheduleAgentParam(newCron.agent) : null
     try {
       const reply = await requestConsole<{ job?: { id?: unknown } }>({
-        type: CONSOLE_RPC.CRON_ADD,
+        type: CONSOLE_RPC.SCHEDULE_ADD,
         cronExpression: newCron.cronExpression.trim(),
         ...(newCron.scheduleKind !== 'solar' ? { scheduleKind: newCron.scheduleKind } : {}),
         prompt: newCron.prompt.trim(),
@@ -280,9 +280,11 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
       const submitted = { cronExpression: newCron.cronExpression.trim(), prompt: newCron.prompt.trim() }
       setNewCron({ cronExpression: '', scheduleKind: 'solar', prompt: '', label: '', agent: '' })
       const id = typeof reply?.job?.id === 'string' ? reply.job.id : null
+      // The Host stores a workday / freeDay / holiday cron rewritten (day, month and weekday become `*`): not compared.
+      const expected = ['solar', 'lunar'].includes(newCron.scheduleKind) ? submitted : { prompt: submitted.prompt }
       void saved.report(i18n.t('已新建定时任务'), outcomeFromScheduleWrite(), async () => {
         const job = (await readPersistent()).find(item => id ? item.id === id : item.prompt === submitted.prompt && item.cronExpression === submitted.cronExpression)
-        return recordReadBack(job ? { cronExpression: job.cronExpression, prompt: job.prompt, enabled: job.enabled, agent: job.agent ?? null } : null, { ...submitted, enabled: true, agent })
+        return recordReadBack(job ? { cronExpression: job.cronExpression, prompt: job.prompt, enabled: job.enabled, agent: job.agent ?? null } : null, { ...expected, enabled: true, agent })
       })
       await fetchCrons()
     } catch (err) {
@@ -311,7 +313,7 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
     setAgentError(null)
   }
 
-  /** `cron:set-agent`; `value` `''` = back to the default Agent (`agent: null`). */
+  /** `schedule:set-agent`; `value` `''` = back to the default Agent (`agent: null`). */
   const handleSetAgent = async (value: string) => {
     const job = agentTarget
     if (!isInboxCacheScopeActive(connectionScope) || !job || !agents || !persistentAvailable || readOnly || submitting || scheduleAgentEditBlock(job)) return
@@ -319,7 +321,7 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
     setSubmitting(true)
     setAgentError(null)
     try {
-      await requestConsole({ type: CONSOLE_RPC.CRON_SET_AGENT, id: job.id, agent })
+      await requestConsole({ type: CONSOLE_RPC.SCHEDULE_SET_AGENT, id: job.id, agent })
       if (!isInboxCacheScopeActive(connectionScope)) return
       setAgentTarget(null)
       const name = job.label || job.id
@@ -349,11 +351,11 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
       if (!isInboxCacheScopeActive(connectionScope)) return { status: 'failed', message: i18n.t('连接已切换，这次修改没有发送。') }
       SENT_AT.set(plan, Date.now())
       if (write.kind === 'remove') {
-        await requestConsole({ type: CONSOLE_RPC.CRON_REMOVE, id: write.id })
+        await requestConsole({ type: CONSOLE_RPC.SCHEDULE_REMOVE, id: write.id })
         return { status: 'saved', apply: outcomeFromScheduleWrite() }
       }
       try {
-        await requestConsole({ type: write.enabled ? CONSOLE_RPC.CRON_RESUME : CONSOLE_RPC.CRON_PAUSE, id: write.id })
+        await requestConsole({ type: write.enabled ? CONSOLE_RPC.SCHEDULE_RESUME : CONSOLE_RPC.SCHEDULE_PAUSE, id: write.id })
       } catch (err) {
         // A resume the delivery target refuses (`schedule_target_forbidden`, #1250 b55) says why; it was not applied.
         const reason = write.enabled ? scheduleResumeErrorMessage(err, i18n.locale) : null

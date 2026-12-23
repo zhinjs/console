@@ -525,7 +525,7 @@ test('every access-control, personal, schedule and chat-role save point reports 
     'pages/access/tokens.tsx': [/TOKENS_REVOKE[\s\S]*apply: outcomeFromAccessWrite/u, /outcomeFromAccessWrite\(\{ secret: true \}\)/u, /\{saved\.element\}/u],
     'pages/account/index.tsx': [/changeOwnPassword[\s\S]*outcomeFromAccessWrite\(\{ secret: true \}\)/u, /revokeOwnToken[\s\S]*apply: outcomeFromAccessWrite/u, /\{savedToken\.element\}/u],
     'scope/ChatRolesPanel.tsx': [/apply: outcomeFromChatRoleWrite\(\)/u, /chatRoleReadBack/u],
-    'pages/cron.tsx': [/CRON_ADD[\s\S]*outcomeFromScheduleWrite/u, /CRON_REMOVE[\s\S]*outcomeFromScheduleWrite/u, /\{saved\.element\}/u],
+    'pages/cron.tsx': [/SCHEDULE_ADD[\s\S]*outcomeFromScheduleWrite/u, /SCHEDULE_REMOVE[\s\S]*outcomeFromScheduleWrite/u, /\{saved\.element\}/u],
   }
   for (const [path, patterns] of Object.entries(expectations)) {
     const source = read(path)

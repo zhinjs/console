@@ -159,8 +159,8 @@ Console 需要的协议常量、类型与打码规则都直接从已发布的包
 
 - 新建任务的表单有「执行的 Agent」下拉框，选项来自 `schedule:list` 返回的 `agents`，默认「zhin（默认）」（不发送 `agent`）。旧引擎不返回 `agents`，只能用默认 Agent，下拉框与「修改 Agent」都不显示。
 - 每个任务显示执行的 Agent；`agentMissing: true`（Agent 已从 `ai.agents` 删除，运行会失败）时显示「⚠ Agent 不存在」，并提供「修改 Agent」入口。
-- 任务详情的「修改 Agent」调用 `cron:set-agent { id, agent }`，「恢复默认」发送 `agent: null`。Profile 例程（`source: profile`）要在 Profile 文件 `assistant.profile.yml` 中该例程的 `agent` 字段修改，心跳任务固定由默认 Agent 执行，这两类任务的按钮禁用并写明原因。
-- 拒绝按 `data.code` 给出提示：`schedule_target_forbidden`（缺少投递账号上的 `endpoint.operate`，`cron:add` 同样适用）、`schedule_agent_profile`、`schedule_agent_heartbeat`、Agent 不存在（`schedule_agent_not_found`，列出可用的 Agent）。提示显示在对话框里，草稿保留。
+- 任务详情的「修改 Agent」调用 `schedule:set-agent { id, agent }`，「恢复默认」发送 `agent: null`。Profile 例程（`source: profile`）要在 Profile 文件 `assistant.profile.yml` 中该例程的 `agent` 字段修改，心跳任务固定由默认 Agent 执行，这两类任务的按钮禁用并写明原因。
+- 拒绝按 `data.code` 给出提示：`schedule_target_forbidden`（缺少投递账号上的 `endpoint.operate`，`schedule:add` 同样适用）、`schedule_agent_profile`、`schedule_agent_heartbeat`、Agent 不存在（`schedule_agent_not_found`，列出可用的 Agent）。提示显示在对话框里，草稿保留。
 
 ## 消息处理诊断
 
