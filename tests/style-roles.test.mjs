@@ -6,7 +6,9 @@ import test from 'node:test'
 const root = new URL('../console-ui/src/', import.meta.url)
 const files = readdirSync(root, { recursive: true }).map(path => String(path).replaceAll('\\', '/')).sort()
 const read = path => readFileSync(new URL(path, root), 'utf8')
-const withoutComments = source => source.replace(/\/\*[\s\S]*?\*\//g, match => match.replace(/[^\n]/g, ' '))
+const blank = match => match.replace(/[^\n]/g, ' ')
+/** Comments carry issue numbers (#125) that read as colours. */
+const withoutComments = source => source.replace(/\/\*[\s\S]*?\*\//g, blank).replace(/(?<![:'"`/])\/\/.*$/gm, blank)
 
 /** Every match with its line, minus the exceptions listed for that file (each needs a reason). */
 function offences(paths, pattern, exceptions = {}) {
@@ -23,18 +25,18 @@ function offences(paths, pattern, exceptions = {}) {
 
 const tsx = files.filter(path => path.endsWith('.tsx'))
 const css = files.filter(path => path.endsWith('.css'))
-const UTILITY = '(?:bg|text|border(?:-[trblxy])?|ring|from|via|to|divide|fill|stroke|outline|decoration|shadow|accent)'
+const UTILITY = '(?:bg|text|border(?:-[trblxyse])?|ring(?:-offset)?|placeholder|caret|from|via|to|divide|fill|stroke|outline|decoration|shadow|accent)'
 const HUES = 'red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|slate|gray|zinc|neutral|stone'
 const PALETTE = new RegExp(`\\b${UTILITY}-(?:(?:${HUES})-\\d{2,3}|(?:white|black)(?![\\w-]))`, 'g')
-const LITERAL_CLASS = new RegExp(`\\b${UTILITY}-\\[(?:#|rgb|hsla?\\(\\d)[^\\]]*\\]`, 'g')
-const RADIUS_CLASS = /\brounded(?:-[a-z]{1,2})?-\[\d[^\]]*\]/g
-const LITERAL_COLOR = /#[0-9a-f]{3,8}\b|\brgba?\(|\bhsla?\(\s*\d[^)]*\)/gi
+const RADIUS_CLASS = /\brounded(?:-[a-z]{1,2})?-(?:\[[\d.][^\]]*\]|[234]xl\b)/g
+const LITERAL_COLOR = /#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})\b|(?<![a-z])rgba?\(|(?<![a-z])(?:hsla?|oklch|oklab|lab|lch)\(\s*\d[^)]*\)/gi
 
 test('the scan covers the Console sources and catches what it is for', () => {
   assert.ok(tsx.length > 100 && css.length > 20)
   assert.deepEqual('bg-rose-500/12 text-white bg-white/45 text-ink'.match(PALETTE), ['bg-rose-500', 'text-white', 'bg-white'])
-  assert.deepEqual('bg-[#0f1115] bg-[hsl(var(--console-surface))]'.match(LITERAL_CLASS), ['bg-[#0f1115]'])
-  assert.deepEqual('rounded-[14px] rounded-t-[15px] rounded-[var(--console-card-radius)]'.match(RADIUS_CLASS), ['rounded-[14px]', 'rounded-t-[15px]'])
+  assert.deepEqual('ring-offset-white placeholder-zinc-400 border-s-red-500'.match(PALETTE), ['ring-offset-white', 'placeholder-zinc-400', 'border-s-red-500'])
+  assert.deepEqual('bg-[#0f1115] shadow-[0_1px_2px_rgba(0,0,0,.1)] bg-[hsl(var(--console-surface))] bg-[oklch(0.5_0.1_20)]'.match(LITERAL_COLOR), ['#0f1115', 'rgba(', 'oklch(0.5_0.1_20)'])
+  assert.deepEqual('rounded-[14px] rounded-t-[.9rem] rounded-2xl rounded-md rounded-[var(--console-card-radius)]'.match(RADIUS_CLASS), ['rounded-[14px]', 'rounded-t-[.9rem]', 'rounded-2xl'])
   assert.deepEqual('color: #fff; background: rgba(0, 0, 0, .1); fill: hsl(var(--console-ink))'.match(LITERAL_COLOR), ['#fff', 'rgba('])
 })
 
@@ -45,10 +47,12 @@ test('components name colours by role, not by Tailwind palette step', () => {
   }), [])
 })
 
-test('components do not write literal colours or radii in classes', () => {
-  assert.deepEqual(offences(tsx, LITERAL_CLASS, {
+test('components do not write literal colours or radii', () => {
+  assert.deepEqual(offences(tsx, LITERAL_COLOR, {
     // The terminal is dark in both themes, like its xterm theme.
-    'pages/ops/terminal.tsx': ['bg-[#0f1115]'],
+    'pages/ops/terminal.tsx': ['#0f1115', '#e6e6e6'],
+    // Canvas backgrounds and the outline inside the sandboxed preview frame, where no token exists.
+    'pages/introspection/GalleryPreview.tsx': ['#09090b', '#f8fafc', '#cbd5e1', 'rgba('],
   }), [])
   assert.deepEqual(offences(tsx, RADIUS_CLASS), [])
 })
