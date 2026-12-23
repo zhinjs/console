@@ -37,3 +37,9 @@ test('page content lines up with the top bar edges on desktop', () => {
   assert.match(shell, /\.console-topbar-chrome \{\s*padding: var\(--console-space-3\) var\(--console-space-3\) 0;/)
   assert.match(shell, /\.console-main-inner \{\s*padding-top: var\(--console-space-4\);\s*padding-inline: var\(--console-space-3\);/)
 })
+
+test('chat keeps its own secondary buttons, and only real filters get the selected fill', () => {
+  assert.match(style, /:where\(\.im-layout\) \.console-button:is\(\[data-variant="soft"\], \[data-variant="secondary"\]\)/)
+  assert.match(style, /\.console-button\[aria-pressed="true"\]:is\(\[data-variant="soft"\], \[data-variant="secondary"\], \[data-variant="outline"\]\)/)
+  assert.doesNotMatch(style, /\.console-button\[aria-pressed="true"\]:not\(/, 'ghost show/hide toggles stay plain')
+})
