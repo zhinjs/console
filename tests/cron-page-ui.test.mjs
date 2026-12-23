@@ -286,7 +286,7 @@ test('creating a task still validates the expression and submits only the origin
   f.close()
 })
 
-for (const [kind, mismatch] of [['workday', false], ['solar', true]]) {
+for (const [kind, mismatch] of [['workday', false], ['lunar', true], ['solar', true]]) {
   test(`a new ${kind} task whose stored cron differs ${mismatch ? 'reports' : 'does not report'} a read-back mismatch`, async () => {
     const f = fixture(); await f.settle(); f.render()
     button(f.tree, '新建任务').props.onClick(); f.render()

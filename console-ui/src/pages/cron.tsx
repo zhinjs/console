@@ -280,8 +280,8 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
       const submitted = { cronExpression: newCron.cronExpression.trim(), prompt: newCron.prompt.trim() }
       setNewCron({ cronExpression: '', scheduleKind: 'solar', prompt: '', label: '', agent: '' })
       const id = typeof reply?.job?.id === 'string' ? reply.job.id : null
-      // The Host rewrites a calendar kind's cron when it stores it: compare the expression for solar jobs only.
-      const expected = newCron.scheduleKind === 'solar' ? submitted : { prompt: submitted.prompt }
+      // The Host stores a workday / freeDay / holiday cron rewritten (day, month and weekday become `*`): not compared.
+      const expected = ['solar', 'lunar'].includes(newCron.scheduleKind) ? submitted : { prompt: submitted.prompt }
       void saved.report(i18n.t('已新建定时任务'), outcomeFromScheduleWrite(), async () => {
         const job = (await readPersistent()).find(item => id ? item.id === id : item.prompt === submitted.prompt && item.cronExpression === submitted.cronExpression)
         return recordReadBack(job ? { cronExpression: job.cronExpression, prompt: job.prompt, enabled: job.enabled, agent: job.agent ?? null } : null, { ...expected, enabled: true, agent })
