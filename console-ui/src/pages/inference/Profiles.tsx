@@ -17,9 +17,9 @@ import { useToast } from '../../components/toast'
 import type { InferenceManagement, InferenceSource } from './useInferenceManagement'
 
 const HARNESS_TAG_CLASSES: Record<HarnessProfileTier, string> = {
-  minimal: 'inline-flex items-center rounded-md border border-teal-500/25 bg-teal-500/10 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-teal-700 dark:text-teal-300',
+  minimal: 'inline-flex items-center rounded-md border border-primary-line bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium leading-4 text-brand-text',
   standard: 'inline-flex items-center rounded-md border border-border bg-muted/60 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-muted-foreground',
-  guided: 'inline-flex items-center rounded-md border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-amber-700 dark:text-amber-300',
+  guided: 'inline-flex items-center rounded-md border border-warn/25 bg-warn-bg px-1.5 py-0.5 text-[11px] font-medium leading-4 text-warn',
 }
 
 export function Profiles({ management: m, onCreateAccount, addModelFor, onAddModelOpened, onOpenPurpose }: {
@@ -64,6 +64,8 @@ export function Profiles({ management: m, onCreateAccount, addModelFor, onAddMod
       <div className="flex items-center justify-between gap-3">
         <h3 className="font-semibold">{i18n.t("模型", undefined, 'plural')}</h3>
         <Button
+          variant="primary"
+          size="sm"
           disabled={locked}
           onClick={() => Object.keys(view.accounts).length ? setEditing({ profile: null, source: m.source! }) : onCreateAccount()}
         >
@@ -97,7 +99,7 @@ export function Profiles({ management: m, onCreateAccount, addModelFor, onAddMod
                         <span
                           data-profile-tag="status"
                           data-status="active"
-                          className="inline-flex items-center rounded-full border border-emerald-500/25 bg-emerald-500/12 px-2 py-0.5 text-xs font-medium leading-4 text-emerald-700 dark:text-emerald-300"
+                          className="inline-flex items-center rounded-full border border-ok/25 bg-ok-bg px-2 py-0.5 text-xs font-medium leading-4 text-ok"
                         >
                           {i18n.t("在用")}
                         </span>
@@ -129,7 +131,7 @@ export function Profiles({ management: m, onCreateAccount, addModelFor, onAddMod
                         key={cap.key}
                         data-profile-tag="capability"
                         data-capability={cap.key}
-                        className="inline-flex items-center rounded-md border border-indigo-500/20 bg-indigo-500/8 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-indigo-700 dark:text-indigo-300"
+                        className="inline-flex items-center rounded-md border border-border bg-sunken px-1.5 py-0.5 text-[11px] font-medium leading-4 text-muted-foreground"
                       >
                         {cap.label}
                       </span>
@@ -597,7 +599,7 @@ function ProfileUsageTags({ usages, onOpen }: { usages: ProfileUsage[] | null; o
             key={usage.key}
             type="button"
             data-profile-tag="usage"
-            className="inline-flex items-center rounded-full border border-sky-500/25 bg-sky-500/10 px-2 py-0.5 text-xs font-medium leading-4 text-sky-700 transition-colors hover:bg-sky-500/20 dark:text-sky-300"
+            className="inline-flex items-center rounded-full border border-primary-line bg-primary-soft px-2 py-0.5 text-xs font-medium leading-4 text-brand-text transition-colors hover:border-primary"
             onClick={() => onOpen?.(focus)}
           >
             {usage.label}
@@ -606,7 +608,7 @@ function ProfileUsageTags({ usages, onOpen }: { usages: ProfileUsage[] | null; o
           <span
             key={usage.key}
             data-profile-tag="usage"
-            className="inline-flex items-center rounded-full border border-sky-500/20 bg-sky-500/8 px-2 py-0.5 text-xs font-medium leading-4 text-sky-700/80 dark:text-sky-300/80"
+            className="inline-flex items-center rounded-full border border-border bg-sunken px-2 py-0.5 text-xs font-medium leading-4 text-muted-foreground"
           >
             {usage.label}
           </span>
@@ -615,7 +617,7 @@ function ProfileUsageTags({ usages, onOpen }: { usages: ProfileUsage[] | null; o
       {overflow > 0 ? (
         <span
           data-profile-tag="usage-overflow"
-          className="inline-flex items-center rounded-full border border-sky-500/20 bg-sky-500/8 px-2 py-0.5 text-xs font-medium leading-4 text-sky-700 dark:text-sky-300"
+          className="inline-flex items-center rounded-full border border-border bg-sunken px-2 py-0.5 text-xs font-medium leading-4 text-muted-foreground"
           title={effective.map((usage) => usage.label).join(' · ')}
         >
           +{overflow}

@@ -16,7 +16,7 @@ import { useDeveloperMode } from '../hooks/useDeveloperMode'
 import { PluginSettingsSection } from '../components/PluginSettingsSection'
 import { SlideOverDrawer } from '../components/SlideOverDrawer'
 import { StatusState } from '../components/StatusState'
-import { UnderlineTabs } from '../components/UnderlineTabs'
+import { PageTabs } from '../components/PageTabs'
 import { useConfigSource } from '../hooks/useConfigSource'
 import { useConsoleRead } from '../hooks/use-console-read'
 import {
@@ -244,7 +244,7 @@ function PluginsPageSession({ connectionScope }: { connectionScope: string }) {
           ) : null}
         </>}
       />
-      <UnderlineTabs
+      <PageTabs
         value={activeTab}
         onChange={setActiveTab}
         ariaLabel={i18n.t("插件")}

@@ -171,9 +171,9 @@
   }
 
   .console-settings-tree-leaf[aria-current='page'] {
-    background: hsl(var(--primary) / 0.1);
-    border-color: hsl(var(--primary) / 0.22);
-    color: hsl(var(--primary));
+    background: hsl(var(--console-primary-soft));
+    border-color: hsl(var(--console-primary-line) / 0.55);
+    color: hsl(var(--console-brand-text));
     font-weight: var(--console-weight-strong);
   }
 

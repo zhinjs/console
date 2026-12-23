@@ -192,7 +192,7 @@ async function mountAiHubWithOptions({ developerMode = false, query = '' } = {})
     './clipboard-copy.mjs': { copyText: async () => true },
     '../console-routes.mjs': { CONSOLE_PATHS },
     '../components/StatusState': { StatusState: 'status-state' },
-    '../components/UnderlineTabs': { UnderlineTabs: 'underline-tabs' },
+    '../components/PageTabs': { PageTabs: 'page-tabs' },
     './ai-hub-model.mjs': { aiHubViewParams, probeAgentAvailability, resolveAiHubView },
     './inference/OneScreenConfig': { OneScreenConfig: 'one-screen-config' },
     './ModelPolicySettings': { ModelPolicySettings: 'model-policy-settings' },
@@ -222,7 +222,7 @@ test('ai-hub.tsx renders strictly 2 tabs (配置 / 用量) for normal users and 
   try {
     const all = nodes(normal.value)
     assert.equal(all.some((n) => n.type === 'aside'), false, 'secondary sidebar is removed')
-    const tabs = all.find((n) => n.type === 'underline-tabs')
+    const tabs = all.find((n) => n.type === 'page-tabs')
     assert.ok(tabs)
     assert.deepEqual(tabs.props.items.map((t) => [t.id, t.label]), [
       ['config', '配置'],
@@ -244,7 +244,7 @@ test('ai-hub.tsx renders strictly 2 tabs (配置 / 用量) for normal users and 
   const dev = await mountAiHubWithOptions({ developerMode: true })
   try {
     const all = nodes(dev.value)
-    const tabs = all.find((n) => n.type === 'underline-tabs')
+    const tabs = all.find((n) => n.type === 'page-tabs')
     assert.deepEqual(tabs.props.items.map((t) => t.id), ['config', 'usage', 'replay', 'workrooms'])
   } finally {
     dev.unmount()

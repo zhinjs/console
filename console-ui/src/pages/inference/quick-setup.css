@@ -71,9 +71,9 @@
   }
 
   .console-quick-setup-provider[aria-pressed='true'] {
-    border-color: hsl(var(--primary) / 0.6);
-    background: hsl(var(--primary) / 0.08);
-    color: hsl(var(--primary));
+    border-color: hsl(var(--console-primary-line) / 0.55);
+    background: hsl(var(--console-primary-soft));
+    color: hsl(var(--console-brand-text));
   }
 
   .console-quick-setup-provider:disabled {
@@ -110,9 +110,9 @@
   }
 
   .console-quick-setup-chip[aria-pressed='true'] {
-    border-color: hsl(var(--primary) / 0.5);
-    background: hsl(var(--primary) / 0.1);
-    color: hsl(var(--primary));
+    border-color: hsl(var(--console-primary-line) / 0.55);
+    background: hsl(var(--console-primary-soft));
+    color: hsl(var(--console-brand-text));
   }
 
   .console-quick-setup-key-wrap {

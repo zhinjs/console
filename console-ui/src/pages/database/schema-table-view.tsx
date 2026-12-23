@@ -39,7 +39,7 @@ export function SchemaTableView({ tableInfo }: { tableInfo?: TableInfo }) {
         aria-label={i18n.t("表结构")}
       >
         <table className="w-full min-w-[34rem] border-collapse text-sm">
-          <thead className="sticky top-0 z-10 backdrop-blur-md bg-white/85 dark:bg-slate-900/85">
+          <thead className="sticky top-0 z-10 bg-surface">
             <tr className="border-b border-border/60">
               <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground whitespace-nowrap">
                 {i18n.t("列名")}
@@ -88,7 +88,7 @@ export function SchemaTableView({ tableInfo }: { tableInfo?: TableInfo }) {
                 </td>
                 <td className="px-4 py-2.5 whitespace-nowrap">
                   {def.nullable === false ? (
-                    <span className="inline-flex items-center rounded-md border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-amber-700 dark:text-amber-300">
+                    <span className="inline-flex items-center rounded-md border border-warn/25 bg-warn-bg px-1.5 py-0.5 font-mono text-[10px] font-medium text-warn">
                       NOT NULL
                     </span>
                   ) : (
@@ -111,7 +111,7 @@ export function SchemaTableView({ tableInfo }: { tableInfo?: TableInfo }) {
           </tbody>
         </table>
       </div>
-      <div className="shrink-0 border-t border-border/50 bg-white/55 dark:bg-slate-900/55 backdrop-blur-md px-4 py-2 flex items-center justify-between text-xs text-muted-foreground">
+      <div className="shrink-0 border-t border-border/50 bg-surface px-4 py-2 flex items-center justify-between text-xs text-muted-foreground">
         <span className="tabular-nums">{i18n.t("{0} 列", [entries.length])}</span>
       </div>
     </div>

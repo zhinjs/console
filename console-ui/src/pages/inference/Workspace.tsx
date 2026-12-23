@@ -234,7 +234,7 @@ function InferencePages({ management: m, connectionScope }: { management: Infere
         {chatId ? (
           <section
             aria-label={i18n.t("默认聊天模型")}
-            className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-primary/20 bg-gradient-to-r from-primary/[0.06] to-transparent px-5 py-3.5"
+            className="console-card flex flex-wrap items-center justify-between gap-4 px-5 py-3.5"
           >
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="text-xs font-medium text-muted-foreground">{i18n.t("默认聊天模型")}</span>
@@ -249,7 +249,7 @@ function InferencePages({ management: m, connectionScope }: { management: Infere
               </div>
             </div>
             {m.view.hostAdministrator && tab !== 'purposes' ? (
-              <Button variant="white" size="sm" onClick={() => void setTab('purposes')}>{i18n.t("换模型")}</Button>
+              <Button variant="secondary" size="sm" onClick={() => void setTab('purposes')}>{i18n.t("换模型")}</Button>
             ) : null}
           </section>
         ) : null}

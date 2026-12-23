@@ -32,7 +32,7 @@
 
   .console-attention-filter:hover { color: hsl(var(--foreground)); }
   .console-attention-filter:focus-visible { outline: var(--console-border-focus) solid hsl(var(--ring)); outline-offset: 1px; }
-  .console-attention-filter.is-active { border-color: hsl(var(--primary) / 0.4); background: hsl(var(--primary) / 0.1); color: hsl(var(--primary)); font-weight: var(--console-weight-strong); }
+  .console-attention-filter.is-active { border-color: hsl(var(--console-primary-line) / 0.55); background: hsl(var(--console-primary-soft)); color: hsl(var(--console-brand-text)); font-weight: var(--console-weight-strong); }
   .console-attention-filter-count { opacity: 0.8; }
 
   .console-attention-checked,

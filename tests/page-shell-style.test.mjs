@@ -43,3 +43,31 @@ test('chat keeps its own secondary buttons, and only real filters get the select
   assert.match(style, /\.console-button\[aria-pressed="true"\]:is\(\[data-variant="soft"\], \[data-variant="secondary"\], \[data-variant="outline"\]\)/)
   assert.doesNotMatch(style, /\.console-button\[aria-pressed="true"\]:not\(/, 'ghost show/hide toggles stay plain')
 })
+
+test('pages name colours by role, not by palette step', () => {
+  const palette = /\b(?:bg|text|border|ring|from|to|via|divide)-(?:rose|red|amber|yellow|emerald|green|teal|cyan|sky|blue|indigo|violet|slate|gray|zinc)-\d{2,3}\b/
+  for (const file of [
+    'pages/dashboard.tsx', 'pages/schedules.tsx', 'pages/inference/Profiles.tsx', 'pages/database/schema-editor.tsx',
+    'pages/database/schema-table-view.tsx', 'components/AgentSessionPicker.tsx', 'components/FirstRunChecklist.tsx',
+    'components/SystemRingGauges.tsx', 'components/PageTabs.tsx',
+  ]) assert.doesNotMatch(read(`console-ui/src/${file}`), palette, file)
+  assert.doesNotMatch(read('console-ui/src/pages/schedules.css'), /#[0-9a-f]{3,8}\b|rgba?\(/i, 'schedules.css reads tokens')
+})
+
+test('page tabs are the shared segmented control', () => {
+  const tabs = read('console-ui/src/components/PageTabs.tsx')
+  assert.match(tabs, /className="console-segmented /)
+  assert.match(tabs, /className="console-segment /)
+  assert.match(tabs, /role="tab"\n\s+aria-selected=\{active\}/)
+})
+
+test('a scheduled task keeps its title visible on phones', () => {
+  const narrow = read('console-ui/src/pages/schedules.css').split('@container (width < 40rem)').at(-1)
+  assert.match(narrow, /\.console-cron-title \{\s*flex-basis: 100%;/)
+})
+
+test('a keyboard-focused button shows a ring', () => {
+  const ring = rule(style, '.console-button:focus-visible')
+  assert.match(ring, /outline: var\(--console-border-focus\) solid/)
+  assert.ok(style.indexOf('.console-button:focus-visible {') > style.indexOf('.console-control:focus-visible {'), 'after the reset it overrides')
+})
