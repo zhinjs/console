@@ -121,14 +121,14 @@ export default function OpsTerminalPage() {
         <div className="flex flex-wrap items-end gap-2">
           <div className="min-w-56 space-y-1">
             <span className="block text-sm font-medium" id="ops-terminal-target">{i18n.t("目标")}</span>
-            <SelectField className="h-8 w-64" aria-labelledby="ops-terminal-target" value={selected} onValueChange={setSelected}
+            <SelectField className="w-64" aria-labelledby="ops-terminal-target" value={selected} onValueChange={setSelected}
               options={targets.map(item => ({
                 value: item.id,
                 label: `${item.kind === 'local' ? i18n.t("本机") : 'SSH'} · ${item.label}${item.available ? '' : ` (${i18n.t("不可用")})`}`,
                 disabled: !item.available,
               }))} />
           </div>
-          <Button variant="primary" size="sm" onClick={open} disabled={!targets.some(item => item.id === selected && item.available)}><Plus />{i18n.t("打开终端")}</Button>
+          <Button variant="primary" onClick={open} disabled={!targets.some(item => item.id === selected && item.available)}><Plus />{i18n.t("打开终端")}</Button>
           {terminalNeedsConfirmation(selectedTarget) ? <InsecureHostKeyBadge /> : null}
         </div>
       ) : null}
@@ -146,10 +146,10 @@ export default function OpsTerminalPage() {
         <Card className="overflow-hidden p-0">
           <div role="tablist" aria-label={i18n.t("终端会话")} className="flex flex-wrap gap-1 border-b bg-muted/40 p-1">
             {tabs.map((tab, index) => (
-              <div key={tab.key} className={`flex items-center rounded-md ${tab.key === active ? 'bg-card shadow-sm' : ''}`}>
+              <div key={tab.key} className={`flex items-center rounded-md max-md:min-h-11 ${tab.key === active ? 'bg-primary-soft text-brand-text' : ''}`}>
                 <button type="button" role="tab" aria-selected={tab.key === active} aria-controls={`ops-terminal-panel-${tab.key}`}
-                  className="px-3 py-1 text-sm" onClick={() => setActive(tab.key)}>
-                  {tab.target.label} <span className="text-muted-foreground">#{index + 1}</span>
+                  className="self-stretch px-3 py-1 text-sm" onClick={() => setActive(tab.key)}>
+                  {tab.target.label} <span className={tab.key === active ? undefined : 'text-muted-foreground'}>#{index + 1}</span>
                   {terminalNeedsConfirmation(tab.target) ? <ShieldAlert className="ml-1 inline h-3.5 w-3.5 text-destructive" aria-label={i18n.t("未校验主机密钥")} /> : null}
                 </button>
                 <button type="button" className="mr-1 rounded p-1 text-muted-foreground hover:text-foreground" aria-label={i18n.t("关闭终端 {0}", [tab.target.label])} onClick={() => close(tab.key)}>
@@ -239,6 +239,8 @@ function TerminalPane({ target, active }: { target: TerminalTarget; active: bool
       fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
       fontSize: 13,
       theme: { background: '#0f1115', foreground: '#e6e6e6' },
+      // xterm's default blue and red are too dark on this background (about 3.2:1).
+      minimumContrastRatio: 4.5,
     })
     const addon = new FitAddon()
     instance.loadAddon(addon)
@@ -339,7 +341,7 @@ function TerminalPane({ target, active }: { target: TerminalTarget; active: bool
           </AlertDescription>
         </Alert>
       ) : null}
-      <div ref={host} className="h-[60vh] min-h-72 w-full overflow-hidden rounded-md bg-[#0f1115] p-1" aria-label={i18n.t("终端 {0}", [target.label])} />
+      <div ref={host} className="h-[max(18rem,calc(100dvh-35rem))] w-full md:h-[max(18rem,calc(100dvh-30rem))] overflow-hidden rounded-md bg-[#0f1115] p-1" aria-label={i18n.t("终端 {0}", [target.label])} />
     </div>
   )
 }

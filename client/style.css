@@ -567,6 +567,9 @@
 /* Page panels share the shell's material (sidebar / top bar): radius-4, hairline, elevation-2.
    Reclaim card radii, 1px hairline borders, and balanced control sizing inside .console-cq */
 :where(.console-cq) > :where(*) {
+  /* The library sets these again per container width; keep the page's own values (elevation-2). */
+  --console-card-elevation: inherit;
+  --console-card-hover-elevation: inherit;
   --console-card-radius: var(--console-radius-4);
   --console-card-edge-radius: var(--console-radius-4);
   --console-card-border: var(--console-border-hairline);

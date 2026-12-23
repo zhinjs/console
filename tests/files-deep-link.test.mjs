@@ -155,7 +155,7 @@ test('existing editor save failure preserves linked-file content and dirty draft
   const props = find(f.r, 'file-editor').props
   f.r.unmount(); f.r.mount(() => f.editor.FileEditor(props)); await f.r.settle()
   find(f.r, 'code-editor').props.onChange('modified'); f.r.render()
-  const save = elements(f.r.value).find(item => item.type === 'button' && item.props.onClick && !item.props.variant)
+  const save = elements(f.r.value).find(item => item.type === 'button' && item.props.onClick && item.props.variant === 'primary')
   assert.ok(save)
   await save.props.onClick(); await f.r.settle()
   assert.equal(find(f.r, 'code-editor').props.value, 'modified')
