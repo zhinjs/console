@@ -37,7 +37,7 @@ export interface SystemRingGaugesProps {
 }
 
 const SURFACE_CARD =
-  'rounded-2xl border border-[color:var(--console-border-subtle)] bg-[hsl(var(--console-surface))]'
+  'rounded-[var(--console-card-radius)] border border-[color:var(--console-border-subtle)] bg-[hsl(var(--console-surface))]'
 
 const RING_SIZE = 86
 const RING_CENTER = RING_SIZE / 2

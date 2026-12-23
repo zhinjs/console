@@ -206,10 +206,10 @@ export default function AgentWorkbenchPage({ embedded = false }: { embedded?: bo
   if (loading) {
     return (
       <StatusState kind="loading" title={i18n.t("正在读取机器人状态")} placeholder={<div className="space-y-5">
-        <Skeleton className="h-56 rounded-[1.6rem]" />
+        <Skeleton className="h-56 rounded-[var(--console-card-radius)]" />
         <div className="grid gap-5 lg:grid-cols-[1.4fr_0.7fr]">
-          <Skeleton className="h-96 rounded-[1.4rem]" />
-          <Skeleton className="h-96 rounded-[1.4rem]" />
+          <Skeleton className="h-96 rounded-[var(--console-card-radius)]" />
+          <Skeleton className="h-96 rounded-[var(--console-card-radius)]" />
         </div>
       </div>} />
     )

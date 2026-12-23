@@ -1,6 +1,6 @@
 /*
  * 功能 tab of the object pages (feature-level-panel.tsx) and the global feature overview.
- * Tokens only; breakpoints 768 / 1440 (docs/console-refactor-guidelines.md).
+ * Tokens only; breakpoints 768 / 1440 (docs/DESIGN.md).
  */
 .console-feature-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--console-space-2) var(--console-space-3); }
 .console-feature-filters { display: flex; flex-wrap: wrap; gap: var(--console-space-2); }

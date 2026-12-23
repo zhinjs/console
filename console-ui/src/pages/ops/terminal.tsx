@@ -128,7 +128,7 @@ export default function OpsTerminalPage() {
                 disabled: !item.available,
               }))} />
           </div>
-          <Button size="sm" onClick={open} disabled={!targets.some(item => item.id === selected && item.available)}><Plus />{i18n.t("打开终端")}</Button>
+          <Button variant="primary" size="sm" onClick={open} disabled={!targets.some(item => item.id === selected && item.available)}><Plus />{i18n.t("打开终端")}</Button>
           {terminalNeedsConfirmation(selectedTarget) ? <InsecureHostKeyBadge /> : null}
         </div>
       ) : null}
@@ -165,7 +165,7 @@ export default function OpsTerminalPage() {
           ))}
         </Card>
       ) : targets.length ? (
-        <div className="console-glass-card flex min-h-[320px] flex-col items-center justify-center gap-3 rounded-[14px] p-8 text-center">
+        <div className="console-glass-card flex min-h-[320px] flex-col items-center justify-center gap-3 rounded-[var(--console-card-radius)] p-8 text-center">
           <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
             <SquareTerminal className="h-6 w-6" aria-hidden="true" />
           </span>

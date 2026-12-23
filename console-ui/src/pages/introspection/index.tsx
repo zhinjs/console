@@ -317,7 +317,7 @@ export default function IntrospectionPage() {
 function ProviderSummary({ plugins, matrix }: { plugins: readonly string[]; matrix: FeatureMatrix | null }) {
   const i18n = useI18n()
   return (
-    <section className="flex flex-wrap items-center gap-2 rounded-[14px] border border-border/80 bg-card px-3.5 py-2.5" aria-label={i18n.t("能力由哪些插件提供")}>
+    <section className="flex flex-wrap items-center gap-2 rounded-[var(--console-card-radius)] border border-border/80 bg-card px-3.5 py-2.5" aria-label={i18n.t("能力由哪些插件提供")}>
       <span className="shrink-0 text-xs font-medium text-muted-foreground" title={i18n.t("开关不在这里改：点插件看详情，点「功能」去对象树设置范围。")}>
         {i18n.t("这些能力由 {0} 个插件提供", [plugins.length])}
       </span>

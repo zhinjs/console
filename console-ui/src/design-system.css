@@ -1606,8 +1606,8 @@
   }
 
   .console-log-event.is-warn .console-log-event-icon {
-    background: hsl(36 70% 50% / 0.12);
-    color: hsl(36 68% 50%);
+    background: hsl(var(--console-warn-bg));
+    color: hsl(var(--console-warn));
   }
 
   .console-log-event.is-error .console-log-event-icon {
@@ -1721,7 +1721,7 @@
   }
 
   .console-log-inspector-level.is-warn {
-    color: hsl(36 68% 50%);
+    color: hsl(var(--console-warn));
   }
 
   .console-log-inspector-level.is-error {
