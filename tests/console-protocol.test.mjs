@@ -12,6 +12,7 @@ import { GATEWAY_OWNED_RPC_TYPES } from '../console-ui/src/utils/instance-availa
 import { CHAT_PRINCIPALS_RPC } from '../console-ui/src/scope/chat-identity-model.mjs'
 import { ATTENTION_RPC } from '../console-ui/src/pages/attention/attention-model.mjs'
 import { LOGIN_FLOW_EVENT, LOGIN_RPC, LOGIN_UNSUPPORTED_CODE } from '../console-ui/src/pages/scope/login-flow-model.mjs'
+import { CONSOLE_RPC } from '../console-ui/src/contracts/zhin-console.ts'
 import { GLOBAL_PLUGIN_SWITCH_PERMISSION, isGlobalFeatureSwitch } from '../console-ui/src/pages/features/plugin-switch-model.mjs'
 import { sourceFilesUnder } from './cjk-fixture.mjs'
 
@@ -42,6 +43,13 @@ test('models re-export @zhin.js/console instead of keeping their own copies', ()
   for (const file of contracts) {
     assert.match(readFileSync(new URL(`../console-ui/src/${file}`, import.meta.url), 'utf8'), /from '@zhin\.js\/console'/u, file)
   }
+})
+
+// The Host refuses an RPC missing from the permission map to everyone, owners included. `cron:*` was
+// renamed to `schedule:*` there while this Console kept sending the old names.
+test('every CONSOLE_RPC name is one the protocol knows', () => {
+  const unknown = Object.values(CONSOLE_RPC).filter(type => protocol.resolveConsoleRpcPermission(type) === null)
+  assert.deepEqual(unknown, [])
 })
 
 /**

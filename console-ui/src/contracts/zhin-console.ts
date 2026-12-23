@@ -25,12 +25,12 @@ export const CONSOLE_RPC = {
   WORKROOMS_GET: 'workrooms:get',
   WORKROOMS_SET: 'workrooms:set',
   SCHEDULE_LIST: 'schedule:list',
-  CRON_VALIDATE: 'cron:validate',
-  CRON_ADD: 'cron:add',
-  CRON_REMOVE: 'cron:remove',
-  CRON_PAUSE: 'cron:pause',
-  CRON_RESUME: 'cron:resume',
-  CRON_SET_AGENT: 'cron:set-agent',
+  SCHEDULE_VALIDATE: 'schedule:validate',
+  SCHEDULE_ADD: 'schedule:add',
+  SCHEDULE_REMOVE: 'schedule:remove',
+  SCHEDULE_PAUSE: 'schedule:pause',
+  SCHEDULE_RESUME: 'schedule:resume',
+  SCHEDULE_SET_AGENT: 'schedule:set-agent',
   /**
    * 撤回 / 回应 one chat message (`endpoint.operate`). Declared here until the published contract
    * lists them (`ENDPOINT_RPC.RECALL_MESSAGE` / `REACT_MESSAGE`); older Hosts answer "Unknown RPC type".
