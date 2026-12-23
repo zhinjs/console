@@ -255,7 +255,7 @@ function RoleEditorDialog({ role, initial, roles, groups, held, onUnknown, onClo
           {held ?? (error ? <StatusState compact error={error} /> : null)}
           <DialogFooter>
             <Button type="button" variant="secondary" size="sm" onClick={onClose} disabled={saving}>{held ? i18n.t("关闭") : i18n.t("取消")}</Button>
-            <Button type="submit" size="sm" disabled={saving || Boolean(held)}>{saving ? i18n.t("处理中...") : role ? i18n.t("保存") : i18n.t("创建")}</Button>
+            <Button type="submit" variant="primary" size="sm" disabled={saving || Boolean(held)}>{saving ? i18n.t("处理中...") : role ? i18n.t("保存") : i18n.t("创建")}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

@@ -210,7 +210,7 @@ function FileManageSession() {
 
       <Card className="overflow-hidden">
         <CardContent className="p-0">
-          <div className="flex flex-col lg:flex-row h-[min(70vh,600px)] lg:h-[max(32rem,calc(100dvh-13rem))]">
+          <div className="flex flex-col lg:flex-row h-[max(20rem,min(100dvh-20rem,600px))] lg:h-[max(24rem,calc(100dvh-17rem))]">
             <div
               className={`w-full min-w-0 lg:w-64 border-b lg:border-b-0 lg:border-r flex-col shrink-0 ${
                 selectedFile ? 'hidden lg:flex' : 'flex flex-1 lg:flex-none'
@@ -247,7 +247,7 @@ function FileManageSession() {
                 </p>
               ) : null}
               <ScrollArea className="file-tree-scroll flex-1 min-w-0 w-full">
-                <div className="py-1">
+                <div className="p-1">
                   {loading && tree.length === 0 ? (
                     <div className="flex items-center justify-center py-8">
                       <RefreshCw className="w-4 h-4 animate-spin text-muted-foreground" />
@@ -271,7 +271,7 @@ function FileManageSession() {
                             key={node.path}
                             type="button"
                             data-search-result="true"
-                            className={`w-full min-w-0 flex items-center gap-2 px-2 py-1 text-sm rounded-sm text-left hover:bg-accent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset ${node.path === selectedFile ? 'bg-accent text-accent-foreground font-medium' : ''}`}
+                            className={`w-full min-w-0 flex items-center gap-2 px-2 py-1 text-sm rounded-sm text-left hover:bg-accent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset ${node.path === selectedFile ? 'bg-primary-soft text-brand-text font-medium' : ''}`}
                             title={node.path}
                             aria-current={node.path === selectedFile ? 'true' : undefined}
                             onClick={() => chooseSearchResult(node.path)}

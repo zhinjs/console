@@ -172,7 +172,7 @@ export function FileEditor({
       </div>
 
       <div className="flex flex-wrap items-center gap-2 px-3 sm:px-4 py-2 border-t bg-muted/30">
-        {!readOnly && <Button className="file-control" size="sm" onClick={() => void handleSave()} disabled={saving || !dirty || !loaded}>
+        {!readOnly && <Button className="file-control" variant={dirty ? 'primary' : 'secondary'} size="sm" onClick={() => void handleSave()} disabled={saving || !dirty || !loaded}>
           {saving
             ? <><Loader2 className="w-4 h-4 mr-1 animate-spin" />{i18n.t("保存中...")}</>
             : <><Save className="w-4 h-4 mr-1" />{i18n.t("保存")}</>}

@@ -259,7 +259,7 @@ function IssueTokenDialog({ users, initialUser, held, onHeld, knownIds, onClose,
           ) : error ? <StatusState compact error={error} /> : null}
           <DialogFooter>
             <Button type="button" variant="secondary" size="sm" onClick={onClose} disabled={saving}>{held ? i18n.t("关闭") : i18n.t("取消")}</Button>
-            <Button type="submit" size="sm" disabled={saving || !userId || held !== null}>{saving ? i18n.t("处理中...") : i18n.t("签发")}</Button>
+            <Button type="submit" variant="primary" size="sm" disabled={saving || !userId || held !== null}>{saving ? i18n.t("处理中...") : i18n.t("签发")}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

@@ -330,7 +330,7 @@ function CreateTokenDialog({ open, onOpenChange, onCreated, onUncertain, knownId
           description={held.text ?? i18n.t('创建请求已发出，但没有收到可信的答复，令牌可能已经创建。令牌只显示一次，请先核对，不要直接重新创建。')} /> : null}
         <DialogFooter>
           <Button type="button" variant="ghost" disabled={busy} onClick={() => changeOpen(false)}>{held ? i18n.t('关闭') : i18n.t('取消')}</Button>
-          <Button type="submit" disabled={busy || held !== null}>{busy ? i18n.t('创建中…') : i18n.t('创建')}</Button>
+          <Button type="submit" variant="primary" disabled={busy || held !== null}>{busy ? i18n.t('创建中…') : i18n.t('创建')}</Button>
         </DialogFooter>
       </form>
     </DialogContent>

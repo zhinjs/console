@@ -322,6 +322,7 @@ export function BotAccountCard({
                     size="sm"
                     variant="ghost"
                     className="console-bot-card-chat-link"
+                    title={i18n.t('进入聊天')}
                     onClick={onOpenChat}
                   >
                     <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
@@ -329,7 +330,7 @@ export function BotAccountCard({
                   </Button>
                 ) : (
                   <Button asChild size="sm" variant="ghost" className="console-bot-card-chat-link">
-                    <Link to={chatHref}>
+                    <Link to={chatHref} title={i18n.t('进入聊天')}>
                       <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{i18n.t('进入聊天')}</span>
                     </Link>

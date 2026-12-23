@@ -107,7 +107,7 @@ function WorkroomBoardPage({ embedded = false }: { embedded?: boolean } = {}) {
           </div>
           <ul className="flex flex-wrap gap-2">
             {venues.map((venue) => (
-              <li key={venue.key} className="rounded-lg border bg-muted/20 px-3 py-2 text-xs">
+              <li key={venue.key} className="rounded-lg bg-sunken px-3 py-2 text-xs">
                 <code className="font-medium">{venue.key}</code>
                 <span className="ml-2 text-muted-foreground">{venueChannelLabel(venue)}</span>
                 <Badge variant="outline" className="ml-2">{venue.floor === 'moderated' ? i18n.t("主持发言") : i18n.t("自由发言")}</Badge>
@@ -153,8 +153,8 @@ function WorkroomBoardPage({ embedded = false }: { embedded?: boolean } = {}) {
                   type="button"
                   aria-current={item.engagementId === selectedId ? 'true' : undefined}
                   className={cn(
-                    'w-full rounded-lg border p-3 text-left transition-colors hover:bg-muted/45',
-                    item.engagementId === selectedId && 'border-primary/35 bg-primary/[0.055]',
+                    'w-full rounded-lg border border-transparent bg-sunken p-3 text-left transition-colors hover:bg-muted/45',
+                    item.engagementId === selectedId && 'border-[hsl(var(--console-primary-line)/0.55)] bg-[hsl(var(--console-primary-soft))] text-[hsl(var(--console-brand-text))] hover:bg-[hsl(var(--console-primary-soft))]',
                   )}
                   onClick={() => setSearchParams({ engagementId: item.engagementId })}
                 >

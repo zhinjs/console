@@ -1108,7 +1108,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                   variant="outline"
                   size="icon"
                   asChild
-                  className="console-glass-pill h-9 w-9 rounded-full p-0"
+                  className="console-glass-pill h-[var(--console-control-height-compact)] w-[var(--console-control-height-compact)] rounded-full p-0"
                   aria-label={i18n.t("调度日志")}
                 >
                   <Link to="/logs?q=schedule" title={i18n.t("调度日志")}>
@@ -1126,7 +1126,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                   type="button"
                   variant="outline"
                   size="icon"
-                  className="console-glass-pill h-9 w-9 rounded-full p-0"
+                  className="console-glass-pill h-[var(--console-control-height-compact)] w-[var(--console-control-height-compact)] rounded-full p-0"
                   aria-label={i18n.t("刷新")}
                   title={i18n.t("刷新")}
                   onClick={() => { setLoading(true); void fetchCrons() }}
@@ -1143,7 +1143,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                 type="button"
                 variant="primary"
                 size="sm"
-                className="h-9 gap-1.5 px-3.5 text-sm font-medium"
+                className="h-[var(--console-control-height-compact)] gap-1.5 px-3.5 text-sm font-medium"
                 disabled={busy}
                 onClick={openAddDialog}
               >
@@ -1345,7 +1345,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                       const isRunningNow = submittingWrite?.kind === 'run' && submittingWrite.id === job.id
                       const actionBusy = busy
                       return (
-                        <Card key={job.id} className="console-glass-card console-schedule-row rounded-[var(--console-card-radius)]">
+                        <Card key={job.id} className="console-schedule-row">
                           <CardContent className="console-cron-item">
                             <div className="console-cron-item-heading">
                               <button
@@ -1375,7 +1375,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                                         type="button"
                                         variant="ghost"
                                         size="icon"
-                                        className="console-cron-icon-btn h-8 w-8 rounded-full p-0"
+                                        className="console-cron-icon-btn rounded-full p-0"
                                         title={i18n.t("立即执行")}
                                         aria-label={i18n.t("立即执行")}
                                         disabled={actionBusy}
@@ -1393,7 +1393,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                                         type="button"
                                         variant="ghost"
                                         size="icon"
-                                        className="console-cron-icon-btn h-8 w-8 rounded-full p-0"
+                                        className="console-cron-icon-btn rounded-full p-0"
                                         title={i18n.t("编辑")}
                                         aria-label={i18n.t("编辑")}
                                         disabled={actionBusy}
@@ -1411,7 +1411,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                                         type="button"
                                         variant="ghost"
                                         size="icon"
-                                        className="console-cron-icon-btn h-8 w-8 rounded-full p-0"
+                                        className="console-cron-icon-btn rounded-full p-0"
                                         title={job.enabled ? i18n.t("暂停") : i18n.t("恢复")}
                                         aria-label={job.enabled ? i18n.t("暂停") : i18n.t("恢复")}
                                         disabled={actionBusy}
@@ -1429,7 +1429,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                                         type="button"
                                         variant="destructive"
                                         size="icon"
-                                        className="console-cron-icon-btn h-8 w-8 rounded-full p-0"
+                                        className="console-cron-icon-btn rounded-full p-0"
                                         title={i18n.t("删除")}
                                         aria-label={i18n.t("删除")}
                                         disabled={actionBusy}
@@ -1619,7 +1619,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                         const until = relativeUntil(cron.nextExecution, now, i18n.locale)
                         const displayTitle = cron.displayName || cron.title || cron.description || cron.plugin?.replace(/^root\//, '') || i18n.t("插件定时任务")
                         return (
-                          <article key={cron.id ?? `${cron.plugin}-${cron.expression}-${idx}`} className="console-glass-card console-cron-memory-item rounded-[var(--console-card-radius)]">
+                          <article key={cron.id ?? `${cron.plugin}-${cron.expression}-${idx}`} className="console-cron-memory-item">
                             <div className="console-cron-title-row">
                               <h3 className="console-cron-title">{displayTitle}</h3>
                               <Badge variant={cron.running ? 'secondary' : 'outline'}>

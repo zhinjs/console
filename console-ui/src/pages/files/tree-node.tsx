@@ -37,7 +37,7 @@ export function TreeNode({
         className={`
           w-full min-w-0 flex items-center gap-2 px-2 py-1 text-sm rounded-sm text-left
           hover:bg-accent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset
-          ${isSelected ? 'bg-accent text-accent-foreground font-medium' : ''}
+          ${isSelected ? 'bg-primary-soft text-brand-text font-medium' : ''}
         `}
         style={{ paddingLeft: `${depth * 16 + 8}px` }}
         onClick={() => {

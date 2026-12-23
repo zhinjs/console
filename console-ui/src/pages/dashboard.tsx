@@ -919,7 +919,7 @@ export default function HomePage() {
           {/* Compact 5-row Live Recent Activity Card */}
           <section
             aria-labelledby="recent-activity-title"
-            className="rounded-[var(--console-card-radius)] bg-[hsl(var(--console-surface))] p-5 shadow-sm"
+            className="rounded-[var(--console-card-radius)] border border-[hsl(var(--console-line))] bg-[hsl(var(--console-surface))] p-5 shadow-[var(--console-card-elevation)]"
           >
             <div className="flex items-center justify-between gap-2">
               <h2

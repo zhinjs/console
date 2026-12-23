@@ -41,9 +41,9 @@
 
   .console-onboarding-item {
     padding: var(--console-space-4);
-    border: var(--console-border-hairline) solid var(--console-border-default);
+    border: var(--console-border-hairline) solid transparent;
     border-radius: var(--console-radius-3);
-    background: var(--console-surface);
+    background: hsl(var(--console-sunken));
     transition: border-color var(--console-motion-fast) var(--console-ease-out);
   }
 

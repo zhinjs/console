@@ -276,8 +276,8 @@
 
   /* Top-bar toggle: highlighted while the panel is open. */
   .console-log-panel-trigger.is-active {
-    background: hsl(var(--console-primary));
-    color: hsl(var(--console-on-primary));
+    background: hsl(var(--console-primary-soft));
+    color: hsl(var(--console-brand-text));
   }
 
   .console-log-panel-trigger:disabled { cursor: default; opacity: 0.45; }

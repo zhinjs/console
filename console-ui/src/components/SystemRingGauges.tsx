@@ -213,7 +213,7 @@ function RingMetricCard({
         {badge ? (
           <span
             className={cn(
-              'min-w-0 max-w-full truncate rounded-full px-1.5 py-0.5 text-[10px] font-medium tabular-nums leading-none',
+              'min-w-0 max-w-full truncate rounded-full px-1.5 py-0.5 text-xs font-medium tabular-nums leading-none',
               badgeClass,
             )}
           >
@@ -278,7 +278,7 @@ function RingMetricCard({
           {primaryLine}
         </div>
         {secondaryLine ? (
-          <div className="truncate font-mono text-[10px] tabular-nums text-muted-foreground">
+          <div className="truncate font-mono text-xs tabular-nums text-muted-foreground">
             {secondaryLine}
           </div>
         ) : null}
@@ -552,7 +552,7 @@ export function SystemRingGauges({
             {platformDisplay}
           </div>
           <div
-            className="mt-0.5 truncate font-mono text-[10px] text-muted-foreground"
+            className="mt-0.5 truncate font-mono text-xs text-muted-foreground"
             title={hostname ?? undefined}
           >
             {hostname ?? i18n.t('本机节点')}
@@ -570,7 +570,7 @@ export function SystemRingGauges({
           <div className="mt-1.5 truncate text-xs font-semibold tabular-nums text-foreground">
             {nodeVersionText}
           </div>
-          <div className="mt-0.5 truncate font-mono text-[10px] tabular-nums text-muted-foreground">
+          <div className="mt-0.5 truncate font-mono text-xs tabular-nums text-muted-foreground">
             {runtimeSubtext}
           </div>
         </div>
@@ -592,7 +592,7 @@ export function SystemRingGauges({
           <div className="mt-1.5 truncate text-xs font-semibold tabular-nums text-foreground">
             {formattedUptime}
           </div>
-          <div className="mt-0.5 truncate text-[10px] text-ok">
+          <div className="mt-0.5 truncate text-xs text-ok">
             {i18n.t('在线运行')}
           </div>
         </div>
@@ -608,7 +608,7 @@ export function SystemRingGauges({
           <div className="mt-1.5 truncate text-xs font-semibold tabular-nums text-foreground">
             {pluginHeadline}
           </div>
-          <div className="mt-0.5 truncate text-[10px] tabular-nums text-muted-foreground">
+          <div className="mt-0.5 truncate text-xs tabular-nums text-muted-foreground">
             {capabilitySubtext}
           </div>
         </div>
@@ -723,7 +723,7 @@ export function SystemRingGauges({
                 <span className="shrink-0 text-xs font-semibold text-foreground">
                   {i18n.t('磁盘存储')}
                 </span>
-                <span className="truncate rounded-md border border-[color:var(--console-border-subtle)] bg-[hsl(var(--console-sunken))] px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground">
+                <span className="truncate rounded-md border border-[color:var(--console-border-subtle)] bg-[hsl(var(--console-sunken))] px-1.5 py-0.5 font-mono text-xs leading-none text-muted-foreground">
                   {diskMount}
                 </span>
               </div>

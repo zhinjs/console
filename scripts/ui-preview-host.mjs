@@ -667,8 +667,8 @@ const meReport = () => setupMode
     permissions: ALL_PERMISSIONS.filter(item => item !== 'iam.manage' && item !== 'ops.env.write'),
     bindings: [{ role: 'adapter-admin', scope: { kind: 'adapter', key: 'icqq' }, permissions: ['iam.manage', 'feature.view', 'feature.configure', 'feature.toggle'] }], setupRequired: false,
     onboarding: { version: 1, steps: { database: 'done', owner: 'done', ai: 'skipped', adapters: 'done' } } }
-  // The owner also holds the plugin permissions of the root plugin's status pages (群聊插话 / 决策回放).
-  : { kind: 'user', user: { id: 'u-owner', username: 'owner', displayName: '演示所有者' }, permissions: [...ALL_PERMISSIONS, 'ambient:read', 'decisions:read'],
+  // The owner also holds the plugin permissions of the root plugin's status pages (群聊插话 / 决策回放 / Token 用量 / 技能助手).
+  : { kind: 'user', user: { id: 'u-owner', username: 'owner', displayName: '演示所有者' }, permissions: [...ALL_PERMISSIONS, 'ambient:read', 'decisions:read', 'control:read', 'skills:read'],
     bindings: [{ role: 'owner', scope: { kind: 'global' }, permissions: ALL_PERMISSIONS }], setupRequired: false,
     onboarding: { version: 1, steps: { database: 'done', owner: 'done', ai: 'skipped', adapters: 'pending' } } }
 /** Answers gateway-owned requests; returns false for everything the gateway forwards to the instance. */
