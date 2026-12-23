@@ -52,7 +52,7 @@
   .console-session-reading {
     min-width: 0;
     border: var(--console-border-hairline) solid var(--console-border-default);
-    border-radius: var(--console-radius-3);
+    border-radius: var(--console-card-radius);
     background: hsl(var(--card));
     padding: var(--console-space-4);
     box-shadow: var(--console-card-elevation);

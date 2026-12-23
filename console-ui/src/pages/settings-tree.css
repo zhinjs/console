@@ -14,7 +14,7 @@
     width: 100%;
     padding: var(--console-space-3) var(--console-space-4);
     border: var(--console-border-hairline) solid hsl(var(--console-line));
-    border-radius: var(--console-radius-3);
+    border-radius: var(--console-card-radius);
     background: hsl(var(--console-surface));
     color: hsl(var(--foreground));
     box-shadow: var(--console-card-elevation);

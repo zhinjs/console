@@ -139,6 +139,11 @@
     border-top: var(--console-border-hairline) solid var(--console-border-default);
   }
 
+  /* The banner sits above the page header, outside the page's own section gap. */
+  .console-onboarding-banner {
+    margin-bottom: var(--console-space-4);
+  }
+
   .console-onboarding-banner .console-icon-button[data-variant="flat"] {
     background: transparent;
   }

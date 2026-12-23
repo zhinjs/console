@@ -9,9 +9,8 @@
    own opacity; only surfaces are translucent. Controls remain touchable. */
 .console-logs-page { --log-caption: var(--console-text-label, .8125rem); --log-control: var(--console-control-height-compact, 2rem); gap: var(--console-space-4); }
 .console-logs-page .console-page-header { margin-bottom: 0; gap: var(--console-space-2); }
-.console-logs-page .console-page-title { font-size: var(--console-text-title); line-height: var(--console-leading-title); }
 .console-logs-page .console-page-description { font-size: var(--log-caption); line-height: 1.5; }
-.console-log-workbench { border-radius: var(--console-radius-3, 1.125rem); background: hsl(var(--card)); box-shadow: var(--console-card-elevation); }
+.console-log-workbench { border-radius: var(--console-card-radius); background: hsl(var(--card)); box-shadow: var(--console-card-elevation); }
 .console-log-sticky-head { border-top-left-radius: var(--console-radius-3); border-top-right-radius: var(--console-radius-3); }
 @media (width >= 48rem) {
  .console-log-sticky-head { position: sticky; top: 0; z-index: 20; background: hsl(var(--console-surface)); box-shadow: var(--console-elevation-1); }
@@ -46,7 +45,6 @@
 }
 @media (width < 40rem) {
  .console-logs-page { --log-caption: var(--console-text-label, .75rem); --log-control: var(--console-control-height-compact, 2.75rem); gap: var(--console-space-3); }
- .console-logs-page .console-page-title { font-size: var(--console-text-title); }
  .console-logs-page .console-page-description { display: none; }
  .console-log-overview { grid-template-columns: repeat(4,minmax(0,1fr)); }
  .console-log-signal, .console-log-signal:first-child { gap: var(--console-space-1); padding: var(--console-space-2) var(--console-space-2); min-height: 2.75rem; border-right: var(--console-border-hairline) solid hsl(var(--border) / .5); }

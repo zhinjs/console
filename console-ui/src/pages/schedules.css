@@ -7,7 +7,7 @@
     gap: var(--console-space-3);
     padding: var(--console-space-2) var(--console-space-3);
     border: var(--console-border-hairline) solid var(--console-border-subtle);
-    border-radius: var(--console-radius-3);
+    border-radius: var(--console-card-radius);
     background: hsl(var(--console-surface));
     box-shadow: var(--console-card-elevation);
   }

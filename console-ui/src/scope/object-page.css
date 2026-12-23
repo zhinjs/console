@@ -104,7 +104,7 @@
 /* The account / conversation chat workspace keeps a fixed working height inside the tab. */
 .console-object-chat {
   height: clamp(28rem, calc(100dvh - 17rem), 64rem); min-height: 0; overflow: hidden;
-  border: var(--console-border-hairline, 1px) solid var(--console-border-default); border-radius: var(--console-radius-3); background: hsl(var(--card)); box-shadow: var(--console-card-elevation);
+  border: var(--console-border-hairline, 1px) solid var(--console-border-default); border-radius: var(--console-radius-3); background: hsl(var(--card)); box-shadow: var(--console-elevation-1);
 }
 
 @media (width >= 90rem) {
