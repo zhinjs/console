@@ -281,7 +281,7 @@
   --console-tint-5: 38 92% 92%;
   --console-accent-5: 32 88% 36%;
 
-  --console-ok: 158 78% 28%;
+  --console-ok: 158 78% 27%;
   --console-ok-bg: 156 68% 93%;
   --console-warn: 32 92% 34%;
   --console-warn-bg: 42 94% 92%;
@@ -292,7 +292,7 @@
   --console-progress: 187 85% 34%;
 
   --console-signal-success-fill: 158 78% 32%;
-  --console-signal-success-text: 158 78% 28%;
+  --console-signal-success-text: 158 78% 27%;
   --console-signal-warning-fill: 36 92% 40%;
   --console-signal-warning-text: 32 92% 34%;
   --console-signal-danger-fill: 350 78% 48%;
@@ -701,6 +701,11 @@
   box-shadow: var(--console-card-elevation);
 }
 
+/* Icon-only on bot cards (its text is visually hidden there); unlayered to win over the button's own padding. */
+.console-bot-card-chat-link.console-button {
+  padding-inline: var(--console-space-2);
+}
+
 /* Rows of a list that is itself the panel: flat, split by one hairline. */
 .console-resource-list:not(.console-endpoint-list) > .console-schedule-row {
   border-width: 0 0 var(--console-border-hairline);
@@ -1034,7 +1039,22 @@ button.console-stat-card:hover {
         max-width: 100%;
       }
 
+      /* Several buttons side by side stay side by side. */
+      .console-table td:has(> .console-button ~ .console-button) {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: var(--console-space-1);
+      }
+
+      .console-table td:has(> .console-button ~ .console-button)::before {
+        margin-inline-end: auto;
+      }
+
+      /* The label holds its whole column, so loose text after an element cannot fall into it. */
       .console-table td[data-label]::before {
+        grid-column: 1;
+        grid-row: 1 / span 20;
         align-self: start;
         color: hsl(var(--console-muted));
         font-size: var(--console-text-xs);

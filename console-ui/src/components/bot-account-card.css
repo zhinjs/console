@@ -274,7 +274,8 @@
 
   .console-bot-card-head-actions {
     display: flex;
-    flex-shrink: 0;
+    min-width: 0;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--console-space-1);
   }
@@ -291,10 +292,6 @@
   @container bot-card-info (width < 40rem) {
     .console-bot-card-head-actions {
       gap: 0;
-    }
-
-    .console-bot-card-chat-link {
-      padding-inline: var(--console-space-2);
     }
 
     .console-bot-card-chat-link span {

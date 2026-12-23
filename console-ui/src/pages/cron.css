@@ -208,4 +208,4 @@
 .console-cron-internal > summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--console-space-2); cursor: pointer; padding: var(--console-space-3) var(--console-space-4); font-weight: var(--console-weight-strong); }
 .console-cron-internal-hint { color: hsl(var(--muted-foreground)); font-size: var(--console-text-label); font-weight: var(--console-weight-regular); }
 .console-cron-internal[open] > summary { border-bottom: var(--console-border-hairline) solid hsl(var(--border)); }
-.console-cron-internal > .console-resource-list { padding: var(--console-space-3); }
+.console-cron-internal > .console-resource-list.console-schedule-list { border: 0; border-radius: 0; box-shadow: none; }
