@@ -103,7 +103,7 @@ export default function AccessTokensPage() {
               description={i18n.t("用于脚本访问 Console（ZHIN_CONSOLE_TOKEN），可在个人设置签发。")}
               actions={<>
                 <Button asChild size="sm" variant="secondary"><Link to={CONSOLE_PATHS.account}>{i18n.t("去个人设置签发")}</Link></Button>
-                {canManage ? <Button variant="primary" size="sm" onClick={() => setIssuing(true)} disabled={!users.loaded}><Plus />{i18n.t("为用户签发")}</Button> : null}
+                {canManage ? <Button variant="secondary" size="sm" onClick={() => setIssuing(true)} disabled={!users.loaded}><Plus />{i18n.t("为用户签发")}</Button> : null}
               </>} />
           ) : (
             <Table aria-label={i18n.t("API 令牌")}>

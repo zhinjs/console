@@ -230,7 +230,7 @@ export function FirstRunChecklist({
                   "flex h-6 w-6 shrink-0 items-center justify-center rounded-full",
                   step.done
                     ? "bg-primary/10 text-primary"
-                    : "bg-sunken text-muted-foreground/70",
+                    : "bg-surface text-muted-foreground/70",
                 )}
               >
                 {step.done ? (

@@ -113,7 +113,7 @@ export default function AccessRolesPage() {
           <StatusState kind="empty" title={i18n.t("还没有角色")} description={i18n.t("内置角色由 Host 创建。如果这里是空的，请刷新或检查 Host 版本。")}
             actions={<>
               <Button size="sm" variant="secondary" onClick={() => state.refresh()}><RefreshCw />{i18n.t("刷新")}</Button>
-              {canManage ? <Button variant="primary" size="sm" disabled={locked} onClick={() => setPending({ kind: 'edit', role: null, draft: { name: '', description: '', permissions: [] } })}><Plus />{i18n.t("新建角色")}</Button> : null}
+              {canManage ? <Button variant="secondary" size="sm" disabled={locked} onClick={() => setPending({ kind: 'edit', role: null, draft: { name: '', description: '', permissions: [] } })}><Plus />{i18n.t("新建角色")}</Button> : null}
             </>} />
         ) : (
           <Table aria-label={i18n.t("角色")}>

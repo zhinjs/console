@@ -65,3 +65,9 @@ test('a scheduled task keeps its title visible on phones', () => {
   const narrow = read('console-ui/src/pages/schedules.css').split('@container (width < 40rem)').at(-1)
   assert.match(narrow, /\.console-cron-title \{\s*flex-basis: 100%;/)
 })
+
+test('a keyboard-focused button shows a ring', () => {
+  const ring = rule(style, '.console-button:focus-visible')
+  assert.match(ring, /outline: var\(--console-border-focus\) solid/)
+  assert.ok(style.indexOf('.console-button:focus-visible {') > style.indexOf('.console-control:focus-visible {'), 'after the reset it overrides')
+})

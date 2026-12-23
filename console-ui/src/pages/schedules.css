@@ -409,7 +409,7 @@
     align-items: center;
     justify-content: center;
     border-radius: var(--console-radius-1);
-    border: var(--console-border-hairline) solid hsl(var(--console-line));
+    border: var(--console-border-hairline) solid hsl(var(--console-control));
     color: transparent;
   }
 
@@ -556,9 +556,9 @@
   }
 
   .console-cron-mode-badge.is-agent {
-    background: hsl(var(--primary) / 0.1);
-    border-color: hsl(var(--primary) / 0.22);
-    color: hsl(var(--primary));
+    background: hsl(var(--console-primary-soft));
+    border-color: hsl(var(--console-primary-line) / 0.55);
+    color: hsl(var(--console-brand-text));
   }
 
   .console-cron-mode-badge.is-template {

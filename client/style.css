@@ -142,6 +142,12 @@
   outline: none;
 }
 
+/* Buttons are the exception: the library gives them no ring, so keyboard focus was invisible. */
+.console-button:focus-visible {
+  outline: var(--console-border-focus) solid hsl(var(--console-focus));
+  outline-offset: 2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -1059,7 +1065,7 @@ button.console-stat-card:hover {
     top: 0;
     z-index: 20;
     margin-inline: calc(var(--console-space-3) * -1);
-    padding-top: var(--console-space-2);
+    padding-block: var(--console-space-2);
     padding-inline: var(--console-space-3);
     background: hsl(var(--console-bg));
   }
