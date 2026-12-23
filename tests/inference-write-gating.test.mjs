@@ -93,7 +93,7 @@ test('the workspace gates 导入 and its save, keeps 导出 and 重新读取, an
   assert.match(button('导入'), /disabled=\{!m\.canConfigure \|\|/)
   assert.doesNotMatch(button('导出'), /canConfigure/)
   assert.doesNotMatch(text.slice(text.indexOf('重新读取模型配置'), text.indexOf('重新读取模型配置') + 200), /canConfigure/)
-  assert.match(text, /<Button type="submit" disabled=\{!m\.canConfigure \|\|/)
+  assert.match(text, /<Button type="submit" variant="primary" disabled=\{!m\.canConfigure \|\|/)
   assert.match(text, new RegExp(`m\\.view && !m\\.canConfigure[\\s\\S]{0,200}${NOTE}`))
 })
 

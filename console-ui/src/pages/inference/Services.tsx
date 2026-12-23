@@ -210,7 +210,7 @@ function ServiceForm({
             onValidityChange={setValid}
           />
         ) : null}
-        <Button type="submit">{i18n.t("保存")}</Button>
+        <Button type="submit" variant="primary">{i18n.t("保存")}</Button>
       </fieldset>
     </form>
   )

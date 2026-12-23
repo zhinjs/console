@@ -37,8 +37,12 @@
   margin-top: 0;
   margin-inline: calc(var(--console-space-2) * -1);
   padding: var(--console-space-2);
-  border-bottom: var(--console-border-hairline) solid hsl(var(--console-line));
+  /* The rule lines up with the content; only the focus-ring room sticks out on both sides. */
   background: hsl(var(--console-bg));
+  background-image: linear-gradient(hsl(var(--console-line)), hsl(var(--console-line)));
+  background-position: center bottom;
+  background-repeat: no-repeat;
+  background-size: calc(100% - var(--console-space-2) * 2) var(--console-border-hairline);
   /* No upward paint shield (box-shadow): the scrollport .console-main is flush (padding: 0), so the stuck bar
      already sits at its top edge; a shield would only paint over the badges and buttons just above the tabs. */
 }

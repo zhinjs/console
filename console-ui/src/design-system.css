@@ -1955,7 +1955,11 @@
   }
 
   .console-runtime-card-icon svg,
-  .console-runtime-node svg,
+  .console-runtime-node svg {
+    width: 1rem;
+    height: 1rem;
+  }
+
   .console-runtime-health.is-offline {
     background: hsl(var(--warning-fill) / 0.14);
     color: hsl(var(--warning));

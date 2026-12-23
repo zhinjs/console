@@ -125,7 +125,7 @@ export function SandboxInstall({ onReady, onBusyChange }: { onReady: () => void;
 
   return (
     <div className="mt-2 space-y-3">
-      <Button type="button" variant="primary" size="sm" disabled={transaction.running} onClick={() => setConfirming(true)}>
+      <Button type="button" variant="secondary" size="sm" disabled={transaction.running} onClick={() => setConfirming(true)}>
         <Download aria-hidden="true" />{i18n.t("安装沙盒")}
       </Button>
       {transaction.running || transaction.progress.id || transaction.error

@@ -1,7 +1,7 @@
 import { translate } from '../i18n/locale.mjs'
 import { useI18n } from '../i18n'
 import { useMemo, useState, type ReactNode } from 'react'
-import { Download } from 'lucide-react'
+import { Download, Info } from 'lucide-react'
 import { Button, Card, Checkbox, Input, PageHeader, PageShell, SelectField, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Textarea } from '@zhin.js/ui'
 import { readScenario, readScenarioJson, readScenarioSegments, scenarioPreviewItems, scenarioMarkdownBlocks, scenarioExportIssues, scenarioJson, exportScenarioRegression, SCENARIO_PROFILES, type Scenario, type ScenarioTarget } from './scenario-lab/scenario-model.mjs'
 
@@ -69,8 +69,8 @@ export default function ScenarioLabPage() {
   return <PageShell className="pb-6">
     <PageHeader title={i18n.t("消息场景试验台")} description={i18n.t("先预览作者预期消息，再导出可在独立测试项目显式运行的回归。")}
       actions={<Button variant="secondary" size="sm" disabled={!result.scene} onClick={() => result.scene && download('scenario.json', scenarioJson(result.scene, i18n.locale))}><Download className="mr-1 h-4 w-4" />{i18n.t("导出场景 JSON")}</Button>} />
-    <Card className="space-y-2 border-[hsl(var(--info)/0.35)] bg-[hsl(var(--info)/0.06)] p-4 text-sm" role="note"><p className="font-medium">{i18n.t("本地只读预览，不执行插件")}</p><p className="text-muted-foreground">{i18n.t("不读取当前 Host 配置，不发送或重放消息，不运行组件、业务工具或 Shotium，不注册交互。账号、发送者及角色都是你提供的测试场景；示例身份不代表真实登录。")}</p><p className="text-xs text-muted-foreground">{i18n.t("导出不等于执行通过；合成端点回归、浏览器外观与真实平台投递是不同证据。此页不保存草稿，离开前可导出场景 JSON；请勿填写凭据。")}</p></Card>
-    <details className="rounded-md border p-4"><summary className="cursor-pointer text-sm font-medium">{i18n.t("导入已有场景 JSON")}</summary><div className="mt-3 space-y-3"><Textarea aria-label={i18n.t("导入场景 JSON")} className="min-h-32 font-mono text-xs" maxLength={96000} value={importText} onChange={e => setImportText(e.target.value)} /><Button variant="secondary" onClick={load}>{i18n.t("读取本地场景")}</Button>{importError && <p role="alert">{importError}</p>}</div></details>
+    <Card className="space-y-2 p-4 text-sm" role="note"><p className="flex items-center gap-2 font-medium"><Info className="h-4 w-4 text-primary" aria-hidden="true" />{i18n.t("本地只读预览，不执行插件")}</p><p className="text-muted-foreground">{i18n.t("不读取当前 Host 配置，不发送或重放消息，不运行组件、业务工具或 Shotium，不注册交互。账号、发送者及角色都是你提供的测试场景；示例身份不代表真实登录。")}</p><p className="text-xs text-muted-foreground">{i18n.t("导出不等于执行通过；合成端点回归、浏览器外观与真实平台投递是不同证据。此页不保存草稿，离开前可导出场景 JSON；请勿填写凭据。")}</p></Card>
+    <details className="rounded-[var(--console-card-radius)] border bg-card p-4"><summary className="cursor-pointer text-sm font-medium">{i18n.t("导入已有场景 JSON")}</summary><div className="mt-3 space-y-3"><Textarea aria-label={i18n.t("导入场景 JSON")} className="min-h-32 font-mono text-xs" maxLength={96000} value={importText} onChange={e => setImportText(e.target.value)} /><Button variant="secondary" onClick={load}>{i18n.t("读取本地场景")}</Button>{importError && <p role="alert">{importError}</p>}</div></details>
     <div className="grid min-w-0 gap-5 xl:grid-cols-2">
       <div className="min-w-0 space-y-5">
         <Card className="space-y-4 p-4"><h2 className="font-semibold">{i18n.t("来源与输入")}</h2><Field label={i18n.t("场景名称")}><Input aria-label={i18n.t("场景名称")} value={name} maxLength={120} onChange={e => setName(e.target.value)} /></Field>
@@ -98,7 +98,7 @@ export default function ScenarioLabPage() {
           {result.error && <p role="alert" className="break-words text-sm text-destructive">{i18n.t("场景尚不完整：")}{result.error}</p>}{result.issues.length > 0 && <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">{result.issues.map(issue => <li key={issue}>{issue}</li>)}</ul>}
           <div className="flex flex-wrap gap-2"><Button variant="secondary" disabled={!result.scene} onClick={() => result.scene && download('scenario.json', scenarioJson(result.scene, i18n.locale))}><Download className="mr-1 h-4 w-4" />{i18n.t("导出场景 JSON")}</Button><Button disabled={!exported} onClick={() => exported && download('scenario.test.mjs', exported.testSource)}>{i18n.t("导出回归文件")}</Button><Button variant="secondary" disabled={!exported} onClick={() => exported && download('README.md', exported.readme)}>{i18n.t("导出运行说明")}</Button></div>
         </Card>
-        {result.scene && <details className="rounded-md border p-4"><summary className="cursor-pointer text-sm">{i18n.t("完整场景与身份")}</summary><pre className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap break-all text-xs">{scenarioJson(result.scene, i18n.locale)}</pre></details>}
+        {result.scene && <details className="rounded-[var(--console-card-radius)] border bg-card p-4"><summary className="cursor-pointer text-sm">{i18n.t("完整场景与身份")}</summary><pre className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap break-all text-xs">{scenarioJson(result.scene, i18n.locale)}</pre></details>}
       </div>
     </div>
   </PageShell>

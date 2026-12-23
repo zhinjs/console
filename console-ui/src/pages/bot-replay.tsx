@@ -243,15 +243,15 @@ export default function BotReplayPage({ embedded = false }: { embedded?: boolean
             <SelectField aria-label={i18n.t("类型")} className="h-9 w-full sm:w-32" value={draft.kind ?? ''} onValueChange={value => setDraft({ ...draft, kind: value })} options={[{ value: '', label: i18n.t("全部类型") }, ...REPLAY_KINDS.map(kind => ({ value: kind, label: kindLabel(kind, i18n.locale) }))]} />
             <SelectField aria-label={i18n.t("结果")} className="h-9 w-full sm:w-32" value={draft.outcome ?? ''} onValueChange={value => setDraft({ ...draft, outcome: value })} options={[{ value: '', label: i18n.t("全部结果") }, ...REPLAY_OUTCOMES.map(outcome => ({ value: outcome, label: outcomeLabel(outcome, i18n.locale) }))]} />
             <div className="col-span-2 flex flex-wrap items-center justify-end gap-2 pt-0.5 sm:ml-auto sm:pt-0">
-              <Button size="sm" className="h-8 rounded-full px-4 text-xs" onClick={() => setFilter(buildReplayFilter(draft))}>{i18n.t("筛选")}</Button>
+              <Button size="sm" className="rounded-full px-4 text-xs" onClick={() => setFilter(buildReplayFilter(draft))}>{i18n.t("筛选")}</Button>
               <div className="flex items-center gap-1.5">
-                <SelectField aria-label={i18n.t("导出范围")} className="h-8 w-28 text-xs" value={windowChoice} onValueChange={setWindowChoice} options={EXPORT_WINDOWS.map(choice => ({ value: String(choice.value), label: i18n.t(choice.label) }))} />
+                <SelectField aria-label={i18n.t("导出范围")} className="h-[var(--console-control-height-compact)] w-36 text-xs" value={windowChoice} onValueChange={setWindowChoice} options={EXPORT_WINDOWS.map(choice => ({ value: String(choice.value), label: i18n.t(choice.label) }))} />
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <Button
                       size="icon"
                       variant="outline"
-                      className="console-glass-pill h-8 w-8 rounded-full p-0"
+                      className="console-glass-pill h-[var(--console-control-height-compact)] w-[var(--console-control-height-compact)] rounded-full p-0"
                       onClick={() => void runExport()}
                       disabled={exporting}
                       aria-label={exporting ? i18n.t("导出中…") : i18n.t("导出 JSON")}
@@ -305,10 +305,10 @@ export default function BotReplayPage({ embedded = false }: { embedded?: boolean
             </CardHeader>
             <CardContent className="space-y-3">
               {error ? <p className="text-xs text-destructive">{error}</p> : null}
-              {list.rows.length ? <ul className="divide-y rounded-md border text-sm">
+              {list.rows.length ? <ul className="divide-y text-sm">
                 {foldReplayRows(list.rows).map(({ row, folded }) => {
                   const view = describeReplayRow(row, i18n.locale, groupNames, conversationNames)
-                  return <li key={view.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
+                  return <li key={view.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
                     <span className="text-xs text-muted-foreground">{formatTime(view.at, i18n.locale)}</span>
                     <span className="break-all text-xs" title={view.where === view.whereCode ? undefined : view.whereCode}>{view.where}</span>
                     <span className="font-medium">{view.kind}</span>
@@ -316,8 +316,7 @@ export default function BotReplayPage({ embedded = false }: { embedded?: boolean
                     <span className="text-muted-foreground" title={view.code}>{view.reason}</span>
                     <FoldedRows rows={folded} />
                     <JudgeFacts row={row} inline />
-                    <span className="flex-1" />
-                    <Button variant="ghost" size="sm" onClick={() => void openTurn(view.turnId)}>{i18n.t("看这个回合")}</Button>
+                    <Button variant="ghost" size="sm" className="ml-auto" onClick={() => void openTurn(view.turnId)}>{i18n.t("看这个回合")}</Button>
                   </li>
                 })}
               </ul> : <StatusState kind="empty" compact title={i18n.t("还没有决策记录。")} description={Object.keys(filter).length ? i18n.t("当前筛选条件下没有记录，换一个条件或清除范围试试。") : i18n.t("机器人每次判断回不回、调不调模型都会记在这里。")}

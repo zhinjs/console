@@ -168,7 +168,7 @@ export function InferenceWorkspace({ connectionScope }: { connectionScope?: stri
               onChange={(event) => setSource(event.target.value)}
               required
             />
-            <Button type="submit" disabled={!m.canConfigure || m.busy || !!m.pending}>
+            <Button type="submit" variant="primary" disabled={!m.canConfigure || m.busy || !!m.pending}>
               {i18n.t("保存")}
             </Button>
           </form>

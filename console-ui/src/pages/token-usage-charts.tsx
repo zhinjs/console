@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useCallback, useId, useRef, useState } from 'react'
 import { useI18n } from '../i18n'
 import { cn } from '@zhin.js/ui'
 import {
@@ -20,7 +20,8 @@ import {
 
 /** 依赖零的交互式 SVG 图表：颜色由调用方传入的 colorMap 决定，所有图共用同一份。 */
 
-const W = 720
+/** Drawing width before the container is measured (and where ResizeObserver is missing). */
+const DEFAULT_W = 720
 const H = 232
 const LINE_H = 164
 const PAD = { left: 50, right: 14, top: 14, bottom: 28 }
@@ -30,8 +31,26 @@ const SEGMENT_COLORS: Record<string, string> = {
   user: 'hsl(var(--chart-3))',
 }
 
-function xLabelEvery(count: number): number {
-  return Math.max(1, Math.ceil(count / 8))
+/** One label per ~72px, at most 8 labels. */
+function xLabelEvery(count: number, innerW: number): number {
+  return Math.max(1, Math.ceil(count / Math.max(1, Math.min(8, Math.floor(innerW / 72)))))
+}
+
+/** The chart is drawn at its container's width, 1 unit = 1px, so axis text keeps its size on every screen. */
+function useChartWidth(): [number, (node: SVGSVGElement | null) => void] {
+  const [width, setWidth] = useState(DEFAULT_W)
+  const observer = useRef<ResizeObserver | null>(null)
+  const ref = useCallback((node: SVGSVGElement | null) => {
+    observer.current?.disconnect()
+    observer.current = null
+    if (!node || typeof ResizeObserver === 'undefined') return
+    observer.current = new ResizeObserver(entries => {
+      const next = Math.round(entries[0]?.contentRect.width ?? 0)
+      if (next > 0) setWidth(next)
+    })
+    observer.current.observe(node)
+  }, [])
+  return [width, ref]
 }
 
 function roundedTopRectPath(x: number, y: number, w: number, h: number, radius: number): string {
@@ -67,13 +86,14 @@ export function ModelLegend({ keys, colors, hasOther }: { keys: string[]; colors
 export function StackedBarChart({ series, keys, colors, bucket }: { series: UsagePoint[]; keys: string[]; colors: Map<string, string>; bucket: UsageBucket }) {
   const i18n = useI18n()
   const [hovered, setHovered] = useState<number | null>(null)
+  const [W, svgRef] = useChartWidth()
   const { max, bars } = stackSeries(series, keys)
   const top = niceMax(max)
   const innerW = W - PAD.left - PAD.right
   const innerH = H - PAD.top - PAD.bottom
   const slot = innerW / Math.max(1, bars.length)
   const barW = Math.min(36, Math.max(2, slot * 0.68))
-  const every = xLabelEvery(bars.length)
+  const every = xLabelEvery(bars.length, innerW)
   const y = (value: number) => PAD.top + innerH - (value / top) * innerH
 
   const peakIndex = bars.reduce((best, bar, idx) => (bar.total > (bars[best]?.total ?? -1) ? idx : best), 0)
@@ -111,8 +131,10 @@ export function StackedBarChart({ series, keys, colors, bucket }: { series: Usag
       ) : null}
 
       <svg
+        ref={svgRef}
         viewBox={`0 0 ${W} ${H}`}
-        className="h-auto w-full select-none"
+        height={H}
+        className="block w-full select-none"
         role="img"
         aria-label={i18n.t("输入 tokens 随时间变化")}
         onMouseLeave={() => setHovered(null)}
@@ -203,6 +225,7 @@ export function CacheLineChart({
   const i18n = useI18n()
   const gradientId = useId().replace(/:/g, '')
   const [hovered, setHovered] = useState<number | null>(null)
+  const [W, svgRef] = useChartWidth()
   const points = cacheLinePoints(series)
   const innerW = W - PAD.left - PAD.right
   const innerH = LINE_H - PAD.top - PAD.bottom
@@ -210,7 +233,7 @@ export function CacheLineChart({
   const x = (index: number) => PAD.left + index * slot + slot / 2
   const y = (value: number) => PAD.top + innerH - value * innerH
   const baselineY = y(0)
-  const every = xLabelEvery(points.length)
+  const every = xLabelEvery(points.length, innerW)
 
   // Group contiguous non-null points into segments so gaps stay truthful while contiguous runs get area fills.
   const runs: Array<Array<{ index: number; value: number }>> = []
@@ -258,8 +281,10 @@ export function CacheLineChart({
       ) : null}
 
       <svg
+        ref={svgRef}
         viewBox={`0 0 ${W} ${LINE_H}`}
-        className="h-auto w-full select-none"
+        height={LINE_H}
+        className="block w-full select-none"
         role="img"
         aria-label={i18n.t("缓存命中率随时间变化")}
         onMouseLeave={() => setHovered(null)}

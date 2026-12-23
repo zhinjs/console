@@ -54,7 +54,7 @@ test('P1-10: group member panel refresh icon, guarded onLoadOlder, and delete-fr
   assert.match(detail, /onLoadOlder=\{\(\) => \{\s*if \(inboxMessages\.length === 0\) return/, 'guards onLoadOlder against empty inboxMessages (Math.min(...[]) === Infinity)')
 })
 
-test('P1-11 & P2-4: SlideOverDrawer follows ADR 0063 D40 and bot-account-card uses borderless soft-card elevation', () => {
+test('P1-11 & P2-4: SlideOverDrawer follows ADR 0063 D40 and bot-account-card uses the page panel material', () => {
   const drawer = read('console-ui/src/components/SlideOverDrawer.tsx')
   const cardCss = read('console-ui/src/components/bot-account-card.css')
 
@@ -63,5 +63,5 @@ test('P1-11 & P2-4: SlideOverDrawer follows ADR 0063 D40 and bot-account-card us
   assert.doesNotMatch(drawer, /border-b border-border/, 'drawer header drops harsh border-b')
   assert.match(drawer, /h-1 w-10 shrink-0 rounded-full[\s\S]*?sm:hidden/, 'mobile bottom-sheet includes subtle drag handle')
 
-  assert.match(cardCss, /\.console-bot-card\s*\{[\s\S]*?border:\s*0;[\s\S]*?border-radius:\s*var\(--console-card-radius\);[\s\S]*?box-shadow:\s*var\(--console-elevation-1\);/, 'bot-account-card uses borderless elevation-1 and --console-card-radius')
+  assert.match(cardCss, /\.console-bot-card\s*\{[\s\S]*?border:\s*var\(--console-border-hairline\) solid hsl\(var\(--console-line\)\);[\s\S]*?border-radius:\s*var\(--console-card-radius\);[\s\S]*?box-shadow:\s*var\(--console-card-elevation\);/, 'bot-account-card uses the panel hairline, --console-card-radius and --console-card-elevation')
 })

@@ -701,6 +701,17 @@
   box-shadow: var(--console-card-elevation);
 }
 
+/* Rows of a list that is itself the panel: flat, split by one hairline. */
+.console-resource-list:not(.console-endpoint-list) > .console-schedule-row {
+  border-width: 0 0 var(--console-border-hairline);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.console-resource-list:not(.console-endpoint-list) > .console-schedule-row:last-child {
+  border-bottom-width: 0;
+}
+
 .console-stat-card.is-link:hover,
 button.console-stat-card:hover {
   border-color: hsl(var(--console-primary-line));
@@ -751,6 +762,11 @@ button.console-stat-card:hover {
 /* Neutral hairlines: the library draws these rings in the brand colour, which the shell keeps for selection. */
 .console-button[data-variant="outline"]:not(:where(.im-layout *)) {
   box-shadow: none;
+}
+
+.console-button[data-variant="destructive-outline"]:not(:where(.im-layout *)) {
+  /* stylelint-disable-next-line console/scale-values -- neutral version of the library's --console-hairline-ring */
+  box-shadow: inset 0 0 0 var(--console-border-hairline) hsl(var(--console-line));
 }
 
 .console-badge-outline:not(:where(.im-layout *)) {
@@ -983,29 +999,58 @@ button.console-stat-card:hover {
     }
   }
 
+  /* Phones: rows are sections of the panel the table sits in, split by a hairline (no card inside a card).
+     Each cell is a label column and a value column; everything the cell holds stacks in the value column. */
   @media (width < 48rem) {
-    .console-table tbody tr {
-      border: var(--console-border-hairline) solid hsl(var(--console-line));
-      border-radius: var(--console-radius-3);
-      padding: var(--console-space-3) var(--console-space-4);
-      background: hsl(var(--console-surface));
-    }
+    @container console (width < 40rem) {
+      .console-table tbody {
+        gap: 0;
+      }
 
-    .console-table td {
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: var(--console-space-4);
-      padding-block: var(--console-space-1);
-      min-width: 0;
-      text-align: right;
-    }
+      .console-table tbody tr,
+      .console-table tbody tr:hover {
+        border-radius: 0;
+        padding: var(--console-space-3) var(--console-space-4);
+        background: transparent;
+      }
 
-    .console-table td[data-label]::before {
-      flex-shrink: 0;
-      color: hsl(var(--console-muted));
-      font-size: var(--console-text-xs);
-      font-weight: var(--console-weight-medium);
-      text-align: left;
+      .console-table tbody tr + tr {
+        border-top: var(--console-border-hairline) solid hsl(var(--console-line));
+      }
+
+      .console-table td {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: center;
+        justify-items: end;
+        gap: 0 var(--console-space-4);
+        min-width: 0;
+        padding-block: var(--console-space-1);
+        text-align: right;
+      }
+
+      .console-table td > * {
+        grid-column: 2;
+        max-width: 100%;
+      }
+
+      .console-table td[data-label]::before {
+        align-self: start;
+        color: hsl(var(--console-muted));
+        font-size: var(--console-text-xs);
+        font-weight: var(--console-weight-medium);
+        text-align: left;
+      }
+
+      .console-table td:not([data-label]),
+      .console-table td[data-label=""] {
+        display: block;
+        text-align: left;
+      }
+
+      .console-table td[data-label=""]::before {
+        content: none;
+      }
     }
   }
 

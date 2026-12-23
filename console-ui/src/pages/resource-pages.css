@@ -18,19 +18,19 @@
     background: transparent;
   }
 
+  /* One panel; the rows inside are flat and split by hairlines. */
+  .console-resource-list.console-schedule-list {
+    border: var(--console-border-hairline) solid hsl(var(--console-line));
+    border-radius: var(--console-card-radius);
+    box-shadow: var(--console-card-elevation);
+  }
+
   .console-resource-list:empty {
     display: none;
   }
 
   .console-resource-list:not(.console-endpoint-list) > :not(:last-child) {
     border-bottom: var(--console-border-hairline) solid var(--console-border-subtle);
-  }
-
-  .console-resource-list:not(.console-endpoint-list) .console-schedule-row {
-    border-inline: 0;
-    border-top: 0;
-    border-radius: 0;
-    box-shadow: none;
   }
 
   .console-resource-list:not(.console-endpoint-list) > :last-child {
@@ -320,9 +320,10 @@
     flex-direction: column;
     justify-content: space-between;
     padding: var(--console-space-4);
-    border: var(--console-border-hairline) solid var(--console-border-subtle);
-    border-radius: var(--console-radius-1);
-    background: hsl(var(--background));
+    border: var(--console-border-hairline) solid hsl(var(--console-line));
+    border-radius: var(--console-card-radius);
+    background: hsl(var(--console-surface));
+    box-shadow: var(--console-card-elevation);
     color: inherit;
     text-decoration: none;
     transition: border-color var(--console-motion-fast) var(--console-ease-out), background-color var(--console-motion-fast) var(--console-ease-out);

@@ -263,7 +263,7 @@ function EnvFileEditor({
             if (opened) return opened
             const shown = row.secret && (readOnly || !revealed.has(row.key)) ? maskEnvValue(row.value) : row.value
             return (
-              <li key={row.key} className="flex items-start gap-2 rounded-md border border-border/70 px-3 py-2">
+              <li key={row.key} className="flex items-start gap-2 rounded-md bg-sunken px-3 py-2">
                 <div className="min-w-0 flex-1 font-mono text-sm">
                   <span className="font-semibold">{row.key}</span>
                   <span className="text-muted-foreground">=</span>
@@ -555,7 +555,7 @@ function MaskedEnvFileEditor({
             if (opened) return opened
             const shown = isShown(row)
             return (
-              <li key={row.key} className="flex items-start gap-2 rounded-md border border-border/70 px-3 py-2">
+              <li key={row.key} className="flex items-start gap-2 rounded-md bg-sunken px-3 py-2">
                 <div className="min-w-0 flex-1 font-mono text-sm">
                   <span className="font-semibold">{row.key}</span>
                   <span className="text-muted-foreground">=</span>

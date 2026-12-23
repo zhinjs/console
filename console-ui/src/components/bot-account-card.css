@@ -11,11 +11,11 @@
     justify-content: space-between;
     gap: var(--console-space-3);
     padding: var(--console-space-4);
-    border: 0;
+    border: var(--console-border-hairline) solid hsl(var(--console-line));
     border-radius: var(--console-card-radius);
     background: var(--console-surface-raised);
     color: hsl(var(--console-ink));
-    box-shadow: var(--console-elevation-1);
+    box-shadow: var(--console-card-elevation);
     transition:
       box-shadow var(--console-motion-fast) var(--console-ease-out),
       transform var(--console-motion-fast) var(--console-ease-out);
@@ -212,6 +212,7 @@
     min-width: 0;
     flex: 1;
     flex-direction: column;
+    container: bot-card-info / inline-size;
   }
 
   /* Layer 1: Nickname + Status + Lightweight Chat Link */
@@ -219,16 +220,18 @@
     display: flex;
     min-width: 0;
     align-items: center;
+    flex-wrap: wrap;
     justify-content: space-between;
-    gap: var(--console-space-2);
+    gap: var(--console-space-1) var(--console-space-2);
     padding-bottom: var(--console-space-2);
     border-bottom: var(--console-border-hairline) solid var(--console-border-subtle);
   }
 
+  /* Under 10rem for the name, the status and buttons go to a second line instead of squeezing it away. */
   .console-bot-card-title-group {
     display: flex;
     min-width: 0;
-    flex: 1;
+    flex: 1 1 10rem;
     align-items: center;
     gap: var(--console-space-2);
   }
@@ -282,6 +285,26 @@
 
   .console-bot-card-chat-link:hover {
     color: hsl(var(--console-ink));
+  }
+
+  /* Narrow cards: the chat link keeps its icon (the text stays for screen readers), so the name has room. */
+  @container bot-card-info (width < 40rem) {
+    .console-bot-card-head-actions {
+      gap: 0;
+    }
+
+    .console-bot-card-chat-link {
+      padding-inline: var(--console-space-2);
+    }
+
+    .console-bot-card-chat-link span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
   }
 
   .console-bot-card-more-btn {

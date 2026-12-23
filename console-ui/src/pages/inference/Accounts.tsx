@@ -464,7 +464,7 @@ export function Accounts({ management: m, focusAccount, onAddModel }: { manageme
                 required
               />
             </label>
-            <Button type="submit" disabled={disabled}>
+            <Button type="submit" variant="primary" disabled={disabled}>
               {i18n.t("保存")}
             </Button>
           </form>
@@ -535,7 +535,7 @@ export function Accounts({ management: m, focusAccount, onAddModel }: { manageme
                   : <span className="block text-xs text-muted-foreground">{i18n.t("网址里带着一次性的授权码：提交后可以关掉那个标签页。")}</span>}
               </label>
               <div className="flex gap-2">
-                <Button type="submit" disabled={disabled}>
+                <Button type="submit" variant="primary" disabled={disabled}>
                   {i18n.t("完成登录")}
                 </Button>
                 <Button
@@ -851,7 +851,7 @@ export function AccountForm({
             />
           </label>
         ) : null}
-        <Button type="submit" disabled={!optionsValid || !authMethod || !driver}>
+        <Button type="submit" variant="primary" disabled={!optionsValid || !authMethod || !driver}>
           {i18n.t("保存")}
         </Button>
       </fieldset>

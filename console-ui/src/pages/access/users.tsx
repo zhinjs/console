@@ -248,7 +248,7 @@ function ProfileDialog({ user, onClose, onSaved }: { user: IamUser; onClose: () 
           {error ? <StatusState compact error={error} /> : null}
           <DialogFooter>
             <Button type="button" variant="secondary" size="sm" onClick={onClose} disabled={saving}>{i18n.t("取消")}</Button>
-            <Button type="submit" size="sm" disabled={saving}>{saving ? i18n.t("处理中...") : i18n.t("保存")}</Button>
+            <Button type="submit" variant="primary" size="sm" disabled={saving}>{saving ? i18n.t("处理中...") : i18n.t("保存")}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -317,7 +317,7 @@ function CreateUserDialog({ roles, onClose, onCreated }: { roles: readonly IamRo
           {error ? <p role="alert" className="text-sm text-destructive break-words">{error}</p> : null}
           <DialogFooter>
             <Button type="button" variant="secondary" size="sm" onClick={onClose} disabled={saving}>{i18n.t("取消")}</Button>
-            <Button type="submit" size="sm" disabled={saving}>{saving ? i18n.t("处理中...") : i18n.t("创建")}</Button>
+            <Button type="submit" variant="primary" size="sm" disabled={saving}>{saving ? i18n.t("处理中...") : i18n.t("创建")}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

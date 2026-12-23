@@ -212,7 +212,7 @@ function AmbientStatusSection({ read, onRetry }: { read: StatusReadState; onRetr
     <CardContent className="space-y-4">
       {failure && <StatusState compact error={read.error} onRetry={onRetry} description={i18n.t("刷新失败，下面是上次读到的数据。")} />}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {view.counts.map((count) => <div key={count.key} className="rounded-md border p-3">
+        {view.counts.map((count) => <div key={count.key} className="rounded-md bg-sunken p-3">
           <div className="text-2xl font-semibold">{count.value}</div>
           <div className="text-xs text-muted-foreground">{count.label}</div>
         </div>)}
