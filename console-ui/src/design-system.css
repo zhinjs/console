@@ -486,7 +486,7 @@
   }
 
   .console-surface {
-    border-radius: var(--console-radius-3);
+    border-radius: var(--console-card-radius);
     border: var(--console-border-hairline) solid var(--console-border-default);
     background: var(--console-surface-raised);
     color: hsl(var(--card-foreground));
@@ -577,7 +577,7 @@
     flex-direction: column;
     gap: var(--console-space-2);
     border: var(--console-border-hairline) solid var(--console-border-default);
-    border-radius: var(--console-radius-3);
+    border-radius: var(--console-card-radius);
     background: hsl(var(--card));
     padding: var(--console-space-4) var(--console-space-4);
     box-shadow: var(--console-card-elevation);
@@ -1160,7 +1160,7 @@
   .console-agent-hero {
     padding: var(--console-card-padding);
     border: var(--console-border-hairline) solid var(--console-border-default);
-    border-radius: var(--console-radius-3);
+    border-radius: var(--console-card-radius);
     background: var(--console-surface-raised);
     box-shadow: var(--console-card-elevation);
   }
@@ -1447,7 +1447,7 @@
   .console-log-workbench {
     overflow: clip;
     border: var(--console-border-hairline) solid var(--console-border-default);
-    border-radius: var(--console-radius-3);
+    border-radius: var(--console-card-radius);
     background: hsl(var(--card));
     box-shadow: var(--console-card-elevation);
   }
@@ -2099,7 +2099,7 @@
     gap: var(--console-space-3);
     padding: var(--console-space-3);
     border: var(--console-border-hairline) solid hsl(var(--border) / 0.58);
-    border-radius: var(--console-radius-3);
+    border-radius: var(--console-card-radius);
     background: hsl(var(--background) / 0.68);
     transition: border-color var(--console-motion-fast) var(--console-ease-out), background-color var(--console-motion-fast) var(--console-ease-out);
     box-shadow: var(--console-card-elevation);
@@ -2532,7 +2532,7 @@
     flex-direction: column;
     gap: var(--console-space-4);
     border: var(--console-border-hairline) solid var(--console-border-default);
-    border-radius: var(--console-radius-3);
+    border-radius: var(--console-card-radius);
     background: hsl(var(--card));
     padding: var(--console-space-4);
     color: hsl(var(--card-foreground));

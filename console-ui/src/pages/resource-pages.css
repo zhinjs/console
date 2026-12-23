@@ -133,7 +133,7 @@
     gap: var(--console-space-3) var(--console-space-4);
     padding: var(--console-space-3) var(--console-space-3);
     border: var(--console-border-hairline) solid var(--console-border-default);
-    border-radius: var(--console-radius-3);
+    border-radius: var(--console-card-radius);
     background: hsl(var(--card));
     box-shadow: var(--console-card-elevation);
   }
@@ -234,7 +234,7 @@
     gap: var(--console-space-3);
     padding: var(--console-space-4);
     border: var(--console-border-hairline) solid var(--console-border-default);
-    border-radius: var(--console-radius-3);
+    border-radius: var(--console-card-radius);
     background: hsl(var(--card));
     box-shadow: var(--console-card-elevation);
   }
@@ -303,7 +303,7 @@
     gap: var(--console-space-4);
     padding: var(--console-space-4);
     border: var(--console-border-hairline) solid var(--console-border-default);
-    border-radius: var(--console-radius-3);
+    border-radius: var(--console-card-radius);
     background: hsl(var(--card));
     box-shadow: var(--console-card-elevation);
   }
@@ -379,7 +379,7 @@
   .console-task-use-cases,
   .console-task-setup {
     border: var(--console-border-hairline) solid var(--console-border-default);
-    border-radius: var(--console-radius-3);
+    border-radius: var(--console-card-radius);
     background: hsl(var(--card));
     box-shadow: var(--console-card-elevation);
   }
@@ -398,7 +398,7 @@
 
   .console-task-row {
     border: var(--console-border-hairline) solid var(--console-border-default);
-    border-radius: var(--console-radius-3);
+    border-radius: var(--console-card-radius);
     background: hsl(var(--card));
     box-shadow: var(--console-card-elevation);
     transition: border-color var(--console-motion-fast) var(--console-ease-out), box-shadow var(--console-motion-fast) var(--console-ease-out);

@@ -12,7 +12,7 @@
   .console-login-notes { display: flex; align-items: flex-start; gap: var(--console-space-2); color: hsl(var(--console-muted)); font-size: var(--console-text-sm); text-align: left; }
   .console-login-notes svg { width: 15px; height: 15px; flex: none; }
 
-  .console-login-panel { padding: var(--console-space-5); border: var(--console-border-hairline) solid var(--console-border-default); border-radius: var(--console-radius-3); background: hsl(var(--card));
+  .console-login-panel { padding: var(--console-space-5); border: var(--console-border-hairline) solid var(--console-border-default); border-radius: var(--console-card-radius); background: hsl(var(--card));
     box-shadow: var(--console-card-elevation);
   }
   .console-login-panel-head { display: flex; justify-content: flex-end; margin-bottom: var(--console-space-3); }

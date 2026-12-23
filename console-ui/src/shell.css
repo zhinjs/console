@@ -631,6 +631,14 @@
     padding: var(--console-page-padding-block) var(--console-page-padding-inline);
   }
 
+  /* Page panels line up with the top bar's edges (.console-topbar-chrome has the same inset). */
+  @media (width >= 48rem) {
+    .console-main-inner {
+      padding-top: var(--console-space-4);
+      padding-inline: var(--console-space-3);
+    }
+  }
+
   .console-main-inner.is-flush,
   .console-main.p-0 {
     padding: 0;

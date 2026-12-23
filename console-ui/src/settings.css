@@ -38,7 +38,7 @@
 
   .console-settings-env-entry {
     border: var(--console-border-hairline) solid hsl(var(--console-line));
-    border-radius: var(--console-radius-3);
+    border-radius: var(--console-card-radius);
     background: hsl(var(--console-surface) / 0.9);
     -webkit-backdrop-filter: blur(10px);
     backdrop-filter: blur(10px);

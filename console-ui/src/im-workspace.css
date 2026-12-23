@@ -3,9 +3,9 @@
 .sandbox-container.im-layout { padding: var(--console-space-3); gap: var(--console-space-3); border: 0; border-radius: 0; background: transparent; isolation: isolate; }
 .channel-sidebar { display: flex; flex-direction: column; flex-shrink: 0; min-height: 0; }
 .chat-area { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; height: 100%; overflow: hidden; }
-.im-layout > .channel-sidebar, .im-sidebar.channel-sidebar { position: relative; width: 240px; height: 100%; overflow: hidden; border: var(--console-border-hairline) solid hsl(var(--console-line)); border-radius: var(--console-radius-3); background: hsl(var(--card)); box-shadow: var(--console-card-elevation); }
+.im-layout > .channel-sidebar, .im-sidebar.channel-sidebar { position: relative; width: 240px; height: 100%; overflow: hidden; border: var(--console-border-hairline) solid hsl(var(--console-line)); border-radius: var(--console-radius-3); background: hsl(var(--card)); box-shadow: var(--console-elevation-1); }
 .im-main-split { display: flex; flex: 1; gap: var(--console-space-3); min-width: 0; min-height: 0; height: 100%; overflow: hidden; }
-.im-center { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; overflow: hidden; border: var(--console-border-hairline) solid hsl(var(--console-line)); border-radius: var(--console-radius-3); background: hsl(var(--im-chat-bg)); box-shadow: var(--console-card-elevation); }
+.im-center { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; overflow: hidden; border: var(--console-border-hairline) solid hsl(var(--console-line)); border-radius: var(--console-radius-3); background: hsl(var(--im-chat-bg)); box-shadow: var(--console-elevation-1); }
 .im-chat-header { display: flex; flex-shrink: 0; align-items: center; gap: var(--console-space-3); min-height: 3.5rem; padding: var(--console-space-2) var(--console-space-3); border-bottom: var(--console-border-hairline) solid hsl(var(--console-line)); background: hsl(var(--card)); }
 .im-chat-header h2, .im-conversation-name { letter-spacing: 0; }
 .im-chat-avatar { display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; border-radius: var(--console-radius-full); background: hsl(var(--console-sunken)); color: hsl(var(--muted-foreground)); }
@@ -422,13 +422,13 @@ a.im-link-card:hover { border-color: hsl(var(--console-primary-line)); }
 .im-tabs-list { align-self: flex-start; width: fit-content; border: var(--console-border-hairline) solid hsl(var(--console-line)); border-radius: var(--console-radius-2); background: hsl(var(--muted)); }
 .im-tabs-list [data-state="active"] { background: hsl(var(--card)); color: hsl(var(--foreground)); }
 .im-system-content { padding: var(--console-space-5); }
-.im-inbox-card { border: var(--console-border-hairline) solid hsl(var(--console-line)); border-radius: var(--console-radius-3); background: hsl(var(--card)); box-shadow: var(--console-card-elevation); }
-.im-empty-state { flex: 0 1 auto; align-self: center; width: min(100%,400px); min-height: 150px; padding: var(--console-space-5); border: var(--console-border-hairline) solid hsl(var(--console-line)); border-radius: var(--console-radius-3); background: hsl(var(--card)); box-shadow: var(--console-card-elevation); text-align: center; }
+.im-inbox-card { border: var(--console-border-hairline) solid hsl(var(--console-line)); border-radius: var(--console-radius-3); background: hsl(var(--card)); box-shadow: var(--console-elevation-1); }
+.im-empty-state { flex: 0 1 auto; align-self: center; width: min(100%,400px); min-height: 150px; padding: var(--console-space-5); border: var(--console-border-hairline) solid hsl(var(--console-line)); border-radius: var(--console-radius-3); background: hsl(var(--card)); box-shadow: var(--console-elevation-1); text-align: center; }
 .im-message-list > .im-empty-state, .im-center > .im-empty-state, .im-system-content > .im-empty-state { margin: auto; }
 /* With no conversation open the chat pane stays a quiet canvas: no card floating in the middle. */
 .im-center > .im-empty-state { border-color: transparent; background: transparent; box-shadow: none; color: hsl(var(--muted-foreground)); }
 .im-empty-state--hero { min-height: 200px; }
-.im-right-panel { display: none; flex-direction: column; width: 256px; flex-shrink: 0; overflow: hidden; border: var(--console-border-hairline) solid hsl(var(--console-line)); border-radius: var(--console-radius-3); background: hsl(var(--card)); box-shadow: var(--console-card-elevation); transition: width var(--console-motion-fast) var(--console-ease-out), opacity var(--console-motion-fast) var(--console-ease-out); }
+.im-right-panel { display: none; flex-direction: column; width: 256px; flex-shrink: 0; overflow: hidden; border: var(--console-border-hairline) solid hsl(var(--console-line)); border-radius: var(--console-radius-3); background: hsl(var(--card)); box-shadow: var(--console-elevation-1); transition: width var(--console-motion-fast) var(--console-ease-out), opacity var(--console-motion-fast) var(--console-ease-out); }
 .im-right-panel.is-collapsed { width: 0; border-width: 0; opacity: 0; pointer-events: none; margin-left: calc(var(--console-space-3) * -1); }
 .im-right-header, .im-right-actions { border-color: hsl(var(--console-line)); background: hsl(var(--card)); }
 .im-member-list { padding: var(--console-space-2); }

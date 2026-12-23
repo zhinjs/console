@@ -4,7 +4,7 @@
  */
 /* Unlayered on purpose: these rules size Button / Input / SelectField inside the panel and must win over their utility classes. */
   .console-log-panel {
-    --zc-log-panel-x: var(--console-page-padding-inline);
+    --zc-log-panel-x: var(--console-space-3);
     position: fixed;
     right: 0;
     bottom: 0;
