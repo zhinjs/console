@@ -267,24 +267,24 @@ function getRecentLogStyle(level: string): { dot: string; pill: string } {
     case 'error':
     case 'fatal':
       return {
-        dot: 'bg-rose-500',
-        pill: 'bg-rose-500/12 text-rose-700 dark:text-rose-300',
+        dot: 'bg-danger',
+        pill: 'bg-danger-bg text-danger',
       }
     case 'warn':
     case 'warning':
       return {
-        dot: 'bg-amber-500',
-        pill: 'bg-amber-500/12 text-amber-700 dark:text-amber-300',
+        dot: 'bg-warn',
+        pill: 'bg-warn-bg text-warn',
       }
     case 'info':
       return {
-        dot: 'bg-teal-600 dark:bg-teal-400',
-        pill: 'bg-teal-500/12 text-teal-700 dark:text-teal-300',
+        dot: 'bg-primary',
+        pill: 'bg-primary-soft text-brand-text',
       }
     default:
       return {
-        dot: 'bg-slate-400 dark:bg-slate-500',
-        pill: 'bg-foreground/[0.06] text-muted-foreground dark:bg-white/[0.08]',
+        dot: 'bg-faint',
+        pill: 'bg-sunken text-muted-foreground',
       }
   }
 }
@@ -621,16 +621,16 @@ export default function HomePage() {
         : i18n.t('机器人运行正常')
 
   const statusPillClass = !hostAvailable
-    ? 'border-rose-500/25 bg-rose-500/12 text-rose-700 dark:text-rose-300'
+    ? 'border-danger/25 bg-danger-bg text-danger'
     : healthy && pendingCount === 0
-      ? 'border-emerald-500/25 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
-      : 'border-amber-500/25 bg-amber-500/12 text-amber-700 dark:text-amber-300'
+      ? 'border-ok/25 bg-ok-bg text-ok'
+      : 'border-warn/25 bg-warn-bg text-warn'
 
   const statusDotClass = !hostAvailable
-    ? 'bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.6)]'
+    ? 'bg-danger'
     : healthy && pendingCount === 0
-      ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]'
-      : 'bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.6)]'
+      ? 'bg-ok'
+      : 'bg-warn'
 
   if (loading) {
     return (
@@ -676,13 +676,13 @@ export default function HomePage() {
         <div className="flex min-w-0 flex-wrap items-center gap-3">
           <h1
             id="dashboard-title"
-            className="text-2xl font-semibold tracking-tight text-foreground"
+            className="console-page-title"
           >
             {i18n.t('总览')}
           </h1>
           <span
             className={cn(
-              'inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium tabular-nums backdrop-blur-sm',
+              'inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium tabular-nums',
               statusPillClass,
             )}
             role="status"
@@ -810,7 +810,7 @@ export default function HomePage() {
                 <Link
                   key={item.path}
                   to={item.path}
-                  className="group flex min-w-fit flex-1 items-center gap-2 rounded-[var(--console-card-radius)] bg-[hsl(var(--console-surface))] px-3 py-2.5 text-foreground no-underline shadow-sm transition-all hover:bg-[hsl(var(--console-sunken))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="group flex min-w-fit flex-1 items-center gap-2 rounded-[var(--console-card-radius)] border border-border bg-surface px-3 py-2.5 text-foreground no-underline shadow-[var(--console-card-elevation)] transition-all hover:bg-[hsl(var(--console-sunken))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <Tile
                     tone={item.tone}
@@ -942,7 +942,7 @@ export default function HomePage() {
                 {recentActivityNotice(recentLogs, optional.logReadError, (text) => i18n.t(text))}
               </p>
             ) : (
-              <ul className="mt-3 divide-y divide-foreground/[0.06] dark:divide-white/[0.06]">
+              <ul className="mt-3 divide-y divide-border">
                 {recentLogs.map((entry) => {
                   const style = getRecentLogStyle(entry.level)
                   return (
@@ -964,7 +964,7 @@ export default function HomePage() {
                       </span>
                       {entry.source ? (
                         <span
-                          className="max-w-[104px] shrink-0 truncate rounded bg-foreground/[0.05] px-1.5 py-0.5 font-mono text-[11px] leading-none text-muted-foreground dark:bg-white/[0.07]"
+                          className="max-w-[104px] shrink-0 truncate rounded bg-sunken px-1.5 py-0.5 font-mono text-[11px] leading-none text-muted-foreground"
                           title={entry.source}
                         >
                           {entry.source}
@@ -1088,10 +1088,10 @@ export default function HomePage() {
         {detailsExpanded ? (
           <div
             id="system-details-panel"
-            className="space-y-4 border-t border-foreground/[0.07] px-5 py-4 dark:border-white/[0.07]"
+            className="space-y-4 border-t border-border px-5 py-4"
           >
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <div className="rounded-xl border border-foreground/[0.06] bg-background/45 p-3 dark:border-white/[0.07] dark:bg-white/[0.03]">
+              <div className="rounded-sm bg-sunken p-3">
                 <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   <MemoryStick className="h-3.5 w-3.5" aria-hidden="true" />
                   {i18n.t('RSS 内存')}
@@ -1101,7 +1101,7 @@ export default function HomePage() {
                 </div>
               </div>
 
-              <div className="rounded-xl border border-foreground/[0.06] bg-background/45 p-3 dark:border-white/[0.07] dark:bg-white/[0.03]">
+              <div className="rounded-sm bg-sunken p-3">
                 <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   <MemoryStick className="h-3.5 w-3.5" aria-hidden="true" />
                   {i18n.t('Heap 内存')}
@@ -1113,7 +1113,7 @@ export default function HomePage() {
                 </div>
               </div>
 
-              <div className="rounded-xl border border-foreground/[0.06] bg-background/45 p-3 dark:border-white/[0.07] dark:bg-white/[0.03]">
+              <div className="rounded-sm bg-sunken p-3">
                 <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   <Cpu className="h-3.5 w-3.5" aria-hidden="true" />
                   {i18n.t('CPU 时间')}
@@ -1124,7 +1124,7 @@ export default function HomePage() {
               </div>
 
               <div
-                className="rounded-xl border border-foreground/[0.06] bg-background/45 p-3 dark:border-white/[0.07] dark:bg-white/[0.03]"
+                className="rounded-sm bg-sunken p-3"
                 title={stats ? i18n.t("{0} 个正在运行", [stats.plugins.active]) : undefined}
               >
                 <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -1136,7 +1136,7 @@ export default function HomePage() {
                 </div>
               </div>
 
-              <div className="rounded-xl border border-foreground/[0.06] bg-background/45 p-3 dark:border-white/[0.07] dark:bg-white/[0.03]">
+              <div className="rounded-sm bg-sunken p-3">
                 <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   <Command className="h-3.5 w-3.5" aria-hidden="true" />
                   {i18n.t('可用命令')}
@@ -1146,7 +1146,7 @@ export default function HomePage() {
                 </div>
               </div>
 
-              <div className="rounded-xl border border-foreground/[0.06] bg-background/45 p-3 dark:border-white/[0.07] dark:bg-white/[0.03]">
+              <div className="rounded-sm bg-sunken p-3">
                 <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   <Brain className="h-3.5 w-3.5" aria-hidden="true" />
                   Agent
@@ -1158,7 +1158,7 @@ export default function HomePage() {
                 </div>
               </div>
 
-              <div className="rounded-xl border border-foreground/[0.06] bg-background/45 p-3 dark:border-white/[0.07] dark:bg-white/[0.03]">
+              <div className="rounded-sm bg-sunken p-3">
                 <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
                   {i18n.t('工具数量')}
@@ -1169,7 +1169,7 @@ export default function HomePage() {
               </div>
 
               <div
-                className="rounded-xl border border-foreground/[0.06] bg-background/45 p-3 dark:border-white/[0.07] dark:bg-white/[0.03]"
+                className="rounded-sm bg-sunken p-3"
                 title={optional.mcp ? mcpDashboardDetail(optional.mcp, i18n.locale) : undefined}
               >
                 <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -1188,7 +1188,7 @@ export default function HomePage() {
               <VersionHintRow enabled={canViewStatus} />
             </dl>
 
-            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-foreground/[0.07] pt-3 dark:border-white/[0.07]">
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3">
               <Button variant="ghost" size="sm" onClick={() => navigate('/logs')}>
                 <FileText className="h-3.5 w-3.5" />
                 {i18n.t('查看运行日志')}
@@ -1278,7 +1278,7 @@ export default function HomePage() {
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <span className="truncate text-sm font-semibold">{endpoint.name}</span>
-                        <span className="rounded-full border border-foreground/10 bg-background/70 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground dark:border-white/10 dark:bg-white/[0.06]">
+                        <span className="rounded-full border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
                           {endpoint.adapter}
                         </span>
                       </div>
@@ -1299,7 +1299,7 @@ export default function HomePage() {
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <span className="truncate text-sm font-semibold">{task.endpointKey}</span>
-                        <span className="rounded-full border border-foreground/10 bg-background/70 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground dark:border-white/10 dark:bg-white/[0.06]">
+                        <span className="rounded-full border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
                           {task.adapter}
                         </span>
                       </div>

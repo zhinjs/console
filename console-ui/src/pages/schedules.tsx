@@ -64,7 +64,7 @@ import { ActionReceipt, useActionReceipt } from '../components/ActionReceipt'
 import { receiptBlocksActions } from '../components/action-receipt-model.mjs'
 import { outcomeFromScheduleWrite } from '../components/apply-outcome-model.mjs'
 import { EmptyState } from '../components/EmptyState'
-import { UnderlineTabs } from '../components/UnderlineTabs'
+import { PageTabs } from '../components/PageTabs'
 import { CONSOLE_REST, CONSOLE_RPC, ENDPOINT_RPC } from '../contracts/zhin-console'
 import { requestConsole } from '../utils/console-rpc'
 import { hasConsolePermission } from '../utils/console-access.mjs'
@@ -1141,8 +1141,9 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
             {!readOnly && persistentAvailable && !loading && !error && (
               <Button
                 type="button"
+                variant="primary"
                 size="sm"
-                className="h-9 gap-1.5 rounded-lg px-3.5 text-sm font-medium"
+                className="h-9 gap-1.5 px-3.5 text-sm font-medium"
                 disabled={busy}
                 onClick={openAddDialog}
               >
@@ -1194,7 +1195,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
       ) : null}
 
       <Tabs value={activeTab} onValueChange={setActiveTab} defaultValue="tasks" className="space-y-4">
-        <UnderlineTabs
+        <PageTabs
           ariaLabel={i18n.t('定时任务视图')}
           value={activeTab}
           onChange={setActiveTab}
@@ -1903,7 +1904,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                 )}
 
                 {form.cronExpression.trim() && (visual.frequency === 'custom' || (cronValidation && !cronValidation.valid)) && (
-                  <p role="status" className={cronValidation?.valid ? 'text-xs text-emerald-600 dark:text-emerald-400' : 'text-xs text-destructive'}>
+                  <p role="status" className={cronValidation?.valid ? 'text-xs text-ok' : 'text-xs text-destructive'}>
                     {cronValidation
                       ? cronValidation.valid
                         ? i18n.t("表达式校验通过")

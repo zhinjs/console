@@ -10,7 +10,7 @@ test('scrollport .console-main stays flush (padding: 0) and sticky bars are opaq
   assert.doesNotMatch(mainBlock, /padding\s*:/, 'design-system.css must not re-add padding to .console-main over shell.css padding: 0')
 
   const styleCss = read('client/style.css')
-  assert.match(styleCss, /\.console-underline-tabs\.is-sticky\s*\{[^}]*top:\s*0;[^}]*z-index:\s*20;[^}]*background:\s*hsl\(var\(--console-bg\)\);/s)
+  assert.match(styleCss, /\.console-page-tabs\.is-sticky\s*\{[^}]*top:\s*0;[^}]*z-index:\s*20;[^}]*background:\s*hsl\(var\(--console-bg\)\);/s)
 
   const logCss = read('console-ui/src/pages/logs/disclosure.css')
   assert.match(logCss, /\.console-log-sticky-head\s*\{[^}]*position:\s*sticky;[^}]*top:\s*0;[^}]*z-index:\s*20;[^}]*background:\s*hsl\(var\(--console-surface\)\);/)
@@ -23,7 +23,7 @@ test('scrollport .console-main stays flush (padding: 0) and sticky bars are opaq
   assert.doesNotMatch(tablistBlock, /box-shadow\s*:/, 'sticky tablist must not paint over the row above it')
 
   const pluginsCss = read('console-ui/src/pages/plugins.css')
-  assert.doesNotMatch(pluginsCss, /position:\s*sticky/, 'multi-row plugin/marketplace toolbars must not stack sticky below UnderlineTabs')
+  assert.doesNotMatch(pluginsCss, /position:\s*sticky/, 'multi-row plugin/marketplace toolbars must not stack sticky below PageTabs')
 })
 
 test('/config sticky directory tree activates at 48rem with clean top offset', () => {

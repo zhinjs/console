@@ -26,6 +26,8 @@ export default {
         ink: 'hsl(var(--console-ink))',
         faint: 'hsl(var(--console-faint))',
         'primary-soft': 'hsl(var(--console-primary-soft))',
+        'primary-line': 'hsl(var(--console-primary-line))',
+        'brand-text': 'hsl(var(--console-brand-text))',
         ok: { DEFAULT: 'hsl(var(--console-ok))', bg: 'hsl(var(--console-ok-bg))' },
         warn: { DEFAULT: 'hsl(var(--console-warn))', bg: 'hsl(var(--console-warn-bg))' },
         danger: { DEFAULT: 'hsl(var(--console-danger))', bg: 'hsl(var(--console-danger-bg))' },

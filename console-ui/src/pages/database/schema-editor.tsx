@@ -57,7 +57,7 @@ export function SchemaPlanPreview({ plan }: { plan: DbSchemaPlan }) {
     <div className="space-y-2" data-schema-plan>
       <p className="text-xs font-medium text-muted-foreground">{i18n.t('将执行的 DDL')}</p>
       <pre className="max-h-48 overflow-auto rounded-md border bg-muted/30 p-2 font-mono text-xs whitespace-pre-wrap break-all">{plan.statements.join(';\n')};</pre>
-      {plan.warnings.length ? <ul className="space-y-1 text-xs text-amber-700 dark:text-amber-400">
+      {plan.warnings.length ? <ul className="space-y-1 text-xs text-warn">
         {plan.warnings.map(code => <li key={code}>{schemaWarningText(code, i18n.locale)}</li>)}
       </ul> : null}
     </div>

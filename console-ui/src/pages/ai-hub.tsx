@@ -33,7 +33,7 @@ import { apiFetch } from '../utils/auth'
 import { copyText } from './clipboard-copy.mjs'
 import { CONSOLE_PATHS as P } from '../console-routes.mjs'
 import { StatusState } from '../components/StatusState'
-import { UnderlineTabs, type UnderlineTabItem } from '../components/UnderlineTabs'
+import { PageTabs, type PageTabItem } from '../components/PageTabs'
 import {
   aiHubViewParams,
   probeAgentAvailability,
@@ -169,7 +169,7 @@ export default function AiHubPage(): ReactElement {
     )
   }
 
-  const tabs: UnderlineTabItem<AiHubViewId>[] = [
+  const tabs: PageTabItem<AiHubViewId>[] = [
     {
       id: 'config',
       label: i18n.t('配置'),
@@ -247,7 +247,7 @@ export default function AiHubPage(): ReactElement {
         description={i18n.t('模型配置与用量统计')}
       />
 
-      <UnderlineTabs
+      <PageTabs
         items={tabs}
         value={selectedTab}
         onChange={(next) => navigateView(next)}

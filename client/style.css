@@ -742,6 +742,16 @@ button.console-stat-card:hover {
   color: hsl(var(--console-ink));
 }
 
+/* Neutral hairlines: the library draws these rings in the brand colour, which the shell keeps for selection. */
+.console-button[data-variant="outline"]:not(:where(.im-layout *)) {
+  box-shadow: none;
+}
+
+.console-badge-outline:not(:where(.im-layout *)) {
+  /* stylelint-disable-next-line console/scale-values -- neutral version of the library's --console-hairline-ring */
+  box-shadow: inset 0 0 0 var(--console-border-hairline) hsl(var(--console-line));
+}
+
 .console-button[data-variant="soft"]:hover:not(:disabled, [aria-busy="true"], :where(.im-layout *)),
 .console-button[data-variant="secondary"]:hover:not(:disabled, [aria-busy="true"], :where(.im-layout *)),
 .console-button[data-variant="outline"]:hover:not(:disabled, [aria-busy="true"]) {
@@ -830,6 +840,17 @@ button.console-stat-card:hover {
 /* A white action on a white banner needs its own edge. */
 .console-banner[data-tone="warn"] .console-button[data-variant="white"] {
   border: var(--console-border-hairline) solid hsl(var(--console-line));
+}
+
+/* Warning Alerts are the same material as warn banners. Many have no icon, so the border keeps the tone. */
+.console-alert.bg-warn-bg:not(:where(.im-layout *)) {
+  border: var(--console-border-hairline) solid hsl(var(--console-warn) / 0.4);
+  background: hsl(var(--console-surface));
+  color: hsl(var(--console-ink));
+}
+
+.console-alert.bg-warn-bg:not(:where(.im-layout *)) > svg {
+  color: hsl(var(--console-warn));
 }
 
 .console-field,
@@ -1033,7 +1054,7 @@ button.console-stat-card:hover {
   }
 
   /* ── Sticky tabs, sub-navigation & filter control bars (100% opaque, zero sibling overlap) ── */
-  .console-underline-tabs.is-sticky {
+  .console-page-tabs.is-sticky {
     position: sticky;
     top: 0;
     z-index: 20;

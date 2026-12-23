@@ -204,7 +204,7 @@
   }
 
   .console-log-panel-tool.console-control { width: var(--log-panel-control); height: var(--log-panel-control); min-height: var(--log-panel-control); flex: none; }
-  .console-log-panel-tool.is-active { background: hsl(var(--console-primary)); color: hsl(var(--console-on-primary)); }
+  .console-log-panel-tool.is-active { background: hsl(var(--console-primary-soft)); color: hsl(var(--console-brand-text)); }
 
   .console-log-panel-layout {
     display: grid;

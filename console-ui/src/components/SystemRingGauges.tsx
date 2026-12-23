@@ -248,7 +248,7 @@ function RingMetricCard({
               fill="none"
               stroke="currentColor"
               strokeWidth={RING_STROKE}
-              className="text-foreground/[0.07] dark:text-white/[0.08]"
+              className="text-sunken"
             />
             {percent !== null ? (
               <circle
@@ -585,14 +585,14 @@ export function SystemRingGauges({
               <span className="truncate">{i18n.t('运行时长')}</span>
             </span>
             <span
-              className="h-2 w-2 shrink-0 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.55)]"
+              className="h-2 w-2 shrink-0 rounded-full bg-ok"
               aria-hidden="true"
             />
           </div>
           <div className="mt-1.5 truncate text-xs font-semibold tabular-nums text-foreground">
             {formattedUptime}
           </div>
-          <div className="mt-0.5 truncate text-[10px] text-emerald-700 dark:text-emerald-400">
+          <div className="mt-0.5 truncate text-[10px] text-ok">
             {i18n.t('在线运行')}
           </div>
         </div>
@@ -694,7 +694,7 @@ export function SystemRingGauges({
                 fill="none"
                 stroke="currentColor"
                 strokeWidth={MINI_RING_STROKE}
-                className="text-foreground/[0.07] dark:text-white/[0.08]"
+                className="text-sunken"
               />
               <circle
                 cx={MINI_RING_CENTER}
@@ -814,7 +814,7 @@ export function SystemRingGauges({
                   stroke="currentColor"
                   strokeWidth="1"
                   strokeDasharray={ratio === 1 ? undefined : '3 3'}
-                  className="text-foreground/[0.07] dark:text-white/[0.07]"
+                  className="text-sunken"
                 />
               )
             })}

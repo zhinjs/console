@@ -425,9 +425,13 @@
   }
 
   .console-bot-card-callout[data-tone="warn"] {
-    background: hsl(var(--console-warn-bg));
-    color: hsl(var(--console-warn));
+    background: hsl(var(--console-sunken));
+    color: hsl(var(--console-ink));
     font-weight: var(--console-weight-medium);
+  }
+
+  .console-bot-card-callout[data-tone="warn"] .console-bot-card-callout-body > svg {
+    color: hsl(var(--console-warn));
   }
 
   .console-bot-card-callout[data-tone="progress"] {

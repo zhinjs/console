@@ -10,7 +10,7 @@ const LEGACY_HEX_RE = /#(e2ebf0|0891b2|ecfeff|111922|16212c|f6f9fb|0e7490|22d3ee
 
 test('residual sweep targets have zero legacy cyan/cool-blue hardcoded hex colors', () => {
   const files = [
-    'console-ui/src/components/UnderlineTabs.tsx',
+    'console-ui/src/components/PageTabs.tsx',
     'console-ui/src/components/EmptyState.tsx',
     'console-ui/src/components/SystemRingGauges.tsx',
     'console-ui/src/components/FirstRunChecklist.tsx',

@@ -204,7 +204,7 @@ export function FirstRunChecklist({
         aria-valuemin={0}
         aria-valuemax={totalCount}
         aria-label={i18n.t("上手进度")}
-        className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-foreground/[0.06] dark:bg-white/[0.08]"
+        className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-sunken"
       >
         <div
           className="h-full rounded-full bg-gradient-to-r from-[hsl(var(--console-chart-1))] to-[hsl(var(--console-chart-2))] transition-[width] duration-300 ease-out"
@@ -212,14 +212,14 @@ export function FirstRunChecklist({
         />
       </div>
 
-      <ol className="mt-4 divide-y divide-border/50 overflow-hidden rounded-[16px] border border-white/75 bg-white/45 dark:border-white/10 dark:bg-white/[0.03]">
+      <ol className="mt-4 divide-y divide-border/50 overflow-hidden rounded-md bg-sunken">
         {steps.map((step, index) => (
           <li key={step.id}>
             <Link
               to={step.to}
               onClick={step.onSelect}
               className={cn(
-                "group flex items-center gap-3.5 px-4 py-3.5 transition-colors hover:bg-white/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring dark:hover:bg-white/[0.06]",
+                "group flex items-center gap-3.5 px-4 py-3.5 transition-colors hover:bg-primary-soft/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                 index === 0 && "rounded-t-[15px]",
                 index === steps.length - 1 && "rounded-b-[15px]",
               )}
@@ -230,7 +230,7 @@ export function FirstRunChecklist({
                   "flex h-6 w-6 shrink-0 items-center justify-center rounded-full",
                   step.done
                     ? "bg-primary/10 text-primary"
-                    : "bg-foreground/[0.04] text-muted-foreground/70 dark:bg-white/[0.06]",
+                    : "bg-sunken text-muted-foreground/70",
                 )}
               >
                 {step.done ? (

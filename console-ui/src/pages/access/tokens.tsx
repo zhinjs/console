@@ -87,7 +87,7 @@ export default function AccessTokensPage() {
           <SelectField className="h-8 w-full sm:w-48" aria-label={i18n.t("按用户筛选")} value={userFilter} onValueChange={setUserFilter}
             options={[{ value: ALL, label: i18n.t("全部用户") }, ...users.data.map(user => ({ value: user.id, label: user.username }))]} />
           <Button variant="secondary" size="sm" onClick={() => { tokens.refresh(); users.refresh() }} disabled={tokens.loading}><RefreshCw className={tokens.loading ? 'animate-spin' : ''} />{i18n.t("刷新")}</Button>
-          {canManage ? <Button size="sm" onClick={() => setIssuing(true)} disabled={!users.loaded}><Plus />{i18n.t("为用户签发")}</Button> : null}
+          {canManage ? <Button variant="primary" size="sm" onClick={() => setIssuing(true)} disabled={!users.loaded}><Plus />{i18n.t("为用户签发")}</Button> : null}
         </>}
       />
       {!canManage ? <ReadOnlyNotice errorKind={tokens.errorKind} /> : null}
@@ -103,7 +103,7 @@ export default function AccessTokensPage() {
               description={i18n.t("用于脚本访问 Console（ZHIN_CONSOLE_TOKEN），可在个人设置签发。")}
               actions={<>
                 <Button asChild size="sm" variant="secondary"><Link to={CONSOLE_PATHS.account}>{i18n.t("去个人设置签发")}</Link></Button>
-                {canManage ? <Button size="sm" onClick={() => setIssuing(true)} disabled={!users.loaded}><Plus />{i18n.t("为用户签发")}</Button> : null}
+                {canManage ? <Button variant="primary" size="sm" onClick={() => setIssuing(true)} disabled={!users.loaded}><Plus />{i18n.t("为用户签发")}</Button> : null}
               </>} />
           ) : (
             <Table aria-label={i18n.t("API 令牌")}>

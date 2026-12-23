@@ -493,7 +493,7 @@ function SessionCascadeDialog({
 
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-4">
           {endpointsError ? (
-            <p className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+            <p className="rounded-lg border border-warn/25 bg-warn-bg px-3 py-2 text-xs text-warn">
               {endpointsError}
             </p>
           ) : null}
@@ -534,7 +534,7 @@ function SessionCascadeDialog({
                       )}
                     >
                       <span className="font-mono text-[12px] font-medium text-foreground">{item.adapter}</span>
-                      <span className="rounded-full bg-foreground/[0.06] px-1.5 py-0.5 text-[10px] tabular-nums text-muted-foreground dark:bg-white/[0.08]">
+                      <span className="rounded-full bg-sunken px-1.5 py-0.5 text-[10px] tabular-nums text-muted-foreground">
                         {i18n.t("{0} 个账号", [item.count])}
                       </span>
                     </button>
@@ -586,7 +586,7 @@ function SessionCascadeDialog({
                         aria-hidden="true"
                         className={cn(
                           'h-2 w-2 shrink-0 rounded-full',
-                          ep.connected ? 'bg-emerald-500' : 'bg-muted-foreground/45',
+                          ep.connected ? 'bg-ok' : 'bg-muted-foreground/45',
                         )}
                       />
                       <span className="min-w-0 flex-1">
@@ -669,7 +669,7 @@ function SessionCascadeDialog({
                             active && 'bg-primary/[0.08]',
                           )}
                         >
-                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-foreground/[0.05] text-muted-foreground dark:bg-white/[0.07]">
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sunken text-muted-foreground">
                             <ScopeIcon scope={item.scope} />
                           </span>
                           <span className="min-w-0 flex-1">
@@ -681,7 +681,7 @@ function SessionCascadeDialog({
                                 {i18n.t(SESSION_SCOPE_LABELS[item.scope])}
                               </span>
                               {item.fromHistory ? (
-                                <span className="shrink-0 rounded-md bg-foreground/[0.06] px-1.5 py-0.5 text-[10px] leading-none text-muted-foreground dark:bg-white/[0.08]">
+                                <span className="shrink-0 rounded-md bg-sunken px-1.5 py-0.5 text-[10px] leading-none text-muted-foreground">
                                   {i18n.t("历史会话")}
                                 </span>
                               ) : null}

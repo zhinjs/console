@@ -4,12 +4,12 @@ import { readFileSync } from 'node:fs'
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 
-test('P0-3 & P2-3: AI Center subpages support embedded mode and ai-hub uses 2-tab UnderlineTabs without secondary sidebar or CSS header hack', () => {
+test('P0-3 & P2-3: AI Center subpages support embedded mode and ai-hub uses 2-tab PageTabs without secondary sidebar or CSS header hack', () => {
   const aiHub = read('console-ui/src/pages/ai-hub.tsx')
   const oneScreen = read('console-ui/src/pages/inference/OneScreenConfig.tsx')
   assert.doesNotMatch(aiHub, /\[&_header\.console-page-header_h1\]:hidden/, 'legacy hidden h1 CSS hack must be removed')
   assert.doesNotMatch(aiHub, /<aside\b/, 'secondary sidebar must be removed from ai-hub.tsx')
-  assert.match(aiHub, /<UnderlineTabs\b/, 'ai-hub uses UnderlineTabs top navigation')
+  assert.match(aiHub, /<PageTabs\b/, 'ai-hub uses PageTabs top navigation')
   assert.match(aiHub, /<PersonalModelsPage embedded \/>/)
   assert.match(oneScreen, /<AmbientEngagementPage embedded compact/)
   assert.match(aiHub, /<SkillsAssistantPage embedded \/>/)

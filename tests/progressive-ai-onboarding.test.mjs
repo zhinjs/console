@@ -447,7 +447,7 @@ async function mountAiHub(probeResponse) {
     './clipboard-copy.mjs': { copyText: async () => true },
     '../console-routes.mjs': { CONSOLE_PATHS },
     '../components/StatusState': { StatusState: 'status-state' },
-    '../components/UnderlineTabs': { UnderlineTabs: 'underline-tabs' },
+    '../components/PageTabs': { PageTabs: 'page-tabs' },
     './ai-hub-model.mjs': { aiHubViewParams, probeAgentAvailability, resolveAiHubView },
     './inference/OneScreenConfig': { OneScreenConfig: 'one-screen-config' },
     './ModelPolicySettings': { ModelPolicySettings: 'model-policy-settings' },
@@ -494,8 +494,8 @@ test('ai-hub.tsx hides the 6-item sidebar rail and renders calm activation card 
   try {
     const all = nodes(installed.value)
     assert.equal(all.some(n => n.type === 'aside'), false, 'no secondary sidebar rail in 2-tab layout')
-    const tabsNode = all.find(n => n.type === 'underline-tabs')
-    assert.ok(tabsNode, 'UnderlineTabs renders when agent is installed')
+    const tabsNode = all.find(n => n.type === 'page-tabs')
+    assert.ok(tabsNode, 'PageTabs renders when agent is installed')
     assert.deepEqual(tabsNode.props.items.map(t => t.id), ['config', 'usage'])
     assert.equal(all.some(n => n.props?.['data-ai-hub-activation'] === 'agent-not-installed'), false)
     assert.equal(all.some(n => n.type === 'one-screen-config'), true)
