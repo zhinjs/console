@@ -2,7 +2,7 @@
 
 ## Visual language
 
-- Colour comes from the selectable palettes described in [appearance.md](appearance.md); feedback and status keep small semantic accents.
+- Colour, panels and selection follow [DESIGN.md](DESIGN.md); feedback and status keep small semantic accents.
 - Use the browser's normal font scale instead of multiplying the entire app by 125%. Native browser zoom and preferred font size still work.
 - Match the adapter pages' system-font stack, restrained radii, and readable content hierarchy.
 - Conversation surfaces are defined once in `console-ui/src/im-workspace.css`, imported by the entry stylesheet `client/style.css`. No grid wallpaper, glass layers, or decorative bubble shadows.

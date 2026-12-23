@@ -347,7 +347,7 @@ function FileManageSession() {
                             key={node.path}
                             type="button"
                             onClick={() => selectFile(node.path)}
-                            className="flex items-center gap-2.5 rounded-[10px] border border-[color:var(--console-border-subtle)] bg-[hsl(var(--console-surface))] px-3.5 py-2.5 text-left transition-colors hover:border-[hsl(var(--console-primary-line))] hover:bg-[hsl(var(--console-primary-soft)/0.5)] cursor-pointer"
+                            className="flex items-center gap-2.5 rounded-sm border border-[color:var(--console-border-subtle)] bg-[hsl(var(--console-surface))] px-3.5 py-2.5 text-left transition-colors hover:border-[hsl(var(--console-primary-line))] hover:bg-[hsl(var(--console-primary-soft)/0.5)] cursor-pointer"
                           >
                             {getFileIcon(node.name)}
                             <span className="min-w-0 flex-1">

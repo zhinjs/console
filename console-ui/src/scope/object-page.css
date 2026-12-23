@@ -1,7 +1,7 @@
 /*
  * Object pages (全局 / 适配器 / 账号 / 会话): header, breadcrumb, scope picker, tabs.
  * Tokens only (theme-tokens.css): light and dark follow the palette. Breakpoints: 320 / 768 / 1440
- * (docs/console-refactor-guidelines.md).
+ * (docs/DESIGN.md).
  */
 
 /* ---- Object page ---- */

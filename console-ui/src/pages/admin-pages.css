@@ -1,6 +1,6 @@
 /*
  * Gateway pages (访问控制、运维、个人设置、开始使用): identities, fact lists and log boxes.
- * Tokens only; breakpoints 768 / 1440 (docs/console-refactor-guidelines.md).
+ * Tokens only; breakpoints 768 / 1440 (docs/DESIGN.md).
  */
 .console-access-id {
   display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;

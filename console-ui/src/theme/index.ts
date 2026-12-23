@@ -15,8 +15,8 @@ export interface ThemePreferences { mode: ThemeMode }
 export const THEME_STORAGE_KEY = 'theme'
 /** The palette preference of Console ≤ 1.2 (console-ui ≤ 1.2.x); read only to delete it. */
 export const LEGACY_PALETTE_STORAGE_KEY = 'zhin.console.palette'
-/** `<meta name="theme-color">`: the soft-card page background (`--console-bg`). */
-export const THEME_COLORS: Readonly<Record<Theme, string>> = Object.freeze({ light: '#F7F5F3', dark: '#121010' })
+/** `<meta name="theme-color">`: the page background (`--console-bg`). */
+export const THEME_COLORS: Readonly<Record<Theme, string>> = Object.freeze({ light: '#F7F9FB', dark: '#0B1219' })
 const THEME_EVENT = 'zhin:appearance-change'
 const runtimes = new WeakMap<Window, () => void>()
 const legacyThemeVariables = [

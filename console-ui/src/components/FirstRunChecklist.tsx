@@ -182,7 +182,7 @@ export function FirstRunChecklist({
         <div className="flex items-center gap-2">
           <Link
             to="/tasks"
-            className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-background/70 px-2.5 py-1 text-xs font-medium text-foreground/85 no-underline transition-colors hover:border-foreground/20 hover:bg-foreground/[0.04] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
+            className="inline-flex items-center gap-1 rounded-full border border-border bg-surface px-2.5 py-1 text-xs font-medium text-foreground/85 no-underline transition-colors hover:border-foreground/20 hover:bg-foreground/[0.04] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             <span>{i18n.t("探索场景向导")}</span>
             <ArrowRight className="h-3 w-3" aria-hidden="true" />
@@ -220,8 +220,8 @@ export function FirstRunChecklist({
               onClick={step.onSelect}
               className={cn(
                 "group flex items-center gap-3.5 px-4 py-3.5 transition-colors hover:bg-primary-soft/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                index === 0 && "rounded-t-[15px]",
-                index === steps.length - 1 && "rounded-b-[15px]",
+                index === 0 && "rounded-t-md",
+                index === steps.length - 1 && "rounded-b-md",
               )}
             >
               <span

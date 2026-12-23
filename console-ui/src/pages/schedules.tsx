@@ -1160,7 +1160,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
       {/* 4 KPI Summary Cards — hidden when 0 tasks to keep empty state crisp and focused */}
       {loading ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-[88px] rounded-[14px]" />)}
+          {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-[88px] rounded-[var(--console-card-radius)]" />)}
         </div>
       ) : !error && (persistentCrons.length > 0 || memoryCrons.length > 0) ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label={i18n.t("定时任务概览")}>
@@ -1179,7 +1179,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
             return (
               <div
                 key={item.label}
-                className="console-glass-card relative flex min-w-0 flex-col gap-2 overflow-hidden rounded-[14px] p-4"
+                className="console-glass-card relative flex min-w-0 flex-col gap-2 overflow-hidden rounded-[var(--console-card-radius)] p-4"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate text-xs font-medium text-muted-foreground">{item.label}</span>
@@ -1253,7 +1253,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
         <TabsContent value="tasks" className="space-y-5">
           {loading ? (
             <div className="grid grid-cols-1 gap-4">
-              {[...Array(3)].map((_, i) => <Skeleton key={i} className="h-32 rounded-[20px]" />)}
+              {[...Array(3)].map((_, i) => <Skeleton key={i} className="h-32 rounded-[var(--console-card-radius)]" />)}
             </div>
           ) : error ? (
             <div className="space-y-3">
@@ -1345,7 +1345,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                       const isRunningNow = submittingWrite?.kind === 'run' && submittingWrite.id === job.id
                       const actionBusy = busy
                       return (
-                        <Card key={job.id} className="console-glass-card console-schedule-row rounded-[20px]">
+                        <Card key={job.id} className="console-glass-card console-schedule-row rounded-[var(--console-card-radius)]">
                           <CardContent className="console-cron-item">
                             <div className="console-cron-item-heading">
                               <button
@@ -1599,13 +1599,13 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                   <Badge variant="outline" className="tabular-nums">{visibleMemoryCrons.length}</Badge>
                 </div>
                 {memoryCrons.length === 0 ? (
-                  <Card className="console-glass-card rounded-[20px]">
+                  <Card className="console-glass-card rounded-[var(--console-card-radius)]">
                     <CardContent className="py-6 text-center text-muted-foreground text-sm">
                       {i18n.t("暂无插件注册的内存定时任务")}
                     </CardContent>
                   </Card>
                 ) : visibleMemoryCrons.length === 0 ? (
-                  <Card className="console-glass-card rounded-[20px]">
+                  <Card className="console-glass-card rounded-[var(--console-card-radius)]">
                     <CardContent className="py-10 text-center text-sm text-muted-foreground">
                       <p>{i18n.t("没有匹配的任务")}</p>
                     </CardContent>
@@ -1619,7 +1619,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                         const until = relativeUntil(cron.nextExecution, now, i18n.locale)
                         const displayTitle = cron.displayName || cron.title || cron.description || cron.plugin?.replace(/^root\//, '') || i18n.t("插件定时任务")
                         return (
-                          <article key={cron.id ?? `${cron.plugin}-${cron.expression}-${idx}`} className="console-glass-card console-cron-memory-item rounded-[20px]">
+                          <article key={cron.id ?? `${cron.plugin}-${cron.expression}-${idx}`} className="console-glass-card console-cron-memory-item rounded-[var(--console-card-radius)]">
                             <div className="console-cron-title-row">
                               <h3 className="console-cron-title">{displayTitle}</h3>
                               <Badge variant={cron.running ? 'secondary' : 'outline'}>

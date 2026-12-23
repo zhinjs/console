@@ -63,12 +63,12 @@ test('the palette is gone: a saved palette is removed once and never written to 
   } finally { f.close() }
 })
 
-test('theme-color is the soft-card page background: #F7F5F3 light, #121010 dark', () => {
-  assert.deepEqual(THEME_COLORS, { light: '#F7F5F3', dark: '#121010' })
+test('theme-color is the page background: #F7F9FB light, #0B1219 dark', () => {
+  assert.deepEqual(THEME_COLORS, { light: '#F7F9FB', dark: '#0B1219' })
   const f = fixture()
   try {
-    initializeTheme(); assert.equal(f.meta.value, '#F7F5F3')
-    applyTheme('dark'); assert.equal(f.meta.value, '#121010')
+    initializeTheme(); assert.equal(f.meta.value, '#F7F9FB')
+    applyTheme('dark'); assert.equal(f.meta.value, '#0B1219')
   } finally { f.close() }
 })
 
@@ -134,13 +134,13 @@ test('early HTML bootstrap and runtime select the same mode without persisting d
   const html = await readFile(new URL('../client/index.html', import.meta.url), 'utf8')
   const script = /<script>([\s\S]*?)<\/script>/.exec(html)?.[1]
   assert.ok(script); assert.ok(html.indexOf('<script>') < html.indexOf('src="./main.tsx"'))
-  assert.match(html, /<meta name="theme-color" content="#F7F5F3" \/>/)
+  assert.match(html, /<meta name="theme-color" content="#F7F9FB" \/>/)
   assert.doesNotMatch(html, /palette/)
   for (const mode of [...THEME_MODES, 'invalid']) for (const dark of [true, false]) {
     const f = fixture({ mode, dark })
     try {
       vm.runInNewContext(script, { document, window, localStorage: f.storage })
-      const early = { ...f.root.dataset }, earlyClass = [...f.classes], earlyMeta = f.meta.value || '#F7F5F3'
+      const early = { ...f.root.dataset }, earlyClass = [...f.classes], earlyMeta = f.meta.value || '#F7F9FB'
       initializeTheme(); assert.deepEqual(f.root.dataset, early); assert.deepEqual([...f.classes], earlyClass); assert.equal(f.writes.length, 0)
       assert.equal(f.meta.value, earlyMeta)
     } finally { f.close() }
