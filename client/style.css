@@ -590,6 +590,17 @@
   }
 }
 
+/* The chat keeps the library's own hover elevation: page rules must not restyle it. */
+.im-layout {
+  --console-card-hover-elevation: var(--console-elevation-2);
+}
+
+@container console (width < 40rem) {
+  .im-layout {
+    --console-card-hover-elevation: var(--console-elevation-1);
+  }
+}
+
 /* Crisp elevated card, list, and 100% opaque overlay surfaces */
 .console-card,
 .console-list-group,
@@ -1073,6 +1084,11 @@ button.console-stat-card:hover {
 
       .console-table td[data-label=""]::before {
         content: none;
+      }
+
+      /* Secondary columns stay hidden on phones, whatever the cell holds. */
+      .console-table td[data-priority="secondary"][data-priority] {
+        display: none;
       }
     }
   }

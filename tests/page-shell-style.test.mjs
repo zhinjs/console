@@ -24,6 +24,8 @@ test('page panels use the same radius and shadow as the sidebar and top bar', ()
   assert.deepEqual([...new Set(shadows)], ['var(--console-elevation-2)', 'inherit'], 'light, dark and system')
   // The library sets the elevation again inside every PageShell container; the page must keep the root's.
   assert.match(rule(style, ':where(.console-cq) > :where(*)'), /--console-card-elevation: inherit;/)
+  // The chat sits in such a container too and must not pick up the pages' hover shadow.
+  assert.match(rule(style, '\n.im-layout'), /--console-card-hover-elevation: var\(--console-elevation-2\);/)
 })
 
 test('segments and chips share the sidebar selected state instead of solid primary', () => {
