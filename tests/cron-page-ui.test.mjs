@@ -286,6 +286,25 @@ test('creating a task still validates the expression and submits only the origin
   f.close()
 })
 
+for (const [kind, mismatch] of [['workday', false], ['solar', true]]) {
+  test(`a new ${kind} task whose stored cron differs ${mismatch ? 'reports' : 'does not report'} a read-back mismatch`, async () => {
+    const f = fixture(); await f.settle(); f.render()
+    button(f.tree, '新建任务').props.onClick(); f.render()
+    const dialog = () => elements(f.tree).find(node => node.type === 'dialog' && node.props.open)
+    elements(dialog()).find(node => node.props?.['aria-labelledby']?.endsWith('-schedule-kind')).props.onValueChange(kind); f.render()
+    elements(dialog()).find(node => node.type === 'input' && node.props.placeholder.includes('秒 分 时 日 月 周')).props.onChange({ target: { value: '0 0 9 * * 1-5' } }); f.render()
+    elements(dialog()).find(node => node.type === 'textarea').props.onChange({ target: { value: '早报' } }); f.render()
+    f.timers.at(-1)(); f.answer('schedule:validate', { valid: true }); await f.settle()
+    button(dialog(), '创建').props.onClick(); f.render()
+    f.answer('schedule:add', { job: { id: 'console-new' }, success: true }); await f.settle()
+    f.answer('schedule:list', { persistent, memory, capabilities: { persistent: true } }); await f.settle()
+    const check = f.saves.at(-1).check(); await f.settle()
+    f.answer('schedule:list', { persistent: [{ id: 'console-new', prompt: '早报', cronExpression: '0 0 9 * * *', scheduleKind: kind, enabled: true }], memory, capabilities: { persistent: true } })
+    assert.equal(Boolean(await check), mismatch)
+    f.close()
+  })
+}
+
 for (const change of ['switchHost', 'switchCredential']) {
   test(`actual page masks old task rows, cancels assistant reads and rejects late schedule results after ${change}`, async () => {
     for (const loaded of [false, true]) {
