@@ -4,6 +4,7 @@ import { ArrowUpRight, Filter, PanelBottom, SquareArrowOutUpRight, X } from 'luc
 import { Button, cn } from '@zhin.js/ui'
 import { useI18n } from '../../i18n'
 import { lazyPage } from '../../lazy-page'
+import { PageErrorBoundary } from '../page-error-boundary'
 import type { LogViewerProps } from '../../pages/logs/LogViewer'
 import { clearScopeFilter, readScopeFilter, scopeObjectHref } from '../../pages/insights/scope-filter.mjs'
 import { useIsMobile } from '../../hooks/useIsMobile'
@@ -295,7 +296,10 @@ export function LogPanel() {
           </div>
         </header>
         <div className="console-log-panel-body">
-          <LogViewer variant="panel" params={params} onParamsChange={next => { logPanelStore.setParams(next) }} />
+          {/* Its own boundary: a viewer that failed to download must not take the page behind the panel with it. */}
+          <PageErrorBoundary>
+            <LogViewer variant="panel" params={params} onParamsChange={next => { logPanelStore.setParams(next) }} />
+          </PageErrorBoundary>
         </div>
       </section>
     </>

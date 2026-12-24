@@ -60,8 +60,11 @@ export function ConsoleWebHost() {
   const defaultHomePath = `${shellBase}${resolveConsoleEntry(app.getRoutes())}`;
 
   React.useEffect(() => {
+    // Signed out while the entries were loading: the address and the start page are the next session's.
+    let active = true;
     loadPluginPages()
       .then(async () => {
+        if (!active) return;
         // The start page is known only now. Going there before the shell shows saves rendering it twice.
         if (startPath() === "/") await navigate(`${shellBase}${resolveConsoleEntry(app.getRoutes())}`, { replace: true });
         React.startTransition(() => { setReady(true); setEntriesLoaded(true); });
@@ -71,6 +74,7 @@ export function ConsoleWebHost() {
         setReady(true);
         setEntriesLoaded(true);
       });
+    return () => { active = false; };
   }, []);
 
   React.useEffect(() => startInboxCachePruning(), []);

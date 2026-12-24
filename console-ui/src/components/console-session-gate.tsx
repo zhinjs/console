@@ -9,6 +9,7 @@ import { notifyAuthRequired } from '../utils/auth'
 import { beginOnboarding, hydrateLocalOnboarding } from '../utils/onboarding-store'
 import { CONSOLE_PATHS } from '../console-routes.mjs'
 import { lazyPage } from '../lazy-page'
+import { PageErrorBoundary } from './page-error-boundary'
 import type { SetupWizardProps } from '../pages/setup/setup-wizard'
 
 // Only a Host without an owner needs it.
@@ -55,13 +56,15 @@ export function ConsoleSessionGate({ children, prepare }: {
   }
   if (view === 'signed-out') return null
   if (view === 'setup' || session.setupRequested) {
-    return <SetupWizard
-      onCancel={session.setupRequested && view !== 'setup' ? () => requestSetup(false) : undefined}
-      onComplete={() => {
-        beginOnboarding()
-        requestSetup(false)
-        navigate(CONSOLE_PATHS.onboarding)
-      }} />
+    return <PageErrorBoundary>
+      <SetupWizard
+        onCancel={session.setupRequested && view !== 'setup' ? () => requestSetup(false) : undefined}
+        onComplete={() => {
+          beginOnboarding()
+          requestSetup(false)
+          navigate(CONSOLE_PATHS.onboarding)
+        }} />
+    </PageErrorBoundary>
   }
   if (!prepared) {
     return <div className="flex items-center justify-center h-screen bg-background" role="status">

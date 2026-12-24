@@ -8,9 +8,10 @@ const source = readFileSync(new URL('../console-ui/src/bootstrap/entries-request
 const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
 
 function setup(reply) {
-  const state = { context: { apiBase: 'http://host-a', token: 'a' }, requests: [], loaded: [], shared: 0 }
+  const state = { context: { apiBase: 'http://host-a', token: 'a' }, requests: [], loaded: [], shared: 0, epoch: 0 }
   const deps = {
     '../utils/auth': { captureApiRequestContext: () => ({ ...state.context }) },
+    './entries-reset': { consoleEntriesEpoch: () => state.epoch },
     './console-ui-shared-module': { ensureConsoleUiShared: async () => { state.shared += 1 } },
     './loadConsoleEntries': { loadConsoleEntries: async (_options, _locale, answered) => { state.loaded.push(answered) } },
   }
@@ -52,4 +53,34 @@ test('a failed answer, or one for another Host or credential, is not used', asyn
     await loadPluginPages()
     assert.deepEqual(state.loaded, [null])
   }
+})
+
+test('an answer that arrives after a sign-out is not loaded: the next session asks its own Host', async () => {
+  for (const reply of [answer([{ id: 'x' }]), () => new Response('', { status: 503 })]) {
+    let release
+    const { state, startEntriesRequest, loadPluginPages } = setup(() => new Promise(resolve => { release = () => resolve(reply()) }))
+    startEntriesRequest()
+    const loading = loadPluginPages()
+    state.epoch += 1 // resetLoadedConsoleEntries
+    release()
+    await loading
+    assert.deepEqual(state.loaded, [])
+    await loadPluginPages()
+    assert.deepEqual(state.loaded, [null])
+  }
+})
+
+test('every sign-out changes the epoch, also before the loader has loaded', async () => {
+  const text = readFileSync(new URL('../console-ui/src/bootstrap/entries-reset.ts', import.meta.url), 'utf8')
+  const mod = { exports: {} }
+  new Function('exports', ts.transpileModule(text, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(mod.exports)
+  const before = mod.exports.consoleEntriesEpoch()
+  mod.exports.resetLoadedConsoleEntries()
+  assert.notEqual(mod.exports.consoleEntriesEpoch(), before)
+})
+
+test('the lazily loaded wizard and log viewer fail inside their own boundary', () => {
+  const read = path => readFileSync(new URL(`../console-ui/src/components/${path}`, import.meta.url), 'utf8')
+  assert.match(read('console-session-gate.tsx'), /<PageErrorBoundary>\s*<SetupWizard/u)
+  assert.match(read('log-panel/LogPanel.tsx'), /<PageErrorBoundary>\s*<LogViewer/u)
 })
