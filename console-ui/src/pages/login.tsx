@@ -15,7 +15,7 @@ import {
 } from './login-model.mjs'
 import './login.css'
 
-interface LoginPageProps {
+export interface LoginPageProps {
   onSuccess: () => void
   /** Host address from a login link (`#apiBaseUrl=` or `?apiBaseUrl=`). */
   initialApiBase?: string | null

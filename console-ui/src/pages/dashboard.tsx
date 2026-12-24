@@ -119,6 +119,8 @@ interface OptionalOverview {
   tools: number | null
   agents: number | null
   mcp: McpSummary | null
+  /** The bindings `agents` counts, as answered. */
+  bindings: unknown
 }
 
 interface IntrospectionEnvelope {
@@ -159,6 +161,7 @@ const EMPTY_OPTIONAL: OptionalOverview = {
   tools: null,
   agents: null,
   mcp: null,
+  bindings: null,
 }
 
 const DASHBOARD_REQUEST_TIMEOUT_MS = 8_000
@@ -449,6 +452,7 @@ export default function HomePage() {
         tools: readTotal(tools),
         agents: readTotal(agents),
         mcp: readMcpSummary(mcp),
+        bindings: agents,
       })
       setLastUpdatedAt(Date.now())
     } catch (caught) {
@@ -796,6 +800,7 @@ export default function HomePage() {
           endpoints={accounts.endpoints}
           endpointsLoaded={accounts.loaded}
           endpointsUnavailable={Boolean(accounts.error) && !accounts.loaded}
+          bindings={optional.bindings}
         />
       ) : null}
 

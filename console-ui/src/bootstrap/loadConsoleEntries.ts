@@ -9,7 +9,7 @@ import {
   type DeclarativePageSpec,
   type LoadConsoleEntriesOptions,
 } from '@zhin.js/client'
-import type { PluginRegisterHostApi } from '@zhin.js/console/entries'
+import type { ConsoleEntriesResponse, PluginRegisterHostApi } from '@zhin.js/console/entries'
 import { app } from '../utils/console-client'
 import { createHostRegistration } from './host-registration.mjs'
 import { ensureConsoleUiShared } from './console-ui-shared-module'
@@ -106,7 +106,7 @@ let entriesLoadPromise: Promise<void> | null = null
  */
 const pageDescriptors = new Map<string, PluginPageDescriptor>()
 
-async function doLoadConsoleEntries(options?: LoadConsoleEntriesOptions, locale: 'zh-CN' | 'en' = 'zh-CN'): Promise<void> {
+async function doLoadConsoleEntries(options?: LoadConsoleEntriesOptions, locale: 'zh-CN' | 'en' = 'zh-CN', answered?: ConsoleEntriesResponse | null): Promise<void> {
   const apiBase = getApiBase()
   const session = hostRegistrations.capture()
   const requestedApi = options?.hostApi
@@ -167,7 +167,7 @@ async function doLoadConsoleEntries(options?: LoadConsoleEntriesOptions, locale:
   // placement: the SDK's convention-page adapter does not forward it.
   let response: Awaited<ReturnType<typeof fetchConsoleEntries>>
   try {
-    response = await fetchConsoleEntries({ entriesUrl: options?.entriesUrl ?? entriesUrlForApiBase(apiBase), signal: options?.signal, fetchInit })
+    response = answered ?? await fetchConsoleEntries({ entriesUrl: options?.entriesUrl ?? entriesUrlForApiBase(apiBase), signal: options?.signal, fetchInit })
   } catch (error) {
     const status = typeof (error as { status?: unknown }).status === 'number' ? (error as { status: number }).status : 0
     console.warn(
@@ -209,9 +209,10 @@ async function loadPluginDirectory(active: () => boolean): Promise<void> {
   }
 }
 
-export function loadConsoleEntries(options?: LoadConsoleEntriesOptions, locale: 'zh-CN' | 'en' = 'zh-CN'): Promise<void> {
+/** `answered`: the `/entries` answer when it was asked for already (`entries-request.ts`). */
+export function loadConsoleEntries(options?: LoadConsoleEntriesOptions, locale: 'zh-CN' | 'en' = 'zh-CN', answered?: ConsoleEntriesResponse | null): Promise<void> {
   if (entriesLoadPromise) return entriesLoadPromise
-  const pending = doLoadConsoleEntries(options, locale).catch((err) => {
+  const pending = doLoadConsoleEntries(options, locale, answered).catch((err) => {
     if (entriesLoadPromise === pending) entriesLoadPromise = null
     throw err
   })

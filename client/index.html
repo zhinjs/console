@@ -18,6 +18,8 @@
         if (dark) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#0B1219');
       })();
     </script>
+    <!-- The layer order, before any stylesheet: a component's own file may come first and name only one layer. -->
+    <style>@layer properties, theme, base, components, utilities;</style>
     <meta name="description" content="管理 Zhin Bot 的渠道、能力、Agent、自动化与运行状态。" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <title>Zhin Console</title>

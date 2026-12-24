@@ -61,7 +61,7 @@ test('numbers are tabular everywhere, and full-width pages widen only the conten
 
 test('an unknown address gets a not-found page and no 其他 › 首页 breadcrumb', () => {
   const host = read('client/host/ConsoleWebHost.tsx'), layout = read('console-ui/src/layouts/dashboard.tsx'), page = read('console-ui/src/pages/not-found.tsx')
-  assert.match(host, /<Route path="\*" element=\{<NotFoundPage homePath=\{defaultHomePath\} \/>\} \/>/)
+  assert.match(host, /<Route path="\*" element=\{entriesLoaded \? <NotFoundPage homePath=\{defaultHomePath\} \/> : <StatusState kind="loading" \/>\} \/>/)
   assert.match(layout, /!objectPageOwnsBreadcrumb\(location\.pathname\)/)
   assert.match(page, /i18n\.t\('找不到这个页面'\)/)
   assert.match(page, /openCommandCenter\(\)/)

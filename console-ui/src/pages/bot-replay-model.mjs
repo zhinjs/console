@@ -5,7 +5,7 @@ import { translate } from '../i18n/locale.mjs'
  * 翻成大白话，拼导出文件。格式不对时抛错，不当成「没有记录」。
  */
 
-export const REPLAY_PERMISSION = 'decisions:read'
+export { REPLAY_PERMISSION } from '../page-permissions.mjs'
 export const REPLAY_LIST_METHOD = 'decisions'
 export const REPLAY_TURN_METHOD = 'decision-turn'
 export const REPLAY_EXPORT_METHOD = 'decisions-export'

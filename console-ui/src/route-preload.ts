@@ -12,9 +12,9 @@ function pageLoader(routes: readonly PreloadableRoute[], pathname: string): (() 
   return typeof preload === 'function' ? preload : null
 }
 
-/** Starts downloading the code of the page at `pathname` (without the router basename). */
-export function preloadRoute(routes: readonly PreloadableRoute[], pathname: string): void {
-  void pageLoader(routes, pathname)?.()
+/** Starts downloading the code of the page at `pathname` (without the router basename); settles when it is here. */
+export async function preloadRoute(routes: readonly PreloadableRoute[], pathname: string): Promise<void> {
+  await pageLoader(routes, pathname)?.()
 }
 
 /** `pathname` without the router basename; null when it lies outside of it. */
@@ -37,7 +37,7 @@ export function startLinkPreload(readRoutes: () => readonly PreloadableRoute[], 
     last = link
     if (!(link instanceof HTMLAnchorElement) || link.origin !== window.location.origin) return
     const pathname = stripBasename(link.pathname, basename)
-    if (pathname !== null) preloadRoute(readRoutes(), pathname)
+    if (pathname !== null) void preloadRoute(readRoutes(), pathname)
   }
   document.addEventListener('pointerover', onIntent, { passive: true })
   document.addEventListener('focusin', onIntent)

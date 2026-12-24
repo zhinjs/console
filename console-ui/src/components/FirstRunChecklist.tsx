@@ -9,7 +9,6 @@ import { useConsoleAccess } from "../hooks/use-console-access"
 import { hasConsolePermission } from "../utils/console-access.mjs"
 import { currentOnboarding } from "../utils/console-session.mjs"
 import { apiFetch } from "../utils/auth"
-import { CONSOLE_REST } from "../contracts/zhin-console"
 import {
   SANDBOX_MESSAGED_STORAGE_KEY,
   SANDBOX_VISITED_STORAGE_KEY,
@@ -46,6 +45,8 @@ export interface FirstRunChecklistProps {
   endpointsLoaded: boolean
   /** The list failed before it ever loaded: treated like a Host without counters. */
   endpointsUnavailable?: boolean
+  /** `introspection/bindings` data the dashboard already polls; null until loaded or when it cannot be read. */
+  bindings: unknown
 }
 
 interface ChecklistStep {
@@ -65,6 +66,7 @@ export function FirstRunChecklist({
   endpoints,
   endpointsLoaded,
   endpointsUnavailable = false,
+  bindings,
 }: FirstRunChecklistProps): React.ReactElement | null {
   const i18n = useI18n()
   const session = useConsoleSession()
@@ -92,21 +94,22 @@ export function FirstRunChecklist({
     if (dismissed || !canReadAi) return
     const controller = new AbortController()
     let active = true
-    Promise.all([
-      apiFetch("/api/agent/inference", { cache: "no-store", signal: controller.signal })
-        .then((res) => (res.ok ? res.json() : null))
-        .catch(() => null),
-      apiFetch(`${CONSOLE_REST.INTROSPECTION}/bindings?page=1&pageSize=1`, { cache: "no-store", signal: controller.signal })
-        .then((res) => (res.ok ? res.json() : null))
-        .catch(() => null),
-    ]).then(([inferenceBody, bindingsBody]) => {
-      if (active && hasConfiguredAiModel(inferenceBody, bindingsBody)) setAiConfigured(true)
-    })
+    void apiFetch("/api/agent/inference", { cache: "no-store", signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .catch(() => null)
+      .then((inferenceBody) => {
+        if (active && hasConfiguredAiModel(inferenceBody, null)) setAiConfigured(true)
+      })
     return () => {
       active = false
       controller.abort()
     }
   }, [dismissed, canReadAi])
+
+  // Kept once seen: a later poll that fails says nothing about the configuration.
+  useEffect(() => {
+    if (canReadAi && hasConfiguredAiModel(null, bindings)) setAiConfigured(true)
+  }, [canReadAi, bindings])
 
   const handleDismiss = useCallback(() => {
     setDismissed(true)

@@ -87,6 +87,20 @@ test('loading the session: /auth/me feeds navigation, an old Host is legacy, an 
   assert.equal((await down.api.loadConsoleSession()).kind, 'error')
 })
 
+test('a /auth/me asked for ahead of the interface is used once, and only for the same credential', async () => {
+  const { api, calls, state } = harness({ 'GET /api/auth/me': json(200, meUser) })
+  api.startConsoleSession()
+  assert.equal(calls.requests.length, 1)
+  assert.equal((await api.loadConsoleSession()).kind, 'me')
+  assert.equal(calls.requests.length, 1, 'the running request is picked up')
+  await api.loadConsoleSession()
+  assert.equal(calls.requests.length, 2, 'a reload asks again')
+  api.startConsoleSession()
+  state.token = 'session-2'
+  await api.loadConsoleSession()
+  assert.deepEqual(calls.requests.slice(2).map(item => item.authorization), ['Bearer session-1', 'Bearer session-2'])
+})
+
 test('a wrong current password does not sign out; a changed password swaps in the new session', async () => {
   const wrong = harness({ 'POST /api/auth/password': json(401, { success: false, code: 'unauthorized', error: '当前密码错误' }) })
   assert.equal((await wrong.api.changeOwnPassword('bad', 'new-password-1')).code, 'unauthorized')

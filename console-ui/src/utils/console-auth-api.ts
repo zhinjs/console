@@ -76,10 +76,23 @@ export type SessionLoad =
   | { readonly kind: 'legacy' }
   | { readonly kind: 'error'; readonly error: AuthFailure }
 
+/** `/auth/me` asked for by `startConsoleSession`, until `loadConsoleSession` picks it up. */
+let startedMe: { context: ApiRequestContext; result: Promise<AuthResult<ConsoleMe>> } | null = null
+
+/** Asks for `/auth/me` ahead of `loadConsoleSession`, while the rest of the start-up code still loads. */
+export function startConsoleSession(): void {
+  const context = captureApiRequestContext()
+  startedMe = { context, result: fetchMe(context.apiBase, context.token) }
+}
+
 /** Reads `/auth/me` for the stored credential and publishes it (permissions → navigation). */
 export async function loadConsoleSession(): Promise<SessionLoad> {
   const { apiBase, token } = captureApiRequestContext()
-  const result = await fetchMe(apiBase, token)
+  const started = startedMe
+  startedMe = null
+  const result = await (started && started.context.apiBase === apiBase && started.context.token === token
+    ? started.result
+    : fetchMe(apiBase, token))
   if (result.ok) {
     setConsoleMe(result.data)
     return { kind: 'me', me: result.data }

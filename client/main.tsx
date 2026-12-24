@@ -1,16 +1,18 @@
-import { LocaleProvider } from '@console/i18n'
-import { useI18n } from '../console-ui/src/i18n'
-import { ConsoleUiLocale } from '@console/i18n/console-ui-locale'
 // Component styles first: the Console's own Tailwind build (style.css) comes after and wins within a layer.
+// All before ./early: the styles of the components it reaches must come after these.
 import "@zhin.js/ui/styles.css";
 import "./style.css";
 import "../console-ui/src/fonts.css";
+// First: it asks the Host and starts the downloads before the imports below run.
+import { initialSession } from "./early";
+import { LocaleProvider } from '@console/i18n'
+import { useI18n } from '../console-ui/src/i18n'
+import { ConsoleUiLocale } from '@console/i18n/console-ui-locale'
 import * as React from "react";
 import * as ReactJsxDevRuntime from "react/jsx-dev-runtime";
 import * as ReactJsxRuntime from "react/jsx-runtime";
 import * as ReactDOM from "react-dom";
 import * as ReactDOMClient from "react-dom/client";
-import * as ReactRouterDOM from "react-router-dom";
 import {
   CONSOLE_HOST_REACT_NAMESPACE_KEY,
   CONSOLE_SHARED_MODULES_KEY,
@@ -18,19 +20,18 @@ import {
 import { ConsoleClientProvider, useConsoleTransport } from "@zhin.js/client";
 import { app, getConsoleClient } from "@console/utils/console-client";
 import { resetConsoleRuntime } from "@console/utils/console-runtime";
-import { createBrowserRouter, RouterProvider } from "react-router-dom";
+import { RouterProvider } from "react-router";
+import { createBrowserRouter } from "react-router-dom";
 import { getRouterBasename } from "./pagesBase";
 import { registerBuiltinConsolePages } from "@console/registerBuiltinShell";
 import { initializeTheme } from "@console/theme";
-import LoginPage from "@console/pages/login";
+import type { LoginPageProps } from "@console/pages/login";
 import { lazyPage } from "@console/lazy-page";
 import { preloadRoute, startLinkPreload, stripBasename } from "@console/route-preload";
-import { ensureConsoleUiShared } from "@console/bootstrap/console-ui-shared-module";
 import { PageErrorBoundary } from "@console/components/page-error-boundary";
 import { Toaster, TooltipProvider } from "@zhin.js/ui";
 import { ConsoleSessionGate } from "@console/components/console-session-gate";
 import { ToastProvider, useToast } from "@console/components/toast";
-import { runQueryPrefillMiddleware, takeLoginLink, type InitialSession } from "./middleware/queryPrefill";
 
 initializeTheme();
 
@@ -49,18 +50,13 @@ sharedModules.set("react/jsx-runtime", ReactJsxRuntime);
 sharedModules.set("react/jsx-dev-runtime", ReactJsxDevRuntime);
 sharedModules.set("react-dom", ReactDOM);
 sharedModules.set("react-dom/client", ReactDOMClient);
-sharedModules.set("react-router", ReactRouterDOM);
-sharedModules.set("react-router-dom", ReactRouterDOM);
-// Plugin pages import @zhin.js/ui through the host proxy and get this very instance (ADR 0063 D3);
-// loadConsoleEntries registers it (and its version, for the proxy's peer-range check) right before the
-// first plugin entry loads, so the whole library stays off the sign-in page (ensureConsoleUiShared).
+// Plugin pages import @zhin.js/ui and react-router(-dom) through the host proxy and get these very
+// instances (ADR 0063 D3); loadConsoleEntries registers them (and the library's version, for the proxy's
+// peer-range check) right before the first plugin entry loads, so neither is whole on the sign-in page
+// (ensureConsoleUiShared).
 (globalThis as Record<string, unknown>)[CONSOLE_SHARED_MODULES_KEY] = sharedModules;
 
 registerBuiltinConsolePages();
-
-// Removes `#token=` (and a rejected `?token=`) from the address bar before anything else.
-const loginLink = takeLoginLink();
-const initialSession: InitialSession = runQueryPrefillMiddleware(loginLink);
 
 // The signed-in shell (layout, routes, plugin-entry loading) loads after sign-in, off the first screen
 // (#64 `first-screen-console-ui-namespace`). lazyPage retries a chunk that failed to load (e.g. replaced
@@ -70,14 +66,20 @@ const ConsoleWebHost = lazyPage(async () => {
   return { default: Shell };
 });
 
-// Signed in already: download the shell, the library shared with plugin pages and the page in the address
-// bar together, while `/auth/me` and `/entries` are read, instead of one after the other.
-if (initialSession.authed) {
-  void ConsoleWebHost.preload();
-  void ensureConsoleUiShared().catch(() => undefined); // loadConsoleEntries tries again and reports it
+const LoginPage = lazyPage<LoginPageProps>(() => import("@console/pages/login"));
+
+/** Downloads the signed-in shell and the page in the address bar (首页 for the site's root). */
+async function prepareShell(): Promise<void> {
   const pathname = stripBasename(window.location.pathname, getRouterBasename());
-  if (pathname !== null) preloadRoute(app.getRoutes(), pathname);
+  await Promise.all([
+    ConsoleWebHost.preload(),
+    pathname === null ? undefined : preloadRoute(app.getRoutes(), pathname === "/" ? "/dashboard" : pathname),
+  ]);
 }
+
+// Signed in already: ./early started the shell and 首页; any other page in the address bar is known now that
+// the routes are registered.
+void (initialSession.authed ? prepareShell() : LoginPage.preload());
 
 function ConsoleConnection() {
   useConsoleTransport();
@@ -138,14 +140,16 @@ function App() {
 
   if (!authed) {
     return (
-      <LoginPage onSuccess={handleLogin} initialApiBase={loginApiBase}
-        initialToken={linkToken} initialTicket={linkTicket} onInitialTokenConsumed={consumeLinkToken}
-        queryTokenRejected={initialSession.queryTokenRejected} />
+      <PageErrorBoundary>
+        <LoginPage onSuccess={handleLogin} initialApiBase={loginApiBase}
+          initialToken={linkToken} initialTicket={linkTicket} onInitialTokenConsumed={consumeLinkToken}
+          queryTokenRejected={initialSession.queryTokenRejected} />
+      </PageErrorBoundary>
     );
   }
 
   // `/auth/me` decides between the setup wizard and the shell, and feeds navigation permissions.
-  return <ConsoleSessionGate><ConsoleShell /></ConsoleSessionGate>;
+  return <ConsoleSessionGate prepare={prepareShell}><ConsoleShell /></ConsoleSessionGate>;
 }
 
 // A data router, so pages can use `useBlocker` (unsaved-changes guard covers back/forward and navigate()).
@@ -164,7 +168,8 @@ ReactDOMClient.createRoot(document.getElementById("root")!).render(
               notices (errors stay until dismissed) keep their ToastProvider. */}
           <Toaster>
             <ToastProvider>
-              <RouterProvider router={router} />
+              {/* react-router-dom's RouterProvider only adds flushSync, but its file brings the router's server half. */}
+              <RouterProvider router={router} flushSync={(update) => { ReactDOM.flushSync(update); return undefined; }} />
             </ToastProvider>
           </Toaster>
         </TooltipProvider>

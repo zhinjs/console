@@ -57,8 +57,12 @@ test('links outside of the Console pages base are left alone', () => {
 
 test('a signed-in start downloads the shell, the shared library and the current page together', () => {
   const main = read('client/main.tsx')
-  const block = main.slice(main.indexOf('if (initialSession.authed) {'), main.indexOf('function ConsoleConnection'))
+  const block = main.slice(main.indexOf('async function prepareShell'), main.indexOf('function ConsoleConnection'))
   assert.match(block, /ConsoleWebHost\.preload\(\)/)
-  assert.match(block, /ensureConsoleUiShared\(\)\.catch/)
-  assert.match(block, /preloadRoute\(app\.getRoutes\(\), pathname\)/)
+  assert.match(block, /preloadRoute\(app\.getRoutes\(\), /)
+  assert.match(block, /initialSession\.authed \? prepareShell\(\) : LoginPage\.preload\(\)/)
+  const early = read('client/early.ts')
+  for (const start of ['startConsoleSession()', 'startEntriesRequest()', 'import("./host/ConsoleWebHost")']) {
+    assert.ok(early.indexOf(start) > early.indexOf('if (initialSession.authed) {'), start)
+  }
 })

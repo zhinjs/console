@@ -121,6 +121,6 @@ test('the guard blocks back/forward and navigate() through the data router, not 
 test('the app mounts a data router so useBlocker is available', async () => {
   const main = await readFile(new URL('../client/main.tsx', import.meta.url), 'utf8')
   assert.match(main, /createBrowserRouter\(/)
-  assert.match(main, /<RouterProvider router=\{router\} \/>/)
+  assert.match(main, /<RouterProvider router=\{router\} flushSync=/)
   assert.doesNotMatch(main, /<BrowserRouter\b/)
 })
