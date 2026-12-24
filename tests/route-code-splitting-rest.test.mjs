@@ -7,15 +7,15 @@ import { firstScreenScripts, firstScreenSize, FIRST_SCREEN_GZIP_BUDGET } from '.
 
 // #64 `route-code-splitting-rest`: the sign-in page downloaded ~922KB (gzip) of JS, because every page
 // except five (#64 `route-code-splitting`) was imported statically by registerBuiltinShell.tsx — and the
-// plugin page also by loadConsoleEntries.ts. Only 首页 (the first page after signing in) stays static.
+// plugin page also by loadConsoleEntries.ts. No page is static now, 首页 included.
 const read = path => readFileSync(new URL(`../console-ui/src/${path}`, import.meta.url), 'utf8')
 const shell = read('registerBuiltinShell.tsx')
 
-test('every route page but 首页 is loaded when first opened', () => {
+test('every route page is loaded when first opened', () => {
   const staticPages = [...shell.matchAll(/^import (\w+) from '(\.\/pages\/[^']+)'$/gmu)].map(match => `${match[1]} ← ${match[2]}`)
-  assert.deepEqual(staticPages, ['HomePage ← ./pages/dashboard'])
+  assert.deepEqual(staticPages, [])
   for (const [, name] of shell.matchAll(/element: <(\w+Page|ScopeObjectRoute) \/>/gu)) {
-    assert.ok(name === 'HomePage' || new RegExp(`const ${name} = lazyPage\\(\\(\\) => import\\('\\./pages/`).test(shell), `${name} is loaded on demand`)
+    assert.ok(new RegExp(`const ${name} = lazyPage\\(\\(\\) => import\\('\\./pages/`).test(shell), `${name} is loaded on demand`)
   }
 })
 

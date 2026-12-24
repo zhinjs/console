@@ -19,7 +19,7 @@ import { resumeAtOwner, setupBlockedTitle, setupNextStep } from './setup-model.m
 import '../login.css'
 import './setup.css'
 
-interface SetupWizardProps {
+export interface SetupWizardProps {
   /** The owner exists and the Console holds their session. */
   onComplete: () => void
   /** Present when the wizard was opened from the shell (open local Host). */

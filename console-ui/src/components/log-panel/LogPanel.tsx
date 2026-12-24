@@ -3,7 +3,8 @@ import { Link, useLocation } from 'react-router-dom'
 import { ArrowUpRight, Filter, PanelBottom, SquareArrowOutUpRight, X } from 'lucide-react'
 import { Button, cn } from '@zhin.js/ui'
 import { useI18n } from '../../i18n'
-import { LogViewer } from '../../pages/logs/LogViewer'
+import { lazyPage } from '../../lazy-page'
+import type { LogViewerProps } from '../../pages/logs/LogViewer'
 import { clearScopeFilter, readScopeFilter, scopeObjectHref } from '../../pages/insights/scope-filter.mjs'
 import { useIsMobile } from '../../hooks/useIsMobile'
 import { useConsoleAccess } from '../../hooks/use-console-access'
@@ -27,6 +28,9 @@ import {
 import './log-panel.css'
 
 export { openLogPanel, closeLogPanel, toggleLogPanel, type LogPanelFilter }
+
+// The panel is closed on most visits, so its viewer is downloaded when it first opens.
+const LogViewer = lazyPage<LogViewerProps>(async () => ({ default: (await import('../../pages/logs/LogViewer')).LogViewer }))
 
 /** Reserved space below the page while the docked panel is open (shell.css / toast.css read it). */
 const RESERVE_VAR = '--zc-log-panel-reserve'

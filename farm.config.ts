@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "@farmfe/core";
 import farmPostcss from "@farmfe/js-plugin-postcss";
 import react from "@farmfe/plugin-react";
+import directImports from "./scripts/farm-direct-imports.mjs";
 const siteRoot = path.dirname(fileURLToPath(import.meta.url));
 const consoleApiTarget = process.env.VITE_DEV_API ?? "http://127.0.0.1:8086";
 
@@ -52,7 +53,7 @@ const buildEnv = {
 
 export default defineConfig({
   root: path.join(siteRoot, "client"),
-  plugins: [react({ runtime: "automatic" }), farmPostcss()],
+  plugins: [directImports(), react({ runtime: "automatic" }), farmPostcss()],
   compilation: {
     presetEnv: false,
     lazyCompilation: false,
@@ -62,9 +63,12 @@ export default defineConfig({
     persistentCache: true,
     define: buildEnv,
     partialBundling: {
+      // Every page uses its own handful of these. One file each keeps 首页 from asking for a hundred small
+      // ones. (`enforceTargetConcurrentRequests` merges style sheets out of order and breaks the layout.)
       enforceResources: [
-        { name: "lucide-react", test: ["[\\\\/]lucide-react[\\\\/]", "lucide-react"] },
-        { name: "radix-ui", test: ["[\\\\/]radix-ui[\\\\/]", "radix-ui"] },
+        { name: "lucide-react", test: ["[\\\\/]lucide-react[\\\\/]"] },
+        { name: "radix-ui", test: ["[\\\\/](?:@radix-ui|radix-ui|@floating-ui)[\\\\/]"] },
+        { name: "console-ui", test: ["@zhin.js/ui/.+\\.js"] },
       ],
     },
     input: { index: "./index.html" },

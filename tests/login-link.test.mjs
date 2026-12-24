@@ -59,9 +59,12 @@ test('without a token the existing Host-only prefill is unchanged', () => {
   assert.equal(window.location.href, 'https://console.example/')
 })
 
-test('the token is taken from the address bar at startup, before the session is resolved, and cleared once used', () => {
-  const take = mainSource.indexOf('takeLoginLink()'), prefill = mainSource.indexOf('runQueryPrefillMiddleware(loginLink)')
-  assert.ok(take > 0 && prefill > take, 'takeLoginLink() must run before the session prefill')
+test('the token is taken from the address bar at startup, before the session is resolved, and cleared once used', async () => {
+  // client/early.ts, the first module main.tsx runs, before it asks the Host for anything.
+  const early = await readFile(new URL('../client/early.ts', import.meta.url), 'utf8')
+  const taken = early.indexOf('runQueryPrefillMiddleware(takeLoginLink())')
+  assert.ok(taken > 0 && taken < early.indexOf('startConsoleSession()'), 'takeLoginLink() must run before the first request')
+  assert.ok(mainSource.indexOf('from "./early"') < mainSource.indexOf('from "react"'), 'early.ts is imported before the libraries')
   assert.doesNotMatch(mainSource, /runDemoBootstrap|isDemoMode/, 'there is no demo bootstrap any more')
   assert.match(mainSource, /initialToken=\{/)
   assert.match(mainSource, /initialSession\.loginToken = null/)

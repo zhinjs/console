@@ -1,17 +1,15 @@
 import { Navigate, useLocation, useParams } from 'react-router-dom'
 import { type AddRouteInput } from '@zhin.js/client'
 import { app } from './utils/console-client'
-import HomePage from './pages/dashboard'
-import { REPLAY_PERMISSION } from './pages/bot-replay-model.mjs'
-import { AMBIENT_STATUS_PERMISSION } from './pages/ambient-engagement-model.mjs'
-import { SKILLS_STATUS_PERMISSION } from './pages/skills-assistant-model.mjs'
+import { AMBIENT_STATUS_PERMISSION, REPLAY_PERMISSION, SKILLS_STATUS_PERMISSION } from './page-permissions.mjs'
 import { LegacyRedirect } from './components/legacy-redirect'
 import { CONSOLE_PATHS as P, LEGACY_ROUTE_REDIRECTS } from './console-routes.mjs'
 import { NAV_GROUPS } from './navigation-taxonomy'
 import { lazyPage } from './lazy-page'
 
 // Loaded when first opened (#64 `route-code-splitting` / `route-code-splitting-rest`):
-// Only 首页 (`./pages/dashboard`) stays in the first screen so `scripts/first-screen-size.mjs` stays within budget.
+// No page is in the first screen; client/early.ts starts downloading 首页 when that is where the Console opens.
+const HomePage = lazyPage(() => import('./pages/dashboard'))
 const AttentionPage = lazyPage(() => import('./pages/attention'))
 const AiHubPage = lazyPage(() => import('./pages/ai-hub'))
 const PluginsPage = lazyPage(() => import('./pages/plugins'))

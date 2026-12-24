@@ -23,8 +23,9 @@ test('the heavy, deep pages load on first visit; their routes stay as they were'
   }
 })
 
-test('首页 stays in the first screen', () => {
-  assert.match(shell, /^import HomePage from '\.\/pages\/dashboard'$/mu)
+test('首页 loads on demand too, and starts downloading before the route table exists', () => {
+  assert.match(shell, /const HomePage = lazyPage\(\(\) => import\('\.\/pages\/dashboard'\)\)/u)
+  assert.match(readFileSync(new URL('../client/early.ts', import.meta.url), 'utf8'), /import\("@console\/pages\/dashboard"\)/u)
 })
 
 test('a lazy page shows the shared loading state while its code downloads', () => {

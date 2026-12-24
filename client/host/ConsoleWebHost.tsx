@@ -1,13 +1,16 @@
 import { useI18n } from '../../console-ui/src/i18n'
 import * as React from "react";
-import { Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { loadConsoleEntries } from "../bootstrap/loadConsoleEntries";
+import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { loadPluginPages } from "@console/bootstrap/entries-request";
 import { ConsoleView } from "../console-app/ConsoleView";
 import { useConsoleRouteElements } from "../console-app/ConsoleRoutes";
 import { app } from "@console/utils/console-client";
 import { startInboxCachePruning } from "@console/utils/inbox-cache";
+import { StatusState } from "@console/components/StatusState";
 import NotFoundPage from "@console/pages/not-found";
 import { resolveConsoleEntry } from "@console/bootstrap/default-entry.mjs";
+import { stripBasename } from "@console/route-preload";
+import { getRouterBasename } from "../pagesBase";
 import { CONSOLE_SHELL_PATH, CONSOLE_UI_LEGACY_PREFIX, normalizeShellBase } from "../paths";
 
 const shellBase = normalizeShellBase(CONSOLE_SHELL_PATH);
@@ -36,19 +39,37 @@ function ShellLoading() {
   );
 }
 
+/** The address the Console is at, inside the shell ("/" for its root); null outside of it. */
+function startPath(): string | null {
+  const pathname = stripBasename(window.location.pathname, getRouterBasename());
+  return pathname === null ? null : stripBasename(pathname, shellBase);
+}
+
+/** A page of the Console itself at a fixed address (not a redirect, nor an address plugins fill in). */
+function isBuiltinPage(path: string | null): boolean {
+  const element = app.getRoutes().find((route) => route.path === path)?.element;
+  return React.isValidElement(element) && typeof element.type === "function" && "preload" in element.type;
+}
+
 export function ConsoleWebHost() {
-  const [ready, setReady] = React.useState(false);
+  const navigate = useNavigate();
+  const [entriesLoaded, setEntriesLoaded] = React.useState(false);
+  // Plugins add pages, and with them the Console's start page; a built-in page needs neither to show.
+  const [ready, setReady] = React.useState(() => isBuiltinPage(startPath()));
   const registeredRoutes = useConsoleRouteElements();
   const defaultHomePath = `${shellBase}${resolveConsoleEntry(app.getRoutes())}`;
 
   React.useEffect(() => {
-    loadConsoleEntries()
-      .then(() => {
-        React.startTransition(() => setReady(true));
+    loadPluginPages()
+      .then(async () => {
+        // The start page is known only now. Going there before the shell shows saves rendering it twice.
+        if (startPath() === "/") await navigate(`${shellBase}${resolveConsoleEntry(app.getRoutes())}`, { replace: true });
+        React.startTransition(() => { setReady(true); setEntriesLoaded(true); });
       })
       .catch((e) => {
         console.error("[console] Entry load error:", e);
         setReady(true);
+        setEntriesLoaded(true);
       });
   }, []);
 
@@ -67,7 +88,7 @@ export function ConsoleWebHost() {
       <Route path={shellRoutePath} element={<ConsoleView />}>
         <Route index element={<Navigate to={defaultHomePath} replace />} />
         {registeredRoutes}
-        <Route path="*" element={<NotFoundPage homePath={defaultHomePath} />} />
+        <Route path="*" element={entriesLoaded ? <NotFoundPage homePath={defaultHomePath} /> : <StatusState kind="loading" />} />
       </Route>
       <Route path="*" element={<Navigate to={defaultHomePath} replace />} />
     </Routes>

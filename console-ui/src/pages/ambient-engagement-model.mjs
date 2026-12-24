@@ -9,7 +9,7 @@ import { httpRouteAccess } from '../utils/http-permission.mjs'
  * 页面面向普通用户，这里不输出判官、决策模型、置信度等内部细节。
  */
 
-export const AMBIENT_STATUS_PERMISSION = 'ambient:read'
+export { AMBIENT_STATUS_PERMISSION } from '../page-permissions.mjs'
 export const AMBIENT_CONFIG_PATH = Object.freeze(['ai', 'trigger', 'ambient'])
 export const DEFAULT_MAX_PER_HOUR = 3
 export const MAX_PER_HOUR_LIMIT = 60

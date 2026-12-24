@@ -4,7 +4,7 @@ import { translate } from '../i18n/locale.mjs'
  * 页面面向普通用户，不输出决策模型、判官、置信度、原因代码等内部细节。
  */
 
-export const SKILLS_STATUS_PERMISSION = 'skills:read'
+export { SKILLS_STATUS_PERMISSION } from '../page-permissions.mjs'
 
 const TASK_MODES = ['off', 'shadow', 'active']
 const TASK_OUTCOMES = ['selected', 'abstained', 'failed', 'shadow']
