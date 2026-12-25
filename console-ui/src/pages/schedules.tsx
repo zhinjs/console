@@ -4,7 +4,6 @@ import { useEffect, useState, useCallback, useRef, useId } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Activity,
-  AlertCircle,
   AlertTriangle,
   Bot,
   Check,
@@ -91,6 +90,7 @@ import { apiFetch } from '../utils/auth'
 import { useInboxCacheScope } from '../utils/useInboxCacheScope'
 import { isInboxCacheScopeActive } from '../utils/inbox-cache'
 import { ScheduleExecutions } from './ScheduleExecutions'
+import { ScheduleReadFailure } from './ScheduleReadFailure'
 import { executionQuery, readExecutionPage } from './schedule-executions-model.mjs'
 import { scheduleAddApplied, scheduleRemoveApplied, scheduleRunApplied, scheduleToggleApplied, scheduleUpdateApplied } from './schedule-write-model.mjs'
 import './schedules.css'
@@ -506,7 +506,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
   const [persistentCrons, setPersistentCrons] = useState<PersistentCron[]>([])
   const [availableAgents, setAvailableAgents] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<unknown>(null)
   const [editorOpen, setEditorOpen] = useState(false)
   const [editingJob, setEditingJob] = useState<PersistentCron | null>(null)
   const [advancedOpen, setAdvancedOpen] = useState(false)
@@ -576,7 +576,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
         .catch(() => [] as AssistantJob[])
         .then((jobs) => { if (current()) setJobStates(new Map(jobs.map((job) => [job.id, job.state]))) })
     } catch (err) {
-      if (current()) setError((err as Error).message)
+      if (current()) setError(err)
     } finally {
       if (current()) setLoading(false)
     }
@@ -1256,13 +1256,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
               {[...Array(3)].map((_, i) => <Skeleton key={i} className="h-32 rounded-[var(--console-card-radius)]" />)}
             </div>
           ) : error ? (
-            <div className="space-y-3">
-              <Alert variant="destructive"><AlertCircle className="h-4 w-4" /><AlertDescription>{error}</AlertDescription></Alert>
-              <Button variant="outline" size="sm" onClick={() => { setError(null); setLoading(true); void fetchCrons() }}>
-                <RefreshCw className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                {i18n.t("重试")}
-              </Button>
-            </div>
+            <ScheduleReadFailure error={error} onRetry={() => { setError(null); setLoading(true); void fetchCrons() }} />
           ) : (
             <>
               {!readOnly && !persistentAvailable && (

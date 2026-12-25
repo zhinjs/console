@@ -176,4 +176,5 @@ export const statusMessages = Object.freeze({
   "检查 WebSocket 升级": "Check the WebSocket upgrade",
   "从下一次请求起按新设置鉴权，已登录的会话不需要重新登录。": "From the next request on, access is checked against the new settings; signed-in sessions need not sign in again.",
   "定时器已按新设置注册或撤销，不需要重启。": "The timer is registered or disposed with the new settings; no restart needed.",
+  "没有收到 Host 的有效答复。请确认网络正常、Host 正在运行，然后重试。": "The Host gave no usable answer. Check that the network works and the Host is running, then retry.",
 })
