@@ -90,7 +90,8 @@ export default function AiHubPage(): ReactElement {
   })
 
   // The receipt keeps the page from reloading into the restarted instance; once AI is there, let it.
-  const installed = availability === 'installed' && install.receipt.state.phase === 'succeeded'
+  // `operation` outlives a receipt the user closed, and `reset` clears it.
+  const installed = availability === 'installed' && install.operation !== null && !install.inFlight
   useEffect(() => {
     if (installed) install.reset()
   }, [installed]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -108,7 +109,11 @@ export default function AiHubPage(): ReactElement {
     setSearchParams(nextParams, { replace: true })
   }
 
-  if (availability === 'checking') {
+  // The stopped instance answers nothing a probe could read while the gateway installs: stay on the
+  // card, so the progress and a rollback are not hidden.
+  const installing = install.inFlight
+
+  if (availability === 'checking' && !installing) {
     return (
       <PageShell className="min-w-0 w-full overflow-x-clip">
         <PageHeader
@@ -120,7 +125,7 @@ export default function AiHubPage(): ReactElement {
     )
   }
 
-  if (availability === 'not-installed') {
+  if (availability === 'not-installed' || installing) {
     const canInstall = hasConsolePermission('plugin.manage')
     return (
       <PageShell className="min-w-0 w-full overflow-x-clip">
@@ -184,6 +189,7 @@ export default function AiHubPage(): ReactElement {
             <Button
               type="button"
               variant="ghost"
+              disabled={installing}
               onClick={() => setProbeEpoch((value) => value + 1)}
             >
               <RefreshCw className="h-4 w-4" aria-hidden="true" />

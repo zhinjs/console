@@ -527,7 +527,7 @@ async function mountAiHub(probeResponse, { permissions = null, install = {} } = 
     './bot-replay': { default: 'bot-replay' },
     './PackageAction': {
       PackageActionPanel: 'package-action-panel',
-      usePackageAction: () => ({ busy: false, receipt: { state: { phase: 'idle' } }, prepare: async () => {}, reset() {}, ...install }),
+      usePackageAction: () => ({ busy: false, inFlight: false, operation: null, receipt: { state: { phase: 'idle' } }, prepare: async () => {}, reset() {}, ...install }),
     },
     '../utils/console-access.mjs': { hasConsolePermission: name => !permissions || permissions.includes(name) },
     './workrooms': { default: 'workrooms' },
@@ -565,6 +565,19 @@ test('ai-hub.tsx hides the 6-item sidebar rail and renders calm activation card 
     assert.ok(all.some(n => n.type === 'package-action-panel'))
   } finally {
     notInstalled.unmount()
+  }
+
+  // A probe during the install finds the instance stopped (503), which reads as installed.
+  for (const [inFlight, card, resets] of [[true, true, 0], [false, false, 1]]) {
+    let reset = 0
+    const running = await mountAiHub(() => Response.json({ success: false, code: 'instance_unavailable' }, { status: 503 }), { install: { inFlight, busy: inFlight, operation: 'install', reset() { reset++ } } })
+    try {
+      const all = nodes(running.value)
+      assert.equal(all.some(n => n.props?.['data-ai-hub-activation'] !== undefined), card, 'the progress stays on screen until it settles')
+      assert.equal(reset, resets, 'the page hold is released once the agent answers')
+    } finally {
+      running.unmount()
+    }
   }
 
   const viewer = await mountAiHub(() => new Response('Not Found', { status: 404 }), { permissions: [] })

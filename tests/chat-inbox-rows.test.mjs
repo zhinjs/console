@@ -17,6 +17,8 @@ test('reads the table when the principal may', async () => {
   assert.deepEqual(read, { rows: [{ channel_id: '1' }], complete: true })
   assert.deepEqual(calls.map(call => call.type), ['db:select'])
   assert.deepEqual(calls[0].where, { adapter: 'napcat', endpoint_id: 'bot' })
+  assert.deepEqual(calls[0].orderBy, { column: 'created_at', direction: 'desc' }, 'the newest rows are the previews')
+  assert.equal((await readInboxRows(async () => ({ rows: [{}], total: 900 }), account)).complete, false)
 })
 
 test('without ops.database.read it reads inbox.recent and keeps this account only', async t => {
@@ -38,4 +40,6 @@ test('a full page or a failed read is not complete, so nobody is told there are 
   }
   assert.deepEqual(await readInboxRows(refused(), account), { rows: [], complete: false })
   assert.deepEqual(await readInboxRows(refused('all'), account), { rows: [], complete: false })
+  const disabled = async body => { if (body.type === 'db:select') throw new Error('no table'); return { messages: [], inboxEnabled: false } }
+  assert.equal((await readInboxRows(disabled, account)).complete, false, 'a Host without an inbox knows nothing')
 })

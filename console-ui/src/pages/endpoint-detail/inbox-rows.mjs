@@ -33,8 +33,10 @@ export async function readInboxRows(request, { adapter, endpointId, pageSize }) 
         page: 1,
         pageSize,
         where: { adapter, endpoint_id: endpointId },
+        orderBy: { column: 'created_at', direction: 'desc' },
       })
-      return { rows: result?.rows ?? [], complete: true }
+      const rows = result?.rows ?? []
+      return { rows, complete: !(Number(result?.total) > rows.length) }
     } catch {
       // The Host refused the table read, or keeps no inbox: ask for the recent messages.
     }
@@ -44,7 +46,7 @@ export async function readInboxRows(request, { adapter, endpointId, pageSize }) 
     if (!Array.isArray(result?.messages)) return { rows: [], complete: false }
     return {
       rows: result.messages.filter(message => message?.adapter === adapter && message.endpointKey === endpointId).map(messageRow),
-      complete: result.messages.length < RECENT_LIMIT,
+      complete: result.inboxEnabled !== false && result.messages.length < RECENT_LIMIT,
     }
   } catch {
     return { rows: [], complete: false }
