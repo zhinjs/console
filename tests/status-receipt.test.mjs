@@ -40,6 +40,17 @@ test('409 locked carries the level that disabled the feature, from the body, det
   assert.equal(statusFromError(transportError('x', 'locked')).lockedBy, undefined)
 })
 
+test('a raw SQLite busy error without a code is a busy database, not a feature lock', () => {
+  for (const message of ['SQLITE_BUSY: database is locked', 'database is locked', 'database table is locked: SystemLog', 'database schema is locked: main', 'SQLITE_BUSY']) {
+    assert.deepEqual(statusFromError(new Error(message)), { kind: 'database-busy', message })
+  }
+  assert.equal(statusFromError(transportError('database is locked', undefined, { httpStatus: 500 })).kind, 'database-busy')
+  assert.equal(statusFromError(transportError('database is locked', 'locked')).kind, 'locked', 'the Host code wins over the text')
+  assert.equal(statusFromError(transportError('database is locked', 'transaction_failed')).transaction?.outcome, 'rolled-back')
+  assert.deepEqual([statusFromError(new Error('Feature database is locked: lockedBy=endpoint'))].map(s => [s.kind, s.lockedBy]), [['locked', 'endpoint']])
+  assert.equal(statusFromError(new Error('rss is locked')).kind, 'locked')
+})
+
 test('409 conflict, 503 database_busy and the gateway instance errors are told apart', () => {
   assert.equal(statusFromError(transportError('revision mismatch', 'conflict')).kind, 'conflict')
   assert.equal(statusFromError(new Error('配置修订冲突，请重新读取后再保存')).kind, 'conflict')

@@ -165,7 +165,7 @@ test('a delete with an unknown outcome is held for 「核对」; a plain failure
   g.deleteButton().props.onClick(); g.render()
   await g.dialog().props.onConfirm(); await settle(); g.render()
   const alert = g.all().find(node => node.type === 'alert')
-  assert.match(text(alert), /键没有删除/)
+  assert.match(text(alert), /数据库正忙，请稍后重试。/)
   assert.match(text(alert), /技术详情SQLITE_BUSY: database is locked/)
   assert.deepEqual(g.toasts, [])
 })
