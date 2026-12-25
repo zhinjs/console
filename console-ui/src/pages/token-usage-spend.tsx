@@ -14,6 +14,9 @@ import {
   type SpendReport, type SpendRow, type SpendUse,
 } from './token-usage-spend-model.mjs'
 
+/** Customers listed before 「显示全部」; the Host sorts them by spend. */
+const SPEND_ROWS = 8
+
 const DOCS = { 'zh-CN': 'https://zhin.js.org/ai/agent#ai-budget', en: 'https://zhin.js.org/en/ai/agent#ai-budget' } as const
 
 /**
@@ -30,10 +33,12 @@ export function CustomerSpend({ refresh = 0 }: { refresh?: number }) {
   const [loading, setLoading] = useState(true)
   const [attempt, setAttempt] = useState(0)
 
+  // `today` comes with every answer: when the instance has moved on to a new day, the day ranges ask again.
+  const input = JSON.stringify(spendRangeInput(range, today))
   useEffect(() => {
     let alive = true
     setLoading(true)
-    void pluginRpc<unknown>('root', SPEND_METHOD, spendRangeInput(range, today)).then((data) => {
+    void pluginRpc<unknown>('root', SPEND_METHOD, JSON.parse(input) as { from?: string; to?: string }).then((data) => {
       if (!alive) return
       const next = validateSpendReport(data, locale)
       setReport(next)
@@ -43,10 +48,10 @@ export function CustomerSpend({ refresh = 0 }: { refresh?: number }) {
       if (!alive) return
       const status = caught.status ?? 0
       // 旧实例不认识这个接口（400 / 404）、没有权限、AI 未启用（503）：首次加载时都不是要用户处理的错误。
-      setError(!today && [400, 401, 403, 404, 501, 503].includes(status) ? null : caught.message)
+      setError(!today && [400, 401, 403, 404, 501, 503].includes(status) ? null : t("客户花费读取失败：{0}", [caught.message]))
     }).finally(() => { if (alive) setLoading(false) })
     return () => { alive = false }
-  }, [range, refresh, attempt, locale]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [input, refresh, attempt, locale]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!report) return error ? <ErrorAlert error={error} onRetry={() => setAttempt(value => value + 1)} /> : null
   if (!report.enabled) return (
@@ -66,8 +71,14 @@ function SpendCard({ report, range, onRange, loading, error, onRetry }: {
   const root = useRef<HTMLDivElement>(null)
   const narrow = useContainerAtLeast(root, 40) === false
   const [selected, setSelected] = useState<string | null>(null)
+  const [open, setOpen] = useState(false)
+  const [all, setAll] = useState(false)
   const rows = spendRows(report)
+  // Keeps its content while the sheet slides out.
   const row = rows.find(item => item.key === selected) ?? null
+  const customers = rows.filter(item => item.key !== 'unassigned')
+  const shown = all || customers.length <= SPEND_ROWS + 1 ? rows : [...customers.slice(0, SPEND_ROWS), ...rows.filter(item => item.key === 'unassigned')]
+  const show = (key: string) => { setSelected(key); setOpen(true) }
   const nameOf = (item: SpendRow) => item.key === 'unassigned' ? t("未归属") : item.name
   const money = (value: number) => formatMoney(value, report.currency, locale)
   const exportCsv = () => {
@@ -107,10 +118,10 @@ function SpendCard({ report, range, onRange, loading, error, onRetry }: {
               <span className="flex items-baseline justify-between gap-3 font-medium"><span>{t("合计")}</span><span className="tabular-nums">{money(report.total.cost)}</span></span>
               <LimitUse use={report.current} name={t("合计")} money={money} />
             </li>
-            {rows.map(item => (
+            {shown.map(item => (
               <li key={item.key}>
-                <ListItemButton className="block w-full min-w-0 space-y-1 rounded-lg border border-[color:var(--console-border-subtle)] px-3 py-3 text-left hover:bg-muted/50" onClick={() => setSelected(item.key)}>
-                  <span className="flex min-w-0 items-baseline justify-between gap-3"><span className="flex min-w-0 items-center gap-2"><span className="min-w-0 truncate font-medium">{nameOf(item)}</span>{item.configured === false ? <Badge variant="secondary" size="sm">{t("已从配置移除")}</Badge> : null}</span><span className="shrink-0 tabular-nums">{money(item.cost)}</span></span>
+                <ListItemButton className="block w-full min-w-0 space-y-1 rounded-lg border border-[color:var(--console-border-subtle)] px-3 py-3 text-left hover:bg-muted/50" onClick={() => show(item.key)}>
+                  <span className="flex min-w-0 items-baseline justify-between gap-3"><span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"><span className="min-w-0 max-w-full truncate font-medium">{nameOf(item)}</span>{item.configured === false ? <Badge variant="secondary" size="sm" className="shrink-0">{t("已从配置移除")}</Badge> : null}</span><span className="shrink-0 tabular-nums">{money(item.cost)}</span></span>
                   {item.current ? <LimitUse use={item.current} name={nameOf(item)} money={money} /> : <span className="block text-xs text-muted-foreground">{t("没有划给任何客户的会话")}</span>}
                 </ListItemButton>
               </li>
@@ -128,16 +139,17 @@ function SpendCard({ report, range, onRange, loading, error, onRetry }: {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.map(item => (
-                <TableRow key={item.key} className="cursor-pointer hover:bg-muted/50" onClick={() => setSelected(item.key)}>
+              {shown.map(item => (
+                <TableRow key={item.key} className="cursor-pointer hover:bg-muted/50" onClick={() => show(item.key)}>
                   <TableCell className="min-w-0">
-                    <span className="flex min-w-0 items-center gap-2">
-                      <ListItemButton className="min-w-0 max-w-full truncate text-left font-medium underline-offset-2 hover:underline" onClick={event => { event.stopPropagation(); setSelected(item.key) }}>{nameOf(item)}</ListItemButton>
-                      {item.configured === false ? <Badge variant="secondary" size="sm">{t("已从配置移除")}</Badge> : null}
+                    {/* Auto table layout ignores cell limits, so the widths sit on the content. */}
+                    <span className="flex max-w-[12rem] flex-wrap items-center gap-x-2 gap-y-1">
+                      <ListItemButton className="min-w-0 max-w-full truncate text-left font-medium underline-offset-2 hover:underline" title={nameOf(item)} onClick={event => { event.stopPropagation(); show(item.key) }}>{nameOf(item)}</ListItemButton>
+                      {item.configured === false ? <Badge variant="secondary" size="sm" className="shrink-0">{t("已从配置移除")}</Badge> : null}
                     </span>
                   </TableCell>
                   <TableCell numeric>{money(item.cost)}</TableCell>
-                  <TableCell className="w-64">{item.current ? <LimitUse use={item.current} name={nameOf(item)} money={money} /> : <span className="text-xs text-muted-foreground">{t("没有划给任何客户的会话")}</span>}</TableCell>
+                  <TableCell><div className="w-52">{item.current ? <LimitUse use={item.current} name={nameOf(item)} money={money} /> : <span className="text-xs text-muted-foreground">{t("没有划给任何客户的会话")}</span>}</div></TableCell>
                   <TableCell numeric priority="secondary">{formatTokens(item.calls, locale)}</TableCell>
                   <TableCell numeric priority="secondary">{formatTokens(item.tokens, locale)}</TableCell>
                 </TableRow>
@@ -145,15 +157,20 @@ function SpendCard({ report, range, onRange, loading, error, onRetry }: {
               <TableRow className="bg-[hsl(var(--console-sunken))] font-medium hover:bg-[hsl(var(--console-sunken))]">
                 <TableCell>{t("合计")}</TableCell>
                 <TableCell numeric>{money(report.total.cost)}</TableCell>
-                <TableCell className="w-64"><LimitUse use={report.current} name={t("合计")} money={money} /></TableCell>
+                <TableCell><div className="w-52"><LimitUse use={report.current} name={t("合计")} money={money} /></div></TableCell>
                 <TableCell numeric priority="secondary">{formatTokens(report.total.calls, locale)}</TableCell>
                 <TableCell numeric priority="secondary">{formatTokens(report.total.tokens, locale)}</TableCell>
               </TableRow>
             </TableBody>
           </Table>
         )}
+        {customers.length > SPEND_ROWS + 1 ? (
+          <Button type="button" variant="ghost" size="sm" aria-expanded={all} onClick={() => setAll(value => !value)}>
+            {all ? t("只显示花费最高的 {0} 个客户", [SPEND_ROWS]) : t("显示全部 {0} 个客户", [customers.length])}
+          </Button>
+        ) : null}
       </CardContent>
-      <Sheet open={Boolean(row)} onOpenChange={next => { if (!next) setSelected(null) }}>
+      <Sheet open={open && Boolean(row)} onOpenChange={setOpen}>
         <SheetContent side={narrow ? 'bottom' : 'right'}>
           {row ? <>
             <SheetHeader>
@@ -200,7 +217,7 @@ function LimitUse({ use, name, money }: { use: SpendUse; name: string; money: (v
     <span className="block space-y-1 font-normal">
       <span className="flex items-baseline justify-between gap-2 text-xs">
         <span className="tabular-nums">{show(limit.used)} / {show(limit.limit)}</span>
-        <span className={limit.tone === 'danger' ? 'text-destructive' : limit.tone === 'warning' ? 'text-warning' : 'text-muted-foreground'}>
+        <span className={`shrink-0 whitespace-nowrap ${limit.tone === 'danger' ? 'text-destructive' : limit.tone === 'warning' ? 'text-warning' : 'text-muted-foreground'}`}>
           {limit.tone === 'danger' ? t("已到上限") : limit.tone === 'warning' ? t("快到上限 {0}", [formatPercent(limit.ratio, locale)]) : formatPercent(limit.ratio, locale)}
         </span>
       </span>

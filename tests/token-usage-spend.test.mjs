@@ -140,8 +140,26 @@ test('page section: changing the range asks for days; a failure then is shown, t
   f.setRange('last-month')
   const html = await f.load()
   assert.deepEqual(f.calls[1].input, { from: '2026-02-01', to: '2026-02-28' })
-  assert.match(html, /<error-alert>HTTP 400/)
+  assert.match(html, /<error-alert>客户花费读取失败：HTTP 400/)
   assert.match(html, /未归属/)
+})
+
+test('page section: a new day on the instance refetches the chosen range', async () => {
+  let today = '2025-12-31'
+  const f = fixture(async input => ({ ...report(), currentPeriod: { from: `${today.slice(0, 7)}-01`, to: today }, range: input.from ? input : report().range }))
+  await f.load()
+  today = '2026-01-01'
+  f.setRange('last-month')
+  await f.load(); await f.load()
+  assert.deepEqual(f.calls.map(call => call.input), [{}, { from: '2025-11-01', to: '2025-11-30' }, { from: '2025-12-01', to: '2025-12-31' }])
+})
+
+test('page section: a long customer list is cut, 未归属 and 合计 stay', async () => {
+  const many = report()
+  many.customers = Array.from({ length: 30 }, (_, i) => ({ ...many.customers[1], id: `c${i}`, name: `客户${i}号` }))
+  const html = await fixture(async () => many).load()
+  assert.ok(html.includes('客户7号') && !html.includes('客户8号'))
+  for (const text of ['未归属', '合计', '显示全部 30 个客户']) assert.ok(html.includes(text), text)
 })
 
 test('page section: one line without ai.budget, nothing on an older Host or without permission, an error otherwise', async () => {

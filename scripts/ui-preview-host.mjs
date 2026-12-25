@@ -378,10 +378,12 @@ const aiSpend = (body = {}) => {
       customer('school', '晨星培训', spendTotals(32.06, 510, 1_900_000), { maxTokens: 8_000_000 }, [model('DeepSeek', 'deepseek-v4-flash', 32.06, 510, 1_900_000)]),
       customer('bakery', '麦田烘焙', spendTotals(0.0042, 14, 2_100, { unpricedCalls: 12 }), {}, [model('DeepSeek', 'deepseek-v4-flash', 0.0042, 2, 300), model('Night Router', 'gemini-3.8-flash', 0, 12, 1_800, { unpricedCalls: 12 })]),
       customer('old-cafe', 'old-cafe', spendTotals(12.1, 180, 600_000), {}, [model('DeepSeek', 'deepseek-v4-flash', 12.1, 180, 600_000)], false),
+      // UI_PREVIEW_AI_SPEND=many: a long list with a very long name.
+      ...(process.env.UI_PREVIEW_AI_SPEND === 'many' ? Array.from({ length: 40 }, (_, index) => customer(`c${index}`, index ? `客户 ${index}` : '名字特别长的客户'.repeat(8), spendTotals(0, 0, 0), { maxCost: 20 }, [])) : []),
     ],
     unassigned: { ...spendTotals(8.1958, 58, 353_900), models: [model('DeepSeek', 'deepseek-v4-flash', 8.1958, 58, 353_900)], sources: [
-      { source: 'icqq/preview-community/group:20001', ...spendTotals(6.2, 40, 270_000) },
-      { source: 'icqq/preview-community/private:10001', ...spendTotals(1.9958, 18, 83_900) },
+      { source: 'icqq:group:20001', ...spendTotals(6.2, 40, 270_000) },
+      { source: 'icqq:private:10001', ...spendTotals(1.9958, 18, 83_900) },
     ] },
   }
 }
