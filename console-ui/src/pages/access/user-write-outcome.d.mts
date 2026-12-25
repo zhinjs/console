@@ -11,6 +11,8 @@ export interface UserWritePlan {
   readonly bindings?: readonly IamBinding[]
   /** `password`: the change time listed before the reset. */
   readonly passwordChangedAt?: number | null
+  /** `create`: the username was already listed before it was sent. */
+  readonly existed?: boolean
   /** When the request failed (ms, browser clock): the settle wait counts from then. */
   readonly since?: number
 }

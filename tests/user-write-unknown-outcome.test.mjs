@@ -28,6 +28,11 @@ test('「核对」 a create: the same user is there, a different namesake, or no
   assert.match(check([], plan, since + 5000).text, /25 秒后再核对/)
   assert.deepEqual(state(check([], plan, later)), [false, true])
   assert.match(check([], plan, later).text, /可以重新创建/)
+  // Listed before the create: the Host refused it, and that user keeps its own password.
+  const existed = check([same], { ...plan, existed: true }, since)
+  assert.deepEqual(state(existed), [false, true])
+  assert.match(existed.text, /创建没有执行/)
+  assert.doesNotMatch(check([same], { ...plan, existed: true }, since, 'en').text, CJK)
 })
 
 test('「核对」 a change to an existing user', () => {
@@ -74,13 +79,21 @@ test('the users page locks every user write on an unknown outcome and offers a r
   const source = read('pages/access/users.tsx')
   for (const action of ['create', 'profile', 'bindings', 'password']) assert.match(source, new RegExp(`if \\(tokenCreateUnknown\\(caught\\)\\) onUnknown\\(\\{ action: '${action}'`), action)
   assert.match(source, /if \(tokenCreateUnknown\(caught\)\) \{ holdWrite\(\{ action: 'delete'/)
-  assert.equal(source.match(/disabled=\{locked \|\| !roles\.loaded\}/g)?.length, 3, '新建 ×2, 角色')
-  assert.match(source, /const busy = receiptBlocksActions\(receipt\.state\) \|\| locked/)
+  assert.equal(source.match(/disabled=\{busy \|\| !roles\.loaded\}/g)?.length, 3, '新建 ×2, 角色')
+  assert.match(source, /const busy = receiptBlocksActions\(receipt\.state\) \|\| hold !== null/)
   assert.equal(source.match(/held=\{holdState\} onUnknown=\{holdWrite\}/g)?.length, 4)
   assert.equal(source.match(/size="sm"(?: variant="destructive-solid"| onClick=\{\(\) => void save\(\)\})? disabled=\{saving \|\| Boolean\(held\)\}/g)?.length, 4, 'every submit button')
   const body = source.slice(source.indexOf('const check = async'), source.indexOf('const holdState'))
   assert.doesNotMatch(body, /USERS_(?!LIST)|BINDINGS_SET/, '「核对」 never writes')
   assert.match(body, /value === current \? null : value/, 'a stale check never clears a newer hold')
+})
+
+test('a delete being sent keeps its confirmation open', () => {
+  for (const [page, type] of [['users', 'USERS_DELETE'], ['roles', 'ROLES_DELETE']]) {
+    const source = read(`pages/access/${page}.tsx`)
+    assert.match(source, /const close = \(\) => \{ if \(!deleting\.current\) setPending\(null\) \}/, page)
+    assert.match(source, new RegExp(`deleting\\.current = true\\s*try \\{\\s*await iamRequest\\(IAM_RPC\\.${type}[\\s\\S]*?finally \\{\\s*deleting\\.current = false`), page)
+  }
 })
 
 test('a changed filter starts over instead of keeping the rows of the previous one', () => {

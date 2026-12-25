@@ -138,6 +138,11 @@ test('a changed payload never shows the rows read for the previous one, also whe
   assert.ok(failed.error)
 })
 
+test('a lost connection is an unknown outcome however the browser words it', async () => {
+  const lost = () => { throw new TypeError('The network connection was lost.') }
+  await assert.rejects(iam({ 'iam.users.delete': lost }).iamRequest('iam.users.delete', {}, zh), error => tokenOutcome.tokenCreateUnknown(error))
+})
+
 test('a write whose read-back was not read says so, and claims no mismatch', async () => {
   for (const list of [HTML, () => new Response('', { status: 500 })]) {
     for (const result of [
@@ -201,6 +206,6 @@ test('own account: a missing list is a failed read, an unanswered revoke is unkn
   } finally { globalThis.fetch = realFetch }
   assert.match(read('pages/account/index.tsx'), /if \(!result\.ok && tokenCreateUnknown\(authFailureAsError\(result\)\)\) \{\s*\/\/.*\s*return \{ status: 'unknown'/)
   assert.match(read('pages/account/index.tsx'), /if \(!result\.ok\) return \{ message: i18n\.t\('核对失败/)
-  assert.match(read('pages/account/index.tsx'), /authErrorMessage\(unknown \? invalidReplyResult\(result\.status\) : result, i18n\.t, 'password'\)/)
+  assert.match(read('pages/account/index.tsx'), /if \(tokenCreateUnknown\(authFailureAsError\(result\)\)\) \{\s*uncertain\.current = true\s*setError\(authErrorMessage\(invalidReplyResult/)
   assert.match(read('pages/account/index.tsx'), /if \(!me\.ok && me\.status !== 401\) throw/)
 })

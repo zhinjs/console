@@ -118,10 +118,12 @@ function PasswordSection() {
     setBusy(false)
     if (!result.ok) {
       // A timeout, a lost connection or a proxy's 502 / 504: the password may have changed. If it did,
-      // the old session is gone and another try answers 401, which is not 「当前密码错误」 then.
-      if (tokenCreateUnknown(authFailureAsError(result))) uncertain.current = true
-      const unknown = uncertain.current && (result.code === 'unauthorized' || tokenCreateUnknown(authFailureAsError(result)))
-      setError(authErrorMessage(unknown ? invalidReplyResult(result.status) : result, i18n.t, 'password'))
+      // the old session is gone and another try answers 401 too, so that no longer means just 「当前密码错误」.
+      if (tokenCreateUnknown(authFailureAsError(result))) {
+        uncertain.current = true
+        setError(authErrorMessage(invalidReplyResult(result.status), i18n.t, 'password'))
+      } else if (uncertain.current && result.code === 'unauthorized') setError(i18n.t('当前密码不正确，或者上一次修改已经生效。请重新登录确认：先试新密码，不行再用旧密码。'))
+      else setError(authErrorMessage(result, i18n.t, 'password'))
       return
     }
     uncertain.current = false

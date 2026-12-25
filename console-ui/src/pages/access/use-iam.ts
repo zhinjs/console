@@ -15,6 +15,9 @@ async function send(type: string, payload: Record<string, unknown>, t: Translate
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ...payload, type, requestId: ++requestSequence }),
+  }).catch((error: unknown) => {
+    // Every browser words a lost connection differently; the tag makes it one whatever it says.
+    throw Object.assign(new Error(error instanceof Error ? error.message : String(error)), { details: { transport: 'network' } })
   })
   let json: unknown = null
   try { json = await response.json() } catch { json = null }

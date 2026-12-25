@@ -46,6 +46,7 @@ interface HoldProps {
   held: ReactNode
   onUnknown: (plan: UserWritePlan, error: unknown) => void
 }
+interface ListBeforeProps { listBefore: () => Promise<readonly IamUser[]> }
 
 export default function AccessUsersPage() {
   const i18n = useI18n()
@@ -53,10 +54,14 @@ export default function AccessUsersPage() {
   const users = useIamUsers()
   const roles = useIamRead(IAM_RPC.ROLES_LIST, readRoles, EMPTY_ROLES)
   const [pending, setPending] = useState<Pending | null>(null)
-  const close = () => setPending(null)
+  // A delete being sent keeps its confirmation open: closing it would unlock the page before the outcome is known.
+  const deleting = useRef(false)
+  const close = () => { if (!deleting.current) setPending(null) }
   // Every save ends in one outcome next to the list: 已生效 (the gateway reads access control on
   // every request) after a fresh read shows the change — or the read-back that differs.
   const saved = useSaveOutcome()
+  /** The users as listed right before a write, which 「核对」 compares with; the loaded list when that read fails. */
+  const listBefore = () => iamRead(IAM_RPC.USERS_LIST, {}, i18n.t).then(readUsers, () => users.data)
   const readUser = async (match: (user: IamUser) => boolean) => readUsers(await iamRead(IAM_RPC.USERS_LIST, {}, i18n.t)).find(match)
   const done = (subject: string, check: () => Promise<ReturnType<typeof recordReadBack>>, secret = false) => {
     void saved.report(subject, outcomeFromAccessWrite({ secret }), check)
@@ -114,12 +119,15 @@ export default function AccessUsersPage() {
     })
   }
   const remove = async (user: IamUser) => {
+    deleting.current = true
     try {
       await iamRequest(IAM_RPC.USERS_DELETE, { id: user.id }, i18n.t)
     } catch (caught) {
       // It may have been deleted: close the confirmation and lock user writes until 「核对」.
       if (tokenCreateUnknown(caught)) { holdWrite({ action: 'delete', id: user.id, username: user.username }, caught); return }
       throw caught
+    } finally {
+      deleting.current = false
     }
     done(i18n.t("已删除 {0}", [user.username]), async () => recordReadBack(userReadBackView(await readUser(item => item.id === user.id)), null))
   }
@@ -152,8 +160,8 @@ export default function AccessUsersPage() {
   const holdState = hold ? (
     <StatusState compact kind="unknown" error={hold.error} onVerify={() => void check()} description={hold.text ?? holdText(hold.action, i18n.t)} />
   ) : null
-  const locked = hold !== null
-  const busy = receiptBlocksActions(receipt.state) || locked
+  // Every user write waits for the receipt and for a held write, so there is only ever one to check.
+  const busy = receiptBlocksActions(receipt.state) || hold !== null
 
   return (
     <PageShell>
@@ -162,7 +170,7 @@ export default function AccessUsersPage() {
         description={i18n.t("管理 Console 登录账号与角色，禁用或改密立即失效。")}
         actions={<>
           <Button variant="secondary" size="sm" onClick={users.refresh} disabled={users.loading}><RefreshCw className={users.loading ? 'animate-spin' : ''} />{i18n.t("刷新")}</Button>
-          {canManage ? <Button size="sm" variant="primary" onClick={() => setPending({ kind: 'create' })} disabled={locked || !roles.loaded}><Plus />{i18n.t("新建用户")}</Button> : null}
+          {canManage ? <Button size="sm" variant="primary" onClick={() => setPending({ kind: 'create' })} disabled={busy || !roles.loaded}><Plus />{i18n.t("新建用户")}</Button> : null}
         </>}
       />
       {!canManage ? <ReadOnlyNotice errorKind={users.errorKind} /> : null}
@@ -176,7 +184,7 @@ export default function AccessUsersPage() {
             <StatusState kind="loading" className="m-4" onRetry={users.refresh} placeholder={<div className="space-y-2 p-4">{[0, 1, 2].map(index => <Skeleton key={index} className="h-9" />)}</div>} />
           ) : !users.data.length ? (
             <StatusState kind="empty" title={i18n.t("还没有用户")} description={i18n.t("初始化完成后，所有者会出现在这里。用「新建用户」给同事开账号。")}
-              actions={canManage ? <Button size="sm" onClick={() => setPending({ kind: 'create' })} disabled={locked || !roles.loaded}><Plus />{i18n.t("新建用户")}</Button> : undefined} />
+              actions={canManage ? <Button size="sm" onClick={() => setPending({ kind: 'create' })} disabled={busy || !roles.loaded}><Plus />{i18n.t("新建用户")}</Button> : undefined} />
           ) : (
             <Table aria-label={i18n.t("用户")}>
               <TableHeader>
@@ -219,7 +227,7 @@ export default function AccessUsersPage() {
                     {canManage ? (
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-1">
-                          <Button variant="ghost" size="sm" className="hidden sm:inline-flex" onClick={() => setPending({ kind: 'bindings', user })} disabled={locked || !roles.loaded}><ShieldCheck />{i18n.t("角色")}</Button>
+                          <Button variant="ghost" size="sm" className="hidden sm:inline-flex" onClick={() => setPending({ kind: 'bindings', user })} disabled={busy || !roles.loaded}><ShieldCheck />{i18n.t("角色")}</Button>
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                               <Button variant="ghost" size="icon" aria-label={i18n.t("管理 {0}", [user.username])} disabled={busy}><MoreHorizontal /></Button>
@@ -247,7 +255,7 @@ export default function AccessUsersPage() {
       )}
 
       {pending?.kind === 'create' ? (
-        <CreateUserDialog roles={roles.data} held={holdState} onUnknown={holdWrite} onClose={close} onCreated={(user, expected) => { close(); done(i18n.t("已创建 {0}", [user]), async () => recordReadBack(userReadBackView(await readUser(item => item.username === user)), expected)) }} />
+        <CreateUserDialog roles={roles.data} listBefore={listBefore} held={holdState} onUnknown={holdWrite} onClose={close} onCreated={(user, expected) => { close(); done(i18n.t("已创建 {0}", [user]), async () => recordReadBack(userReadBackView(await readUser(item => item.username === user)), expected)) }} />
       ) : null}
       {pending?.kind === 'profile' ? (
         <ProfileDialog user={pending.user} held={holdState} onUnknown={holdWrite} onClose={close} onSaved={displayName => { close(); const target = pending.user; done(i18n.t("已更新 {0} 的显示名", [target.username]), async () => recordReadBack(userReadBackView(await readUser(item => item.id === target.id)), { displayName })) }} />
@@ -257,7 +265,7 @@ export default function AccessUsersPage() {
           onSaved={bindings => { close(); const target = pending.user; done(i18n.t("已更新 {0} 的角色", [target.username]), async () => recordReadBack(userReadBackView(await readUser(item => item.id === target.id)), { bindings: bindingKeys(bindings) })) }} />
       ) : null}
       {pending?.kind === 'password' ? (
-        <ResetPasswordDialog user={pending.user} held={holdState} onUnknown={holdWrite} onClose={close} onDone={() => {
+        <ResetPasswordDialog user={pending.user} listBefore={listBefore} held={holdState} onUnknown={holdWrite} onClose={close} onDone={() => {
           close()
           const target = pending.user
           // The password is never read back: its change time must have moved.
@@ -330,7 +338,7 @@ function ProfileDialog({ user, held, onUnknown, onClose, onSaved }: HoldProps & 
   )
 }
 
-function CreateUserDialog({ roles, held, onUnknown, onClose, onCreated }: HoldProps & { roles: readonly IamRole[]; onClose: () => void; onCreated: (username: string, expected: { displayName?: string; bindings: string[]; disabled: boolean }) => void }) {
+function CreateUserDialog({ roles, listBefore, held, onUnknown, onClose, onCreated }: HoldProps & ListBeforeProps & { roles: readonly IamRole[]; onClose: () => void; onCreated: (username: string, expected: { displayName?: string; bindings: string[]; disabled: boolean }) => void }) {
   const i18n = useI18n()
   const id = useId()
   const [username, setUsername] = useState('')
@@ -348,6 +356,7 @@ function CreateUserDialog({ roles, held, onUnknown, onClose, onCreated }: HoldPr
     if (nameError || passwordError || held) return
     setSaving(true)
     setError(null)
+    const existed = (await listBefore()).some(user => user.username === username.trim().toLowerCase())
     try {
       await iamRequest(IAM_RPC.USERS_CREATE, {
         username: username.trim().toLowerCase(),
@@ -357,7 +366,7 @@ function CreateUserDialog({ roles, held, onUnknown, onClose, onCreated }: HoldPr
       }, i18n.t)
       onCreated(username.trim().toLowerCase(), { ...(displayName.trim() ? { displayName: displayName.trim() } : {}), bindings: bindingKeys(bindings), disabled: false })
     } catch (caught) {
-      if (tokenCreateUnknown(caught)) onUnknown({ action: 'create', username: username.trim().toLowerCase(), displayName: displayName.trim() || username.trim().toLowerCase(), bindings }, caught)
+      if (tokenCreateUnknown(caught)) onUnknown({ action: 'create', username: username.trim().toLowerCase(), displayName: displayName.trim() || username.trim().toLowerCase(), bindings, existed }, caught)
       else setError(caught instanceof Error ? caught.message : String(caught))
     } finally {
       setSaving(false)
@@ -376,7 +385,7 @@ function CreateUserDialog({ roles, held, onUnknown, onClose, onCreated }: HoldPr
               <Input id={`${id}-username`} value={username} disabled={saving || Boolean(held)} autoComplete="off" spellCheck={false} onChange={event => setUsername(event.target.value)} />
             </FormField>
             <FormField htmlFor={`${id}-display`} label={i18n.t("显示名（可选）")}>
-              <Input id={`${id}-display`} value={displayName} disabled={saving || Boolean(held)} autoComplete="off" onChange={event => setDisplayName(event.target.value)} />
+              <Input id={`${id}-display`} value={displayName} maxLength={128} disabled={saving || Boolean(held)} autoComplete="off" onChange={event => setDisplayName(event.target.value)} />
             </FormField>
             <FormField htmlFor={`${id}-password`} label={i18n.t("初始密码")} hint={i18n.t("至少 10 位")} error={touched && password.length < 10 ? passwordError : null}>
               <Input id={`${id}-password`} type="password" value={password} disabled={saving || Boolean(held)} autoComplete="new-password" onChange={event => setPassword(event.target.value)} />
@@ -442,7 +451,7 @@ function BindingsDialog({ user, users, roles, held, onUnknown, onClose, onSaved 
   )
 }
 
-function ResetPasswordDialog({ user, held, onUnknown, onClose, onDone }: HoldProps & { user: IamUser; onClose: () => void; onDone: () => void }) {
+function ResetPasswordDialog({ user, listBefore, held, onUnknown, onClose, onDone }: HoldProps & ListBeforeProps & { user: IamUser; onClose: () => void; onDone: () => void }) {
   const i18n = useI18n()
   const id = useId()
   const [password, setPassword] = useState('')
@@ -456,11 +465,12 @@ function ResetPasswordDialog({ user, held, onUnknown, onClose, onDone }: HoldPro
     if (problem || held) return
     setSaving(true)
     setError(null)
+    const before = (await listBefore()).find(item => item.id === user.id) ?? user
     try {
       await iamRequest(IAM_RPC.USERS_RESET_PASSWORD, { id: user.id, password }, i18n.t)
       onDone()
     } catch (caught) {
-      if (tokenCreateUnknown(caught)) onUnknown({ action: 'password', id: user.id, username: user.username, passwordChangedAt: user.passwordChangedAt }, caught)
+      if (tokenCreateUnknown(caught)) onUnknown({ action: 'password', id: user.id, username: user.username, passwordChangedAt: before.passwordChangedAt }, caught)
       else setError(caught instanceof Error ? caught.message : String(caught))
     } finally {
       setSaving(false)
