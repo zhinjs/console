@@ -46,6 +46,12 @@ export function useIamRead<T>(type: string, read: (payload: unknown) => T, initi
     setState(previous => ({ ...previous, loading: true }))
     iamRequest<unknown>(type, JSON.parse(key) as Record<string, unknown>, i18n.t).then(reply => {
       if (request !== sequence.current) return
+      // A 2xx without a payload (a proxy's HTML page): nothing was read, so it must not pass for an empty list.
+      if (reply === null || typeof reply !== 'object') {
+        const failure = new Error('The access control reply has no readable data')
+        setState(previous => ({ ...previous, loading: false, error: failure.message, errorKind: 'failed', failure }))
+        return
+      }
       setState({ data: readRef.current(reply), loading: false, loaded: true, error: null, errorKind: null, failure: null })
     }, (error: unknown) => {
       if (request !== sequence.current) return

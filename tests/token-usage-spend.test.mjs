@@ -5,6 +5,7 @@ import { createRequire } from 'node:module'
 import ts from 'typescript'
 import { translate } from '../console-ui/src/i18n/locale.mjs'
 import * as usageModel from '../console-ui/src/pages/token-usage-model.mjs'
+import * as statusModel from '../console-ui/src/components/status-state-model.mjs'
 import * as spendModel from '../console-ui/src/pages/token-usage-spend-model.mjs'
 
 // 「客户花费」：zhinjs/zhin#1723 的 `plugin.root.ai-spend`。
@@ -99,8 +100,11 @@ function fixture(rpc) {
     react, 'react/jsx-runtime': require('react/jsx-runtime'),
     '../i18n': { useI18n: () => ({ locale: 'zh-CN', t: (message, values) => translate('zh-CN', message, values) }) },
     'lucide-react': new Proxy({}, { get: () => 'svg' }),
-    '@zhin.js/ui': new Proxy({}, { get: (_, name) => name === 'useContainerAtLeast' ? () => true
-      : name === 'ErrorAlert' ? ({ error }) => React.createElement('error-alert', null, error) : plain(String(name)) }),
+    '@zhin.js/ui': new Proxy({}, { get: (_, name) => name === 'useContainerAtLeast' ? () => true : plain(String(name)) }),
+    '../components/StatusState': { StatusState: ({ kind, error, title, description, compact, onRetry }) => React.createElement('status-state', {
+      kind: kind ?? statusModel.statusFromError(error).kind, detail: error.message, compact: String(Boolean(compact)), retry: String(Boolean(onRetry)), description,
+    }, title) },
+    '../components/status-state-model.mjs': statusModel,
     '../utils/plugin-rpc': { pluginRpc: (plugin, method, input) => { calls.push({ plugin, method, input }); return rpc(input, calls.length) } },
     './clipboard-copy.mjs': { copyText: async () => true },
     './token-usage-model.mjs': usageModel,
@@ -140,7 +144,7 @@ test('page section: changing the range asks for days; a failure then is shown, t
   f.setRange('last-month')
   const html = await f.load()
   assert.deepEqual(f.calls[1].input, { from: '2026-02-01', to: '2026-02-28' })
-  assert.match(html, /<error-alert>客户花费读取失败：HTTP 400/)
+  assert.match(html, /<status-state kind="error" detail="HTTP 400" compact="true" retry="true">客户花费读取失败<\/status-state>/)
   assert.match(html, /未归属/)
 })
 
@@ -165,5 +169,11 @@ test('page section: a long customer list is cut, 未归属 and 合计 stay', asy
 test('page section: one line without ai.budget, nothing on an older Host or without permission, an error otherwise', async () => {
   assert.match(await fixture(async () => ({ enabled: false })).load(), /ai\.budget/)
   for (const status of [400, 403, 404, 503]) assert.equal(await fixture(async () => { throw failure(status) }).load(), '', String(status))
-  assert.match(await fixture(async () => { throw failure(500) }).load(), /HTTP 500/)
+  // The Host's text goes to 技术详情 (StatusState), never into the sentence people read.
+  const failed = error => fixture(async () => { throw error }).load()
+  assert.equal(await failed(failure(500)), '<status-state kind="error" detail="HTTP 500" compact="false" retry="true">客户花费读取失败</status-state>')
+  assert.match(await failed(new TypeError('Failed to fetch')), /kind="disconnected".*恢复后请重试/)
+  assert.match(await fixture(async () => ({})).load(), /kind="error".* description="实例返回的花费数据格式不对/, 'our own advice stays visible')
+  // A read that timed out is not 「结果未知，不要直接重试」: reading again is safe.
+  assert.match(await failed(Object.assign(new Error('request timed out'), { status: 504 })), /kind="error"/)
 })

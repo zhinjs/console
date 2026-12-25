@@ -99,14 +99,15 @@ export default function AccessRolesPage() {
         description={i18n.t("管理 Console 权限角色，内置角色只读；聊天权限请在「账号与会话」设置。")}
         actions={<>
           <Button variant="secondary" size="sm" onClick={state.refresh} disabled={state.loading}><RefreshCw className={state.loading ? 'animate-spin' : ''} />{i18n.t("刷新")}</Button>
-          {canManage ? <Button variant="primary" size="sm" disabled={locked} onClick={() => setPending({ kind: 'edit', role: null, draft: { name: '', description: '', permissions: [] } })}><Plus />{i18n.t("新建角色")}</Button> : null}
+          {canManage ? <Button variant="primary" size="sm" disabled={locked || !state.loaded} onClick={() => setPending({ kind: 'edit', role: null, draft: { name: '', description: '', permissions: [] } })}><Plus />{i18n.t("新建角色")}</Button> : null}
         </>}
       />
       {!canManage ? <ReadOnlyNotice errorKind={state.errorKind} /> : null}
       {saved.element}
       {pending?.kind === 'edit' ? null : holdState}
       {state.error ? <IamLoadError error={state.error} kind={state.errorKind} failure={state.failure} onRetry={state.refresh} /> : null}
-      <Card className="overflow-hidden p-0">
+      {/* Nothing was ever read: the error above is the whole answer, 「还没有角色」 would be a guess. */}
+      {state.error && !state.loaded ? null : <Card className="overflow-hidden p-0">
         {state.loading && !state.loaded ? (
           <StatusState kind="loading" className="m-4" onRetry={state.refresh} placeholder={<div className="space-y-2 p-4">{[0, 1, 2].map(index => <Skeleton key={index} className="h-9" />)}</div>} />
         ) : !roles.length ? (
@@ -153,7 +154,7 @@ export default function AccessRolesPage() {
             </TableBody>
           </Table>
         )}
-      </Card>
+      </Card>}
 
       {pending?.kind === 'view' ? (
         <Dialog open onOpenChange={open => { if (!open) close() }}>
