@@ -117,6 +117,8 @@ test('resolveBotAccountCardState classifies all 6 canonical states with determin
   assert.equal(resolveBotAccountCardState({ name: 'a', adapter: 'qq', connected: false, status: 'offline', startFailure: { code: 'ECONNREFUSED', at: 1 } }), 'error')
   assert.equal(resolveBotAccountCardState({ name: 'a', adapter: 'qq', connected: false, status: 'offline' }), 'stopped')
   assert.equal(resolveBotAccountCardState({ name: 'a', adapter: 'qq', connected: false, status: 'offline', transportState: 'stopped' }), 'stopped')
+  // Older Hosts report a failed start that waits for its retry as `stopped`.
+  assert.equal(resolveBotAccountCardState({ name: 'a', adapter: 'qq', connected: false, status: 'offline', phase: 'retrying', transportState: 'stopped', lastError: { category: 'network', message: 'x', at: 1 } }), 'error')
   // Dropped or refused is not 「已手动停用」, and a retry in progress does not hide why the last one failed.
   assert.equal(resolveBotAccountCardState({ name: 'a', adapter: 'qq', connected: false, status: 'offline', transportState: 'closed' }), 'offline')
   assert.equal(resolveBotAccountCardState({ name: 'a', adapter: 'qq', connected: false, status: 'offline', transportState: 'unknown' }), 'offline')

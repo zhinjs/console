@@ -25,8 +25,9 @@ export function resolveBotAccountCardState(endpoint, options = {}) {
   if (endpoint.pendingLogin === true) return 'verify'
   if (!isConnectedOnline && (hasPendingTask || hasLoginStep)) return 'verify'
   if (isConnectedOnline) return 'online'
-  if (endpoint.transportState === 'stopped') return 'stopped'
+  // Before `stopped`: a Host may still call an account stopped while it waits for its next start attempt.
   if (readEndpointError(endpoint) !== null) return 'error'
+  if (endpoint.transportState === 'stopped') return 'stopped'
   if (endpoint.transportState === 'connecting' || endpoint.transportState === 'reconnecting') {
     return 'connecting'
   }

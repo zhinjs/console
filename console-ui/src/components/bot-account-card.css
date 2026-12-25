@@ -308,6 +308,10 @@
       gap: 0;
     }
 
+    .console-bot-card-head-actions > :first-child {
+      margin-inline-end: var(--console-space-2);
+    }
+
     .console-bot-card-chat-link span {
       position: absolute;
       width: 1px;
