@@ -119,14 +119,14 @@ test('dashboard overview renders all configured bot accounts by default without 
   assert.equal(endpoints[6].adapter, 'slack')
   assert.equal(endpoints[6].name, 'slack-workspace')
 
-  // Dashboard Overview passes all accounts directly to the responsive 2-column grid with no 6-card cap.
+  // Dashboard Overview passes all accounts directly to a grid whose columns stay wide enough for a card, with no 6-card cap.
   assert.match(page, /const accountRows = accounts\.endpoints\b/)
   assert.doesNotMatch(page, /showAllEndpoints|accounts\.endpoints\.slice\(|accounts\.endpoints\.length > 6/)
 
   const section = page.slice(page.indexOf('aria-labelledby="accounts-title"'), page.indexOf('aria-labelledby="recent-activity-title"'))
   assert.match(section, /i18n\.t\('Bot 账号'\)/)
   assert.equal(translate('en', 'Bot 账号'), 'Bot accounts')
-  assert.match(section, /grid-cols-1 gap-4 sm:grid-cols-2/)
+  assert.match(section, /repeat\(auto-fill,minmax\(min\(100%,22rem\),1fr\)\)/)
   assert.match(section, /accountRows\.map\(\(endpoint\)/)
 })
 

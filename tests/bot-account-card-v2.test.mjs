@@ -16,7 +16,7 @@ import {
   sanitizeAvatarUrl,
   telemetryGridClass,
 } from '../console-ui/src/components/bot-account-card-model.mjs'
-import { readEndpointError } from '../console-ui/src/components/endpoint-error-model.mjs'
+import { HOST_FAILURE_TEXT, localizeFailureMessage, readEndpointError } from '../console-ui/src/components/endpoint-error-model.mjs'
 import { readEndpointList } from '../console-ui/src/pages/endpoint-list-model.mjs'
 import { translate } from '../console-ui/src/i18n/locale.mjs'
 import { englishMessages } from '../console-ui/src/i18n/messages.en.mjs'
@@ -79,7 +79,7 @@ function compileBotAccountCard(locale = 'zh-CN') {
         number: (n) => String(n),
       }),
     },
-    './endpoint-error-model.mjs': { readEndpointError },
+    './endpoint-error-model.mjs': { localizeFailureMessage, readEndpointError },
     './PlatformGlyph': {
       PlatformGlyph: ({ icon, className }) => React.createElement('svg', { 'data-platform-icon': icon, className }),
     },
@@ -106,7 +106,7 @@ function compileBotAccountCard(locale = 'zh-CN') {
   return mod.exports.BotAccountCard
 }
 
-test('resolveBotAccountCardState classifies all 5 canonical states with deterministic priority', () => {
+test('resolveBotAccountCardState classifies all 6 canonical states with deterministic priority', () => {
   assert.equal(resolveBotAccountCardState({ name: 'a', adapter: 'qq', connected: true, status: 'online' }), 'online')
   assert.equal(resolveBotAccountCardState({ name: 'a', adapter: 'qq', connected: false, status: 'offline', pendingLogin: true }), 'verify')
   assert.equal(resolveBotAccountCardState({ name: 'a', adapter: 'qq', connected: false, status: 'offline', loginStep: { index: 1, total: 2, title: '扫码' } }), 'verify')
@@ -116,6 +116,13 @@ test('resolveBotAccountCardState classifies all 5 canonical states with determin
   assert.equal(resolveBotAccountCardState({ name: 'a', adapter: 'qq', connected: false, status: 'offline', lastError: { category: 'auth', message: 'Invalid token', at: 1 } }), 'error')
   assert.equal(resolveBotAccountCardState({ name: 'a', adapter: 'qq', connected: false, status: 'offline', startFailure: { code: 'ECONNREFUSED', at: 1 } }), 'error')
   assert.equal(resolveBotAccountCardState({ name: 'a', adapter: 'qq', connected: false, status: 'offline' }), 'stopped')
+  assert.equal(resolveBotAccountCardState({ name: 'a', adapter: 'qq', connected: false, status: 'offline', transportState: 'stopped' }), 'stopped')
+  // Older Hosts report a failed start that waits for its retry as `stopped`.
+  assert.equal(resolveBotAccountCardState({ name: 'a', adapter: 'qq', connected: false, status: 'offline', phase: 'retrying', transportState: 'stopped', lastError: { category: 'network', message: 'x', at: 1 } }), 'error')
+  // Dropped or refused is not 「已手动停用」, and a retry in progress does not hide why the last one failed.
+  assert.equal(resolveBotAccountCardState({ name: 'a', adapter: 'qq', connected: false, status: 'offline', transportState: 'closed' }), 'offline')
+  assert.equal(resolveBotAccountCardState({ name: 'a', adapter: 'qq', connected: false, status: 'offline', transportState: 'unknown' }), 'offline')
+  assert.equal(resolveBotAccountCardState({ name: 'a', adapter: 'qq', connected: false, status: 'offline', transportState: 'reconnecting', lastError: { category: 'auth', message: 'Invalid token', at: 1 } }), 'error')
 })
 
 test('adaptive online telemetry strip produces 2, 3, or 4 cells with zero empty placeholder cells', () => {
@@ -169,7 +176,7 @@ test('compact uptime, avatar sanitization, and platform micro-badges behave safe
   assert.equal(resolvePlatformMicroBadge('sandbox').code, 'SB')
 })
 
-test('BotAccountCard renders all 5 states cleanly in both dashboard and workbench variants', () => {
+test('BotAccountCard renders all 6 states cleanly in both dashboard and workbench variants', () => {
   const BotAccountCard = compileBotAccountCard('zh-CN')
 
   // 1. Online (4-cell strip, dashboard variant with platform badge + no-referrer avatar)
@@ -261,7 +268,32 @@ test('BotAccountCard renders all 5 states cleanly in both dashboard and workbenc
   assert.match(connectingHtml, /正在建立连接…/)
   assert.match(connectingHtml, /animate-spin/)
 
-  // 5. Stopped
+  // 5. Offline
+  const offlineHtml = renderToStaticMarkup(
+    React.createElement(BotAccountCard, {
+      variant: 'workbench',
+      endpoint: { name: 'napcat-01', adapter: 'napcat', connected: false, status: 'offline', transportState: 'closed' },
+    }),
+  )
+  assert.match(offlineHtml, /data-state="offline"/)
+  assert.match(offlineHtml, /账号没有停用，但现在没连上/)
+  assert.doesNotMatch(offlineHtml, /已手动停用|启动账号/)
+
+  // An older Host calls the transport of a retrying account stopped: the card must not repeat it.
+  const retryingHtml = renderToStaticMarkup(
+    React.createElement(BotAccountCard, {
+      variant: 'workbench',
+      endpoint: { name: 'napcat-02', adapter: 'napcat', connected: false, status: 'offline', transportState: 'stopped',
+        transportLabel: '已停用', lastError: { code: 'x', message: 'connect ECONNREFUSED', category: 'network' } },
+      onEdit: () => {},
+    }),
+  )
+  assert.match(retryingHtml, /data-state="error"/)
+  assert.doesNotMatch(retryingHtml, /已停用/)
+  assert.match(retryingHtml, /编辑账号/)
+  assert.doesNotMatch(retryingHtml, /修改凭据/)
+
+  // 6. Stopped
   const stoppedHtml = renderToStaticMarkup(
     React.createElement(BotAccountCard, {
       variant: 'workbench',
@@ -283,6 +315,7 @@ test('BotAccountCard renders all 5 states cleanly in both dashboard and workbenc
 test('BotAccountCard translates cleanly to English with zero leftover CJK copy', () => {
   const BotAccountCardEn = compileBotAccountCard('en')
   const samples = [
+    { name: 'offline-bot', adapter: 'napcat', connected: false, status: 'offline', transportState: 'closed' },
     { name: 'a', adapter: 'qq', connected: true, status: 'online', messageStats: { sent: 5, received: 10 }, contacts: { friends: 3, groups: 2 } },
     { name: 'b', adapter: 'qq', connected: false, status: 'offline', pendingLogin: true },
     { name: 'c', adapter: 'qq', connected: false, status: 'offline', transportState: 'connecting' },
@@ -341,4 +374,10 @@ test('BotAccountCard strictly follows @zhin.js/ui soft-card primitives and CSS t
   assert.match(cardCss, /--console-tint-1/)
   assert.match(cardCss, /--console-chart-1/)
   assert.match(cardCss, /--console-chart-2/)
+})
+
+test('the Host’s English start-failure summaries read in the operator’s language', () => {
+  assert.equal(localizeFailureMessage('The platform could not be reached (ECONNREFUSED)'), '连不上对方，请检查地址和端口，并确认对方程序正在运行 (ECONNREFUSED)')
+  assert.equal(localizeFailureMessage('Bad credentials (401)'), 'Bad credentials (401)')
+  for (const text of Object.values(HOST_FAILURE_TEXT)) assert.ok(Object.hasOwn(englishMessages, text), `Missing English entry for ${text}`)
 })

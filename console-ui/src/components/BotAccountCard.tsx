@@ -37,7 +37,7 @@ import {
 } from '@zhin.js/ui'
 import { adapterManageHref, endpointHref } from '../console-routes.mjs'
 import { useI18n } from '../i18n'
-import { readEndpointError } from './endpoint-error-model.mjs'
+import { localizeFailureMessage, readEndpointError } from './endpoint-error-model.mjs'
 import {
   buildOnlineTelemetryCells,
   formatCompactCount,
@@ -129,6 +129,7 @@ const STATE_TO_STATUS_TONE: Record<BotAccountCardState, StatusTone> = {
   connecting: 'progress',
   verify: 'warn',
   error: 'danger',
+  offline: 'warn',
   stopped: 'neutral',
 }
 
@@ -185,6 +186,8 @@ export function BotAccountCard({
   const state = resolveBotAccountCardState(endpoint, { hasPendingLoginTask })
   const endpointError = state === 'error' ? readEndpointError(endpoint) : null
 
+  const errorMessage = endpointError ? localizeFailureMessage(endpointError.message, i18n.t) : ''
+
   const displayName = endpoint.nickname?.trim() || endpoint.name
   const safeAvatarUrl = sanitizeAvatarUrl(endpoint.avatarUrl)
   const showAvatar = safeAvatarUrl !== null && !imgFailed
@@ -202,12 +205,16 @@ export function BotAccountCard({
           ? i18n.t('需验证')
           : state === 'error'
             ? i18n.t('连接失败')
-            : i18n.t('已停用'))
+            : state === 'offline'
+              ? i18n.t('离线')
+              : i18n.t('已停用'))
 
   const statusPillText = state === 'online' && uptime ? `${baseStatusLabel} ${uptime}` : baseStatusLabel
 
+  // An older Host also calls a failed or retrying account's transport stopped; the status above is the truth.
+  const contradictsState = state === 'error' && endpoint.transportState === 'stopped'
   const protocolLabel =
-    isWorkbench && endpoint.transportLabel?.trim()
+    isWorkbench && endpoint.transportLabel?.trim() && !contradictsState
       ? `${endpoint.adapter} · ${endpoint.transportLabel.trim()}`
       : endpoint.adapter
 
@@ -227,6 +234,8 @@ export function BotAccountCard({
   const telemetryCells = state === 'online' ? buildOnlineTelemetryCells(endpoint) : []
   const footerMeta = resolveFooterStatusMeta(state, endpoint, endpointError)
   const footerMetaText = footerMeta.localized ? i18n.t(footerMeta.text) : footerMeta.text
+  // 「修改凭据」 only when the credentials are the problem: a kicked QQ or an unreachable address is not.
+  const errorEditLabel = endpointError?.category === 'auth' ? i18n.t('修改凭据') : i18n.t('编辑账号')
   const pendingTotal = (endpoint.pendingRequestCount ?? 0) + (endpoint.pendingNoticeCount ?? 0)
 
   const retryHandler = onRetry ?? onRestart
@@ -501,7 +510,9 @@ export function BotAccountCard({
                 ? 'verify-callout'
                 : state === 'connecting'
                   ? 'connecting-strip'
-                  : 'stopped-note'
+                  : state === 'offline'
+                    ? 'offline-note'
+                    : 'stopped-note'
           }
           data-tone={
             state === 'error'
@@ -514,7 +525,7 @@ export function BotAccountCard({
           }
           role={state === 'stopped' ? undefined : 'status'}
           className="console-bot-card-callout"
-          title={state === 'error' && endpointError ? `${footerMetaText}: ${endpointError.message}` : undefined}
+          title={state === 'error' && endpointError ? `${footerMetaText}: ${errorMessage}` : undefined}
         >
           <div className="console-bot-card-callout-body">
             {state === 'error' ? (
@@ -527,12 +538,14 @@ export function BotAccountCard({
 
             <span className="console-bot-card-callout-text">
               {state === 'error'
-                ? (endpointError ? `${footerMetaText} · ${endpointError.message}` : i18n.t('连接失败'))
+                ? (endpointError ? `${footerMetaText} · ${errorMessage}` : i18n.t('连接失败'))
                 : state === 'verify'
                   ? (endpoint.loginStep?.title ? i18n.t(endpoint.loginStep.title) : i18n.t('等待安全验证 / 扫码登录'))
                   : state === 'connecting'
                     ? (endpoint.transportLabel?.trim() || i18n.t('正在建立连接…'))
-                    : i18n.t('已手动停用，随时可重新启动')}
+                    : state === 'offline'
+                      ? i18n.t('账号没有停用，但现在没连上')
+                      : i18n.t('已手动停用，随时可重新启动')}
             </span>
           </div>
 
@@ -556,11 +569,11 @@ export function BotAccountCard({
                 ) : null}
                 {onEdit ? (
                   <Button type="button" size="sm" variant="secondary" onClick={onEdit}>
-                    {i18n.t('修改凭据')}
+                    {errorEditLabel}
                   </Button>
                 ) : (
                   <Button asChild size="sm" variant="secondary">
-                    <Link to={editHref}>{i18n.t('修改凭据')}</Link>
+                    <Link to={editHref}>{errorEditLabel}</Link>
                   </Button>
                 )}
               </>

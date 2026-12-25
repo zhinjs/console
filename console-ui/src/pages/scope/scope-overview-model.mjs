@@ -162,3 +162,11 @@ const PLATFORM_LABELS = Object.freeze({
   telegram: 'Telegram', discord: 'Discord', lark: '飞书 Lark', feishu: '飞书 Lark', dingtalk: '钉钉 DingTalk', wecom: '企业微信', 'work-weixin': '企业微信',
   slack: 'Slack', kook: 'KOOK', line: 'LINE', email: 'Email', github: 'GitHub', sandbox: 'Sandbox',
 })
+
+/** Changes when an account connected, dropped, failed or appeared; not with message counters. */
+export function accountStateSignature(accounts = []) {
+  return accounts
+    .map(account => [account.name, account.status, account.transportState, account.connectedAt, account.lastError?.at, account.startFailure?.at].map(value => value ?? '').join('\u0001'))
+    .sort()
+    .join('\u0000')
+}

@@ -1,6 +1,6 @@
 import type { EndpointErrorInfo } from './endpoint-error-model.mjs'
 
-export type BotAccountCardState = 'online' | 'connecting' | 'verify' | 'error' | 'stopped'
+export type BotAccountCardState = 'online' | 'connecting' | 'verify' | 'error' | 'offline' | 'stopped'
 
 export interface BotAccountTelemetryCell {
   id: 'sent' | 'received' | 'friends' | 'groups' | 'channels'

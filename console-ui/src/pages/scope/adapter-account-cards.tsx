@@ -137,7 +137,7 @@ export function AdapterAccountCards({ scope, data }: { scope: Scope; data: Endpo
                 <BotAccountCard
                   key={`stopped\u0000${row.key}`}
                   variant="workbench"
-                  endpoint={{ name: row.endpointId, adapter, connected: false, status: 'offline', ...(row.connection?.nickname ? { nickname: row.connection.nickname } : {}) }}
+                  endpoint={{ name: row.endpointId, adapter, connected: false, status: 'offline', transportState: row.enabled ? 'unknown' : 'stopped', ...(row.connection?.nickname ? { nickname: row.connection.nickname } : {}) }}
                   statusLabelOverride={row.state.label}
                   detailHref={endpointHref(adapter, row.endpointId)}
                   verifyHref={verifyHref(row.endpointId)}

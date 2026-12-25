@@ -18,3 +18,7 @@ export interface NormalizedEndpointError {
 export declare const ENDPOINT_ERROR_CATEGORY_LABELS: Readonly<Record<EndpointErrorCategory, string>>
 
 export declare function readEndpointError(endpoint: EndpointErrorLike | null | undefined): NormalizedEndpointError | null
+
+export const HOST_FAILURE_TEXT: Readonly<Record<string, string>>
+
+export function localizeFailureMessage(message: string, t?: (text: string) => string): string

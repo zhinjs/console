@@ -308,6 +308,10 @@
       gap: 0;
     }
 
+    .console-bot-card-head-actions > :first-child {
+      margin-inline-end: var(--console-space-2);
+    }
+
     .console-bot-card-chat-link span {
       position: absolute;
       width: 1px;
@@ -498,6 +502,15 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /* The end of an error says what to do: wrap it instead of cutting it off. */
+  .console-bot-card-callout[data-tone="danger"] .console-bot-card-callout-text {
+    display: -webkit-box;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
   }
 
   .console-bot-card-callout-actions {

@@ -2,7 +2,7 @@ import { readEndpointError } from './endpoint-error-model.mjs'
 
 /**
  * Pure presentation model for the universal `<BotAccountCard>` v2 component.
- * Covers the 5 canonical states (`online`, `connecting`, `verify`, `error`, `stopped`),
+ * Covers the 6 canonical states (`online`, `connecting`, `verify`, `error`, `offline`, `stopped`),
  * adaptive 2/3/4-cell telemetry strip, compact uptime formatting, and platform micro-badges.
  */
 
@@ -12,7 +12,9 @@ function isNonNegativeNumber(value) {
 
 /**
  * Resolve the single canonical visual state for an account card.
- * Priority: verify (pending login / challenge) > online > connecting > error > stopped.
+ * Priority: verify (pending login / challenge) > online > error > connecting > offline > stopped.
+ * An account still retrying shows why the last attempt failed. `stopped` means switched off: the Host
+ * says so, or the caller has no runtime state; any other unconnected account is `offline`.
  */
 export function resolveBotAccountCardState(endpoint, options = {}) {
   if (!endpoint || typeof endpoint !== 'object') return 'stopped'
@@ -23,11 +25,13 @@ export function resolveBotAccountCardState(endpoint, options = {}) {
   if (endpoint.pendingLogin === true) return 'verify'
   if (!isConnectedOnline && (hasPendingTask || hasLoginStep)) return 'verify'
   if (isConnectedOnline) return 'online'
+  // Before `stopped`: a Host may still call an account stopped while it waits for its next start attempt.
+  if (readEndpointError(endpoint) !== null) return 'error'
+  if (endpoint.transportState === 'stopped') return 'stopped'
   if (endpoint.transportState === 'connecting' || endpoint.transportState === 'reconnecting') {
     return 'connecting'
   }
-  if (readEndpointError(endpoint) !== null) return 'error'
-  return 'stopped'
+  return endpoint.transportState ? 'offline' : 'stopped'
 }
 
 /**
@@ -122,6 +126,7 @@ export function resolveFooterStatusMeta(state, endpoint, endpointError = null) {
       localized: true,
     }
   }
+  if (state === 'offline') return { text: '离线', localized: true }
   return { text: '已停用', localized: true }
 }
 

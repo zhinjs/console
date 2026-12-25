@@ -43,3 +43,5 @@ export function conversationHighlights(items?: readonly ConversationItem[], limi
 export const ONBOARDING_PLATFORMS: readonly OnboardingPlatform[]
 export function onboardingTarget(platform: OnboardingPlatform, registeredPaths: ReadonlySet<string>): { to: string; install: boolean }
 export function platformLabel(adapter: string): string
+
+export function accountStateSignature(accounts?: readonly ScopeEndpoint[]): string
