@@ -87,6 +87,13 @@ test('what failed ahead is asked again, except after a sign-out', async () => {
   assert.equal(state.requests.length, sent)
 })
 
+test('a refusal is an answer, not asked again', async () => {
+  const { state, fetchAhead, apiFetchAhead } = setup(() => new Response('{}', { status: 403 }))
+  fetchAhead(['/api/stats'])
+  assert.equal((await apiFetchAhead('/api/stats', { signal })).status, 403)
+  assert.equal(state.requests.length, 1)
+})
+
 test('an answer that came in time is still readable after the time limit', async (t) => {
   const limit = new AbortController()
   t.mock.method(AbortSignal, 'timeout', () => limit.signal)

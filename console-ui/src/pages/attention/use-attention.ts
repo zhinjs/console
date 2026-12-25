@@ -180,7 +180,11 @@ const attentionAhead = createAheadRead<object>()
 export async function startAttention(next: Locale): Promise<void> {
   if (subscribers > 0 || !hasConsolePermission('status.view')) return
   locale = next
-  await attentionAhead.start(next, () => refreshAttention().then(() => ({})))
+  await attentionAhead.start(next, () => refreshAttention().then(() => {
+    // Whoever shows the list first asks again.
+    if (state.status === 'error') throw state.error
+    return {}
+  }))
 }
 
 function start(): () => void {

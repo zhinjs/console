@@ -51,7 +51,8 @@ export function fetchAhead(paths: readonly string[]): void {
 /** With its body: the time limit must not cut off an answer that waits here. */
 async function readWhole(path: string, signal: AbortSignal): Promise<Response> {
   const response = await apiFetch(path, { signal })
-  if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  // A refusal (4xx) is an answer; a Host coming up may do better when asked again.
+  if (response.status >= 500) throw new Error(`HTTP ${response.status}`)
   const { status, statusText, headers } = response
   return new Response(await response.text(), { status, statusText, headers })
 }
