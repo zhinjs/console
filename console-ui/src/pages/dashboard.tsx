@@ -877,7 +877,7 @@ export default function HomePage() {
               </div>
 
               {accountRows.length > 0 ? (
-                <div className={accountRows.length === 1 ? 'grid grid-cols-1 gap-4' : accountRows.length === 2 ? 'grid grid-cols-1 gap-4 sm:grid-cols-2' : 'grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3'}>
+                <div className={accountRows.length === 1 ? 'grid grid-cols-1 gap-4' : 'grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))]'}>
                   {accountRows.map((endpoint) => {
                     const tone = endpointStatusTone(endpoint, accounts.tasks)
                     const fallbackLabel = endpointStatusLabel(endpoint, i18n.t, accounts.tasks)

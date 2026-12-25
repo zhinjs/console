@@ -279,6 +279,20 @@ test('BotAccountCard renders all 6 states cleanly in both dashboard and workbenc
   assert.match(offlineHtml, /账号没有停用，但现在没连上/)
   assert.doesNotMatch(offlineHtml, /已手动停用|启动账号/)
 
+  // An older Host calls the transport of a retrying account stopped: the card must not repeat it.
+  const retryingHtml = renderToStaticMarkup(
+    React.createElement(BotAccountCard, {
+      variant: 'workbench',
+      endpoint: { name: 'napcat-02', adapter: 'napcat', connected: false, status: 'offline', transportState: 'stopped',
+        transportLabel: '已停用', lastError: { code: 'x', message: 'connect ECONNREFUSED', category: 'network' } },
+      onEdit: () => {},
+    }),
+  )
+  assert.match(retryingHtml, /data-state="error"/)
+  assert.doesNotMatch(retryingHtml, /已停用/)
+  assert.match(retryingHtml, /编辑账号/)
+  assert.doesNotMatch(retryingHtml, /修改凭据/)
+
   // 6. Stopped
   const stoppedHtml = renderToStaticMarkup(
     React.createElement(BotAccountCard, {

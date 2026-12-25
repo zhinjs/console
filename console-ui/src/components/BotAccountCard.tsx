@@ -211,8 +211,10 @@ export function BotAccountCard({
 
   const statusPillText = state === 'online' && uptime ? `${baseStatusLabel} ${uptime}` : baseStatusLabel
 
+  // An older Host also calls a failed or retrying account's transport stopped; the status above is the truth.
+  const contradictsState = state === 'error' && endpoint.transportState === 'stopped'
   const protocolLabel =
-    isWorkbench && endpoint.transportLabel?.trim()
+    isWorkbench && endpoint.transportLabel?.trim() && !contradictsState
       ? `${endpoint.adapter} · ${endpoint.transportLabel.trim()}`
       : endpoint.adapter
 
