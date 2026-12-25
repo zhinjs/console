@@ -24,6 +24,7 @@ import { apiFetch } from '../utils/auth'
 import { useInboxCacheScope } from '../utils/useInboxCacheScope'
 import { isInboxCacheScopeActive } from '../utils/inbox-cache'
 import { ScheduleExecutions } from './ScheduleExecutions'
+import { ScheduleReadFailure } from './ScheduleReadFailure'
 import './cron.css'
 import { useLogPanel } from '../components/log-panel/LogPanel'
 
@@ -169,7 +170,7 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
   const [memoryCrons, setMemoryCrons] = useState<MemoryCron[]>([])
   const [persistentCrons, setPersistentCrons] = useState<PersistentCron[]>([])
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<unknown>(null)
   const [addDialogOpen, setAddDialogOpen] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [newCron, setNewCron] = useState<{ cronExpression: string; scheduleKind: ScheduleKind; prompt: string; label: string; agent: string }>({ cronExpression: '', scheduleKind: 'solar', prompt: '', label: '', agent: '' })
@@ -233,7 +234,7 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
           setAssistantOff(featureDisabledState(data, i18n.locale)?.description ?? null)
         })
     } catch (err) {
-      if (current()) setError((err as Error).message)
+      if (current()) setError(err)
     } finally {
       if (current()) setLoading(false)
     }
@@ -449,10 +450,7 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
       {/* Outside the loading / error states: an unknown outcome stays visible while the list is re-read or fails. */}
       {receiptOnPage ? <ActionReceipt controller={receipt} /> : null}
       <div>
-          {loading ? <StatusState kind="loading" placeholder={<div className="grid grid-cols-1 gap-4">{[...Array(3)].map((_, i) => <Skeleton key={i} className="h-32" />)}</div>} /> : error ? <div className="space-y-3">
-            <Alert variant="destructive"><AlertCircle className="h-4 w-4" /><AlertDescription>{error}</AlertDescription></Alert>
-            <Button variant="secondary" size="sm" onClick={() => { setError(null); setLoading(true); void fetchCrons() }}><RefreshCw />{i18n.t("重试")}</Button>
-          </div> : <>
+          {loading ? <StatusState kind="loading" placeholder={<div className="grid grid-cols-1 gap-4">{[...Array(3)].map((_, i) => <Skeleton key={i} className="h-32" />)}</div>} /> : error ? <ScheduleReadFailure error={error} onRetry={() => { setError(null); setLoading(true); void fetchCrons() }} /> : <>
       {assistantOff ? <Alert role="status">
         <AlertDescription><strong>{i18n.t("定时 AI 任务未启用")}</strong> {assistantOff}</AlertDescription>
       </Alert> : !readOnly && !persistentAvailable && <Alert>

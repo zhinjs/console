@@ -73,6 +73,7 @@ function fixture({ readOnly = false, available = true, jobs = [], deferJobs = fa
     '../utils/console-access.mjs': { hasConsolePermission: () => !readOnly }, './cron-schedule.mjs': { describeCron, relativeUntil },
     './assistant-jobs-model.mjs': { validateAssistantJobs, explainJobError }, './task-hub-model.mjs': { taskTabHref }, './schedule-memory-model.mjs': scheduleMemory, './schedule-target-model.mjs': scheduleTarget, './schedule-agent-model.mjs': scheduleAgent, '../utils/feature-disabled.mjs': featureDisabled,
     './ScheduleExecutions': { ScheduleExecutions: 'schedule-executions' },
+    './ScheduleReadFailure': { ScheduleReadFailure: 'schedule-read-failure' },
     '../components/log-panel/LogPanel': { useLogPanel: () => ({ available: false, open() {} }) },
     '../utils/auth': { apiFetch: (url, options) => new Promise((resolve, reject) => { httpCalls.push({ url, options, resolve, reject, scope: authority.current() }); if (!deferJobs) resolve({ ok: true, json: async () => ({ success: true, data: { jobs, eventsActive: false } }) }) }) }, './cron.css': {},
   }, { window: { setInterval: () => 1, clearInterval: () => {} }, setTimeout: callback => { timers.push(callback); return timers.length }, clearTimeout: () => {} })
@@ -158,6 +159,7 @@ const timeout = () => Object.assign(new Error('REST request failed'), { details:
 /** Runs `fn` with the clock moved `ms` ahead, the way a person waits before pressing 确认执行. */
 const later = (ms, fn) => { const real = Date.now, at = real() + ms; Date.now = () => at; try { return fn() } finally { Date.now = real } }
 const confirmDanger = f => { receiptOf(f.tree).props.controller.confirm(); f.render(); later(1000, () => receiptOf(f.tree).props.controller.confirm()); f.render() }
+const readFailure = tree => elements(tree).find(node => node.type === 'schedule-read-failure')
 const listed = (rows = persistent) => ({ persistent: rows, memory, capabilities: { persistent: true } })
 
 test('pause/resume send their exact calls through the receipt; delete waits for the receipt\'s danger confirmation', async () => {
@@ -253,8 +255,19 @@ test('an unknown outcome stays on the page while the list is re-read or fails to
   button(f.tree, '刷新').props.onClick(); f.render()
   assert.equal(receiptOf(f.tree)?.props.controller.state.phase, 'unknown', 'visible while loading')
   const read = f.calls.at(-1); assert.equal(read.input.type, 'schedule:list'); read.answered = true; read.reject(timeout()); await f.settle()
-  assert.ok(text(f.tree).includes('REST request failed'), 'the list failed')
+  assert.equal(readFailure(f.tree)?.props.error.message, 'REST request failed', 'the list failed')
   assert.equal(receiptOf(f.tree)?.props.controller.state.phase, 'unknown', 'visible when the list fails')
+  f.close()
+})
+
+test('a failed list hands over the thrown error itself, and 重试 reads the list again', async () => {
+  const f = fixture({ autoLoad: false }), error = timeout()
+  const first = f.calls[0]; first.answered = true; first.reject(error); await f.settle()
+  assert.equal(readFailure(f.tree).props.error, error, 'not only its message: the code and Host reply classify it')
+  readFailure(f.tree).props.onRetry(); f.render()
+  assert.equal(readFailure(f.tree), undefined); assert.equal(f.calls.length, 2)
+  f.answer('schedule:list', listed()); await f.settle()
+  assert.ok(row(f.tree, 'task:daily')); assert.equal(readFailure(f.tree), undefined)
   f.close()
 })
 
@@ -328,7 +341,7 @@ for (const change of ['switchHost', 'switchCredential']) {
 
   test(`actual old errors and all captured write callbacks retire on ${change}`, async () => {
     const failure = fixture({ autoLoad: false }); failure.calls[0].reject(new Error('private A failure')); await failure.settle()
-    assert.ok(text(failure.tree).includes('private A failure')); failure[change](); failure.render(); assert.ok(!text(failure.tree).includes('private A failure')); failure.close()
+    assert.equal(readFailure(failure.tree)?.props.error.message, 'private A failure'); failure[change](); failure.render(); assert.equal(readFailure(failure.tree), undefined); failure.close()
     for (const action of ['pause', 'resume', 'delete', 'create']) {
       const f = fixture(); await f.settle()
       let handler
