@@ -9,6 +9,6 @@ test('database save feedback separates actionable duplicate errors from diagnost
   assert.equal(result.details,message)
  }
  const result=databaseSaveError(new Error('SQLITE_BUSY'))
- assert.ok(result.text.includes('当前输入已保留'))
+ assert.equal(result.text,'数据库正忙，当前输入已保留。请稍后重试。')
  assert.equal(result.details,'SQLITE_BUSY')
 })

@@ -14,7 +14,7 @@
  * - `conflict`            修订冲突：别人先改了（409 `conflict` / 写结果 `status: 'conflict'`），需重新读取
  * - `instance-unavailable` 实例不可用：网关在但 Zhin 实例没在答（503 `instance_unavailable`、
  *                         504 `instance_timeout`、502 `instance_error`，带 Retry-After）；`instance` 区分三种
- * - `database-busy`       数据库忙（503 `database_busy`，带 Retry-After）
+ * - `database-busy`       数据库忙（503 `database_busy`，带 Retry-After；或实例原样带回的 SQLite 忙报错）
  * - `needs-configuration` 需要配置（安装结果带 `needsConfiguration`）
  * - `disconnected`        与 Host 断开
  * - `error`               其他失败
@@ -143,6 +143,17 @@ function lockedByOf(error, message) {
   return zh ? LOCK_LEVELS[zh.slice(1).findIndex(Boolean)] : undefined
 }
 
+/**
+ * SQLite's own busy texts. The instance answers an exhausted busy retry with the raw driver message
+ * and no code, and 「database is locked」 is another connection holding the file, not a feature lock.
+ */
+const SQLITE_BUSY_TEXT = /\bSQLITE_(?:BUSY|LOCKED)|\bdatabase (?:table |schema )?is locked\b/iu
+
+/** A named level still means a feature lock, even for a plugin called `database`. */
+function sqliteBusyOf(error, serverCode, message) {
+  return !serverCode && SQLITE_BUSY_TEXT.test(message) && !lockedByOf(error, message)
+}
+
 function retryAfterOf(error, message) {
   const details = isRecord(error) && isRecord(error.details) ? error.details : {}
   for (const value of [isRecord(error) ? error.retryAfter : undefined, details.retryAfter, details.retryAfterSeconds]) {
@@ -181,7 +192,8 @@ export function statusFromError(error) {
   if (failure === 'refused' && (httpStatus === 401 || httpStatus === 403)) return { ...base, kind: 'forbidden' }
   if (failure === 'refused') return { ...base, kind: 'error' }
 
-  if (serverCode === 'locked' || (!serverCode && /\blocked\b|lockedBy|已在\s*(?:全局|适配器|账号)\S*\s*禁用|已被\S*层停用/iu.test(message))) {
+  const sqliteBusy = sqliteBusyOf(error, serverCode, message)
+  if (serverCode === 'locked' || (!serverCode && !sqliteBusy && /\blocked\b|lockedBy|已在\s*(?:全局|适配器|账号)\S*\s*禁用|已被\S*层停用/iu.test(message))) {
     const lockedBy = lockedByOf(error, message)
     return { ...base, kind: 'locked', ...(lockedBy ? { lockedBy } : {}) }
   }
@@ -196,7 +208,7 @@ export function statusFromError(error) {
     const outcome = said ?? (instance === 'unavailable' ? 'not-dispatched' : 'unknown')
     return { ...base, kind: 'instance-unavailable', instance, outcome, retryAfterSeconds }
   }
-  if (serverCode === 'database_busy' || /数据库正忙|database (?:is )?busy/iu.test(message)) {
+  if (serverCode === 'database_busy' || sqliteBusy || /数据库正忙|database (?:is )?busy/iu.test(message)) {
     const retryAfterSeconds = retryAfterOf(error, message)
     return { ...base, kind: 'database-busy', ...(retryAfterSeconds ? { retryAfterSeconds } : {}) }
   }
