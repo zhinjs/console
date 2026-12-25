@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { GitMerge, Pencil, RefreshCw, Scissors, Search, ShieldAlert, UserRound } from 'lucide-react'
+import { Ban, GitMerge, Pencil, RefreshCw, Scissors, Search, ShieldAlert, UserRound } from 'lucide-react'
 import { useI18n } from '../../i18n'
 import { Alert, AlertDescription, Badge, Button, Card, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, PageHeader, PageShell, Skeleton } from '@zhin.js/ui'
 import { StatusState } from '../../components/StatusState'
@@ -15,6 +15,8 @@ import {
   filterPrincipals, isMissingIdentityRpc, isSimulatedOnly, lastSeen, mergeRequest, principalActions, principalName, principalsListPlan, readPrincipals, settlePrincipalLists,
   renameRequest, splitRequest, type ChatIdentityView, type ChatPrincipalView,
 } from '../../scope/chat-identity-model.mjs'
+import { blocksOfIdentity, type ChatBlockView } from '../../scope/chat-blocks-model.mjs'
+import { BlockDialog, ChatBlocksSection, useBlockScopeLabel, useChatBlocks } from './ChatBlocks'
 import '../admin-pages.css'
 import '../../scope/chat-roles.css'
 
@@ -43,9 +45,11 @@ export default function ChatMembersPage() {
   const [state, setState] = useState<ListState>({ status: 'loading' })
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState<Editing | null>(null)
+  const [blocking, setBlocking] = useState<{ principal?: ChatPrincipalView } | null>(null)
   const ticket = useRef(0)
   // Without global iam.manage the Host answers only per adapter: ask for each managed adapter.
   const adapters = scopedAdapters('iam.manage', access).join('\u0000')
+  const { state: blocks, refresh: refreshBlocks } = useChatBlocks(adapters)
   const load = useCallback(() => {
     const current = ++ticket.current
     // One adapter failing (or an alias that is not a scope key) leaves the others listed.
@@ -62,12 +66,14 @@ export default function ChatMembersPage() {
   const shown = useMemo(() => filterPrincipals(principals, query), [principals, query])
   // A list reply means the caller manages at least the scopes it shows (the Host filtered it).
   const manage = state.status === 'ready'
+  const refresh = () => { load(); refreshBlocks() }
   return (
     <PageShell>
       <PageHeader title={i18n.t('聊天成员')}
         description={i18n.t('核对、归并或拆分同一人在多平台的聊天身份。')}
-        actions={<Button variant="secondary" size="sm" onClick={load} disabled={state.status === 'loading'}><RefreshCw className={state.status === 'loading' ? 'animate-spin' : ''} />{i18n.t('刷新')}</Button>} />
+        actions={<Button variant="secondary" size="sm" onClick={refresh} disabled={state.status === 'loading'}><RefreshCw className={state.status === 'loading' ? 'animate-spin' : ''} />{i18n.t('刷新')}</Button>} />
       <MyChatIdentitySection highlight={params.get('me') === '1'} />
+      <ChatBlocksSection state={blocks} onRefresh={refreshBlocks} onAdd={() => setBlocking({})} />
       <ObjectSection title={i18n.t('全部成员')} description={i18n.t('有全局 iam.manage 时列出全部成员；只在部分适配器上有 iam.manage 时，只列出这些适配器上的身份，同一个人在其他适配器上的身份只显示数量。')}>
         {state.status === 'unsupported' ? <StatusState kind="unsupported" description={i18n.t('当前 Host 不支持聊天成员管理，升级后可用。')} />
           : state.status === 'failed' ? <StatusState error={state.error} onRetry={load} permissions={['iam.manage']} />
@@ -89,23 +95,33 @@ export default function ChatMembersPage() {
               {!principals.length ? <StatusState kind="empty" title={i18n.t('还没有「人」')} description={i18n.t('授予角色、绑定或归并后，这里会列出对应的人。')} />
                 : !shown.length ? <StatusState kind="empty" title={i18n.t('没有匹配的成员')} />
                 : <div className="console-chat-members" role="list" aria-label={i18n.t('全部成员')}>
-                  {shown.map(principal => <MemberCard key={principal.id} principal={principal} manage={manage} globalManage={globalManage} onEdit={setEditing} />)}
+                  {shown.map(principal => <MemberCard key={principal.id} principal={principal} manage={manage} globalManage={globalManage} onEdit={setEditing}
+                    blocks={blocks.status === 'ready' ? blocks.blocks : null} onBlock={() => setBlocking({ principal })} />)}
                 </div>}
             </>
           )}
       </ObjectSection>
       {editing ? <EditDialog editing={editing} principals={principals} onClose={() => setEditing(null)} onDone={() => { setEditing(null); load() }} /> : null}
+      {blocking ? <BlockDialog adapters={adapters ? adapters.split('\u0000') : []}
+        {...(blocking.principal ? { identities: blocking.principal.identities, name: principalName(blocking.principal) } : {})}
+        onClose={() => setBlocking(null)} onDone={() => { setBlocking(null); refreshBlocks() }} /> : null}
     </PageShell>
   )
 }
 
-function MemberCard({ principal, manage, globalManage, onEdit }: {
+function MemberCard({ principal, manage, globalManage, onEdit, blocks, onBlock }: {
   principal: ChatPrincipalView
   manage: boolean
   globalManage: boolean
   onEdit: (editing: Editing) => void
+  /** null while the blocklist is unknown (loading, failed or an older Host). */
+  blocks: readonly ChatBlockView[] | null
+  onBlock: () => void
 }) {
   const i18n = useI18n()
+  const scopeLabel = useBlockScopeLabel()
+  // An owner cannot be blocked; a simulated sender never speaks.
+  const canBlock = manage && !!blocks && !isSimulatedOnly(principal) && !principal.roles.some(role => role.role === 'owner')
   const actions = principalActions(principal, { manage, globalManage })
   const seen = lastSeen(principal)
   return (
@@ -125,6 +141,7 @@ function MemberCard({ principal, manage, globalManage, onEdit }: {
             {principal.identities.map(identity => (
               <span key={`${identity.adapter}/${identity.userId}`} className="console-chat-member-identity">
                 <IdentityChip identity={identity} />
+                {blocks?.length ? <BlockedBadge scopes={blocksOfIdentity(blocks, identity, principal).map(scopeLabel)} /> : null}
                 {actions.split ? <Button variant="ghost" size="sm" onClick={() => onEdit({ kind: 'split', principal, identity })} aria-label={i18n.t('拆分 {0}', [`${identity.adapter} / ${identity.userId}`])}><Scissors /></Button> : null}
               </span>
             ))}
@@ -147,15 +164,22 @@ function MemberCard({ principal, manage, globalManage, onEdit }: {
           <span>{principal.consoleLink ? <>{principal.consoleLink.consoleDisplayName ?? principal.consoleLink.consoleUserId} <code className="console-access-id">{principal.consoleLink.consoleUserId}</code></> : <span className="console-admin-note">{globalManage ? i18n.t('未链接') : i18n.t('需要全局 iam.manage 才能查看')}</span>}</span>
         </div>
       </div>
-      {actions.rename || actions.merge || actions.needsGlobal ? (
+      {actions.rename || actions.merge || actions.needsGlobal || canBlock ? (
         <div className="console-chat-member-actions">
           {actions.rename ? <Button variant="secondary" size="sm" onClick={() => onEdit({ kind: 'rename', principal })}><Pencil />{i18n.t('改名')}</Button> : null}
           {actions.merge ? <Button variant="secondary" size="sm" onClick={() => onEdit({ kind: 'merge', principal })}><GitMerge />{i18n.t('归并另一个人…')}</Button> : null}
+          {canBlock ? <Button variant="secondary" size="sm" onClick={onBlock} aria-label={i18n.t('拉黑 {0}', [principalName(principal)])}><Ban />{i18n.t('拉黑…')}</Button> : null}
           {actions.needsGlobal ? <span className="console-admin-note"><ShieldAlert aria-hidden="true" />{i18n.t('持有全局角色：改名、归并或拆分需要全局 iam.manage')}</span> : null}
         </div>
       ) : null}
     </Card>
   )
+}
+
+function BlockedBadge({ scopes }: { scopes: readonly string[] }) {
+  const i18n = useI18n()
+  if (!scopes.length) return null
+  return <Badge variant="warning" size="sm" className="console-chat-blocked-badge" title={scopes.join(i18n.t('、'))}>{i18n.t('已拉黑')}</Badge>
 }
 
 function EditDialog({ editing, principals, onClose, onDone }: {

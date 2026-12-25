@@ -241,13 +241,15 @@ export function useGrantCandidates(scope: ScopeRef) {
  * Searchable identity picker of the grant form (ADR 0060 §7): recent speakers of this scope and
  * known people's identities, below 全局 only on the scope's own adapter.
  */
-export function GrantIdentityPicker({ scope, alias, value, onPick, onUnsupported }: {
+export function GrantIdentityPicker({ scope, alias, value, onPick, onUnsupported, purpose = 'grant' }: {
   scope: ScopeRef
   alias: string | null
   value: { adapter: string; userId: string } | null
   onPick: (candidate: ChatGrantCandidate) => void
   /** An older Host without `chat-identities.recent` / `chat-principals.list`: only typing an id remains. */
   onUnsupported?: () => void
+  /** `block` (黑名单) leaves simulated senders out: there is nobody to ignore. */
+  purpose?: 'grant' | 'block'
 }) {
   const i18n = useI18n()
   const listId = useId()
@@ -255,7 +257,8 @@ export function GrantIdentityPicker({ scope, alias, value, onPick, onUnsupported
   const [query, setQuery] = useState('')
   useEffect(() => { if (source.status === 'unsupported') onUnsupported?.() }, [source.status, onUnsupported])
   if (source.status === 'unsupported') return null
-  const candidates = grantCandidates({ recent: source.recent, principals: source.principals, alias, query }).slice(0, 30)
+  const candidates = grantCandidates({ recent: source.recent, principals: source.principals, alias, query })
+    .filter(candidate => purpose === 'grant' || !candidate.simulatedSender).slice(0, 30)
   const anySimulated = candidates.some(candidate => candidate.simulatedSender === true)
   const simulatedNoteId = `${listId}-simulated`
   return (
@@ -264,7 +267,7 @@ export function GrantIdentityPicker({ scope, alias, value, onPick, onUnsupported
         <Search aria-hidden="true" />
         <Input value={query} onChange={event => setQuery(event.target.value)} placeholder={i18n.t('搜索最近发言人或已知的人')} aria-controls={listId} aria-label={i18n.t('搜索最近发言人或已知的人')} />
       </label>
-      <div id={listId} role="listbox" aria-label={i18n.t('选择要授予的人')} className="console-chat-picker-list">
+      <div id={listId} role="listbox" aria-label={purpose === 'block' ? i18n.t('选择要拉黑的人') : i18n.t('选择要授予的人')} className="console-chat-picker-list">
         {source.status === 'loading' ? <p className="console-admin-note">{i18n.t('正在读取最近发言人…')}</p>
           : candidates.length ? candidates.map(candidate => {
             const selected = value?.adapter === candidate.adapter && value.userId === candidate.userId
@@ -287,7 +290,7 @@ export function GrantIdentityPicker({ scope, alias, value, onPick, onUnsupported
       {source.status === 'ready' && anySimulated ? (
         <p id={simulatedNoteId} className="console-admin-note" role="note">{i18n.t(CHAT_ROLE_COPY.simulatedOptionsNote)}</p>
       ) : null}
-      {source.status === 'ready' && source.simulatedOmitted.length ? (
+      {purpose === 'grant' && source.status === 'ready' && source.simulatedOmitted.length ? (
         <p className="console-admin-note" role="note">{i18n.t(CHAT_ROLE_COPY.simulatedSendersOmitted)}</p>
       ) : null}
     </div>
