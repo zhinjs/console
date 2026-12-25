@@ -13,6 +13,7 @@ import {
 } from './access-model.mjs'
 import { BindingBadges, BindingsEditor, FormField, IamLoadError, ReadOnlyNotice } from './access-components'
 import { iamRead, iamRequest, useCanManageIam, useIamRead, useIamUsers } from './use-iam'
+import { tokenCreateUnknown } from './token-create-outcome.mjs'
 import '../admin-pages.css'
 
 type Pending =
@@ -45,7 +46,13 @@ export default function AccessUsersPage() {
     submit: async () => {
       const current = target.current
       if (!current) throw new Error('no target')
-      await iamRequest(IAM_RPC.USERS_DISABLE, { id: current.user.id, disabled: current.disabled }, i18n.t)
+      try {
+        await iamRequest(IAM_RPC.USERS_DISABLE, { id: current.user.id, disabled: current.disabled }, i18n.t)
+      } catch (caught) {
+        // A bare 502 / 504 counts too: the Host may have applied it, so 「核对」 decides.
+        if (tokenCreateUnknown(caught)) return { status: 'unknown' }
+        throw caught
+      }
       const { mismatch, unverified } = await runReadBack(async () => {
         const user = await readUser(item => item.id === current.user.id)
         return recordReadBack(user ? { disabled: user.disabled } : null, { disabled: current.disabled })

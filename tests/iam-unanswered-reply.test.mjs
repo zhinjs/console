@@ -83,9 +83,14 @@ test('「核对」 of a lost revoke decides only from a list that was read', asy
 })
 
 test('a revoke or disable the Host did not answer is an unknown outcome, never 已完成', async () => {
-  const lost = error => statusFromError(error).kind === 'unknown'
-  await assert.rejects(revoke({ 'iam.tokens.revoke': HTML, 'iam.tokens.list': HTML }).submit(), lost)
-  await assert.rejects(disable({ 'iam.users.disable': HTML, 'iam.users.list': HTML }).submit(), lost)
+  const phase = value => receiptModel.receiptReducer({ phase: 'submitting' }, { type: 'resolve', value }).phase
+  for (const reply of [HTML, () => new Response('bad gateway', { status: 502 }), () => new Response('', { status: 504 })]) {
+    assert.equal(phase(await revoke({ 'iam.tokens.revoke': reply }).submit()), 'unknown')
+    assert.equal(phase(await disable({ 'iam.users.disable': reply }).submit()), 'unknown')
+  }
+  // What the Host refused was certainly not applied.
+  const refused = () => new Response(JSON.stringify({ success: false, code: 'not_found', error: 'x' }), { status: 404 })
+  await assert.rejects(revoke({ 'iam.tokens.revoke': refused }).submit(), error => statusFromError(error).kind === 'error')
 })
 
 test('a write whose read-back was not read says so, and claims no mismatch', async () => {
@@ -142,7 +147,7 @@ test('own account: a missing list is a failed read, an unanswered revoke is unkn
     globalThis.fetch = async () => ok({ revoked: true })()
     assert.equal((await api.revokeOwnToken('t1')).ok, true)
   } finally { globalThis.fetch = realFetch }
-  assert.match(read('pages/account/index.tsx'), /if \(!result\.ok && tokenCreateUnknown\(authFailureAsError\(result\)\)\) \{\s*\/\/.*\s*throw \{ \.\.\.authFailureAsError\(result\)/)
+  assert.match(read('pages/account/index.tsx'), /if \(!result\.ok && tokenCreateUnknown\(authFailureAsError\(result\)\)\) \{\s*\/\/.*\s*return \{ status: 'unknown'/)
   assert.match(read('pages/account/index.tsx'), /if \(!result\.ok\) return \{ message: i18n\.t\('核对失败/)
   assert.match(read('pages/account/index.tsx'), /if \(!me\.ok && me\.status !== 401\) throw/)
 })

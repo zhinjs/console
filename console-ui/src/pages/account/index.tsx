@@ -171,7 +171,7 @@ function TokensSection() {
       const result = await revokeOwnToken(target.id)
       if (!result.ok && tokenCreateUnknown(authFailureAsError(result))) {
         // It may be revoked: 「核对」 decides.
-        throw { ...authFailureAsError(result), message: i18n.t('请求已发出，但没有收到可信的答复。请先核对当前状态，不要直接重试。') }
+        return { status: 'unknown', message: i18n.t('请求已发出，但没有收到可信的答复。请先核对当前状态，不要直接重试。') }
       }
       if (!result.ok) return { status: 'failed', message: authErrorMessage(result, i18n.t, 'tokens') }
       // Applies to the next request; a fresh list must not show the token.

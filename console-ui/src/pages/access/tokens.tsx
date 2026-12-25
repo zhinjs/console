@@ -48,7 +48,13 @@ export default function AccessTokensPage() {
     submit: async () => {
       if (!target.current) throw new Error('no target')
       const revoked = target.current
-      await iamRequest(IAM_RPC.TOKENS_REVOKE, { id: revoked.id }, i18n.t)
+      try {
+        await iamRequest(IAM_RPC.TOKENS_REVOKE, { id: revoked.id }, i18n.t)
+      } catch (caught) {
+        // A bare 502 / 504 counts too: the Host may have applied it, so 「核对」 decides.
+        if (tokenCreateUnknown(caught)) return { status: 'unknown' }
+        throw caught
+      }
       // Applies to the next request (the gateway looks every token up); a fresh list must not show it.
       const { mismatch, unverified } = await runReadBack(async () => {
         const list = readTokens(await iamRead(IAM_RPC.TOKENS_LIST, { userId: revoked.userId }, i18n.t))
