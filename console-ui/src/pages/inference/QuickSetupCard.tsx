@@ -11,6 +11,8 @@ import {
   isEnvApiKeyReference,
   quickSetupDrivers,
   quickSetupRecommendedModels,
+  quickSetupRequiredOptions,
+  quickSetupServiceForDriver,
   type Driver,
 } from './model.mjs'
 import type { InferenceManagement, InferenceSource } from './useInferenceManagement'
@@ -69,6 +71,13 @@ export function QuickSetupCard({
   const activeDriverKey = selectedDriver ? driverKey(selectedDriver) : ''
   const recommended = quickSetupRecommendedModels(view, selectedDriver)
   const [modelId, setModelId] = useState<string>(() => recommended[0] ?? '')
+  // Settings the service cannot do without, e.g. the address of an OpenAI compatible one. A service that
+  // already exists fills them in, so a second model of the same relay needs no retyping.
+  const requiredOptions = quickSetupRequiredOptions(selectedDriver)
+  const [typedOptions, setTypedOptions] = useState<Record<string, string>>({})
+  const knownOptions = requiredOptions.length ? quickSetupServiceForDriver(view, selectedDriver)?.options : undefined
+  const optionValue = (name: string) => typedOptions[name] ?? String((knownOptions as Record<string, unknown> | undefined)?.[name] ?? '')
+  const optionLabel = (name: string) => (name === 'baseUrl' ? i18n.t("接口地址") : name === 'accountId' ? 'Account ID' : name)
   const [apiKey, setApiKey] = useState('')
   const [showKey, setShowKey] = useState(false)
   const [phase, setPhase] = useState<QuickSetupPhase>('idle')
@@ -121,6 +130,7 @@ export function QuickSetupCard({
 
   function selectDriver(nextKey: string) {
     setDriverId(nextKey)
+    setTypedOptions({})
     setFormError('')
     const nextDriver = drivers.find((item) => driverKey(item) === nextKey)
     const nextModels = quickSetupRecommendedModels(view, nextDriver)
@@ -138,6 +148,15 @@ export function QuickSetupCard({
     if (!keySource) return
     setFormError('')
     pendingKeyRef.current = trimmedKey
+    if (!keySource.view.accounts[createdAccount.accountId]) {
+      // The configuration was saved but could not be read back: read it first, then the effect above
+      // saves the key against it. The old view would be refused as a conflict every time.
+      keyStepStartedRef.current = false
+      setCreatedAccount({ ...createdAccount, committed: null })
+      setPhase('saving-key')
+      void m.load()
+      return
+    }
     keyStepStartedRef.current = true
     setPhase('saving-key')
     const expectedRevision = keySource.view.statuses[createdAccount.accountId]?.revision ?? 0
@@ -175,12 +194,17 @@ export function QuickSetupCard({
       driverId: activeDriverKey,
       apiKey,
       modelId,
+      options: Object.fromEntries(requiredOptions.map((name) => [name, optionValue(name)])),
       setAsDefaultChat,
     })
     if (!built.ok) {
       const errorText =
         built.code === 'driver-required'
           ? i18n.t("请选择一个服务商。")
+          : built.code === 'option-required'
+            ? i18n.t("请填写{0}。", [optionLabel(built.option)])
+          : built.code === 'url-invalid'
+            ? i18n.t("接口地址要以 http:// 或 https:// 开头，例如 https://api.example.com/v1。")
           : built.code === 'model-required'
             ? i18n.t("请填写或选择一个模型 ID。")
             : built.code === 'key-required'
@@ -333,6 +357,31 @@ export function QuickSetupCard({
               </label>
             ) : null}
           </div>
+
+          {requiredOptions.map((name) => (
+            <label key={name} className="block space-y-2 text-sm">
+              <span className="font-medium text-foreground">{optionLabel(name)}</span>
+              <Input
+                className="font-mono"
+                autoComplete="off"
+                disabled={locked || keyRetryOnly}
+                data-quick-setup-option={name}
+                placeholder={name === 'baseUrl' ? 'https://api.example.com/v1' : undefined}
+                value={optionValue(name)}
+                onChange={(event) => {
+                  const { value } = event.target
+                  setTypedOptions((previous) => ({ ...previous, [name]: value }))
+                  setFormError('')
+                }}
+                required
+              />
+              {name === 'baseUrl' ? (
+                <span className="block text-xs text-muted-foreground">
+                  {i18n.t("服务商文档里的 OpenAI 兼容地址（Base URL），通常以 /v1 结尾。")}
+                </span>
+              ) : null}
+            </label>
+          ))}
 
           <div className="space-y-2">
             <label className="block space-y-2 text-sm">

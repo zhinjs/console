@@ -159,6 +159,8 @@ export interface ConversationEntry {
   avatar?: string
   lastMessagePreview?: string
   lastMessageAt?: number
+  /** No preview because the messages could not all be read, not because there are none. */
+  previewUnread?: boolean
   unreadCount: number
   /** 置顶 in this browser (conversation-list-prefs). */
   pinned?: boolean

@@ -56,7 +56,7 @@ export function ConversationRow({ entry, active, onSelect, adapter, menu = [] }:
           {preview ? (
             <span className="im-conversation-preview">{preview}</span>
           ) : (
-            <span className="im-conversation-preview im-conversation-preview--empty">{i18n.t("暂无消息")}</span>
+            <span className="im-conversation-preview im-conversation-preview--empty">{entry.previewUnread ? i18n.t("无法读取预览，打开会话查看") : i18n.t("暂无消息")}</span>
           )}
           {entry.unreadCount > 0 ? (
             <span className="im-conversation-unread">

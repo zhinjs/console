@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactElement } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft,
   BarChart3,
@@ -31,7 +31,6 @@ import { useInboxCacheScope } from '../utils/useInboxCacheScope'
 import { isInboxCacheScopeActive } from '../utils/inbox-cache'
 import { apiFetch } from '../utils/auth'
 import { copyText } from './clipboard-copy.mjs'
-import { CONSOLE_PATHS as P } from '../console-routes.mjs'
 import { StatusState } from '../components/StatusState'
 import { PageTabs, type PageTabItem } from '../components/PageTabs'
 import {
@@ -47,10 +46,14 @@ import PersonalModelsPage from './personal-models'
 import SkillsAssistantPage from './skills-assistant'
 import AgentWorkbenchPage from './agent-workbench'
 import TokenUsagePage from './token-usage'
+import { PackageActionPanel, usePackageAction } from './PackageAction'
+import { hasConsolePermission } from '../utils/console-access.mjs'
 import BotReplayPage from './bot-replay'
 import WorkroomsPage from './workrooms'
 import './ai-hub.css'
 
+/** Installing it through the gateway also adds the AI dependencies and the `ai` section. */
+const AGENT_PACKAGE = '@zhin.js/agent'
 const SETUP_AI_COMMAND = 'npx zhin setup --ai'
 
 export default function AiHubPage(): ReactElement {
@@ -80,6 +83,18 @@ export default function AiHubPage(): ReactElement {
     return () => controller.abort()
   }, [scope, scopeActive, probeEpoch, i18n.locale])
 
+  const install = usePackageAction({
+    onSettled: (state) => {
+      if (state.phase === 'succeeded') setProbeEpoch((value) => value + 1)
+    },
+  })
+
+  // The receipt keeps the page from reloading into the restarted instance; once AI is there, let it.
+  const installed = availability === 'installed' && install.receipt.state.phase === 'succeeded'
+  useEffect(() => {
+    if (installed) install.reset()
+  }, [installed]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const handleCopyCli = async () => {
     const ok = await copyText(SETUP_AI_COMMAND, globalThis.navigator?.clipboard, globalThis.document)
     if (ok) {
@@ -106,6 +121,7 @@ export default function AiHubPage(): ReactElement {
   }
 
   if (availability === 'not-installed') {
+    const canInstall = hasConsolePermission('plugin.manage')
     return (
       <PageShell className="min-w-0 w-full overflow-x-clip">
         <PageHeader
@@ -126,9 +142,11 @@ export default function AiHubPage(): ReactElement {
             </p>
           </div>
 
+          {canInstall ? <PackageActionPanel action={install} /> : null}
+
           <div className="space-y-2">
             <span className="block text-xs font-medium text-muted-foreground">
-              {i18n.t('在项目目录运行命令行向导')}
+              {canInstall ? i18n.t('也可以在项目目录运行命令行向导') : i18n.t('在项目目录运行命令行向导')}
             </span>
             <div className="console-aihub-cli-pill">
               <code className="console-aihub-cli-code">
@@ -149,12 +167,20 @@ export default function AiHubPage(): ReactElement {
           </div>
 
           <div className="console-aihub-activation-actions">
-            <Button asChild variant="primary">
-              <Link to={P.marketplace}>
+            {canInstall ? (
+              <Button
+                type="button"
+                variant="primary"
+                disabled={install.busy}
+                data-ai-hub-install=""
+                onClick={() => void install.prepare('install', { name: AGENT_PACKAGE })}
+              >
                 <Package className="h-4 w-4" aria-hidden="true" />
-                {i18n.t('前往插件市场安装')}
-              </Link>
-            </Button>
+                {i18n.t('一键安装 AI')}
+              </Button>
+            ) : (
+              <p className="text-sm text-muted-foreground">{i18n.t('安装需要 plugin.manage 权限，请让管理员操作。')}</p>
+            )}
             <Button
               type="button"
               variant="ghost"

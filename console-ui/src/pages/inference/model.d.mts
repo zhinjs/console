@@ -415,11 +415,13 @@ export interface ProfileServiceGroup {
 export function profileServiceGroups(view: View, locale?: 'zh-CN' | 'en'): ProfileServiceGroup[]
 export function isEnvApiKeyReference(value: string): boolean
 export function quickSetupDrivers(view: Pick<View, 'drivers'> | null | undefined): Driver[]
-export function quickSetupServiceForDriver(view: Pick<View, 'ownerId' | 'services'> | null | undefined, driver: Driver | null | undefined): Service | undefined
+export function quickSetupRequiredOptions(driver: Driver | null | undefined): string[]
+export function quickSetupServiceForDriver(view: Pick<View, 'ownerId' | 'services'> | null | undefined, driver: Driver | null | undefined, options?: Readonly<Record<string, unknown>>): Service | undefined
 export function quickSetupRecommendedModels(view: Pick<View, 'ownerId' | 'services'> | null | undefined, driver: Driver | null | undefined): string[]
 export type QuickSetupPlanErrorCode = 'driver-required' | 'model-required' | 'key-required' | 'environment-not-allowed'
 export type QuickSetupPlanResult =
   | { ok: false; code: QuickSetupPlanErrorCode }
+  | { ok: false; code: 'option-required' | 'url-invalid'; option: string }
   | {
       ok: true
       plan: {
@@ -442,6 +444,8 @@ export function buildQuickSetupPlan(input: {
   apiKey: string
   modelId: string
   label?: string
+  /** Values of `quickSetupRequiredOptions(driver)`. */
+  options?: Readonly<Record<string, string>>
   setAsDefaultChat?: boolean
   createId?: (prefix: 'service' | 'account' | 'profile') => string
 }): QuickSetupPlanResult

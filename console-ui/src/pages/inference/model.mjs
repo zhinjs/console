@@ -1277,6 +1277,28 @@ export function quickSetupDrivers(view) {
   )
 }
 
+/**
+ * Text settings a new service of `driver` cannot do without (`baseUrl` of OpenAI compatible, `accountId`
+ * of Cloudflare): the quick setup asks for them. Everything with a default stays in the full editor.
+ */
+export function quickSetupRequiredOptions(driver) {
+  const schema = driver?.serviceSchema
+  if (!isRecord(schema) || !Array.isArray(schema.required) || !isRecord(schema.properties)) return []
+  return schema.required.filter(name => {
+    const property = Object.hasOwn(schema.properties, name) ? schema.properties[name] : undefined
+    return isRecord(property) && property.type === 'string' && property.default === undefined
+  })
+}
+
+/** Trimmed, and without the trailing slash the Host drops from an address. */
+function quickSetupOption(value) {
+  return typeof value === 'string' ? value.trim().replace(/\/+$/u, '') : ''
+}
+
+function isHttpUrl(value) {
+  try { return ['http:', 'https:'].includes(new URL(value).protocol) } catch { return false }
+}
+
 function isDefaultServiceOptions(options) {
   if (!isRecord(options)) return true
   return Object.keys(options).length === 0
@@ -1285,11 +1307,14 @@ function isDefaultServiceOptions(options) {
 /**
  * Find an existing matching Service for `driver` to reuse in quick setup:
  * prefers an owned default service (empty options), then any owned matching service, then a shared one.
+ * With `options`, only a service with the same required settings matches (another address is another service).
  */
-export function quickSetupServiceForDriver(view, driver) {
+export function quickSetupServiceForDriver(view, driver, options) {
   if (!view || !driver) return undefined
   const key = driverKey(driver)
-  const matches = Object.values(view.services ?? {}).filter(service => service && driverKey(service.driver) === key)
+  const required = options ? quickSetupRequiredOptions(driver) : []
+  const matches = Object.values(view.services ?? {}).filter(service => service && driverKey(service.driver) === key
+    && required.every(name => quickSetupOption(service.options?.[name]) === quickSetupOption(options[name])))
   if (!matches.length) return undefined
   return matches.find(service => service.ownerId === view.ownerId && isDefaultServiceOptions(service.options))
     ?? matches.find(service => service.ownerId === view.ownerId)
@@ -1327,12 +1352,20 @@ export function buildQuickSetupPlan({
   apiKey,
   modelId,
   label,
+  options = {},
   setAsDefaultChat = true,
   createId = (prefix) => `${prefix}-${crypto.randomUUID()}`,
 }) {
   const drivers = quickSetupDrivers(view)
   const driver = drivers.find(item => driverKey(item) === driverId || item.id === driverId)
   if (!driver) return { ok: false, code: 'driver-required' }
+  const serviceOptions = {}
+  for (const name of quickSetupRequiredOptions(driver)) {
+    const value = quickSetupOption(options[name])
+    if (!value) return { ok: false, code: 'option-required', option: name }
+    if (name === 'baseUrl' && !isHttpUrl(value)) return { ok: false, code: 'url-invalid', option: name }
+    serviceOptions[name] = value
+  }
   const trimmedModel = typeof modelId === 'string' ? modelId.trim() : ''
   if (!trimmedModel) return { ok: false, code: 'model-required' }
   const trimmedKey = typeof apiKey === 'string' ? apiKey.trim() : ''
@@ -1352,7 +1385,9 @@ export function buildQuickSetupPlan({
     input: ['text'],
   }
 
-  const existing = quickSetupServiceForDriver(view, driver)
+  const existing = quickSetupServiceForDriver(view, driver, serviceOptions)
+  // Several relays share one driver: the host tells them apart.
+  const defaultLabel = serviceOptions.baseUrl ? `${driver.label} · ${new URL(serviceOptions.baseUrl).host}` : driver.label
   let serviceId
   let services
   let reusedService = false
@@ -1383,9 +1418,9 @@ export function buildQuickSetupPlan({
           owner: driver.owner,
           contractVersion: driver.contractVersion,
         },
-        options: {},
+        options: serviceOptions,
         models: { [trimmedModel]: modelDefinition },
-        label: driver.label,
+        label: defaultLabel,
       },
     }
   }
@@ -1393,8 +1428,8 @@ export function buildQuickSetupPlan({
   const accountId = createId('account')
   const profileId = createId('profile')
   const trimmedLabel = typeof label === 'string' ? label.trim() : ''
-  const accountLabel = trimmedLabel || driver.label
-  const profileLabel = trimmedLabel || `${driver.label} · ${trimmedModel}`
+  const accountLabel = trimmedLabel || defaultLabel
+  const profileLabel = trimmedLabel || `${defaultLabel} · ${trimmedModel}`
   const auth = isEnvRef
     ? { method: 'api-key', source: trimmedKey }
     : { method: 'api-key' }

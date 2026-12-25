@@ -62,7 +62,8 @@ export function packageReceiptPlan(operation, plan, subject, t) {
   const changes = []
   for (const item of plan?.packages ?? []) changes.push(t('包 {0}（来源：{1}）', [item.spec || item.name, sourceLabel(item.source, t)]))
   if (operation === 'uninstall') changes.push(t('移除插件声明与配置；没有其他引用时同时移除依赖'))
-  if (operation === 'install') changes.push(t('写入插件声明；必填配置缺失时只安装不启用，之后填写配置再启用'))
+  if (operation === 'install' && name === '@zhin.js/agent') changes.push(t('安装 AI 所需的依赖并开启 AI；之后在「AI 中心」添加模型和密钥'))
+  else if (operation === 'install') changes.push(t('写入插件声明；必填配置缺失时只安装不启用，之后填写配置再启用'))
   const state = plan?.instanceState ?? 'unmanaged'
   if (plan?.restartsInstance) changes.push(t('网关先停止实例，完成后重新启动并等待就绪'))
   else if (state === 'unmanaged') changes.push(t('网关没有托管实例：只改依赖，不会启停实例'))

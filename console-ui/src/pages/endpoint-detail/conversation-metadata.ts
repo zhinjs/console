@@ -3,6 +3,7 @@ import { listInboxCache } from '../../utils/inbox-cache'
 import { normalizeInboundContent } from '../../utils/parseComposerContent'
 import type { ConversationChannelType } from './types'
 import { channelNameFromMessagePayload, pickLabel, toConsoleChannelParent } from './conversation-labels'
+import { readInboxRows } from './inbox-rows.mjs'
 import { countUnreadSince, getLastReadAt } from './conversation-read-state'
 
 export interface ConversationMeta {
@@ -112,75 +113,58 @@ export async function buildMetadataIndex(
   adapter: string,
   endpointId: string,
   sendRequest?: SendRequestFn, locale: 'zh-CN' | 'en' = 'zh-CN'
-): Promise<{ meta: ConversationMetaIndex; names: ConversationNameIndex }> {
+): Promise<{ meta: ConversationMetaIndex; names: ConversationNameIndex; complete: boolean }> {
   const index: ConversationMetaIndex = new Map()
   const names: ConversationNameIndex = new Map()
+  // false: a conversation absent from the index may still have messages.
+  let complete = true
 
   if (sendRequest) {
-    try {
-      const result = await sendRequest<{
-        rows: Array<{
-          channel_id: string
-          channel_type: string
-          channel_name?: string | null
-          channel_parent_type?: string | null
-          channel_parent_id?: string | null
-          content: string
-          created_at: number
-        }>
-      }>({
-        type: 'db:select',
-        table: 'unified_inbox_message',
-        page: 1,
-        pageSize: 500,
-        where: { adapter, endpoint_id: endpointId },
+    const read = await readInboxRows(sendRequest, { adapter, endpointId, pageSize: 500 })
+    complete = read.complete
+    for (const row of read.rows) {
+      let content: unknown = row.content
+      try {
+        content = JSON.parse(row.content)
+      } catch {
+        /* plain text */
+      }
+      const payload =
+        typeof content === 'object' && content !== null && !Array.isArray(content)
+          ? (content as Record<string, unknown>)
+          : {}
+      const channelName = pickLabel(
+        row.channel_name,
+        channelNameFromMessagePayload(payload, row.channel_type),
+      )
+      const parent = toConsoleChannelParent({
+        type: row.channel_parent_type ?? undefined,
+        id: row.channel_parent_id ?? undefined,
       })
-      for (const row of result.rows ?? []) {
-        let content: unknown = row.content
-        try {
-          content = JSON.parse(row.content)
-        } catch {
-          /* plain text */
-        }
-        const payload =
-          typeof content === 'object' && content !== null && !Array.isArray(content)
-            ? (content as Record<string, unknown>)
-            : {}
-        const channelName = pickLabel(
-          row.channel_name,
-          channelNameFromMessagePayload(payload, row.channel_type),
-        )
-        const parent = toConsoleChannelParent({
-          type: row.channel_parent_type ?? undefined,
-          id: row.channel_parent_id ?? undefined,
-        })
-        const displayName =
-          row.channel_type === 'channel' && parent?.name && channelName && !channelName.includes(parent.name)
-            ? `${parent.name} / ${channelName}`
-            : channelName
-        if (
-          row.channel_type === 'private' ||
-          row.channel_type === 'group' ||
-          row.channel_type === 'channel'
-        ) {
-          upsertName(
-            names,
-            row.channel_type,
-            String(row.channel_id),
-            displayName,
-          )
-        }
-        ingestInboxRow(
-          index,
+      const displayName =
+        row.channel_type === 'channel' && parent?.name && channelName && !channelName.includes(parent.name)
+          ? `${parent.name} / ${channelName}`
+          : channelName
+      if (
+        row.channel_type === 'private' ||
+        row.channel_type === 'group' ||
+        row.channel_type === 'channel'
+      ) {
+        upsertName(
+          names,
           row.channel_type,
           String(row.channel_id),
-          content,
-          row.created_at,
-          names,
-          payload, locale)
+          displayName,
+        )
       }
-    } catch {
-      /* inbox DB not available */
+      ingestInboxRow(
+        index,
+        row.channel_type,
+        String(row.channel_id),
+        content,
+        row.created_at,
+        names,
+        payload, locale)
     }
   }
 
@@ -197,7 +181,7 @@ export async function buildMetadataIndex(
     ingestInboxRow(index, channelType, channelId, d.content, ts, names, d, locale)
   }
 
-  return { meta: index, names }
+  return { meta: index, names, complete }
 }
 
 export function unreadCountForConversation(
