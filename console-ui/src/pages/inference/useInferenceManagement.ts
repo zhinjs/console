@@ -53,8 +53,8 @@ interface SaveOptions {
   readonly onCommitted?: (source: InferenceSource) => void
   /** Called once the change committed, with the Host's review warnings (empty when none). */
   readonly onWarnings?: (warnings: NonNullable<Prepared['warnings']>) => void
-  /** Called when the save fails with the localized error message, for callers outside a dialog. */
-  readonly onError?: (message: string) => void
+  /** Called when the save fails with the localized error message and the Host's code. */
+  readonly onError?: (message: string, code?: string) => void
 }
 /** Top-level provider plan envelope expected by Host `POST /plan` (`reviewProviderPlan`). */
 export interface InferencePlan {
@@ -284,7 +284,7 @@ export function useInferenceManagement(connectionScope?: string, initialOwnerId?
       if (current(identity)) {
         const message = inferenceError(failure, copy.current.locale)
         setError(message)
-        options.onError?.(message)
+        options.onError?.(message, failure instanceof InferenceRequestError ? failure.code : undefined)
       }
       return false
     } finally {

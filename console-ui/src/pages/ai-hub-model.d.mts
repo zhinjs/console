@@ -19,6 +19,7 @@ export function probeAgentAvailability(
   fetchFn: typeof globalThis.fetch,
   signal?: AbortSignal,
   locale?: 'zh-CN' | 'en',
+  options?: { requireAnswer?: boolean },
 ): Promise<AgentAvailability>
 
 export function resolveAiHubView(params: URLSearchParams): AiHubViewId

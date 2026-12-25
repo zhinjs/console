@@ -137,6 +137,38 @@ export function Accounts({ management: m, focusAccount, onAddModel }: { manageme
     )
     if (tested) setTests((previous) => ({ ...previous, [account.id]: tested.result }))
   }
+  /** Saves the key (or OAuth client secret); a key other than the stored one replaces it only after a confirmation. */
+  async function saveCredential({ account, source }: { account: Account; source: InferenceSource }, secret: string) {
+    let code: string | undefined
+    const submit = (path: string, material: Record<string, unknown>) => {
+      code = undefined
+      return m.save(path, {
+        accountId: account.id,
+        expectedRevision: source.view.statuses[account.id].revision,
+        ...material,
+      }, { source, onError: (_message, failure) => { code = failure } })
+    }
+    if (account.authentication.method === 'oauth') return submit('/client/prepare', { clientSecret: secret })
+    if (await submit('/key/prepare', { key: secret })) return true
+    if (code !== 'identity-change') return false
+    m.setError('')
+    if (!await confirm({
+      title: i18n.t("更换 {0} 的密钥？", [account.label ?? account.id]),
+      description: i18n.t("这个密钥和账号原来的不同。更换后，用这个账号的模型会改用新密钥，原来的密钥不再保留。"),
+      confirmLabel: i18n.t("更换密钥"),
+    })) {
+      m.setError(i18n.t("没有更换，仍使用原来的密钥。"))
+      return false
+    }
+    if (await submit('/key/prepare', { key: secret, replace: true })) {
+      toast.success(i18n.t("已更换 {0} 的密钥", [account.label ?? account.id]))
+      return true
+    }
+    // A Host from before `replace` refuses the field, or the key again.
+    if (code === 'identity-change' || code === 'invalid-input')
+      m.setError(i18n.t("这个 Host 版本还不能更换密钥：请升级 Zhin，或用「新增替代账号」填写新密钥。"))
+    return false
+  }
   async function begin(account: Account) {
     const challenge = await m.action<{
       loginId: string
@@ -434,20 +466,7 @@ export function Accounts({ management: m, focusAccount, onAddModel }: { manageme
               if (!credential) return
               const secret = clientSecret
               setClientSecret('')
-              const field = credential.account.authentication.method === 'oauth'
-                ? 'clientSecret' : 'key'
-              if (
-                await m.save(
-                  field === 'key' ? '/key/prepare' : '/client/prepare',
-                  {
-                    accountId: credential.account.id,
-                    expectedRevision: credential.source.view.statuses[credential.account.id].revision,
-                    [field]: secret,
-                  },
-                  { source: credential.source }
-                )
-              )
-                setCredential(null)
+              if (await saveCredential(credential, secret)) setCredential(null)
             }}
           >
             <label className="block space-y-2 text-sm">

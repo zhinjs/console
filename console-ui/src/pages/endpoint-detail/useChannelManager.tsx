@@ -47,6 +47,7 @@ import {
   type FriendsEntry,
   type GroupsEntry,
 } from './conversation-labels'
+import { readInboxRows } from './inbox-rows.mjs'
 import { setLastReadAt } from './conversation-read-state'
 import { getApiBase } from '../../utils/auth'
 import {
@@ -122,6 +123,8 @@ export function useChannelManager(params: {
       return next
     })
   }, [adapter, endpointId])
+  /** Whether every stored message was read: without it, 「暂无消息」 would be a guess. */
+  const [metaComplete, setMetaComplete] = useState(true)
   const [nameIndex, setNameIndex] = useState<ConversationNameIndex>(new Map())
 
   const requested = useMemo((): SidebarSelection | null =>
@@ -193,43 +196,23 @@ export function useChannelManager(params: {
       }
     }
 
-    try {
-      const result = await requestConsole<{
-        rows: Array<{
-          channel_id: string
-          channel_type: string
-          channel_name?: string | null
-          channel_parent_type?: string | null
-          channel_parent_id?: string | null
-          sender_name: string | null
-          created_at: number
-        }>
-      }>({
-        type: 'db:select',
-        table: 'unified_inbox_message',
-        page: 1,
-        pageSize: 200,
-        where: { adapter, endpoint_id: endpointId },
+    const { rows } = await readInboxRows(requestConsole, { adapter, endpointId, pageSize: 200 })
+    for (const row of rows) {
+      const channelType = String(row.channel_type)
+      const channelId = String(row.channel_id)
+      const name =
+        channelType === 'private'
+          ? row.sender_name
+          : pickLabel(row.channel_name) ?? undefined
+      const parent = toConsoleChannelParent({
+        type: row.channel_parent_type ?? undefined,
+        id: row.channel_parent_id ?? undefined,
       })
-      for (const row of result.rows ?? []) {
-        const channelType = String(row.channel_type)
-        const channelId = String(row.channel_id)
-        const name =
-          channelType === 'private'
-            ? row.sender_name
-            : pickLabel(row.channel_name) ?? undefined
-        const parent = toConsoleChannelParent({
-          type: row.channel_parent_type ?? undefined,
-          id: row.channel_parent_id ?? undefined,
-        })
-        const displayName =
-          channelType === 'channel' && parent?.name && name && !name.includes(parent.name)
-            ? `${parent.name} / ${name}`
-            : name
-        upsert(channelType, channelId, displayName, row.created_at, parent)
-      }
-    } catch {
-      // inbox DB not available
+      const displayName =
+        channelType === 'channel' && parent?.name && name && !name.includes(parent.name)
+          ? `${parent.name} / ${name}`
+          : name
+      upsert(channelType, channelId, displayName, row.created_at, parent)
     }
 
     if (byKey.size === 0) {
@@ -257,10 +240,11 @@ export function useChannelManager(params: {
   }, [adapter, endpointId, cacheScope])
 
   const refreshMetadata = useCallback(async () => {
-    const { meta, names } = await buildMetadataIndex(adapter, endpointId, requestConsole, i18n.locale)
+    const { meta, names, complete } = await buildMetadataIndex(adapter, endpointId, requestConsole, i18n.locale)
     if (!isInboxCacheScopeActive(cacheScope)) return
     setMetaIndex(meta)
     setNameIndex(names)
+    setMetaComplete(complete)
   }, [adapter, endpointId, cacheScope, i18n])
 
   const listCapabilities = useMemo(() => {
@@ -407,11 +391,12 @@ export function useChannelManager(params: {
         ...(avatar ? { avatar } : {}),
         lastMessagePreview: meta?.lastMessagePreview,
         lastMessageAt: meta?.lastMessageAt,
+        ...(meta || metaComplete ? {} : { previewUnread: true }),
         unreadCount: unreadCountForConversation(adapter, endpointId, channelType, id, meta),
       }
     },
     // readVersion: 标为已读 changes the stored read time that unreadCountForConversation reads.
-    [adapter, endpointId, metaIndex, resolveDisplayName, readVersion],
+    [adapter, endpointId, metaIndex, metaComplete, resolveDisplayName, readVersion],
   )
 
   const channels = useMemo(() => {

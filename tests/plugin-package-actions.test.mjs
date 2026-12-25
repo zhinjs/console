@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { translate } from './locale-fixture.mjs'
 import {
   PACKAGE_OPERATION_RPC, packageSpec, packagePlanRequest, packageTransactionRequest, packageReceiptPlan, transactionReceiptValue,
-  verifyPackageState, transactionBusy, installedPackage,
+  verifyPackageState, transactionBusy, transactionReplyLost, installedPackage,
 } from '../console-ui/src/pages/plugin-package-model.mjs'
 import { pluginScopeSummary, scopeSummaryLine, pluginPermissionGroups, inferredPermissionLevel, capabilityPlugin, capabilityPlugins } from '../console-ui/src/pages/plugin-scope-model.mjs'
 import { pluginHealth, pluginInventory, inventoryCounts, matchesHealthFilter } from '../console-ui/src/pages/plugin-list-model.mjs'
@@ -73,6 +73,10 @@ test('a refused transaction is not applied; a lost reply is unknown and never re
   assert.equal(refused.status.kind, 'conflict')
   const lost = receiptReducer({ phase: 'submitting', plan }, { type: 'reject', error: new TypeError('Failed to fetch') })
   assert.equal(lost.phase, 'unknown')
+  assert.equal(transactionReplyLost(new GatewayRequestError('x', { status: 504, code: 'failed', hostMessage: '' })), true)
+  assert.equal(transactionReplyLost(new GatewayRequestError('x', { status: 502, code: 'failed', hostMessage: 'npm registry refused' })), false)
+  assert.equal(transactionReplyLost(busy), false)
+  assert.equal(transactionReplyLost(null), false)
 })
 
 test('the read-only check compares the dependency list with what was asked', () => {

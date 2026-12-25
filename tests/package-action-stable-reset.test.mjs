@@ -5,11 +5,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import * as receiptModel from '../console-ui/src/components/action-receipt-model.mjs'
+import * as packageModel from '../console-ui/src/pages/plugin-package-model.mjs'
 import { runtime, compileView } from './helpers/database-view-fixture.mjs'
 
 const url = new URL('../console-ui/src/pages/PackageAction.tsx', import.meta.url)
 
-function mount(render) {
+function mount(render, { options, run, list } = {}) {
   const r = runtime()
   const calls = []
   const receipt = { state: { phase: 'idle' } }
@@ -18,7 +19,7 @@ function mount(render) {
     // As the real hooks do: a new object on every render, around stable functions.
     '../components/ActionReceipt': {
       ActionReceipt: 'action-receipt',
-      useActionReceipt: () => ({ state: receipt.state, reset: () => calls.push('receipt.reset'), cancel: () => calls.push('receipt.cancel'), prepare() {} }),
+      useActionReceipt: handlers => (receipt.handlers = handlers, { state: receipt.state, reset: () => calls.push('receipt.reset'), cancel: () => calls.push('receipt.cancel'), prepare() {} }),
     },
     '../components/action-receipt-model.mjs': receiptModel,
     '../components/AnsiText': { AnsiLines: 'ansi-lines' },
@@ -27,12 +28,12 @@ function mount(render) {
     './ops/ops-components': { TransactionProgress: 'transaction-progress' },
     './ops/plugin-declare': { ConfigurationNeedsPanel: 'configuration-needs' },
     './ops/use-gateway': {
-      gatewayRequest: async () => ({}),
-      useGatewayTransaction: () => ({ running: false, progress: {}, reset: () => calls.push('transaction.reset') }),
+      gatewayRequest: async () => list ?? ({}),
+      useGatewayTransaction: () => ({ running: false, progress: {}, run, reset: () => calls.push('transaction.reset') }),
     },
-    './plugin-package-model.mjs': {},
+    './plugin-package-model.mjs': packageModel,
   }, url)
-  r.mount(() => render(module.usePackageAction(), r.hooks))
+  r.mount(() => render(module.usePackageAction(options), r.hooks))
   return { r, calls, receipt }
 }
 
@@ -59,4 +60,18 @@ test('reset acts on the current receipt: an unknown outcome is kept', () => {
   view.r.render()
   reset()
   assert.deepEqual(view.calls, ['receipt.reset', 'receipt.cancel', 'transaction.reset'])
+})
+
+test('a proxy timeout is unknown, and confirmInstalled settles a check the package list cannot', async () => {
+  const plan = { title: 'x', payload: { operation: 'install', subject: { name: 'a' }, spec: 'a' } }
+  const list = { packages: [{ name: 'a', installedVersion: '1.0.0' }] }
+  let works = false
+  const view = mount(() => null, { list, options: { confirmInstalled: async () => works }, run: async () => ({ error: Object.assign(new Error('x'), { status: 504, code: 'failed' }), result: null }) })
+  const { submit, verify } = view.receipt.handlers
+  assert.equal((await submit(plan)).status, 'unknown')
+  assert.equal((await verify(plan)).applied, undefined)
+  works = true
+  assert.equal((await verify(plan)).applied, true)
+  list.packages = []
+  assert.equal((await verify(plan)).applied, false)
 })

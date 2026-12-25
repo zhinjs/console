@@ -201,6 +201,8 @@ async function mountAiHubWithOptions({ developerMode = false, query = '' } = {})
     './agent-workbench': { __esModule: true, default: 'agent-workbench' },
     './token-usage': { __esModule: true, default: 'token-usage' },
     './bot-replay': { __esModule: true, default: 'bot-replay' },
+    './PackageAction': { PackageActionPanel: 'package-action-panel', usePackageAction: () => ({ busy: false, inFlight: false, operation: null, receipt: { state: { phase: 'idle' } } }) },
+    '../utils/console-access.mjs': { hasConsolePermission: () => true },
     './workrooms': { __esModule: true, default: 'workrooms' },
     './ai-hub.css': {},
   }

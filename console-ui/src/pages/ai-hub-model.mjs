@@ -25,8 +25,12 @@ export function classifyAgentAvailability(reply, locale = 'zh-CN') {
   return 'installed'
 }
 
-/** Probe `/api/agent/inference/owners` to detect whether `@zhin.js/agent` is installed on this Host. */
-export async function probeAgentAvailability(fetchFn, signal, locale = 'zh-CN') {
+/**
+ * Probe `/api/agent/inference/owners` to detect whether `@zhin.js/agent` is installed on this Host.
+ * With `requireAnswer` only the agent's own answer counts: after an install that did not succeed, a
+ * stopped instance, a refusal or a lost connection proves nothing.
+ */
+export async function probeAgentAvailability(fetchFn, signal, locale = 'zh-CN', { requireAnswer = false } = {}) {
   let response
   let body
   try {
@@ -37,8 +41,9 @@ export async function probeAgentAvailability(fetchFn, signal, locale = 'zh-CN') 
       body = undefined
     }
   } catch {
-    return 'installed'
+    return requireAnswer ? 'not-installed' : 'installed'
   }
+  if (requireAnswer && !response.ok) return 'not-installed'
   return classifyAgentAvailability({ status: response.status, body }, locale)
 }
 

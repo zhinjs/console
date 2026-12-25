@@ -5,6 +5,7 @@ import ts from 'typescript'
 import { pageRuntime } from './helpers/inference-page-runtime.mjs'
 import { translate } from '../console-ui/src/i18n/locale.mjs'
 import * as notice from '../console-ui/src/pages/endpoint-detail/conversation-list-notice.mjs'
+import * as inboxRows from '../console-ui/src/pages/endpoint-detail/inbox-rows.mjs'
 import * as chatModel from '../console-ui/src/pages/endpoint-detail/chat-workspace-model.mjs'
 import * as listPrefs from '../console-ui/src/pages/endpoint-detail/conversation-list-prefs.mjs'
 import * as statusModel from '../console-ui/src/components/status-state-model.mjs'
@@ -44,7 +45,7 @@ async function mountChat({ empty = false } = {}) {
     '../../utils/endpoint-adapter': { adapterSupportsChannels: () => true, adapterSupportsPrivateGroups: () => true, sectionEmptyHint: () => '' },
     '../../utils/endpoint-push': { subscribeEndpointPush: () => () => {} },
     './conversation-metadata': {
-      buildMetadataIndex: async (adapter, endpointId, send) => { await send({ type: 'db:select', table: 'unified_inbox_message', pageSize: 500 }); return { meta: new Map(), names: new Map() } },
+      buildMetadataIndex: async (adapter, endpointId, send) => { await send({ type: 'db:select', table: 'unified_inbox_message', pageSize: 500 }); return { meta: new Map(), names: new Map(), complete: true } },
       conversationKey: (type, id) => `${type}:${id}`, ingestInboxRow() {}, previewFromMessageContent: () => '', unreadCountForConversation: () => 0,
     },
     './conversation-labels': {
@@ -54,6 +55,7 @@ async function mountChat({ empty = false } = {}) {
       pickLabel: value => value || undefined, toConsoleChannelParent: () => undefined,
       mergeInboxSessions: (friends, groups, channels) => ({ friends, groups, channels, mergedCount: 0 }),
     },
+    './inbox-rows.mjs': inboxRows,
     './conversation-read-state': { setLastReadAt() {} },
     '../../utils/auth': { getApiBase: () => 'http://host' },
     './conversation-list-prefs.mjs': listPrefs,

@@ -183,7 +183,71 @@ test('buildQuickSetupPlan reuses matching default service and handles env://*_AP
   assert.deepEqual(model.buildQuickSetupPlan({ view, driverId: 'openai', apiKey: 'sk-1', modelId: '' }), { ok: false, code: 'model-required' })
 })
 
-async function loadQuickSetupWorkspace({ view = emptyView(), savePlan, save } = {}) {
+const COMPATIBLE_DRIVER = {
+  id: 'openai-compatible', owner: 'builtin/openai-compatible', contractVersion: '1', label: 'OpenAI compatible',
+  authentication: ['api-key'], modelContracts: [{ protocol: 'openai-chat', kinds: ['language'] }],
+  serviceSchema: { type: 'object', required: ['baseUrl'], properties: { baseUrl: { type: 'string' }, headers: { type: 'object' } } },
+}
+
+test('buildQuickSetupPlan asks for the address of an OpenAI compatible service and keeps relays apart', () => {
+  assert.deepEqual(model.quickSetupRequiredOptions(COMPATIBLE_DRIVER), ['baseUrl'])
+  assert.deepEqual(model.quickSetupRequiredOptions(OPENAI_DRIVER), [])
+  assert.deepEqual(model.quickSetupRequiredOptions({ serviceSchema: { required: ['baseUrl'], properties: { baseUrl: { type: 'string', default: 'https://x' } } } }), [])
+
+  const service = { id: 'svc-a', rootId: '/host', ownerId: 'host', revision: 1, label: 'A', driver: { id: 'openai-compatible', owner: 'builtin/openai-compatible', contractVersion: '1' }, options: { baseUrl: 'https://a.example/v1' }, models: {} }
+  const view = emptyView({ drivers: [COMPATIBLE_DRIVER], services: { 'svc-a': service } })
+  const build = (baseUrl, extra = {}) => model.buildQuickSetupPlan({ view, driverId: 'openai-compatible', apiKey: 'sk', modelId: 'm', options: { baseUrl }, createId: prefix => `${prefix}-new`, ...extra })
+  assert.deepEqual(model.buildQuickSetupPlan({ view, driverId: 'openai-compatible', apiKey: 'sk', modelId: 'm' }), { ok: false, code: 'option-required', option: 'baseUrl' })
+  assert.deepEqual(build('api.example.com/v1'), { ok: false, code: 'url-invalid', option: 'baseUrl' })
+
+  const other = build(' https://b.example/v1/ ')
+  assert.equal(other.reusedService, false)
+  assert.deepEqual(other.plan.services['service-new'].options, { baseUrl: 'https://b.example/v1' })
+  assert.equal(other.plan.services['service-new'].label, 'OpenAI compatible · b.example')
+  const same = build('https://a.example/v1/')
+  assert.equal(same.serviceId, 'svc-a')
+  assert.deepEqual(same.plan.services['svc-a'].options, { baseUrl: 'https://a.example/v1' })
+})
+
+test('QuickSetupCard shows the address field and reads the configuration again before retrying a key', async () => {
+  const plans = []
+  const keys = []
+  let loads = 0
+  let committed
+  const harness = await loadQuickSetupWorkspace({
+    view: emptyView({ drivers: [COMPATIBLE_DRIVER] }),
+    // The plan is committed, but the configuration could not be read back.
+    savePlan: async (plan, options) => {
+      plans.push(plan)
+      const [planned] = Object.keys(plan.accounts)
+      options.onBindings?.({ accounts: { [planned]: 'accounts:1' } })
+      committed = emptyView({ revision: 2, drivers: [COMPATIBLE_DRIVER], accounts: { 'accounts:1': { id: 'accounts:1' } }, statuses: { 'accounts:1': { status: 'disconnected', revision: 3 } } })
+      return true
+    },
+    save: async (path, body, options) => { keys.push({ path, body, revision: options.source.view.revision }); return true },
+    load: () => { loads++; harness.setView(committed) },
+  })
+  try {
+    const find = match => nodes(harness.runtime.value).find(n => match(n.props ?? {}))
+    find(p => p['data-quick-setup-option'] === 'baseUrl').props.onChange({ target: { value: 'https://relay.example/v1' } })
+    harness.runtime.render()
+    find(p => p.type === 'password').props.onChange({ target: { value: 'sk-1' } })
+    nodes(harness.runtime.value).filter(n => n.type === 'input').at(-1).props.onChange({ target: { value: 'relay-chat' } })
+    harness.runtime.render()
+    const submit = async () => { await nodes(harness.runtime.value).find(n => n.type === 'form').props.onSubmit({ preventDefault() {} }); await harness.runtime.settle() }
+    await submit()
+    assert.deepEqual(Object.values(plans[0].services)[0].options, { baseUrl: 'https://relay.example/v1' })
+    assert.equal(keys.length, 0)
+    await submit()
+    assert.equal(loads, 1)
+    assert.equal(plans.length, 1)
+    assert.deepEqual(keys, [{ path: '/key/prepare', body: { accountId: 'accounts:1', expectedRevision: 3, key: 'sk-1' }, revision: 2 }])
+  } finally {
+    harness.runtime.unmount()
+  }
+})
+
+async function loadQuickSetupWorkspace({ view = emptyView(), savePlan, save, load } = {}) {
   const runtime = pageRuntime()
   const jsxRuntime = {
     jsx: (type, props, key) => ({ type, props, key }),
@@ -250,7 +314,7 @@ async function loadQuickSetupWorkspace({ view = emptyView(), savePlan, save } = 
     request: async () => ({}),
     active: () => true,
     setError: () => {},
-    load: () => {},
+    load: load ?? (() => {}),
     savePlan: savePlan ?? (async () => false),
     save: save ?? (async () => false),
   }
@@ -413,7 +477,7 @@ test('classifyAgentAvailability & probeAgentAvailability distinguish uninstalled
   )
 })
 
-async function mountAiHub(probeResponse) {
+async function mountAiHub(probeResponse, { permissions = null, install = {} } = {}) {
   const runtime = pageRuntime()
   const jsxRuntime = {
     jsx: (type, props, key) => ({ type, props, key }),
@@ -461,6 +525,11 @@ async function mountAiHub(probeResponse) {
     './agent-workbench': { default: 'agent-workbench' },
     './token-usage': { default: 'token-usage' },
     './bot-replay': { default: 'bot-replay' },
+    './PackageAction': {
+      PackageActionPanel: 'package-action-panel',
+      usePackageAction: options => ({ busy: false, inFlight: false, operation: null, receipt: { state: { phase: 'idle' } }, prepare: async () => {}, reset() {}, ...(typeof install === 'function' ? install(options) : install) }),
+    },
+    '../utils/console-access.mjs': { hasConsolePermission: name => !permissions || permissions.includes(name) },
     './workrooms': { default: 'workrooms' },
     './ai-hub.css': {},
   }
@@ -478,7 +547,8 @@ async function mountAiHub(probeResponse) {
 }
 
 test('ai-hub.tsx hides the 6-item sidebar rail and renders calm activation card when @zhin.js/agent is not installed', async () => {
-  const notInstalled = await mountAiHub(() => new Response('Not Found', { status: 404 }))
+  const prepared = []
+  const notInstalled = await mountAiHub(() => new Response('Not Found', { status: 404 }), { install: { prepare: async (...args) => { prepared.push(args) } } })
   try {
     const all = nodes(notInstalled.value)
     assert.equal(all.some(n => n.type === 'aside'), false, 'inner sidebar rail is hidden')
@@ -490,9 +560,80 @@ test('ai-hub.tsx hides the 6-item sidebar rail and renders calm activation card 
     assert.match(cardText, /按需开启 AI 智能体/)
     assert.match(cardText, /npx zhin setup --ai/)
     assert.doesNotMatch(cardText, /\bL[12]\b/, 'no internal tier labels in UI copy')
-    assert.ok(all.some(n => n.type === 'link' && n.props?.to === CONSOLE_PATHS.marketplace), 'links to Marketplace')
+    all.find(n => n.props?.['data-ai-hub-install'] !== undefined).props.onClick()
+    assert.deepEqual(prepared, [['install', { name: '@zhin.js/agent' }]], 'plans the install in place')
+    assert.ok(all.some(n => n.type === 'package-action-panel'))
   } finally {
     notInstalled.unmount()
+  }
+
+  // A stopped instance (503) or a lost connection never counts as installed after an install attempt.
+  const stopped = () => Response.json({ success: false, code: 'instance_unavailable' }, { status: 503 })
+  for (const [phase, inFlight, reply, probed] of [
+    ['submitting', true, stopped, 0],
+    ['unknown', false, stopped, 0],
+    ['unknown', false, () => Response.json({ success: true, data: [{ id: 'host' }] }), 0],
+    ['failed', false, stopped, 1],
+    ['failed', false, () => { throw new Error('offline') }, 1],
+    ['failed', false, () => Response.json({ success: false, code: 'forbidden' }, { status: 403 }), 1],
+  ]) {
+    let reset = 0
+    let probes = 0
+    const running = await mountAiHub(() => (probes++, reply()), { install: { inFlight, busy: inFlight, operation: 'install', receipt: { state: { phase } }, reset() { reset++ } } })
+    try {
+      const all = nodes(running.value)
+      assert.ok(all.some(n => n.props?.['data-ai-hub-activation'] !== undefined), `${phase}: the receipt stays on screen`)
+      assert.ok(all.some(n => n.type === 'package-action-panel'))
+      assert.equal(probes, probed, phase)
+      assert.equal(reset, 0, `${phase}: the receipt is not cleared`)
+    } finally {
+      running.unmount()
+    }
+  }
+
+  // Installed, but the instance is stopped or this role may not read AI: the hub shows that itself.
+  const succeeded = await mountAiHub(stopped, { install: { operation: 'install', receipt: { state: { phase: 'succeeded' } } } })
+  try {
+    assert.ok(nodes(succeeded.value).some(n => n.type === 'one-screen-config'))
+  } finally {
+    succeeded.unmount()
+  }
+
+  // A check after a lost reply asks the agent itself.
+  let confirm
+  let answer = stopped
+  const lost = await mountAiHub(() => answer(), { install: options => { confirm = options.confirmInstalled; return { operation: 'install', receipt: { state: { phase: 'unknown' } } } } })
+  try {
+    assert.equal(await confirm(), false)
+    answer = () => Response.json({ success: true, data: [{ id: 'host' }] })
+    assert.equal(await confirm(), true)
+  } finally {
+    lost.unmount()
+  }
+
+  // The probe waits for the end of the install, then opens the hub.
+  const live = { inFlight: true, busy: true, operation: 'install', receipt: { state: { phase: 'submitting' } }, reset() { live.operation = null } }
+  let liveProbes = 0
+  const ending = await mountAiHub(() => (liveProbes++, Response.json({ success: true, data: [{ id: 'host' }] })), { install: () => live })
+  try {
+    assert.equal(liveProbes, 0)
+    Object.assign(live, { inFlight: false, busy: false, receipt: { state: { phase: 'succeeded' } } })
+    ending.render()
+    await ending.settle()
+    assert.equal(liveProbes, 1)
+    assert.equal(live.operation, null, 'released')
+    assert.ok(nodes(ending.value).some(n => n.type === 'one-screen-config'))
+  } finally {
+    ending.unmount()
+  }
+
+  const viewer = await mountAiHub(() => new Response('Not Found', { status: 404 }), { permissions: [] })
+  try {
+    const all = nodes(viewer.value)
+    assert.equal(all.some(n => n.props?.['data-ai-hub-install'] !== undefined), false)
+    assert.match(text(all.find(n => n.props?.['data-ai-hub-activation'])), /需要 plugin\.manage 权限/)
+  } finally {
+    viewer.unmount()
   }
 
   const installed = await mountAiHub(() => Response.json({ success: true, data: [{ id: 'host', label: 'Host', kind: 'host' }] }))
