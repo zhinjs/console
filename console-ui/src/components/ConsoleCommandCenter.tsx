@@ -316,7 +316,13 @@ export function ConsoleCommandCenter({
     return () => controller.abort()
   }, [open, commandsVisible, pluginsVisible])
 
+  // Listing and sorting every entry takes a while on a slow device, so not before the first opening. Kept
+  // afterwards: the list stays in place while the dialog closes.
+  const usedRef = useRef(false)
+  if (open) usedRef.current = true
+  const used = usedRef.current
   const targets = useMemo<CommandTarget[]>(() => {
+    if (!used) return []
     const actions = [
       ...(logPanelAvailable(routes, access) ? [LOG_PANEL_ACTION] : []),
       ...QUICK_ACTIONS.filter(action =>

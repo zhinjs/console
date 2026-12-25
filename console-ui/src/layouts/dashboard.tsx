@@ -406,7 +406,11 @@ export default function DashboardLayout() {
     setMobileNavOpen(false)
   }, [location.pathname])
 
+  // Not for the first page: nothing is scrolled yet, and asking would lay the whole shell out at once.
+  const scrolledPathRef = useRef(location.pathname)
   useLayoutEffect(() => {
+    if (scrolledPathRef.current === location.pathname) return
+    scrolledPathRef.current = location.pathname
     if (mainRef.current) mainRef.current.scrollTop = 0
     window.scrollTo({ top: 0 })
   }, [location.pathname])

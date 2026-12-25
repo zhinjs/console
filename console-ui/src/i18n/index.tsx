@@ -6,12 +6,27 @@ function browserStorage(): Storage | undefined {
   try { return typeof window === 'undefined' ? undefined : window.localStorage } catch { return undefined }
 }
 
+/** Creating an Intl formatter costs milliseconds on a slow device; one per set of options is enough. */
+function formatterCache<Options, Formatter>(create: (options?: Options) => Formatter): (options?: Options) => Formatter {
+  const made = new Map<string, Formatter>()
+  return (options) => {
+    const key = JSON.stringify(options) ?? ''
+    let formatter = made.get(key)
+    if (!formatter) made.set(key, formatter = create(options))
+    return formatter
+  }
+}
+
 function createPresentation(locale: Locale) {
+  const dateFormat = formatterCache((options?: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, options))
+  const numberFormat = formatterCache((options?: Intl.NumberFormatOptions) => new Intl.NumberFormat(locale, options))
   return {
     locale,
     t: (message: string, values?: readonly unknown[], context?: string) => translate(locale, message, values, context),
-    date: (value: Date | number | string, options?: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, options).format(new Date(value)),
-    number: (value: number, options?: Intl.NumberFormatOptions) => new Intl.NumberFormat(locale, options).format(value),
+    date: (value: Date | number | string, options?: Intl.DateTimeFormatOptions) => dateFormat(options).format(new Date(value)),
+    // A small whole number reads the same in both languages, without the browser loading its number formats.
+    number: (value: number, options?: Intl.NumberFormatOptions) =>
+      !options && Number.isInteger(value) && value >= 0 && value < 1000 ? String(value) : numberFormat(options).format(value),
   }
 }
 

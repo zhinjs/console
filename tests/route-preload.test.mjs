@@ -62,7 +62,7 @@ test('a signed-in start downloads the shell, the shared library and the current 
   assert.match(block, /preloadRoute\(app\.getRoutes\(\), /)
   assert.match(block, /initialSession\.authed \? prepareShell\(\) : LoginPage\.preload\(\)/)
   const early = read('client/early.ts')
-  for (const start of ['startConsoleSession()', 'startEntriesRequest()', 'import("./host/ConsoleWebHost")']) {
+  for (const start of ['startConsoleSession()', 'startEntriesRequest(', 'import("./host/ConsoleWebHost")']) {
     assert.ok(early.indexOf(start) > early.indexOf('if (initialSession.authed) {'), start)
   }
 })

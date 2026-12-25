@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
 import { SIDE_EVENT_PUSH } from '@zhin.js/client'
+import { createAheadRead } from '../../bootstrap/ahead'
 import { useI18n } from '../../i18n'
 import { translate, type Locale } from '../../i18n/locale.mjs'
 import { CONSOLE_REST } from '../../contracts/zhin-console'
@@ -172,6 +173,16 @@ export function refreshAttention(): Promise<void> {
   )
 }
 
+/** The read `startAttention` began, until the first subscriber takes it over. */
+const attentionAhead = createAheadRead<object>()
+
+/** Reads the list before anything showing it is rendered. For the start of the Console, once its permissions are known. */
+export async function startAttention(next: Locale): Promise<void> {
+  if (subscribers > 0 || !hasConsolePermission('status.view')) return
+  locale = next
+  await attentionAhead.start(next, () => refreshAttention().then(() => ({})))
+}
+
 function start(): () => void {
   // Push events always read; a burst made only of focus events reads nothing when a read
   // started moments ago (returning to the tab fires visibilitychange, which reads at once, and
@@ -184,7 +195,7 @@ function start(): () => void {
     void refreshAttention()
   }, ATTENTION_PUSH_DEBOUNCE_MS)
   const onChange = () => { changed = true; debounced.trigger() }
-  void refreshAttention()
+  if (attentionAhead.take(locale)) { if (state.data) scheduleNotReadyRefresh(state.data) } else void refreshAttention()
   // Every 30 s while visible, and once when the tab becomes visible again.
   const stopPolling = startVisiblePolling(() => { void refreshAttention() }, ATTENTION_REFRESH_MS)
   const onFocus = () => debounced.trigger()

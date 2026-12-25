@@ -61,8 +61,8 @@ import {
 import { adapterManageHref } from '../console-routes.mjs'
 import { getAdapterWorkbenchRevision, hasCustomAdapterWorkbench, subscribeAdapterWorkbenches } from '../plugin-pages.mjs'
 import { app } from '../utils/console-client'
-import { apiFetch } from '../utils/auth'
-import { CONSOLE_REST } from '../contracts/zhin-console'
+import { apiFetchAhead, createAheadRead, takeConsoleAhead } from '../bootstrap/ahead'
+import { CONTROL_RPC, HOME_READS, RECENT_LOGS_LIMIT } from '../bootstrap/home-reads'
 import { pluginRpc } from '../utils/plugin-rpc'
 import { hasConsolePermission } from '../utils/console-access.mjs'
 import { useToast } from '../components/toast'
@@ -78,9 +78,9 @@ import { useHostRestart } from '../hooks/use-host-restart'
 import { useInboxCacheScope } from '../utils/useInboxCacheScope'
 import { ATTENTION_PATH, DASHBOARD_ATTENTION_LIMIT, attentionInstanceNotice } from './attention/attention-model.mjs'
 import { AttentionSummaryList } from './attention/AttentionSummaryList'
-import { useAttention } from './attention/use-attention'
+import { startAttention, useAttention } from './attention/use-attention'
 import { endpointStatusLabel, endpointStatusTone, recentActivityNotice } from './dashboard-overview-model.mjs'
-import { useEndpointsAndLogin, useLoginTaskTypeLabel, WaitingLoginBadge } from './scope/login-tasks'
+import { startEndpointsAndLogin, useEndpointsAndLogin, useLoginTaskTypeLabel, WaitingLoginBadge } from './scope/login-tasks'
 import { mcpDashboardDetail, summarizeMcp, type McpSummary } from './introspection/mcp-status-model.mjs'
 import './attention/attention.css'
 import './dashboard.css'
@@ -166,11 +166,10 @@ const EMPTY_OPTIONAL: OptionalOverview = {
 
 const DASHBOARD_REQUEST_TIMEOUT_MS = 8_000
 const MAX_TELEMETRY_SAMPLES = 20
-const RECENT_LOGS_LIMIT = 5
 
 async function fetchOptionalData(path: string, signal: AbortSignal): Promise<unknown | null> {
   try {
-    const response = await apiFetch(path, { signal })
+    const response = await apiFetchAhead(path, { signal })
     if (!response.ok) return null
     const body = await response.json()
     return body?.success === false ? null : body?.data ?? null
@@ -184,7 +183,7 @@ async function fetchLogOverview(
   locale: 'zh-CN' | 'en' = 'zh-CN',
 ): Promise<{ data: unknown | null; error: string | null }> {
   try {
-    const response = await apiFetch(CONSOLE_REST.LOGS_STATS, { signal })
+    const response = await apiFetchAhead(HOME_READS.logStats, { signal })
     if (!response.ok) {
       return {
         data: null,
@@ -219,10 +218,7 @@ async function fetchRecentLogs(
   locale: 'zh-CN' | 'en' = 'zh-CN',
 ): Promise<RecentLogEntry[] | null> {
   try {
-    const response = await apiFetch(
-      `${CONSOLE_REST.LOGS}?page=1&pageSize=${RECENT_LOGS_LIMIT}`,
-      { signal },
-    )
+    const response = await apiFetchAhead(HOME_READS.recentLogs, { signal })
     if (!response.ok) return null
     const body = await response.json()
     if (body?.success !== true || !logPayloadAvailability(body, locale).available) return null
@@ -339,6 +335,73 @@ function accountDetailHref(adapter: string, name: string): string {
     : `/${encodeURIComponent(adapter)}/${encodeURIComponent(name)}`
 }
 
+interface HomeRead {
+  stats: Stats
+  status: SystemStatus
+  recentLogs: RecentLogEntry[] | null
+  controlState: ControlState | null
+  optional: OptionalOverview
+  sample: TelemetrySample | null
+  at: number
+}
+
+/** Everything 首页 shows about the Host itself; throws what the page says when the Host state is unreadable. */
+async function readHome(locale: 'zh-CN' | 'en', readOnly: boolean, abort: AbortSignal): Promise<HomeRead> {
+  const signal = AbortSignal.any([abort, AbortSignal.timeout(DASHBOARD_REQUEST_TIMEOUT_MS)])
+  const [statsResponse, statusResponse, logs, recentLogs, tools, agents, mcp, control] = await Promise.all([
+    apiFetchAhead(HOME_READS.stats, { signal }),
+    apiFetchAhead(HOME_READS.status, { signal }),
+    fetchLogOverview(signal, locale),
+    fetchRecentLogs(signal, locale),
+    fetchOptionalData(HOME_READS.tools, signal),
+    fetchOptionalData(HOME_READS.bindings, signal),
+    fetchOptionalData(HOME_READS.mcp, signal),
+    readOnly ? Promise.resolve(null)
+      : (takeConsoleAhead<ControlState>(CONTROL_RPC) ?? pluginRpc<ControlState>('root', 'control', undefined, { signal })).catch(() => null),
+  ])
+  if (!statsResponse.ok || !statusResponse.ok) throw new Error(translate(locale, '无法读取 Host 状态'))
+  const [statsBody, statusBody] = await Promise.all([statsResponse.json(), statusResponse.json()])
+  if (!statsBody.success || !statusBody.success) throw new Error(translate(locale, 'Host 返回了无效状态'))
+
+  const status: SystemStatus = statusBody.data
+  const megabytes = (bytes: number) => Number.isFinite(bytes) ? Math.max(0, Math.round(bytes / (1024 * 1024))) : 0
+  const optionalSummary = summarizeOptional(logs.data, agents)
+  return {
+    stats: statsBody.data,
+    status,
+    recentLogs,
+    controlState: control && typeof control === 'object' && control.available ? control : null,
+    optional: {
+      ...optionalSummary,
+      logReadError: logs.error,
+      tools: readTotal(tools),
+      agents: readTotal(agents),
+      mcp: readMcpSummary(mcp),
+      bindings: agents,
+    },
+    sample: status?.memory
+      ? { rssMb: megabytes(status.memory.rss), heapMb: megabytes(status.memory.heapUsed), time: formatSampleTime(new Date()) }
+      : null,
+    at: Date.now(),
+  }
+}
+
+const homeAhead = createAheadRead<HomeRead>()
+const homeKey = (locale: string, readOnly: boolean) => `${locale} ${readOnly ? 'read' : 'control'}`
+
+/**
+ * Starts what 首页 reads when it opens. For the start of the Console, once its permissions are known. Settles
+ * when every answer is here, or failed (the page reports that).
+ */
+export async function startHomeReads(locale: 'zh-CN' | 'en'): Promise<void> {
+  const readOnly = !hasConsolePermission('agent.configure')
+  await Promise.allSettled([
+    homeAhead.start(homeKey(locale, readOnly), () => readHome(locale, readOnly, new AbortController().signal)),
+    startAttention(locale),
+    hasConsolePermission('endpoint.view') ? startEndpointsAndLogin(locale) : undefined,
+  ])
+}
+
 export default function HomePage() {
   const i18n = useI18n()
   const navigate = useNavigate()
@@ -372,17 +435,21 @@ export default function HomePage() {
   const { restarting, confirmRestart, confirmReinstall } = useHostRestart(confirm)
   const { success, error: toastError } = useToast()
 
-  const [stats, setStats] = useState<Stats | null>(null)
-  const [systemStatus, setSystemStatus] = useState<SystemStatus | null>(null)
-  const [telemetryHistory, setTelemetryHistory] = useState<TelemetrySample[]>([])
-  const [recentLogs, setRecentLogs] = useState<RecentLogEntry[] | null>(null)
-  const [optional, setOptional] = useState<OptionalOverview>(EMPTY_OPTIONAL)
-  const [controlState, setControlState] = useState<ControlState | null>(null)
+  // The first read, when the Console started here: shown at once if it is back, awaited below if not.
+  const [firstRead] = useState(() => homeAhead.take(homeKey(i18n.locale, readOnly)))
+  const firstReadRef = useRef(firstRead)
+  const first = firstRead?.value ?? null
+  const [stats, setStats] = useState<Stats | null>(first?.stats ?? null)
+  const [systemStatus, setSystemStatus] = useState<SystemStatus | null>(first?.status ?? null)
+  const [telemetryHistory, setTelemetryHistory] = useState<TelemetrySample[]>(first?.sample ? [first.sample] : [])
+  const [recentLogs, setRecentLogs] = useState<RecentLogEntry[] | null>(first?.recentLogs ?? null)
+  const [optional, setOptional] = useState<OptionalOverview>(first?.optional ?? EMPTY_OPTIONAL)
+  const [controlState, setControlState] = useState<ControlState | null>(first?.controlState ?? null)
   const [controlUpdating, setControlUpdating] = useState<ControlSwitchKey | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(!first)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(null)
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(first?.at ?? null)
   const [attentionDrawerOpen, setAttentionDrawerOpen] = useState(false)
   const [detailsExpanded, setDetailsExpanded] = useState(developerMode)
   const requestRef = useRef(0)
@@ -392,69 +459,24 @@ export default function HomePage() {
     setDetailsExpanded(developerMode)
   }, [developerMode])
 
-  const fetchDashboard = useCallback(async (background = false) => {
+  const fetchDashboard = useCallback(async (background = false, started?: Promise<HomeRead>) => {
     requestAbortRef.current?.abort()
     const controller = new AbortController()
     requestAbortRef.current = controller
     const requestId = ++requestRef.current
     if (background) setRefreshing(true)
     try {
-      const signal = AbortSignal.any([
-        controller.signal,
-        AbortSignal.timeout(DASHBOARD_REQUEST_TIMEOUT_MS),
-      ])
-      const [statsResponse, statusResponse, logs, recentLogEntries, tools, agents, mcp, control] = await Promise.all([
-        apiFetch(CONSOLE_REST.STATS, { signal }),
-        apiFetch(CONSOLE_REST.SYSTEM_STATUS, { signal }),
-        fetchLogOverview(signal, i18n.locale),
-        fetchRecentLogs(signal, i18n.locale),
-        fetchOptionalData(`${CONSOLE_REST.INTROSPECTION}/tools?page=1&pageSize=1`, signal),
-        fetchOptionalData(`${CONSOLE_REST.INTROSPECTION}/bindings?page=1&pageSize=1`, signal),
-        fetchOptionalData(`${CONSOLE_REST.INTROSPECTION}/mcp?page=1&pageSize=100`, signal),
-        readOnly ? Promise.resolve(null) : pluginRpc<ControlState>('root', 'control', undefined, { signal }).catch(() => null),
-      ])
+      const read = await (started ?? readHome(i18n.locale, readOnly, controller.signal))
       if (requestId !== requestRef.current || controller.signal.aborted) return
-      if (!statsResponse.ok || !statusResponse.ok) throw new Error(i18n.t('无法读取 Host 状态'))
-
-      const [statsBody, statusBody] = await Promise.all([
-        statsResponse.json(),
-        statusResponse.json(),
-      ])
-      if (requestId !== requestRef.current || controller.signal.aborted) return
-      if (!statsBody.success || !statusBody.success) throw new Error(i18n.t('Host 返回了无效状态'))
-
-      const nextStatus: SystemStatus = statusBody.data
-      setStats(statsBody.data)
-      setSystemStatus(nextStatus)
-      setRecentLogs(recentLogEntries)
-      setControlState(control && typeof control === 'object' && control.available ? control : null)
+      setStats(read.stats)
+      setSystemStatus(read.status)
+      setRecentLogs(read.recentLogs)
+      setControlState(read.controlState)
+      setOptional(read.optional)
       setError(null)
-
-      if (nextStatus?.memory) {
-        const rssMb = Number.isFinite(nextStatus.memory.rss)
-          ? Math.max(0, Math.round(nextStatus.memory.rss / (1024 * 1024)))
-          : 0
-        const heapMb = Number.isFinite(nextStatus.memory.heapUsed)
-          ? Math.max(0, Math.round(nextStatus.memory.heapUsed / (1024 * 1024)))
-          : 0
-        const sample: TelemetrySample = {
-          rssMb,
-          heapMb,
-          time: formatSampleTime(new Date()),
-        }
-        setTelemetryHistory((previous) => [...previous.slice(-(MAX_TELEMETRY_SAMPLES - 1)), sample])
-      }
-
-      const optionalSummary = summarizeOptional(logs.data, agents)
-      setOptional({
-        ...optionalSummary,
-        logReadError: logs.error,
-        tools: readTotal(tools),
-        agents: readTotal(agents),
-        mcp: readMcpSummary(mcp),
-        bindings: agents,
-      })
-      setLastUpdatedAt(Date.now())
+      const { sample } = read
+      if (sample) setTelemetryHistory((previous) => [...previous.slice(-(MAX_TELEMETRY_SAMPLES - 1)), sample])
+      setLastUpdatedAt(read.at)
     } catch (caught) {
       if (requestId !== requestRef.current || controller.signal.aborted) return
       const reason = caught as Error
@@ -477,16 +499,20 @@ export default function HomePage() {
 
   useEffect(() => {
     requestAbortRef.current?.abort()
-    setStats(null)
-    setSystemStatus(null)
-    setTelemetryHistory([])
-    setRecentLogs(null)
-    setControlState(null)
-    setOptional(EMPTY_OPTIONAL)
-    setError(null)
-    setLastUpdatedAt(null)
-    setLoading(true)
-    void fetchDashboard()
+    const started = firstReadRef.current
+    firstReadRef.current = null
+    if (!started?.value) {
+      setStats(null)
+      setSystemStatus(null)
+      setTelemetryHistory([])
+      setRecentLogs(null)
+      setControlState(null)
+      setOptional(EMPTY_OPTIONAL)
+      setError(null)
+      setLastUpdatedAt(null)
+      setLoading(true)
+      void fetchDashboard(false, started?.result)
+    }
     const stopPolling = startVisiblePolling(() => void fetchDashboard(), 10000)
     return () => {
       requestRef.current += 1

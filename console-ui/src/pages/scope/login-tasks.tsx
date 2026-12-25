@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createAheadRead, takeConsoleAhead } from '../../bootstrap/ahead'
 import { useInstanceRecovery } from '../../hooks/use-instance-recovery'
 import { ExternalLink, FileText, KeyRound, QrCode } from 'lucide-react'
 import { useI18n } from '../../i18n'
@@ -65,6 +66,27 @@ export interface EndpointsAndLogin {
   refresh: () => void
 }
 
+type EndpointsRead = Omit<EndpointsAndLogin, 'refresh'>
+
+async function readEndpointsAndLogin(canOperate: boolean, locale: 'zh-CN' | 'en'): Promise<EndpointsRead> {
+  const [list, login] = await Promise.all([
+    // A failure is asked again, so it is reported with its details.
+    takeConsoleAhead<unknown>(ENDPOINT_RPC.LIST)?.catch(() => requestConsole<unknown>({ type: ENDPOINT_RPC.LIST }))
+      ?? requestConsole<unknown>({ type: ENDPOINT_RPC.LIST }),
+    canOperate ? (takeConsoleAhead<{ tasks?: LoginTask[] }>(LOGIN_RPC.LIST) ?? requestConsole<{ tasks?: LoginTask[] }>({ type: LOGIN_RPC.LIST })).catch(() => ({ tasks: [] as LoginTask[] })) : Promise.resolve({ tasks: [] as LoginTask[] }),
+  ])
+  return { endpoints: readEndpointList(list, locale) as ScopeEndpoint[], tasks: Array.isArray(login?.tasks) ? login.tasks : [], loaded: true, loading: false, error: null }
+}
+
+const endpointsAhead = createAheadRead<EndpointsRead>()
+const endpointsKey = (canOperate: boolean, locale: string) => `${locale} ${canOperate ? 'operate' : 'view'}`
+
+/** Starts the first read of `useEndpointsAndLogin` before the page using it is rendered. */
+export function startEndpointsAndLogin(locale: 'zh-CN' | 'en'): Promise<unknown> {
+  const canOperate = hasConsolePermission('endpoint.operate')
+  return endpointsAhead.start(endpointsKey(canOperate, locale), () => readEndpointsAndLogin(canOperate, locale))
+}
+
 /**
  * `endpoint.list` plus LoginAssist's `login.list` (only for identities that may operate accounts),
  * re-read every 8 s while the page is visible.
@@ -73,17 +95,16 @@ export function useEndpointsAndLogin(enabled = true): EndpointsAndLogin {
   const i18n = useI18n()
   const access = useConsoleAccess()
   const canOperate = hasConsolePermission('endpoint.operate', access)
-  const [state, setState] = useState<Omit<EndpointsAndLogin, 'refresh'>>({ endpoints: [], tasks: [], loaded: false, loading: true, error: null })
+  const [firstRead] = useState(() => enabled ? endpointsAhead.take(endpointsKey(canOperate, i18n.locale)) : null)
+  const firstReadRef = useRef(firstRead)
+  const [state, setState] = useState<EndpointsRead>(firstRead?.value ?? { endpoints: [], tasks: [], loaded: false, loading: true, error: null })
   const sequence = useRef(0)
-  const load = useCallback(() => {
+  const load = useCallback((started?: Promise<EndpointsRead>) => {
     const ticket = ++sequence.current
     setState(previous => ({ ...previous, loading: true }))
-    Promise.all([
-      requestConsole<unknown>({ type: ENDPOINT_RPC.LIST }),
-      canOperate ? requestConsole<{ tasks?: LoginTask[] }>({ type: LOGIN_RPC.LIST }).catch(() => ({ tasks: [] as LoginTask[] })) : Promise.resolve({ tasks: [] as LoginTask[] }),
-    ]).then(([list, login]) => {
+    ;(started ?? readEndpointsAndLogin(canOperate, i18n.locale)).then((read) => {
       if (ticket !== sequence.current) return
-      setState({ endpoints: readEndpointList(list, i18n.locale) as ScopeEndpoint[], tasks: Array.isArray(login?.tasks) ? login.tasks : [], loaded: true, loading: false, error: null })
+      setState(read)
     }, (error: unknown) => {
       if (ticket !== sequence.current) return
       setState(previous => ({ ...previous, loading: false, error }))
@@ -91,12 +112,15 @@ export function useEndpointsAndLogin(enabled = true): EndpointsAndLogin {
   }, [canOperate, i18n.locale])
   useEffect(() => {
     if (!enabled) return
-    load()
-    const stop = startVisiblePolling(load, 8000)
+    const started = firstReadRef.current
+    firstReadRef.current = null
+    if (!started?.value) load(started?.result)
+    const stop = startVisiblePolling(() => load(), 8000)
     return () => { stop(); sequence.current += 1 }
   }, [load, enabled])
   useInstanceRecovery(() => { if (enabled) load() })
-  return { ...state, refresh: load }
+  const refresh = useCallback(() => load(), [load])
+  return { ...state, refresh }
 }
 
 /**

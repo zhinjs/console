@@ -383,6 +383,7 @@ test('login task cards open the panel filtered to their adapter and account, wit
   const runtime = hookRuntime()
   let available = true
   const mod = compile(await source('pages/scope/login-tasks.tsx'), {
+    '../../bootstrap/ahead': { createAheadRead: () => ({ start: async () => {}, take: () => null }), takeConsoleAhead: () => null },
     react: { ...runtime.hooks, useEffect() {} },
     '../../hooks/use-instance-recovery': { useInstanceRecovery() {} }, 'lucide-react': lucide, '../../i18n': { useI18n: () => i18n },
     '@zhin.js/ui': { Badge: 'span', Button: 'button', Input: 'input' }, '../../components/ActionReceipt': { ActionReceipt: 'receipt', useActionReceipt: () => ({ state: { phase: 'idle' }, prepare() {} }) },

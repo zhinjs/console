@@ -34,7 +34,7 @@ const text = node => typeof node === 'string' || typeof node === 'number' ? Stri
 const ui = names => Object.fromEntries(names.map(name => [name, name]))
 function fixture({ routes, path = '/chat', mobile = false, locale = 'zh-CN', command = false, runEffects = false, developerMode = false, access = UNRESTRICTED_ACCESS, logPanel = { visible: false, modal: false } }) {
   const slots = [], events = [], saved = new Map()
-  let cursor = 0, tree, pendingEffects = [], devMode = developerMode
+  let opened = false, cursor = 0, tree, pendingEffects = [], devMode = developerMode
   const listeners = new Map()
   const hooks = {
     useState(initial) { const index = cursor++; if (!(index in slots)) slots[index] = typeof initial === 'function' ? initial() : initial; return [slots[index], value => { slots[index] = typeof value === 'function' ? value(slots[index]) : value }] },
@@ -99,7 +99,12 @@ function fixture({ routes, path = '/chat', mobile = false, locale = 'zh-CN', com
   const module = compile(command ? commandSource : layoutSource, mocks)
   return {
     events,
-    render() {
+    render({ closed = false } = {}) {
+      // The palette lists nothing before its first opening.
+      if (command && !closed && !opened) {
+        opened = true; cursor = 0
+        nodes(module.ConsoleCommandCenter({ routes })).find(node => String(node.props?.className ?? '').includes('console-command-trigger')).props.onClick()
+      }
       cursor = 0; tree = command ? module.ConsoleCommandCenter({ routes }) : module.default()
       const effects = pendingEffects; pendingEffects = []; effects.forEach(run => run())
       return tree
@@ -296,6 +301,14 @@ function searchPalette(f, query) {
   nodes(f.tree).find(node => node.type === 'input').props.onChange({ target: { value: query } })
   return paletteItemPaths(f.render())
 }
+
+test('the closed command palette lists nothing before its first opening: that work would hold up the first page', () => {
+  const f = fixture({ routes: paletteRoutes, path: '/dashboard', command: true })
+  try {
+    assert.deepEqual(paletteItemPaths(f.render({ closed: true })), [])
+    assert.ok(paletteItemPaths(f.render()).length > 20)
+  } finally { f.close() }
+})
 
 test('command palette lists hidden builtin pages without route parameters but skips detail and legacy redirect routes', () => {
   assert.ok(builtinRoutes.length > 20, 'the builtin route parser found the registered pages')

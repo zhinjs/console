@@ -51,6 +51,15 @@ function isBuiltinPage(path: string | null): boolean {
   return React.isValidElement(element) && typeof element.type === "function" && "preload" in element.type;
 }
 
+/** Runs `task` once the screen being rendered has been painted (soon, too, in a tab that is not painted). */
+function afterPaint(task: () => void): () => void {
+  let pending = true;
+  const run = () => { if (pending) { pending = false; task(); } };
+  const timer = setTimeout(run, 500);
+  const frame = requestAnimationFrame(() => setTimeout(run));
+  return () => { pending = false; clearTimeout(timer); cancelAnimationFrame(frame); };
+}
+
 export function ConsoleWebHost() {
   const navigate = useNavigate();
   const [entriesLoaded, setEntriesLoaded] = React.useState(false);
@@ -62,7 +71,7 @@ export function ConsoleWebHost() {
   React.useEffect(() => {
     // Signed out while the entries were loading: the address and the start page are the next session's.
     let active = true;
-    loadPluginPages()
+    const load = () => loadPluginPages()
       .then(async () => {
         if (!active) return;
         // The start page is known only now. Going there before the shell shows saves rendering it twice.
@@ -74,7 +83,9 @@ export function ConsoleWebHost() {
         setReady(true);
         setEntriesLoaded(true);
       });
-    return () => { active = false; };
+    // A page that needs no plugin shows first; evaluating theirs would hold it up.
+    const cancel = ready ? afterPaint(load) : void load();
+    return () => { active = false; cancel?.(); };
   }, []);
 
   React.useEffect(() => startInboxCachePruning(), []);
