@@ -12,6 +12,22 @@ export const ENDPOINT_ERROR_CATEGORY_LABELS = Object.freeze({
   unknown: '异常',
 })
 
+/** Start-failure summaries the Host sends in English (`@zhin.js/adapter`), in the Console's source language. */
+export const HOST_FAILURE_TEXT = Object.freeze({
+  'The platform rejected the account credentials': '对方不接受填写的账号凭据',
+  'The platform could not be reached': '连不上对方，请检查地址和端口，并确认对方程序正在运行',
+  'The connection attempt timed out': '连接超时，对方没有响应',
+  'The account configuration is incomplete or invalid': '账号配置不完整或有误',
+  'The account process exited during start-up': '账号进程在启动时退出了',
+  'The account failed to start': '账号启动失败',
+})
+
+/** `message` in the operator's language when it is one of the Host's own summaries, else as sent. */
+export function localizeFailureMessage(message, t = (text) => text) {
+  const [, summary = '', code = ''] = /^(.+) \(([^()\s]+)\)$/u.exec(message) ?? []
+  return Object.hasOwn(HOST_FAILURE_TEXT, summary) ? `${t(HOST_FAILURE_TEXT[summary])} (${code})` : message
+}
+
 const KNOWN_CATEGORIES = new Set(Object.keys(ENDPOINT_ERROR_CATEGORY_LABELS))
 
 function normalizeCategory(raw) {

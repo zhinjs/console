@@ -110,3 +110,15 @@ test('the migration prompt says what migrating changes and offers 立即迁移 w
   assert.match(accounts, /onClick=\{\(\) => void accounts\.migrate\?\.\(\)\}>\{i18n\.t\('立即迁移'\)\}/)
   assert.match(accounts, /第一次编辑或启停账号时会请求确认迁移/)
 })
+
+test('a custom workbench re-reads its accounts on 刷新 and when an account changes state', async () => {
+  const { accountStateSignature } = await import('../console-ui/src/pages/scope/scope-overview-model.mjs')
+  const page = await src('pages/scope/adapter-page.tsx')
+  assert.match(page, /refreshKey=\{managementRefresh \+ stateRefresh\}/)
+  assert.match(page, /React\.cloneElement\(workbench\.element, \{ refreshKey \}\)/)
+  const offline = { name: 'a', status: 'offline', transportState: 'connecting', messageStats: { sent: 1, received: 1 } }
+  const base = accountStateSignature([offline])
+  assert.equal(accountStateSignature([{ ...offline, messageStats: { sent: 9, received: 9 } }]), base)
+  assert.notEqual(accountStateSignature([{ ...offline, status: 'online', transportState: 'open', connectedAt: 5 }]), base)
+  assert.notEqual(accountStateSignature([{ ...offline, transportState: 'closed', lastError: { category: 'auth', message: 'x', at: 7 } }]), base)
+})

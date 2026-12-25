@@ -19,7 +19,7 @@ import { ChatRolesPanel } from '../../scope/ChatRolesPanel'
 import { SCOPE_TAB_PARAM, type Scope } from '../../scope/scope-tree.mjs'
 import { AdapterAccountCards, RefreshOnAccountChange } from './adapter-account-cards'
 import { useEndpointsAndLogin } from './login-tasks'
-import { platformLabel } from './scope-overview-model.mjs'
+import { accountStateSignature, platformLabel } from './scope-overview-model.mjs'
 import { ScopeFeaturesPanel, ScopeRecordsPanel } from './scope-panels'
 import { ManagedAccountEditor, ManagedAccountsProvider, useManagedAccounts } from './adapter-accounts'
 import { adapterAccountsView } from './adapter-accounts-model.mjs'
@@ -44,6 +44,17 @@ export function AdapterObjectPage({ scope }: { scope: Scope & { level: 'adapter'
   const [settingsDirty, setSettingsDirty] = useState(false)
   const leaveConfirmation = useUnsavedChangesGuard(settingsDirty)
   const refresh = () => { data.refresh(); setManagementRefresh(value => value + 1) }
+  // An account that connected, dropped or failed since the last poll: the workbench re-reads its own cards.
+  const accountStates = accountStateSignature(accounts)
+  // Kept apart from 刷新: re-reading the connection management could disturb an open account editor.
+  const [stateRefresh, setStateRefresh] = useState(0)
+  const seenAccountStates = useRef<string | null>(null)
+  useEffect(() => {
+    if (!data.loaded || seenAccountStates.current === accountStates) return
+    const first = seenAccountStates.current === null
+    seenAccountStates.current = accountStates
+    if (!first) setStateRefresh(value => value + 1)
+  }, [data.loaded, accountStates])
   const canReadSettings = hasConsolePermission('ops.config.read', access)
   // Links from before the move (`/scope/<adapter>?edit=<id>`) open the account editor on 设置.
   // Only once, on arrival: a later 概览 click (which keeps other parameters) must not bounce back.
@@ -63,7 +74,7 @@ export function AdapterObjectPage({ scope }: { scope: Scope & { level: 'adapter'
   const settings = (
     <div className="space-y-6">
       {workbench
-        ? <CustomAdapterWorkbenchPanel workbench={workbench} refreshKey={managementRefresh} />
+        ? <CustomAdapterWorkbenchPanel workbench={workbench} refreshKey={managementRefresh + stateRefresh} />
         : <ConnectionManagement adapter={scope.adapter!} refreshKey={managementRefresh} />}
       {canReadSettings ? (
         <PluginSettingsSection
@@ -121,8 +132,9 @@ function CustomAdapterWorkbenchPanel({ workbench, refreshKey }: { workbench: Ada
     )
   }
   const localizedTitle = workbench.titleI18n?.[i18n.locale] ?? workbench.title ?? workbench.adapterKey
-  const content = React.isValidElement(workbench.element)
-    ? workbench.element
+  // The workbench re-reads its accounts when `refreshKey` changes; a plain DOM element has no such prop.
+  const content = React.isValidElement<{ refreshKey?: number }>(workbench.element)
+    ? typeof workbench.element.type === 'string' ? workbench.element : React.cloneElement(workbench.element, { refreshKey })
     : typeof workbench.PageComponent === 'function' || (workbench.PageComponent && typeof workbench.PageComponent === 'object')
       ? React.createElement(workbench.PageComponent as React.ComponentType<Record<string, unknown>>, {
           adapterKey: workbench.adapterKey,

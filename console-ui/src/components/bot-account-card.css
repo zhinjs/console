@@ -500,6 +500,15 @@
     white-space: nowrap;
   }
 
+  /* The end of an error says what to do: wrap it instead of cutting it off. */
+  .console-bot-card-callout[data-tone="danger"] .console-bot-card-callout-text {
+    display: -webkit-box;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+
   .console-bot-card-callout-actions {
     display: flex;
     flex-shrink: 0;

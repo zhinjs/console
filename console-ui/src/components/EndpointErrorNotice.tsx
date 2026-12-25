@@ -3,7 +3,7 @@ import { AlertTriangle, RotateCw, Settings2 } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle, Badge, Button } from '@zhin.js/ui'
 import { useI18n } from '../i18n'
 import { adapterManageHref } from '../console-routes.mjs'
-import { readEndpointError, type EndpointErrorLike } from './endpoint-error-model.mjs'
+import { localizeFailureMessage, readEndpointError, type EndpointErrorLike } from './endpoint-error-model.mjs'
 
 export interface EndpointErrorNoticeProps {
   endpoint: (EndpointErrorLike & { readonly adapter?: string; readonly name?: string }) | null | undefined
@@ -43,7 +43,7 @@ export function EndpointErrorNotice({
         ) : null}
       </AlertTitle>
       <AlertDescription className="space-y-2.5">
-        <p className="break-words text-sm">{error.message}</p>
+        <p className="break-words text-sm">{localizeFailureMessage(error.message, i18n.t)}</p>
         {(onRestart || editHref) ? (
           <div className="flex flex-wrap items-center gap-2">
             {onRestart ? (
