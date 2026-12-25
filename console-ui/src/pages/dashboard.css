@@ -1,9 +1,91 @@
-/* 总览页：非对称工作台布局、AI 运行控制条与版本提示样式 */
+/* 总览页：极光柔光毛玻璃工作台、AI 运行控制条与版本提示样式 */
 @layer components {
   .console-overview-page {
     display: flex;
     flex-direction: column;
     gap: var(--console-section-gap);
+  }
+
+  .console-overview-hero {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: var(--console-space-3);
+    padding: var(--console-space-4) var(--console-space-5);
+    border: var(--console-border-hairline) solid var(--zc-glass-border);
+    border-radius: var(--console-card-radius);
+    background-color: var(--zc-glass-bg-strong);
+    background-image: var(--zc-hero-sheen);
+    -webkit-backdrop-filter: blur(var(--zc-glass-blur)) saturate(140%);
+    backdrop-filter: blur(var(--zc-glass-blur)) saturate(140%);
+    /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with elevation-1 */
+    box-shadow: var(--zc-glass-highlight), var(--console-elevation-1);
+  }
+
+  @container console (width >= 40rem) {
+    .console-overview-hero {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+    }
+  }
+
+  .console-overview-status-dot {
+    position: relative;
+  }
+
+  .console-overview-status-dot::after {
+    position: absolute;
+    inset: -0.1875rem;
+    border-radius: var(--console-radius-full);
+    background: currentColor;
+    opacity: 0.28;
+    animation: console-overview-pulse var(--zc-motion-loop) var(--console-ease-out) infinite;
+    content: "";
+  }
+
+  @keyframes console-overview-pulse {
+    0%, 100% {
+      transform: scale(0.95);
+      opacity: 0.34;
+    }
+    50% {
+      transform: scale(1.55);
+      opacity: 0;
+    }
+  }
+
+  .console-quick-launch-card {
+    background: var(--zc-glass-bg);
+    -webkit-backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(130%);
+    backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(130%);
+    border: var(--console-border-hairline) solid var(--zc-glass-border);
+    border-radius: var(--console-card-radius);
+    /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with card elevation */
+    box-shadow: var(--zc-glass-highlight), var(--console-card-elevation);
+    transition:
+      transform var(--console-motion-fast) var(--console-ease-out),
+      border-color var(--console-motion-fast) var(--console-ease-out),
+      box-shadow var(--console-motion-fast) var(--console-ease-out),
+      background-color var(--console-motion-fast) var(--console-ease-out);
+  }
+
+  .console-quick-launch-card:hover {
+    border-color: var(--zc-glass-border-hover);
+    background: var(--zc-glass-bg-strong);
+    /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with hover elevation */
+    box-shadow: var(--zc-glass-highlight), var(--console-card-hover-elevation);
+    transform: translateY(-2px);
+  }
+
+  .console-recent-log-row {
+    border-radius: var(--console-radius-2);
+    transition: background-color var(--console-motion-fast) var(--console-ease-out);
+  }
+
+  .console-recent-log-row:hover {
+    background: hsl(var(--console-sunken) / 0.55);
   }
 
   .console-overview-page .console-banner {

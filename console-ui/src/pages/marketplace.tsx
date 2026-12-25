@@ -445,14 +445,17 @@ function MarketplaceSession({ scope, embedded = false }: { scope?: string; embed
       )}
 
       {listView === 'results' && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-3">
-          {plugins.map(plugin => (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-3.5">
+          {plugins.map(plugin => {
+            const isOfficial = belongsToZhinScope(plugin.name)
+            return (
             <Card
               key={plugin.name}
               role="button"
               tabIndex={0}
               aria-haspopup="dialog"
-              className="cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 min-w-0"
+              data-official={isOfficial ? 'true' : undefined}
+              className="console-market-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 min-w-0"
               onClick={() => openDetail(plugin.name)}
               onKeyDown={event => {
                 if (event.target !== event.currentTarget || !isCardActivationKey(event.key)) return
@@ -525,7 +528,8 @@ function MarketplaceSession({ scope, embedded = false }: { scope?: string; embed
                 )}
               </CardContent>
             </Card>
-          ))}
+            )
+          })}
         </div>
       )}
 

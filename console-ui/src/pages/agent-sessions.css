@@ -51,11 +51,14 @@
   .console-session-directory,
   .console-session-reading {
     min-width: 0;
-    border: var(--console-border-hairline) solid var(--console-border-default);
+    border: var(--console-border-hairline) solid var(--zc-glass-border);
     border-radius: var(--console-card-radius);
-    background: hsl(var(--card));
+    background: var(--zc-glass-bg);
+    -webkit-backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(130%);
+    backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(130%);
     padding: var(--console-space-4);
-    box-shadow: var(--console-card-elevation);
+    /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with card elevation */
+    box-shadow: var(--zc-glass-highlight), var(--console-card-elevation);
   }
 
   .console-session-directory .console-agent-session-picker {
