@@ -102,7 +102,7 @@ test('both dialogs lock 「签发」/「创建」 on an unknown outcome and offe
   assert.match(admin, /held=\{issueHold\} onHeld=\{setIssueHold\}/)
   assert.match(admin, /disabled=\{saving \|\| !userId \|\| held !== null\}>\{saving \? i18n\.t\("处理中\.\.\."\) : i18n\.t\("签发"\)\}/)
   assert.match(admin, /kind="unknown"[^>]*onVerify=/)
-  assert.match(admin, /const check = async \(\) => \{[\s\S]*?tokenCreateCheck\(tokenListOf\(await iamRequest<unknown>\(IAM_RPC\.TOKENS_LIST/)
+  assert.match(admin, /const check = async \(\) => \{[\s\S]*?tokenCreateCheck\(tokenListOf\(await iamRead\(IAM_RPC\.TOKENS_LIST/)
   assert.match(admin, /if \(result\.issued \|\| !result\.settled\) onHeld\(current => current === held/)
   assert.match(admin, /onHeld\(current => current === held \? null : current\)/, 'a stale check never clears a newer hold')
   assert.match(admin, /throw tokenCreateMissingSecret\(/)

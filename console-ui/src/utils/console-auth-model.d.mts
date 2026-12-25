@@ -40,6 +40,7 @@ export type AuthResult<T> = AuthSuccess<T> | AuthFailure
 export declare function retryAfterSeconds(header: string | null | undefined, body?: unknown, now?: number): number | null
 export declare function readAuthResponse<T = unknown>(input: { status: number; body: unknown; retryAfter?: string | null; now?: number }): AuthResult<T>
 export declare function unreachableResult(): AuthFailure
+export declare function invalidReplyResult(status: number): AuthFailure
 export type AuthErrorContext = 'generic' | 'login' | 'password' | 'setup' | 'tokens'
 export declare function authErrorMessage(
   error: AuthResult<unknown> | null | undefined,

@@ -23,6 +23,7 @@ export function authFailureAsError(failure) {
   if (!failure || failure.code === 'unreachable' || failure.status === 0) {
     return { message, details: { transport: 'network' } }
   }
+  if (failure.code === 'invalid_reply') return { message, details: { transport: 'invalid-response' } }
   return {
     message,
     details: {

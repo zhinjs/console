@@ -7,7 +7,7 @@ import { Badge, Button, Card, Dialog, DialogContent, DialogDescription, DialogFo
 import { StatusState } from '../../components/StatusState'
 import { ActionReceipt, useActionReceipt } from '../../components/ActionReceipt'
 import { useSaveOutcome } from '../../components/ApplyFeedback'
-import { outcomeFromAccessWrite, recordReadBack } from '../../components/apply-outcome-model.mjs'
+import { outcomeFromAccessWrite, recordReadBack, runReadBack } from '../../components/apply-outcome-model.mjs'
 import { receiptBlocksActions } from '../../components/action-receipt-model.mjs'
 import { useToast } from '../../components/toast'
 import { TOKEN_EXPIRY_DAYS, tokenExpiresAt, tokenNameProblem } from '../../utils/console-auth-model.mjs'
@@ -15,7 +15,7 @@ import { copyText } from '../clipboard-copy.mjs'
 import { IAM_RPC, readTokens, tokenExpired, type IamToken, type IamUser } from './access-model.mjs'
 import { tokenCreateCheck, tokenCreateMissingSecret, tokenCreateUnknown, tokenListOf } from './token-create-outcome.mjs'
 import { FormField, IamLoadError, ReadOnlyNotice } from './access-components'
-import { iamRequest, useCanManageIam, useIamRead, useIamUsers } from './use-iam'
+import { iamRead, iamRequest, useCanManageIam, useIamRead, useIamUsers } from './use-iam'
 import '../admin-pages.css'
 
 const EMPTY_TOKENS: IamToken[] = []
@@ -48,16 +48,24 @@ export default function AccessTokensPage() {
     submit: async () => {
       if (!target.current) throw new Error('no target')
       const revoked = target.current
-      await iamRequest(IAM_RPC.TOKENS_REVOKE, { id: revoked.id }, i18n.t)
+      try {
+        await iamRequest(IAM_RPC.TOKENS_REVOKE, { id: revoked.id }, i18n.t)
+      } catch (caught) {
+        // A bare 502 / 504 counts too: the Host may have applied it, so 「核对」 decides.
+        if (tokenCreateUnknown(caught)) return { status: 'unknown' }
+        throw caught
+      }
       // Applies to the next request (the gateway looks every token up); a fresh list must not show it.
-      const list = readTokens(await iamRequest<unknown>(IAM_RPC.TOKENS_LIST, { userId: revoked.userId }, i18n.t).catch(() => null))
-      const mismatch = recordReadBack(list.find(token => token.id === revoked.id) ?? null, null)
-      return { status: 'saved', apply: outcomeFromAccessWrite(), ...(mismatch ? { mismatch } : {}) }
+      const { mismatch, unverified } = await runReadBack(async () => {
+        const list = readTokens(await iamRead(IAM_RPC.TOKENS_LIST, { userId: revoked.userId }, i18n.t))
+        return recordReadBack(list.find(token => token.id === revoked.id) ?? null, null)
+      })
+      return { status: 'saved', apply: outcomeFromAccessWrite(), ...(mismatch ? { mismatch } : {}), ...(unverified ? { message: i18n.t('保存后没能重新读取核对，请刷新确认保存的值。') } : {}) }
     },
     verify: async () => {
       const current = target.current
       if (!current) return undefined
-      const list = readTokens(await iamRequest<unknown>(IAM_RPC.TOKENS_LIST, { userId: current.userId }, i18n.t))
+      const list = readTokens(await iamRead(IAM_RPC.TOKENS_LIST, { userId: current.userId }, i18n.t))
       return { applied: !list.some(token => token.id === current.id) }
     },
     onSettled: () => tokens.refresh(),
@@ -158,7 +166,7 @@ export default function AccessTokensPage() {
             setIssuing(false); setIssued(value); tokens.refresh()
             // The secret is shown once in the dialog; the read-back only checks the token is listed.
             void saved.report(i18n.t('已为 {0} 签发令牌 {1}', [value.user, value.name]), outcomeFromAccessWrite({ secret: true }), async () => {
-              const list = readTokens(await iamRequest<unknown>(IAM_RPC.TOKENS_LIST, { userId: value.userId }, i18n.t))
+              const list = readTokens(await iamRead(IAM_RPC.TOKENS_LIST, { userId: value.userId }, i18n.t))
               const found = list.find(token => value.id ? token.id === value.id : token.name === value.name)
               return recordReadBack(found ? { name: found.name, userId: found.userId } : null, { name: value.name, userId: value.userId })
             })
@@ -220,8 +228,7 @@ function IssueTokenDialog({ users, initialUser, held, onHeld, knownIds, onClose,
     if (!held || checking) return
     setChecking(true)
     try {
-      // A reply without a token list decides nothing (readTokens would read it as empty).
-      const result = tokenCreateCheck(tokenListOf(await iamRequest<unknown>(IAM_RPC.TOKENS_LIST, { userId: held.userId }, i18n.t)), held, i18n.locale)
+      const result = tokenCreateCheck(tokenListOf(await iamRead(IAM_RPC.TOKENS_LIST, { userId: held.userId }, i18n.t)), held, i18n.locale)
       // Applies only to the hold this check started from (a newer one is left alone).
       if (result.issued || !result.settled) onHeld(current => current === held ? { ...held, text: result.text } : current)
       else {

@@ -1,3 +1,4 @@
+import { IAM_RPC } from '@zhin.js/console'
 import { parseRetryAfterSeconds } from '../../utils/retry-after.mjs'
 /**
  * `iam.*` replies keep their Host error code (`last_owner`, `forbidden`, …), which the shared
@@ -16,6 +17,31 @@ export class IamRequestError extends Error {
     // Whether an instance-backed write ran (`unknown`: it may have); read by `statusFromError`.
     if (requestOutcome === 'unknown' || requestOutcome === 'not-dispatched') this.details = { requestOutcome }
   }
+}
+
+const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value)
+
+/** Whether a body is the Host's own success envelope; a proxy's HTML page (`json` null) is not. */
+export function iamAnswered(json) {
+  return isRecord(json) && (json.success === true || json.data !== undefined)
+}
+
+/**
+ * A 2xx to a write that the Host did not answer: the write may or may not have run, so
+ * `statusFromError` reads it as an unknown outcome (check first, never replay).
+ */
+export function iamUnanswered(message) {
+  return Object.assign(new Error(message), { details: { transport: 'invalid-response' } })
+}
+
+/** The array every `iam.*` listing carries (zhinjs/zhin gateway `iam/rpc.ts`). */
+const LIST_KEYS = Object.freeze({
+  [IAM_RPC.USERS_LIST]: 'users', [IAM_RPC.ROLES_LIST]: 'roles', [IAM_RPC.TOKENS_LIST]: 'tokens', [IAM_RPC.AUDIT_LIST]: 'entries',
+})
+
+/** Whether a listing's data holds its list. Without it nothing was read, which is not an empty list. */
+export function iamListReadable(type, data) {
+  return isRecord(data) && Array.isArray(data[LIST_KEYS[type]])
 }
 
 const UNKNOWN_RPC = /unknown rpc type/iu

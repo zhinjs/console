@@ -120,6 +120,8 @@ function PasswordSection() {
     // The password is never read back: the check is that the new session the Host issued signs in.
     void saved.report(i18n.t('密码已修改。其他设备上的登录已全部退出。'), outcomeFromAccessWrite({ secret: true }), async () => {
       const me = await fetchMe(getApiBase(), getToken())
+      // Only a refused sign-in is a mismatch; a read that failed checked nothing.
+      if (!me.ok && me.status !== 401) throw new Error(me.code)
       return recordReadBack({ newSessionSignsIn: me.ok && me.data?.kind === 'user' }, { newSessionSignsIn: true })
     })
   }
@@ -167,6 +169,10 @@ function TokensSection() {
       const target = plan.payload as ConsoleApiTokenView | undefined
       if (!target) throw new Error('no target')
       const result = await revokeOwnToken(target.id)
+      if (!result.ok && tokenCreateUnknown(authFailureAsError(result))) {
+        // It may be revoked: 「核对」 decides.
+        return { status: 'unknown', message: i18n.t('请求已发出，但没有收到可信的答复。请先核对当前状态，不要直接重试。') }
+      }
       if (!result.ok) return { status: 'failed', message: authErrorMessage(result, i18n.t, 'tokens') }
       // Applies to the next request; a fresh list must not show the token.
       const list = await listOwnTokens()
@@ -176,7 +182,8 @@ function TokensSection() {
     verify: async plan => {
       const current = plan.payload as ConsoleApiTokenView | undefined
       const result = await listOwnTokens()
-      if (!result.ok || !current) return undefined
+      if (!current) return undefined
+      if (!result.ok) return { message: i18n.t('核对失败：没有读到令牌列表，请稍后再核对。') }
       setTokens(result.data)
       return { applied: !result.data.some(token => token.id === current.id) }
     },
@@ -289,7 +296,7 @@ function CreateTokenDialog({ open, onOpenChange, onCreated, onUncertain, knownId
   const check = async () => {
     if (!held || checking) return
     setChecking(true)
-    // The raw reply: a reply without a token list decides nothing (listOwnTokens would read it as empty).
+    // The raw reply: a reply without a token list decides nothing.
     const list = await readOwnTokenList()
     setChecking(false)
     const tokens = list.ok ? tokenListOf(list.data) : null

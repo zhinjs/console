@@ -59,6 +59,11 @@ export function unreachableResult() {
   return { ok: false, status: 0, code: 'unreachable', message: '' }
 }
 
+/** A 2xx that does not carry the Host's answer (a proxy's HTML page): a read got nothing, a write may have run. */
+export function invalidReplyResult(status) {
+  return { ok: false, status, code: 'invalid_reply', message: '' }
+}
+
 /**
  * Localized text for a failed `/auth/*` call. `context` picks the wording of 401/409.
  * The Host's own message is shown for 400/503 (it explains the invalid field or missing database).
@@ -67,6 +72,9 @@ export function authErrorMessage(error, t, context = 'generic') {
   if (!error || error.ok) return ''
   switch (error.code) {
     case 'unreachable': return t('无法连接 Host，请确认地址正确、服务已启动，且 CORS 已包含当前 Console 来源')
+    case 'invalid_reply': return context === 'password'
+      ? t('请求已发出，但没有收到可信的答复，密码可能已经修改。请重新登录确认：先试新密码，不行再用旧密码。')
+      : t('没有读到数据：收到的不是 Host 的答复，可能来自中间的代理。可以重新读取。')
     case 'unsupported': return context === 'login'
       ? t('此 Host 不支持账号登录（版本较旧），请改用访问令牌连接。')
       : t('此 Host 版本较旧，不支持这项操作。')

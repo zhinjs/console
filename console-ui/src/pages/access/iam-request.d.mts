@@ -10,3 +10,6 @@ export declare class IamRequestError extends Error {
 export type IamErrorKind = 'unsupported' | 'last_owner' | 'forbidden' | 'database_busy' | 'unavailable' | 'failed'
 export function iamErrorKind(error: unknown): IamErrorKind
 export function readIamReply(status: number, json: unknown, t: (message: string, values?: readonly unknown[]) => string, retryAfterHeader?: string | null): unknown
+export function iamAnswered(json: unknown): boolean
+export function iamUnanswered(message: string): Error
+export function iamListReadable(type: string, data: unknown): boolean

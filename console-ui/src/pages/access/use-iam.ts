@@ -4,14 +4,13 @@ import { apiFetch } from '../../utils/auth'
 import { useConsoleAccess } from '../../hooks/use-console-access'
 import { hasConsolePermission } from '../../utils/console-access.mjs'
 import { IAM_MANAGE, IAM_RPC, readUsers, type IamUser } from './access-model.mjs'
-import { iamErrorKind, readIamReply, type IamErrorKind } from './iam-request.mjs'
+import { iamAnswered, iamErrorKind, iamListReadable, iamUnanswered, readIamReply, type IamErrorKind } from './iam-request.mjs'
 
 type Translate = (message: string, values?: readonly unknown[]) => string
 
 let requestSequence = 0
 
-/** One `iam.*` RPC. Rejects with `IamRequestError` (Host code preserved). */
-export async function iamRequest<T = unknown>(type: string, payload: Record<string, unknown>, t: Translate): Promise<T> {
+async function send(type: string, payload: Record<string, unknown>, t: Translate): Promise<{ json: unknown; data: unknown }> {
   const response = await apiFetch('/api/console/request', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -19,7 +18,24 @@ export async function iamRequest<T = unknown>(type: string, payload: Record<stri
   })
   let json: unknown = null
   try { json = await response.json() } catch { json = null }
-  return readIamReply(response.status, json, t, response.headers.get('retry-after')) as T
+  return { json, data: readIamReply(response.status, json, t, response.headers.get('retry-after')) }
+}
+
+/**
+ * One `iam.*` write. Rejects with `IamRequestError` (Host code preserved), or as an unknown outcome
+ * when a 2xx is not the Host's answer (a proxy's HTML page). Listings go through `iamRead`.
+ */
+export async function iamRequest<T = unknown>(type: string, payload: Record<string, unknown>, t: Translate): Promise<T> {
+  const { json, data } = await send(type, payload, t)
+  if (!iamAnswered(json)) throw iamUnanswered(t('请求已发出，但没有收到可信的答复。请先核对当前状态，不要直接重试。'))
+  return data as T
+}
+
+/** One `iam.*` listing. A reply without its list rejects: the readers would turn it into an empty list. */
+export async function iamRead(type: string, payload: Record<string, unknown>, t: Translate): Promise<unknown> {
+  const { data } = await send(type, payload, t)
+  if (!iamListReadable(type, data)) throw new Error(t('没有读到数据：收到的不是 Host 的答复，可能来自中间的代理。可以重新读取。'))
+  return data
 }
 
 export interface IamReadState<T> {
@@ -44,14 +60,8 @@ export function useIamRead<T>(type: string, read: (payload: unknown) => T, initi
   const load = useCallback(() => {
     const request = ++sequence.current
     setState(previous => ({ ...previous, loading: true }))
-    iamRequest<unknown>(type, JSON.parse(key) as Record<string, unknown>, i18n.t).then(reply => {
+    iamRead(type, JSON.parse(key) as Record<string, unknown>, i18n.t).then(reply => {
       if (request !== sequence.current) return
-      // A 2xx without a payload (a proxy's HTML page): nothing was read, so it must not pass for an empty list.
-      if (reply === null || typeof reply !== 'object') {
-        const failure = new Error('The access control reply has no readable data')
-        setState(previous => ({ ...previous, loading: false, error: failure.message, errorKind: 'failed', failure }))
-        return
-      }
       setState({ data: readRef.current(reply), loading: false, loaded: true, error: null, errorKind: null, failure: null })
     }, (error: unknown) => {
       if (request !== sequence.current) return
