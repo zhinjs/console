@@ -7,7 +7,7 @@ import {
   probeHealth, setApiBase, setToken, stripApiBaseUrlFromQuery, type ApiRequestContext,
 } from './auth'
 import {
-  CONSOLE_AUTH_ROUTES as R, ONBOARDING_RPC, authUrl, readAuthResponse, readMe, unreachableResult,
+  CONSOLE_AUTH_ROUTES as R, ONBOARDING_RPC, authUrl, invalidReplyResult, readAuthResponse, readMe, unreachableResult,
   type AuthFailure, type AuthResult,
 } from './console-auth-model.mjs'
 import { setConsoleMe, setLegacySession } from './console-session.mjs'
@@ -181,6 +181,7 @@ export async function changeOwnPassword(currentPassword: string, newPassword: st
   const result = await sessionCall<ConsolePasswordChanged>(R.PASSWORD, {
     method: 'POST', body: { currentPassword, newPassword }, expireOn401: false,
   }, context)
+  if (result.ok && result.data?.changed !== true) return invalidReplyResult(result.status)
   if (result.ok && typeof result.data?.token === 'string' && result.data.token
     && getApiBase() === context.apiBase && getToken() === context.token) {
     // Keep the storage the person chose at sign-in (persistent vs. this browser session).
@@ -191,7 +192,9 @@ export async function changeOwnPassword(currentPassword: string, newPassword: st
 
 export async function listOwnTokens(): Promise<AuthResult<readonly ConsoleApiTokenView[]>> {
   const result = await sessionCall<{ tokens?: ConsoleApiTokenView[] }>(R.TOKENS)
-  return result.ok ? { ...result, data: Array.isArray(result.data?.tokens) ? result.data.tokens : [] } : result
+  if (!result.ok) return result
+  // Without the list nothing was read (a proxy's HTML page): that is not 「no tokens」.
+  return Array.isArray(result.data?.tokens) ? { ...result, data: result.data.tokens } : invalidReplyResult(result.status)
 }
 
 /** `GET /auth/tokens` as sent: `data` is the raw reply (a 「核对」 must tell a missing list from an empty one). */
@@ -205,8 +208,9 @@ export function createOwnToken(input: { name: string; expiresAt: number | null }
   })
 }
 
-export function revokeOwnToken(id: string): Promise<AuthResult<{ revoked: true }>> {
-  return sessionCall<{ revoked: true }>(R.TOKENS_REVOKE, { method: 'POST', body: { id } })
+export async function revokeOwnToken(id: string): Promise<AuthResult<{ revoked: true }>> {
+  const result = await sessionCall<{ revoked: true }>(R.TOKENS_REVOKE, { method: 'POST', body: { id } })
+  return result.ok && result.data?.revoked !== true ? invalidReplyResult(result.status) : result
 }
 
 // ---------------------------------------------------------------- setup (bootstrap token)

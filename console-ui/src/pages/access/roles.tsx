@@ -10,7 +10,7 @@ import {
   type IamRole, type PluginPermission,
 } from './access-model.mjs'
 import { FormField, IamLoadError, PermissionChecklist, ReadOnlyNotice, RolePermissionView } from './access-components'
-import { iamRequest, useCanManageIam, useIamRead } from './use-iam'
+import { iamRead, iamRequest, useCanManageIam, useIamRead } from './use-iam'
 import { roleWriteCheck, roleWriteUnknown, type RoleWritePlan } from './role-write-outcome.mjs'
 import { useToast } from '../../components/toast'
 import '../admin-pages.css'
@@ -31,7 +31,7 @@ export default function AccessRolesPage() {
   const i18n = useI18n()
   // A role change applies to the next request (the gateway reads roles every time); a fresh list confirms it.
   const saved = useSaveOutcome()
-  const readRole = async (name: string) => readRoles(await iamRequest<unknown>(IAM_RPC.ROLES_LIST, {}, i18n.t)).find(role => role.name === name)
+  const readRole = async (name: string) => readRoles(await iamRead(IAM_RPC.ROLES_LIST, {}, i18n.t)).find(role => role.name === name)
   const done = (subject: string, name: string, expected: { description: string; permissions: string[] } | null) => {
     void saved.report(subject, outcomeFromAccessWrite(), async () => {
       const view = roleReadBackView(await readRole(name))
@@ -54,7 +54,7 @@ export default function AccessRolesPage() {
     if (!current || checking) return
     setChecking(true)
     try {
-      const reply = await iamRequest<unknown>(IAM_RPC.ROLES_LIST, {}, i18n.t)
+      const reply = await iamRead(IAM_RPC.ROLES_LIST, {}, i18n.t)
       const result = roleWriteCheck(reply, current, i18n.locale)
       if (!result.settled) setHold(value => value === current ? { ...current, text: result.text } : value)
       else {

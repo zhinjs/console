@@ -10,7 +10,7 @@ import { outcomeFromChatRoleWrite } from '../components/apply-outcome-model.mjs'
 import { statusFromError, type StatusReading } from '../components/status-state-model.mjs'
 import { requestConsole } from '../utils/console-rpc'
 import { useConsoleAccess } from '../hooks/use-console-access'
-import { iamRequest } from '../pages/access/use-iam'
+import { iamRead } from '../pages/access/use-iam'
 import { IAM_RPC, readUsers, type IamUser } from '../pages/access/access-model.mjs'
 import { hasConsolePermission } from '../utils/console-access.mjs'
 import { useInboxCacheScope } from '../utils/useInboxCacheScope'
@@ -109,7 +109,7 @@ function useConsoleUserNames(needed: boolean): IamUser[] {
   useEffect(() => {
     if (!enabled) return
     let alive = true
-    iamRequest<unknown>(IAM_RPC.USERS_LIST, {}, i18n.t).then(reply => { if (alive) setUsers(readUsers(reply)) }, () => { if (alive) setUsers([]) })
+    iamRead(IAM_RPC.USERS_LIST, {}, i18n.t).then(reply => { if (alive) setUsers(readUsers(reply)) }, () => { if (alive) setUsers([]) })
     return () => { alive = false }
   }, [enabled, i18n.t])
   return enabled ? users : []

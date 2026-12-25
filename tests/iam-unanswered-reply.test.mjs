@@ -1,0 +1,148 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { readFileSync, readdirSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import ts from 'typescript'
+import { translate } from '../console-ui/src/i18n/locale.mjs'
+import * as accessModel from '../console-ui/src/pages/access/access-model.mjs'
+import * as iamModel from '../console-ui/src/pages/access/iam-request.mjs'
+import * as outcomeModel from '../console-ui/src/components/apply-outcome-model.mjs'
+import * as receiptModel from '../console-ui/src/components/action-receipt-model.mjs'
+import * as tokenOutcome from '../console-ui/src/pages/access/token-create-outcome.mjs'
+import * as authModel from '../console-ui/src/utils/console-auth-model.mjs'
+import { statusFromError } from '../console-ui/src/components/status-state-model.mjs'
+
+// A proxy may answer 200 with its own HTML page. The access pages read that as an empty list, so a
+// 「核对」 after a lost revoke reported 「已核对：修改已生效」 while the token still worked.
+const require = createRequire(import.meta.url)
+const React = require('react')
+const { renderToStaticMarkup } = require('react-dom/server')
+const src = path => new URL(`../console-ui/src/${path}`, import.meta.url)
+const read = path => readFileSync(src(path), 'utf8')
+const zh = (message, values) => translate('zh-CN', message, values)
+
+function load(path, deps) {
+  const code = ts.transpileModule(read(path), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText
+  const module = { exports: {} }
+  new Function('require', 'module', 'exports', code)(name => { assert.ok(name in deps, name); return deps[name] }, module, module.exports)
+  return module.exports
+}
+
+const HTML = () => new Response('<html>proxy</html>', { status: 200, headers: { 'content-type': 'text/html' } })
+const ok = data => () => new Response(JSON.stringify({ success: true, data }), { status: 200 })
+/** The real `use-iam` over scripted replies by RPC type. */
+const iam = replies => load('pages/access/use-iam.ts', {
+  react: React, '../../i18n': {}, '../../hooks/use-console-access': {}, '../../utils/console-access.mjs': {},
+  '../../utils/auth': { apiFetch: async (_, init) => replies[JSON.parse(init.body).type]() },
+  './access-model.mjs': accessModel, './iam-request.mjs': iamModel,
+})
+
+const TOKEN = { id: 't1', userId: 'u1', name: 'deploy', permissions: null, expiresAt: null, lastUsedAt: null, createdAt: 1 }
+const USER = { id: 'u1', username: 'alice', displayName: 'Alice', disabled: false, bindings: [] }
+
+/** Renders a page, presses the button matching `label`, and returns its receipt handlers. */
+function receiptOf(path, replies, rows, label) {
+  let options
+  const pressed = []
+  const pass = ({ children }) => React.createElement('div', null, children)
+  const press = ({ children, onClick, onSelect }) => {
+    if (JSON.stringify(children ?? '').includes(`"${label}"`)) pressed.push(onClick ?? onSelect)
+    return React.createElement('button', null, children)
+  }
+  const list = { data: rows, loading: false, loaded: true, error: null, refresh() {} }
+  const page = load(path, {
+    react: React, 'react/jsx-runtime': require('react/jsx-runtime'), 'react-router-dom': { Link: pass },
+    'lucide-react': new Proxy({}, { get: () => 'svg' }),
+    '@zhin.js/ui': new Proxy({}, { get: (_, name) => name === 'Button' || name === 'DropdownMenuItem' ? press : pass }),
+    '../../i18n': { useI18n: () => ({ locale: 'zh-CN', t: zh, date: String }) },
+    '../../console-routes.mjs': { CONSOLE_PATHS: {} },
+    '../../components/StatusState': { StatusState: pass },
+    '../../components/ActionReceipt': { ActionReceipt: () => null, useActionReceipt: value => { options = value; return { state: { phase: 'idle' }, prepare() {} } } },
+    '../../components/ApplyFeedback': { useSaveOutcome: () => ({ element: null, report() {} }) },
+    '../../components/apply-outcome-model.mjs': outcomeModel, '../../components/action-receipt-model.mjs': receiptModel,
+    '../../components/toast': { useToast: () => ({}) },
+    '../../utils/console-auth-model.mjs': authModel, '../clipboard-copy.mjs': {},
+    './access-model.mjs': accessModel, './token-create-outcome.mjs': tokenOutcome,
+    './access-components': new Proxy({}, { get: () => pass }),
+    './use-iam': { ...iam(replies), useCanManageIam: () => true, useIamRead: () => list, useIamUsers: () => list },
+    '../admin-pages.css': {},
+  })
+  renderToStaticMarkup(React.createElement(page.default))
+  assert.equal(pressed.length, 1, label)
+  pressed[0]()
+  return options
+}
+const revoke = replies => receiptOf('pages/access/tokens.tsx', replies, [TOKEN], '吊销')
+const disable = replies => receiptOf('pages/access/users.tsx', replies, [USER], '禁用')
+
+test('「核对」 of a lost revoke decides only from a list that was read', async () => {
+  await assert.rejects(revoke({ 'iam.tokens.list': HTML }).verify())
+  await assert.rejects(revoke({ 'iam.tokens.list': ok({}) }).verify())
+  assert.deepEqual(await revoke({ 'iam.tokens.list': ok({ tokens: [TOKEN] }) }).verify(), { applied: false })
+  assert.deepEqual(await revoke({ 'iam.tokens.list': ok({ tokens: [] }) }).verify(), { applied: true })
+})
+
+test('a revoke or disable the Host did not answer is an unknown outcome, never 已完成', async () => {
+  const lost = error => statusFromError(error).kind === 'unknown'
+  await assert.rejects(revoke({ 'iam.tokens.revoke': HTML, 'iam.tokens.list': HTML }).submit(), lost)
+  await assert.rejects(disable({ 'iam.users.disable': HTML, 'iam.users.list': HTML }).submit(), lost)
+})
+
+test('a write whose read-back was not read says so, and claims no mismatch', async () => {
+  for (const list of [HTML, () => new Response('', { status: 500 })]) {
+    for (const result of [
+      await revoke({ 'iam.tokens.revoke': ok({ revoked: true }), 'iam.tokens.list': list }).submit(),
+      await disable({ 'iam.users.disable': ok({ user: USER }), 'iam.users.list': list }).submit(),
+    ]) {
+      assert.equal(result.mismatch, undefined)
+      assert.match(result.message, /没能重新读取核对/)
+    }
+  }
+  const checked = await revoke({ 'iam.tokens.revoke': ok({ revoked: true }), 'iam.tokens.list': ok({ tokens: [] }) }).submit()
+  assert.equal(checked.message, undefined)
+  const still = await revoke({ 'iam.tokens.revoke': ok({ revoked: true }), 'iam.tokens.list': ok({ tokens: [TOKEN] }) }).submit()
+  assert.ok(still.mismatch)
+})
+
+test('every listing rejects a reply without its list as a failed read that may be retried', async () => {
+  for (const [type, key] of [['iam.users.list', 'users'], ['iam.roles.list', 'roles'], ['iam.tokens.list', 'tokens'], ['iam.audit.list', 'entries']]) {
+    assert.deepEqual(await iam({ [type]: ok({ [key]: [] }) }).iamRead(type, {}, zh), { [key]: [] })
+    for (const reply of [HTML, ok(undefined), ok({})]) {
+      await assert.rejects(iam({ [type]: reply }).iamRead(type, {}, zh), error => statusFromError(error).kind === 'error', type)
+    }
+  }
+})
+
+test('no iamRequest call reads a listing past that check', () => {
+  const files = readdirSync(src(''), { recursive: true }).filter(name => /\.tsx?$/u.test(name))
+  assert.ok(files.length > 100)
+  for (const name of files) assert.doesNotMatch(read(name), /iamRequest(?:<[^(]*>)?\(IAM_RPC\.\w+_LIST/u, name)
+})
+
+test('own account: a missing list is a failed read, an unanswered revoke is unknown', async () => {
+  const realFetch = globalThis.fetch
+  const api = load('utils/console-auth-api.ts', {
+    './auth': { captureApiRequestContext: () => ({ apiBase: 'http://h', token: 't' }), getApiBase: () => 'http://h', getToken: () => 't', normalizeApiBase: String, notifyAuthRequired() {} },
+    './console-auth-model.mjs': authModel, './console-session.mjs': {}, './console-rpc': {},
+  })
+  try {
+    globalThis.fetch = async () => HTML()
+    const list = await api.listOwnTokens()
+    assert.equal(list.ok, false)
+    assert.match(authModel.authErrorMessage(list, zh, 'tokens'), /没有读到数据/)
+    const revoked = await api.revokeOwnToken('t1')
+    assert.equal(revoked.ok, false)
+    assert.equal(tokenOutcome.tokenCreateUnknown(tokenOutcome.authFailureAsError(revoked)), true)
+    // The password may or may not have changed: never 「密码已修改」, and no advice to simply retry.
+    const password = await api.changeOwnPassword('old', 'new')
+    assert.equal(password.ok, false)
+    assert.match(authModel.authErrorMessage(password, zh, 'password'), /密码可能已经修改/)
+    globalThis.fetch = async () => ok({ tokens: [] })()
+    assert.deepEqual((await api.listOwnTokens()).data, [])
+    globalThis.fetch = async () => ok({ revoked: true })()
+    assert.equal((await api.revokeOwnToken('t1')).ok, true)
+  } finally { globalThis.fetch = realFetch }
+  assert.match(read('pages/account/index.tsx'), /if \(!result\.ok && tokenCreateUnknown\(authFailureAsError\(result\)\)\) \{\s*\/\/.*\s*throw \{ \.\.\.authFailureAsError\(result\)/)
+  assert.match(read('pages/account/index.tsx'), /if \(!result\.ok\) return \{ message: i18n\.t\('核对失败/)
+  assert.match(read('pages/account/index.tsx'), /if \(!me\.ok && me\.status !== 401\) throw/)
+})

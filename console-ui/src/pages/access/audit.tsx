@@ -11,7 +11,7 @@ import {
 } from './access-model.mjs'
 import { iamErrorKind, type IamErrorKind } from './iam-request.mjs'
 import { FormField, IamLoadError } from './access-components'
-import { iamRequest, useIamUsers } from './use-iam'
+import { iamRead, useIamUsers } from './use-iam'
 import { auditEntriesForTarget } from '../scope/records-model.mjs'
 
 const EMPTY_FILTER = { actor: '', action: '', since: '', until: '' }
@@ -41,7 +41,7 @@ export default function AccessAuditPage() {
   const load = useCallback((before?: number) => {
     const request = ++sequence.current
     setLoading(true)
-    iamRequest<unknown>(IAM_RPC.AUDIT_LIST, auditQuery(filter, before), i18n.t).then(reply => {
+    iamRead(IAM_RPC.AUDIT_LIST, auditQuery(filter, before), i18n.t).then(reply => {
       if (request !== sequence.current) return
       const page = readAuditPage(reply)
       setEntries(previous => (before === undefined ? page.entries : [...previous, ...page.entries]))

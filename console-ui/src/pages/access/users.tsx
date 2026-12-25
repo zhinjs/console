@@ -5,14 +5,14 @@ import { Badge, Button, Card, ConfirmDialog, Dialog, DialogContent, DialogDescri
 import { StatusState } from '../../components/StatusState'
 import { ActionReceipt, useActionReceipt } from '../../components/ActionReceipt'
 import { useSaveOutcome } from '../../components/ApplyFeedback'
-import { outcomeFromAccessWrite, recordReadBack } from '../../components/apply-outcome-model.mjs'
+import { outcomeFromAccessWrite, recordReadBack, runReadBack } from '../../components/apply-outcome-model.mjs'
 import { receiptBlocksActions } from '../../components/action-receipt-model.mjs'
 import {
   IAM_RPC, bindingInputs, bindingKeys, breaksLastOwner, userReadBackView, displayNameProblem, isGlobalOwner, passwordProblem, readRoles, readUsers, usernameProblem,
   type IamBinding, type IamRole, type IamUser,
 } from './access-model.mjs'
 import { BindingBadges, BindingsEditor, FormField, IamLoadError, ReadOnlyNotice } from './access-components'
-import { iamRequest, useCanManageIam, useIamRead, useIamUsers } from './use-iam'
+import { iamRead, iamRequest, useCanManageIam, useIamRead, useIamUsers } from './use-iam'
 import '../admin-pages.css'
 
 type Pending =
@@ -34,7 +34,7 @@ export default function AccessUsersPage() {
   // Every save ends in one outcome next to the list: 已生效 (the gateway reads access control on
   // every request) after a fresh read shows the change — or the read-back that differs.
   const saved = useSaveOutcome()
-  const readUser = async (match: (user: IamUser) => boolean) => readUsers(await iamRequest<unknown>(IAM_RPC.USERS_LIST, {}, i18n.t)).find(match)
+  const readUser = async (match: (user: IamUser) => boolean) => readUsers(await iamRead(IAM_RPC.USERS_LIST, {}, i18n.t)).find(match)
   const done = (subject: string, check: () => Promise<ReturnType<typeof recordReadBack>>, secret = false) => {
     void saved.report(subject, outcomeFromAccessWrite({ secret }), check)
     users.refresh()
@@ -46,14 +46,16 @@ export default function AccessUsersPage() {
       const current = target.current
       if (!current) throw new Error('no target')
       await iamRequest(IAM_RPC.USERS_DISABLE, { id: current.user.id, disabled: current.disabled }, i18n.t)
-      const user = readUsers(await iamRequest<unknown>(IAM_RPC.USERS_LIST, {}, i18n.t).catch(() => null)).find(item => item.id === current.user.id)
-      const mismatch = recordReadBack(user ? { disabled: user.disabled } : null, { disabled: current.disabled })
-      return { status: 'saved', apply: outcomeFromAccessWrite(), ...(mismatch ? { mismatch } : {}) }
+      const { mismatch, unverified } = await runReadBack(async () => {
+        const user = await readUser(item => item.id === current.user.id)
+        return recordReadBack(user ? { disabled: user.disabled } : null, { disabled: current.disabled })
+      })
+      return { status: 'saved', apply: outcomeFromAccessWrite(), ...(mismatch ? { mismatch } : {}), ...(unverified ? { message: i18n.t('保存后没能重新读取核对，请刷新确认保存的值。') } : {}) }
     },
     verify: async () => {
       const current = target.current
       if (!current) return undefined
-      const reply = await iamRequest<unknown>(IAM_RPC.USERS_LIST, {}, i18n.t)
+      const reply = await iamRead(IAM_RPC.USERS_LIST, {}, i18n.t)
       const found = readUsers(reply).find(user => user.id === current.user.id)
       return { applied: found ? found.disabled === current.disabled : undefined }
     },

@@ -175,6 +175,8 @@ export const adminMessages = Object.freeze({
   "附加详情": "Additional details",
   "此操作没有附加详情数据。": "No additional detail data for this action.",
   "账号服务暂不可用": "Account service unavailable",
+  "没有读到数据：收到的不是 Host 的答复，可能来自中间的代理。可以重新读取。": "Nothing was read: the reply did not come from the Host, possibly from a proxy in between. You can read it again.",
+  "请求已发出，但没有收到可信的答复，密码可能已经修改。请重新登录确认：先试新密码，不行再用旧密码。": "The request was sent but no reliable answer came back, so the password may have been changed. Sign in again to check: try the new password first, then the old one.",
   "当前无法读取账号与权限信息，请稍后重试或联系管理员检查服务状态。": "Unable to load account and permission data right now. Try again shortly or ask an administrator to check service status.",
   "还没有分配角色，该用户登录后将无法查看任何内容。": "No roles assigned yet. This user will not be able to view anything after signing in.",
   "添加角色": "Add role",
