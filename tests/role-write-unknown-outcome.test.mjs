@@ -78,7 +78,7 @@ test('the roles page locks every role write on an unknown outcome and offers a r
   for (const label of ['新建角色', '编辑', '复制', '删除']) {
     assert.ok(source.split(`i18n.t("${label}")`).length > 1, label)
   }
-  assert.equal(source.match(/disabled=\{locked\}/g)?.length, 5, '新建 ×2, 编辑, 复制, 删除')
+  assert.equal(source.match(/disabled=\{locked(?: \|\| !state\.loaded)?\}/g)?.length, 5, '新建 ×2, 编辑, 复制, 删除')
   assert.match(source, /kind="unknown" error=\{hold\.error\} onVerify=/)
   const check = source.slice(source.indexOf('const check = async'), source.indexOf('const holdState'))
   assert.match(check, /const reply = await iamRequest<unknown>\(IAM_RPC\.ROLES_LIST, \{\}, i18n\.t\)\s*const result = roleWriteCheck\(reply/)

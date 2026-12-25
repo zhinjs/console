@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Copy, Download } from 'lucide-react'
 import {
-  Alert, AlertDescription, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, ErrorAlert, InlineCode, KeyValueList, ListItemButton,
+  Alert, AlertDescription, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, InlineCode, KeyValueList, ListItemButton,
   ProgressMeter, SelectField, Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle,
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow, useContainerAtLeast,
 } from '@zhin.js/ui'
+import { StatusState } from '../components/StatusState'
+import { statusFromError } from '../components/status-state-model.mjs'
 import { useI18n } from '../i18n'
 import { pluginRpc } from '../utils/plugin-rpc'
 import { copyText } from './clipboard-copy.mjs'
@@ -29,7 +31,7 @@ export function CustomerSpend({ refresh = 0 }: { refresh?: number }) {
   const [range, setRange] = useState('period')
   const [today, setToday] = useState('')
   const [report, setReport] = useState<SpendReport | { enabled: false } | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<unknown>(null)
   const [loading, setLoading] = useState(true)
   const [attempt, setAttempt] = useState(0)
 
@@ -48,12 +50,12 @@ export function CustomerSpend({ refresh = 0 }: { refresh?: number }) {
       if (!alive) return
       const status = caught.status ?? 0
       // 旧实例不认识这个接口（400 / 404）、没有权限、AI 未启用（503）：首次加载时都不是要用户处理的错误。
-      setError(!today && [400, 401, 403, 404, 501, 503].includes(status) ? null : t("客户花费读取失败：{0}", [caught.message]))
+      setError(!today && [400, 401, 403, 404, 501, 503].includes(status) ? null : caught)
     }).finally(() => { if (alive) setLoading(false) })
     return () => { alive = false }
   }, [input, refresh, attempt, locale]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!report) return error ? <ErrorAlert error={error} onRetry={() => setAttempt(value => value + 1)} /> : null
+  if (!report) return error ? <SpendError error={error} onRetry={() => setAttempt(value => value + 1)} /> : null
   if (!report.enabled) return (
     <p className="text-xs text-muted-foreground" data-spend-disabled="">
       {t("想知道每个客户花了多少、到上限就停？在配置里加上 ai.budget。")}{' '}
@@ -63,9 +65,17 @@ export function CustomerSpend({ refresh = 0 }: { refresh?: number }) {
   return <SpendCard report={report} range={range} onRange={setRange} loading={loading} error={error} onRetry={() => setAttempt(value => value + 1)} />
 }
 
+/** The reason by kind; the Host's own text stays in 技术详情. */
+function SpendError({ error, compact, onRetry }: { error: unknown; compact?: boolean; onRetry: () => void }) {
+  const { t } = useI18n()
+  // `unknown` (a timeout) tells people not to retry, which is meant for writes; reading again is always safe.
+  const kind = statusFromError(error).kind === 'unknown' ? 'error' : undefined
+  return <StatusState compact={compact} kind={kind} error={error} title={t("客户花费读取失败")} onRetry={onRetry} />
+}
+
 /** Mounted once there is a report, so the width hook finds the card on its first effect. */
 function SpendCard({ report, range, onRange, loading, error, onRetry }: {
-  report: SpendReport; range: string; onRange: (value: string) => void; loading: boolean; error: string | null; onRetry: () => void
+  report: SpendReport; range: string; onRange: (value: string) => void; loading: boolean; error: unknown; onRetry: () => void
 }) {
   const { t, locale } = useI18n()
   const root = useRef<HTMLDivElement>(null)
@@ -104,7 +114,7 @@ function SpendCard({ report, range, onRange, loading, error, onRetry }: {
         </div>
       </CardHeader>
       <CardContent className="space-y-3">
-        {error ? <ErrorAlert error={error} onRetry={onRetry} /> : null}
+        {error ? <SpendError compact error={error} onRetry={onRetry} /> : null}
         {report.total.unpricedCalls > 0 ? (
           <Alert variant="warning" role="status"><AlertDescription>
             {t("有 {0} 次调用的模型没有配置价格，没有算进花费。点开客户可以看到是哪些模型，再到 ai.budget.prices 里补上。", [formatTokens(report.total.unpricedCalls, locale)])}
