@@ -698,9 +698,9 @@ export default function HomePage() {
 
   return (
     <PageShell className="console-dashboard console-overview-page">
-      {/* Crisp Airy Header Bar */}
+      {/* Aurora Frosted Glass Header Bar */}
       <header
-        className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+        className="console-overview-hero"
         aria-labelledby="dashboard-title"
       >
         <div className="flex min-w-0 flex-wrap items-center gap-3">
@@ -717,7 +717,10 @@ export default function HomePage() {
             )}
             role="status"
           >
-            <span className={cn('h-2 w-2 shrink-0 rounded-full', statusDotClass)} aria-hidden="true" />
+            <span
+              className={cn('console-overview-status-dot h-2 w-2 shrink-0 rounded-full', statusDotClass)}
+              aria-hidden="true"
+            />
             <span>
               {statusHeadline}
               {uptimeText ? ` · ${uptimeText}` : ''}
@@ -841,7 +844,7 @@ export default function HomePage() {
                 <Link
                   key={item.path}
                   to={item.path}
-                  className="group flex min-w-fit flex-1 items-center gap-2 rounded-[var(--console-card-radius)] border border-border bg-surface px-3 py-2.5 text-foreground no-underline shadow-[var(--console-card-elevation)] transition-all hover:bg-[hsl(var(--console-sunken))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="console-quick-launch-card group flex min-w-fit flex-1 items-center gap-2 px-3 py-2.5 text-foreground no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <Tile
                     tone={item.tone}
@@ -950,7 +953,7 @@ export default function HomePage() {
           {/* Compact 5-row Live Recent Activity Card */}
           <section
             aria-labelledby="recent-activity-title"
-            className="rounded-[var(--console-card-radius)] border border-[hsl(var(--console-line))] bg-[hsl(var(--console-surface))] p-5 shadow-[var(--console-card-elevation)]"
+            className="console-glass-card p-5"
           >
             <div className="flex items-center justify-between gap-2">
               <h2
@@ -979,7 +982,7 @@ export default function HomePage() {
                   return (
                     <li
                       key={entry.id}
-                      className="flex items-center gap-2.5 py-2 first:pt-0.5 last:pb-0.5"
+                      className="console-recent-log-row -mx-2 flex items-center gap-2.5 px-2 py-2 first:pt-1 last:pb-1"
                     >
                       <span
                         className={cn('h-1.5 w-1.5 shrink-0 rounded-full', style.dot)}

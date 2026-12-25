@@ -36,8 +36,7 @@ export interface SystemRingGaugesProps {
   telemetryHistory?: ReadonlyArray<{ rssMb: number; heapMb: number; label: string }>
 }
 
-const SURFACE_CARD =
-  'rounded-[var(--console-card-radius)] border border-[color:var(--console-border-subtle)] bg-[hsl(var(--console-surface))]'
+const SURFACE_CARD = 'console-glass-card'
 
 const RING_SIZE = 86
 const RING_CENTER = RING_SIZE / 2

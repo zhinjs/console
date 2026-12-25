@@ -22,22 +22,24 @@
     display: grid;
     gap: var(--console-space-1);
     padding: var(--console-space-2);
-    border: var(--console-border-hairline) solid hsl(var(--console-line));
+    border: var(--console-border-hairline) solid var(--zc-glass-border);
     border-radius: var(--console-radius-4);
-    background: hsl(var(--console-surface) / 0.9);
-    -webkit-backdrop-filter: blur(10px);
-    backdrop-filter: blur(10px);
-    box-shadow: var(--console-card-elevation);
+    background: var(--zc-glass-bg-strong);
+    -webkit-backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(130%);
+    backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(130%);
+    /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with card elevation */
+    box-shadow: var(--zc-glass-highlight), var(--console-card-elevation);
   }
 
   .console-settings-env-entry {
-    border: var(--console-border-hairline) solid hsl(var(--console-line));
+    border: var(--console-border-hairline) solid var(--zc-glass-border);
     border-radius: var(--console-card-radius);
-    background: hsl(var(--console-surface) / 0.9);
-    -webkit-backdrop-filter: blur(10px);
-    backdrop-filter: blur(10px);
+    background: var(--zc-glass-bg-strong);
+    -webkit-backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(130%);
+    backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(130%);
     padding: var(--console-space-2) var(--console-space-3);
-    box-shadow: var(--console-card-elevation);
+    /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with card elevation */
+    box-shadow: var(--zc-glass-highlight), var(--console-card-elevation);
   }
 
   .console-settings-nav-item {

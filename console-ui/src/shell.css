@@ -1,7 +1,76 @@
 /*
  * Console app shell: floating collapsible left sidebar, crisp topbar, and shared form/drawer
- * styles over PR #235 Fresh Airy Cyan-Teal design tokens.
+ * styles over @zhin.js/ui soft-card tokens with Aurora Soft Glass surface layering.
  */
+@layer base {
+  :root, .light, .dark, [data-theme="light"], [data-theme="dark"], [data-theme="system"] {
+    --zc-glass-bg: hsl(var(--console-surface) / 0.8);
+    --zc-glass-bg-strong: hsl(var(--console-surface) / 0.88);
+    --zc-glass-bg-subtle: hsl(var(--console-surface) / 0.62);
+    --zc-glass-border: hsl(var(--console-line) / 0.78);
+    --zc-glass-border-hover: hsl(var(--console-primary-line) / 0.82);
+    --zc-glass-highlight: inset 0 1px 0 hsl(var(--console-on-primary) / 0.72);
+    --zc-glass-blur: 16px;
+    --zc-glass-blur-sm: 12px;
+    --zc-aurora-canvas:
+      radial-gradient(ellipse 68% 52% at 10% -6%, color-mix(in srgb, var(--console-aurora-2) 72%, transparent), transparent 64%),
+      radial-gradient(ellipse 62% 48% at 92% -4%, color-mix(in srgb, var(--console-aurora-1) 66%, transparent), transparent 62%),
+      radial-gradient(ellipse 56% 52% at 82% 92%, color-mix(in srgb, var(--console-aurora-4) 56%, transparent), transparent 64%),
+      radial-gradient(ellipse 58% 46% at 16% 88%, color-mix(in srgb, var(--console-aurora-3) 50%, transparent), transparent 62%);
+    --zc-hero-sheen:
+      linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--console-aurora-2) 34%, transparent) 0%,
+        color-mix(in srgb, var(--console-aurora-1) 24%, transparent) 52%,
+        color-mix(in srgb, var(--console-aurora-4) 28%, transparent) 100%
+      );
+  }
+
+  .dark, [data-theme="dark"] {
+    --zc-glass-bg: hsl(var(--console-surface) / 0.74);
+    --zc-glass-bg-strong: hsl(var(--console-surface) / 0.84);
+    --zc-glass-bg-subtle: hsl(var(--console-sunken) / 0.64);
+    --zc-glass-border: hsl(var(--console-line) / 0.85);
+    --zc-glass-border-hover: hsl(var(--console-primary-line) / 0.92);
+    --zc-glass-highlight: inset 0 1px 0 hsl(var(--console-ink) / 0.08);
+    --zc-aurora-canvas:
+      radial-gradient(ellipse 68% 52% at 10% -6%, color-mix(in srgb, var(--console-aurora-2) 48%, transparent), transparent 64%),
+      radial-gradient(ellipse 62% 48% at 92% -4%, color-mix(in srgb, var(--console-aurora-1) 42%, transparent), transparent 62%),
+      radial-gradient(ellipse 56% 52% at 82% 92%, color-mix(in srgb, var(--console-aurora-4) 38%, transparent), transparent 64%),
+      radial-gradient(ellipse 58% 46% at 16% 88%, color-mix(in srgb, var(--console-aurora-3) 34%, transparent), transparent 62%);
+    --zc-hero-sheen:
+      linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--console-aurora-2) 28%, transparent) 0%,
+        color-mix(in srgb, var(--console-aurora-1) 20%, transparent) 52%,
+        color-mix(in srgb, var(--console-aurora-4) 24%, transparent) 100%
+      );
+  }
+
+  @media (prefers-color-scheme: dark) {
+    [data-theme="system"] {
+      --zc-glass-bg: hsl(var(--console-surface) / 0.74);
+      --zc-glass-bg-strong: hsl(var(--console-surface) / 0.84);
+      --zc-glass-bg-subtle: hsl(var(--console-sunken) / 0.64);
+      --zc-glass-border: hsl(var(--console-line) / 0.85);
+      --zc-glass-border-hover: hsl(var(--console-primary-line) / 0.92);
+      --zc-glass-highlight: inset 0 1px 0 hsl(var(--console-ink) / 0.08);
+      --zc-aurora-canvas:
+        radial-gradient(ellipse 68% 52% at 10% -6%, color-mix(in srgb, var(--console-aurora-2) 48%, transparent), transparent 64%),
+        radial-gradient(ellipse 62% 48% at 92% -4%, color-mix(in srgb, var(--console-aurora-1) 42%, transparent), transparent 62%),
+        radial-gradient(ellipse 56% 52% at 82% 92%, color-mix(in srgb, var(--console-aurora-4) 38%, transparent), transparent 64%),
+        radial-gradient(ellipse 58% 46% at 16% 88%, color-mix(in srgb, var(--console-aurora-3) 34%, transparent), transparent 62%);
+      --zc-hero-sheen:
+        linear-gradient(
+          135deg,
+          color-mix(in srgb, var(--console-aurora-2) 28%, transparent) 0%,
+          color-mix(in srgb, var(--console-aurora-1) 20%, transparent) 52%,
+          color-mix(in srgb, var(--console-aurora-4) 24%, transparent) 100%
+        );
+    }
+  }
+}
+
 @layer components {
   .console-app-shell {
     --zc-sidebar-width: 15.25rem;
@@ -9,9 +78,8 @@
     --zc-topbar-height: 3.5rem;
     --zc-header-h: 0rem;
     background-color: hsl(var(--console-bg));
-    background-image:
-      radial-gradient(circle at 18% 0%, hsl(var(--console-primary) / 0.065), transparent 44%),
-      radial-gradient(circle at 86% 8%, hsl(var(--console-ok) / 0.05), transparent 40%);
+    background-image: var(--zc-aurora-canvas);
+    background-attachment: fixed;
   }
 
   /* ---------- Sidebar ---------- */
@@ -21,17 +89,19 @@
     flex-direction: column;
     flex-shrink: 0;
     width: var(--zc-sidebar-width);
-    border-right: var(--console-border-hairline) solid hsl(var(--console-line));
-    background: hsl(var(--console-surface));
+    border-right: var(--console-border-hairline) solid var(--zc-glass-border);
+    background: var(--zc-glass-bg-strong);
+    -webkit-backdrop-filter: blur(var(--zc-glass-blur)) saturate(140%);
+    backdrop-filter: blur(var(--zc-glass-blur)) saturate(140%);
     transition: width var(--console-motion-base) var(--console-ease-out);
   }
 
   @media (width >= 48rem) {
     .console-sidebar:not(.is-mobile) {
       margin: var(--console-space-3) 0 var(--console-space-3) var(--console-space-3);
-      border: var(--console-border-hairline) solid hsl(var(--console-line));
+      border: var(--console-border-hairline) solid var(--zc-glass-border);
       border-radius: var(--console-radius-4);
-      background: hsl(var(--console-surface));
+      background: var(--zc-glass-bg-strong);
       box-shadow: var(--console-elevation-2);
     }
   }
@@ -295,16 +365,37 @@
   }
 
   .console-nav-item:hover {
-    background: hsl(var(--console-sunken));
+    background: hsl(var(--console-sunken) / 0.72);
     color: hsl(var(--console-ink));
   }
 
   .console-nav-item.is-active {
-    border-color: hsl(var(--console-primary-line) / 0.55);
+    border-color: hsl(var(--console-primary-line) / 0.65);
     background: hsl(var(--console-primary-soft));
+    background-image: linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--console-aurora-2) 32%, transparent) 0%,
+      transparent 100%
+    );
     color: hsl(var(--console-brand-text));
     font-weight: var(--console-weight-strong);
-    box-shadow: none;
+    box-shadow: var(--console-elevation-1);
+  }
+
+  .console-nav-item.is-active::before {
+    position: absolute;
+    left: 0.25rem;
+    top: 50%;
+    width: 0.1875rem;
+    height: 1rem;
+    border-radius: var(--console-radius-full);
+    background: hsl(var(--console-brand-text));
+    transform: translateY(-50%);
+    content: "";
+  }
+
+  .console-sidebar.is-collapsed .console-nav-item.is-active::before {
+    display: none;
   }
 
   .console-nav-icon {
@@ -405,7 +496,7 @@
     position: relative;
     z-index: 20;
     flex-shrink: 0;
-    background: hsl(var(--console-surface));
+    background: transparent;
   }
 
   .console-topbar {
@@ -417,23 +508,26 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--console-space-3);
-    border-bottom: var(--console-border-hairline) solid hsl(var(--console-line));
-    background: hsl(var(--console-surface));
+    border-bottom: var(--console-border-hairline) solid var(--zc-glass-border);
+    background: var(--zc-glass-bg-strong);
+    -webkit-backdrop-filter: blur(var(--zc-glass-blur)) saturate(140%);
+    backdrop-filter: blur(var(--zc-glass-blur)) saturate(140%);
     padding: 0 var(--console-space-5);
   }
 
   @media (width >= 48rem) {
     .console-topbar-chrome {
       padding: var(--console-space-3) var(--console-space-3) 0;
-      background: hsl(var(--console-bg));
+      background: transparent;
     }
 
     .console-topbar {
       margin: 0;
-      border: var(--console-border-hairline) solid hsl(var(--console-line));
+      border: var(--console-border-hairline) solid var(--zc-glass-border);
       border-radius: var(--console-radius-4);
-      background: hsl(var(--console-surface));
-      box-shadow: var(--console-elevation-2);
+      background: var(--zc-glass-bg-strong);
+      /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with elevation-2 */
+      box-shadow: var(--zc-glass-highlight), var(--console-elevation-2);
     }
   }
 

@@ -487,10 +487,11 @@
 
   .console-surface {
     border-radius: var(--console-card-radius);
-    border: var(--console-border-hairline) solid var(--console-border-default);
-    background: var(--console-surface-raised);
+    border: var(--console-border-hairline) solid var(--zc-glass-border);
+    background: var(--zc-glass-bg);
     color: hsl(var(--card-foreground));
-    box-shadow: var(--console-card-elevation);
+    /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with card elevation */
+    box-shadow: var(--zc-glass-highlight), var(--console-card-elevation);
   }
 
   .console-skip-link {
@@ -513,7 +514,7 @@
   }
 
   .console-app-shell {
-    background: hsl(var(--background));
+    background-color: hsl(var(--background));
   }
 
   .console-dashboard {
@@ -785,11 +786,12 @@
   }
 
   .console-dashboard-panel {
-    border: var(--console-border-hairline) solid var(--console-border-default);
+    border: var(--console-border-hairline) solid var(--zc-glass-border);
     border-radius: var(--console-card-radius);
     padding: var(--console-card-padding);
-    background: hsl(var(--card));
-    box-shadow: var(--console-card-elevation);
+    background: var(--zc-glass-bg);
+    /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with card elevation */
+    box-shadow: var(--zc-glass-highlight), var(--console-card-elevation);
     transition: border-color var(--console-motion-fast) var(--console-ease-out), box-shadow var(--console-motion-fast) var(--console-ease-out);
   }
 

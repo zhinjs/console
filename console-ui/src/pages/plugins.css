@@ -438,4 +438,32 @@
   .console-marketplace-categories { max-width: 100%; overflow-x: auto; flex-wrap: nowrap; }
   /* 「共 N 个插件」 under the market filters: secondary text. */
   .console-plugin-catalog-count { margin: 0; color: hsl(var(--console-muted)); font-size: var(--console-text-sm); font-variant-numeric: tabular-nums; }
+
+  .console-market-card {
+    background-color: var(--zc-glass-bg);
+    -webkit-backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(130%);
+    backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(130%);
+    border: var(--console-border-hairline) solid var(--zc-glass-border);
+    /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with card elevation */
+    box-shadow: var(--zc-glass-highlight), var(--console-card-elevation);
+    transition:
+      transform var(--console-motion-fast) var(--console-ease-out),
+      border-color var(--console-motion-fast) var(--console-ease-out),
+      box-shadow var(--console-motion-fast) var(--console-ease-out);
+  }
+
+  .console-market-card[data-official="true"] {
+    background-image: linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--console-aurora-2) 18%, transparent) 0%,
+      transparent 48%
+    );
+  }
+
+  .console-market-card:hover {
+    border-color: var(--zc-glass-border-hover);
+    /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with elevation-2 */
+    box-shadow: var(--zc-glass-highlight), var(--console-elevation-2);
+    transform: translateY(-2px);
+  }
 }
