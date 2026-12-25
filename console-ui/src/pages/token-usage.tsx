@@ -17,6 +17,7 @@ import {
   SearchableSelectField, SelectField, Skeleton,
 } from '@zhin.js/ui'
 import { AmbientJudgeUsage } from './ambient-judge-usage'
+import { CustomerSpend } from './token-usage-spend'
 import { UsageBasisHint, UsageReport, type UsageView } from './token-usage-report'
 import {
   USAGE_BUCKETS,
@@ -196,6 +197,8 @@ export default function TokenUsagePage({ embedded = false }: { embedded?: boolea
       />
 
       {denied ? <StatusState kind="forbidden" permissions={['control:read']} /> : <>
+        {/* The ledger knows customers, not the scope filter: a scoped page leaves it out. */}
+        {scopeFilter.active ? null : <CustomerSpend refresh={refreshTick} />}
         <div className={`${embedded ? '' : 'console-sticky-filterbar '}console-sticky-filterbar-surface flex flex-wrap items-center gap-3`}>
           <SelectField aria-label={i18n.t("时间范围")} className="w-auto" value={range} onValueChange={setRange} options={USAGE_RANGES.map(item => ({ value: item.value, label: i18n.t(item.label) }))} />
           {range === 'custom' ? <>

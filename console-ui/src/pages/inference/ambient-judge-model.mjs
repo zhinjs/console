@@ -330,6 +330,7 @@ export function ambientAgreement(status, locale = 'zh-CN', names = id => id) {
 
 const SKIP_REASONS = t => ({
   quota_exhausted: t('额度用完'),
+  budget_exhausted: t('到花费上限'),
   billing: t('余额不足'),
   auth: t('密钥被拒'),
   timeout: t('连续超时'),

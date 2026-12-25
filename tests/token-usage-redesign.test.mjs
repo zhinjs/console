@@ -628,6 +628,7 @@ function pageFixture(rpc, { scheduleList = null, scheduleReadable = true, signed
     '../utils/plugin-rpc': { pluginRpc: (plugin, method, input) => { calls.push({ plugin, method, input }); return rpc(input, calls.length) } },
     '@zhin.js/ui': new Proxy({}, { get: (_, name) => tag(String(name)) }),
     './ambient-judge-usage': { AmbientJudgeUsage: 'ambient-judge-usage' },
+    './token-usage-spend': { CustomerSpend: 'customer-spend' },
     './token-usage-report': { UsageBasisHint: 'usage-basis-hint', UsageReport: 'usage-report' },
     './token-usage-model.mjs': usageModel,
     '../utils/console-rpc': { requestConsole: async input => { consoleCalls.push(input); if (!scheduleList) throw new Error('unsupported'); return scheduleList } },
