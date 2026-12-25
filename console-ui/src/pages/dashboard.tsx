@@ -61,7 +61,7 @@ import {
 import { adapterManageHref } from '../console-routes.mjs'
 import { getAdapterWorkbenchRevision, hasCustomAdapterWorkbench, subscribeAdapterWorkbenches } from '../plugin-pages.mjs'
 import { app } from '../utils/console-client'
-import { apiFetchAhead, createAheadRead, takeConsoleAhead } from '../bootstrap/ahead'
+import { apiFetchAhead, createAheadRead, consoleAhead } from '../bootstrap/ahead'
 import { CONTROL_RPC, HOME_READS, RECENT_LOGS_LIMIT } from '../bootstrap/home-reads'
 import { pluginRpc } from '../utils/plugin-rpc'
 import { hasConsolePermission } from '../utils/console-access.mjs'
@@ -357,7 +357,7 @@ async function readHome(locale: 'zh-CN' | 'en', readOnly: boolean, abort: AbortS
     fetchOptionalData(HOME_READS.bindings, signal),
     fetchOptionalData(HOME_READS.mcp, signal),
     readOnly ? Promise.resolve(null)
-      : (takeConsoleAhead<ControlState>(CONTROL_RPC) ?? pluginRpc<ControlState>('root', 'control', undefined, { signal })).catch(() => null),
+      : consoleAhead(CONTROL_RPC, () => pluginRpc<ControlState>('root', 'control', undefined, { signal })).catch(() => null),
   ])
   if (!statsResponse.ok || !statusResponse.ok) throw new Error(translate(locale, '无法读取 Host 状态'))
   const [statsBody, statusBody] = await Promise.all([statsResponse.json(), statusResponse.json()])

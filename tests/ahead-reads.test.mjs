@@ -28,7 +28,7 @@ test('a GET asked for ahead is not sent again, once', async () => {
 
 test('answers for another Host or credential, and old ones, are not used', async (t) => {
   for (const change of [{ apiBase: 'http://host-b' }, { token: 'b' }, null]) {
-    const { state, fetchAhead, apiFetchAhead, requestConsoleAhead, takeConsoleAhead, createAheadRead } = setup()
+    const { state, fetchAhead, apiFetchAhead, requestConsoleAhead, consoleAhead, createAheadRead } = setup()
     const read = createAheadRead()
     fetchAhead(['/api/stats'])
     requestConsoleAhead(['endpoint.list'])
@@ -38,22 +38,19 @@ test('answers for another Host or credential, and old ones, are not used', async
     else t.mock.method(Date, 'now', () => now + 11_000)
     await apiFetchAhead('/api/stats', { signal })
     assert.equal(state.requests.filter(([path]) => path === '/api/stats').length, 2)
-    assert.equal(takeConsoleAhead('endpoint.list'), null)
+    assert.equal(await consoleAhead('endpoint.list', async () => 'asked'), 'asked')
     assert.equal(read.take('k'), null)
     t.mock.restoreAll()
   }
 })
 
-test('an RPC asked for ahead gives its data, and a refusal as an error', async () => {
-  const { state, requestConsoleAhead, takeConsoleAhead } = setup()
+test('an RPC asked for ahead gives its data, once', async () => {
+  const { state, requestConsoleAhead, consoleAhead } = setup()
   requestConsoleAhead(['endpoint.list'])
-  assert.equal(await takeConsoleAhead('endpoint.list'), '/api/console/request')
-  assert.equal(takeConsoleAhead('endpoint.list'), null)
+  assert.equal(await consoleAhead('endpoint.list', async () => 'asked'), '/api/console/request')
+  assert.equal(await consoleAhead('endpoint.list', async () => 'asked'), 'asked')
   assert.equal(state.requests[0][1], 'POST')
   assert.equal(JSON.parse(state.requests[0][2]).type, 'endpoint.list')
-  const refused = setup(() => Response.json({ success: false, error: 'no' }, { status: 403 }))
-  refused.requestConsoleAhead(['login.list'])
-  await assert.rejects(refused.takeConsoleAhead('login.list'), /no/)
 })
 
 test('a read started ahead is there at once when finished, awaited when not, and only for the same key', async () => {
@@ -71,9 +68,50 @@ test('a read started ahead is there at once when finished, awaited when not, and
   await read.start('zh', async () => ({ n: 3 }))
   assert.equal(read.take('en'), null)
   await assert.rejects(read.start('zh', async () => { throw new Error('down') }), /down/)
-  const failed = read.take('zh')
-  assert.equal(failed.value, null)
-  await assert.rejects(failed.result, /down/)
+  assert.equal(read.take('zh'), null, 'a failure known already is asked anew')
+})
+
+test('what failed ahead is asked again, except after a sign-out', async () => {
+  let up = false
+  const { state, fetchAhead, apiFetchAhead, requestConsoleAhead, consoleAhead } = setup(path => up ? Response.json({ data: path }) : new Response('', { status: 502 }))
+  fetchAhead(['/api/stats', '/api/logs'])
+  requestConsoleAhead(['login.list', 'endpoint.list'])
+  await new Promise(resolve => setTimeout(resolve))
+  up = true
+  assert.equal((await apiFetchAhead('/api/stats', { signal })).status, 200)
+  assert.equal(await consoleAhead('login.list', async () => 'asked'), 'asked')
+  const sent = state.requests.length
+  const late = [apiFetchAhead('/api/logs', { signal }), consoleAhead('endpoint.list', async () => 'asked')]
+  state.context.token = null
+  for (const answer of await Promise.allSettled(late)) assert.equal(answer.status, 'rejected')
+  assert.equal(state.requests.length, sent)
+})
+
+test('an answer that came in time is still readable after the time limit', async (t) => {
+  const limit = new AbortController()
+  t.mock.method(AbortSignal, 'timeout', () => limit.signal)
+  const ahead = loadAhead({ apiFetch: async (path, init) => new Response(new ReadableStream({
+    start(controller) {
+      init.signal.addEventListener('abort', () => { try { controller.error(init.signal.reason) } catch { /* closed */ } })
+      setTimeout(() => { controller.enqueue(new TextEncoder().encode('{"data":1}')); }, 1)
+      setTimeout(() => { try { controller.close() } catch { /* aborted */ } }, 2)
+    },
+  })) })
+  ahead.fetchAhead(['/api/stats'])
+  await new Promise(resolve => setTimeout(resolve, 20))
+  limit.abort(new Error('timeout'))
+  assert.deepEqual(await (await ahead.apiFetchAhead('/api/stats', { signal })).json(), { data: 1 })
+})
+
+test('nothing asked for ahead is used once the first page is another one', async () => {
+  const { state, fetchAhead, apiFetchAhead, createAheadRead, dropAhead } = setup()
+  const read = createAheadRead()
+  fetchAhead(['/api/stats'])
+  await read.start('k', async () => ({ n: 1 }))
+  dropAhead()
+  assert.equal(read.take('k'), null)
+  await apiFetchAhead('/api/stats', { signal })
+  assert.equal(state.requests.length, 2)
 })
 
 test('首页 asks ahead only for the RPCs the principal may read', () => {

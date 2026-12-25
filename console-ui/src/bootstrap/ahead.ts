@@ -2,8 +2,8 @@ import { apiFetch, captureApiRequestContext, type ApiRequestContext } from '../u
 
 /**
  * Reads the first page needs, asked for while its code still downloads, so it can show its data right away.
- * Each is handed over once, and only to the Host and credential it was asked with; whoever finds
- * nothing here asks as usual.
+ * Each is handed over once, and only to the Host and credential it was asked with. Whoever finds
+ * nothing here, or a failure, asks as usual: the Host may answer by now, and the error is then theirs.
  */
 
 /** An answer nobody picked up by then is too old to show as current. */
@@ -13,18 +13,31 @@ const TIMEOUT_MS = 8_000
 interface Started<T> {
   readonly context: ApiRequestContext
   readonly at: number
+  readonly epoch: number
   readonly result: Promise<T>
+}
+
+/** Raised by `dropAhead`: what was asked before no longer counts. */
+let epoch = 0
+
+/** The first page is not the one all this was asked for. */
+export function dropAhead(): void {
+  epoch += 1
 }
 
 function begin<T>(result: Promise<T>): Started<T> {
   // Whoever takes it sees a failure; one nobody takes is not an unhandled rejection.
   result.catch(() => undefined)
-  return { context: captureApiRequestContext(), at: Date.now(), result }
+  return { context: captureApiRequestContext(), at: Date.now(), epoch, result }
+}
+
+function sameSession({ context }: Started<unknown>): boolean {
+  const { apiBase, token } = captureApiRequestContext()
+  return context.apiBase === apiBase && context.token === token
 }
 
 function usable(started: Started<unknown>): boolean {
-  const { apiBase, token } = captureApiRequestContext()
-  return started.context.apiBase === apiBase && started.context.token === token && Date.now() - started.at < MAX_AGE_MS
+  return started.epoch === epoch && sameSession(started) && Date.now() - started.at < MAX_AGE_MS
 }
 
 const fetches = new Map<string, Started<Response>>()
@@ -32,14 +45,33 @@ const fetches = new Map<string, Started<Response>>()
 /** Asks the current Host for these paths (GET). */
 export function fetchAhead(paths: readonly string[]): void {
   const signal = AbortSignal.timeout(TIMEOUT_MS)
-  for (const path of paths) fetches.set(path, begin(apiFetch(path, { signal })))
+  for (const path of paths) fetches.set(path, begin(readWhole(path, signal)))
+}
+
+/** With its body: the time limit must not cut off an answer that waits here. */
+async function readWhole(path: string, signal: AbortSignal): Promise<Response> {
+  const response = await apiFetch(path, { signal })
+  if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  const { status, statusText, headers } = response
+  return new Response(await response.text(), { status, statusText, headers })
+}
+
+/** The answer asked for ahead, or `ask` when there is none. After a sign-out (a 401) nothing is asked again. */
+async function takeOr<T>(started: Started<T> | undefined, ask: () => Promise<T>): Promise<T> {
+  if (!started || !usable(started)) return ask()
+  try {
+    return await started.result
+  } catch (error) {
+    if (!sameSession(started)) throw error
+    return ask()
+  }
 }
 
 /** `apiFetch` for a GET, answered by `fetchAhead` when it asked for the same path. */
 export function apiFetchAhead(path: string, init: { signal: AbortSignal }): Promise<Response> {
   const started = fetches.get(path)
   fetches.delete(path)
-  return started && usable(started) ? started.result : apiFetch(path, init)
+  return takeOr(started, () => apiFetch(path, init))
 }
 
 const calls = new Map<string, Started<unknown>>()
@@ -59,11 +91,11 @@ async function readConsoleReply(type: string, signal: AbortSignal): Promise<unkn
   return body.data
 }
 
-/** The answer `requestConsoleAhead` asked for; null when it did not. Its error lacks the details `requestConsole` keeps. */
-export function takeConsoleAhead<T>(type: string): Promise<T> | null {
+/** The answer `requestConsoleAhead` asked for, or `ask` when it did not or it failed. */
+export function consoleAhead<T>(type: string, ask: () => Promise<T>): Promise<T> {
   const started = calls.get(type)
   calls.delete(type)
-  return started && usable(started) ? started.result as Promise<T> : null
+  return takeOr(started as Started<T> | undefined, ask)
 }
 
 export interface AheadAnswer<T> {
@@ -80,7 +112,10 @@ export function createAheadRead<T extends object>() {
     start(key: string, read: () => Promise<T>): Promise<T> {
       const current = started = { key, ...begin(read()) }
       value = null
-      current.result.then((answer) => { if (started === current) value = answer }, () => undefined)
+      current.result.then((answer) => { if (started === current) value = answer }, () => {
+        // Whoever comes now asks anew.
+        if (started === current) started = null
+      })
       return current.result
     },
     take(key: string): AheadAnswer<T> | null {

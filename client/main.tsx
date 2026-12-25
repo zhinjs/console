@@ -27,6 +27,7 @@ import { getRouterBasename } from "./pagesBase";
 import { CONSOLE_SHELL_PATH, normalizeShellBase } from "./paths";
 import { consoleEntryFromAnswer } from "@console/bootstrap/default-entry.mjs";
 import { peekStartedEntries } from "@console/bootstrap/entries-request";
+import { captureApiRequestContext } from "@console/utils/auth";
 import { registerBuiltinConsolePages } from "@console/registerBuiltinShell";
 import { initializeTheme } from "@console/theme";
 import type { LoginPageProps } from "@console/pages/login";
@@ -83,7 +84,13 @@ async function prepareShell(): Promise<void> {
 
 /** The permissions are known: what 首页 reads can be asked for, before the shell and the page render. */
 function startHomeReads(): void {
-  if (startsAtHome()) homeReads = import("@console/pages/dashboard").then((page) => page.startHomeReads(readLocale(localStorage))).catch(() => undefined);
+  if (!startsAtHome()) return;
+  const { apiBase, token } = captureApiRequestContext();
+  homeReads = import("@console/pages/dashboard").then((page) => {
+    const now = captureApiRequestContext();
+    // Not after a sign-out meanwhile.
+    if (now.apiBase === apiBase && now.token === token) return page.startHomeReads(readLocale(localStorage));
+  }).catch(() => undefined);
 }
 let homeReads: Promise<unknown> | null = null;
 
@@ -96,8 +103,12 @@ const HOME_READS_WAIT_MS = 150;
  */
 async function openStartPage(): Promise<void> {
   const answer = peekStartedEntries();
-  const home = answer && consoleEntryFromAnswer(app.getRoutes(), answer);
-  if (home && stripBasename(window.location.pathname, getRouterBasename()) === "/") void router.navigate(`${normalizeShellBase(CONSOLE_SHELL_PATH)}${home}`, { replace: true });
+  if (stripBasename(window.location.pathname, getRouterBasename()) === "/") {
+    const home = answer && consoleEntryFromAnswer(app.getRoutes(), answer);
+    // The plugins' code decides: the shell loads it, so nothing here may hold it up.
+    if (!home) return;
+    void router.navigate(`${normalizeShellBase(CONSOLE_SHELL_PATH)}${home}`, { replace: true });
+  }
   if (homeReads) await Promise.race([homeReads, new Promise((resolve) => setTimeout(resolve, HOME_READS_WAIT_MS))]);
 }
 

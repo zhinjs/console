@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { createAheadRead, takeConsoleAhead } from '../../bootstrap/ahead'
+import { createAheadRead, consoleAhead } from '../../bootstrap/ahead'
 import { useInstanceRecovery } from '../../hooks/use-instance-recovery'
 import { ExternalLink, FileText, KeyRound, QrCode } from 'lucide-react'
 import { useI18n } from '../../i18n'
@@ -70,10 +70,8 @@ type EndpointsRead = Omit<EndpointsAndLogin, 'refresh'>
 
 async function readEndpointsAndLogin(canOperate: boolean, locale: 'zh-CN' | 'en'): Promise<EndpointsRead> {
   const [list, login] = await Promise.all([
-    // A failure is asked again, so it is reported with its details.
-    takeConsoleAhead<unknown>(ENDPOINT_RPC.LIST)?.catch(() => requestConsole<unknown>({ type: ENDPOINT_RPC.LIST }))
-      ?? requestConsole<unknown>({ type: ENDPOINT_RPC.LIST }),
-    canOperate ? (takeConsoleAhead<{ tasks?: LoginTask[] }>(LOGIN_RPC.LIST) ?? requestConsole<{ tasks?: LoginTask[] }>({ type: LOGIN_RPC.LIST })).catch(() => ({ tasks: [] as LoginTask[] })) : Promise.resolve({ tasks: [] as LoginTask[] }),
+    consoleAhead(ENDPOINT_RPC.LIST, () => requestConsole<unknown>({ type: ENDPOINT_RPC.LIST })),
+    canOperate ? consoleAhead(LOGIN_RPC.LIST, () => requestConsole<{ tasks?: LoginTask[] }>({ type: LOGIN_RPC.LIST })).catch(() => ({ tasks: [] as LoginTask[] })) : Promise.resolve({ tasks: [] as LoginTask[] }),
   ])
   return { endpoints: readEndpointList(list, locale) as ScopeEndpoint[], tasks: Array.isArray(login?.tasks) ? login.tasks : [], loaded: true, loading: false, error: null }
 }

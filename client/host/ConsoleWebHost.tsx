@@ -1,6 +1,7 @@
 import { useI18n } from '../../console-ui/src/i18n'
 import * as React from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { dropAhead } from "@console/bootstrap/ahead";
 import { loadPluginPages } from "@console/bootstrap/entries-request";
 import { ConsoleView } from "../console-app/ConsoleView";
 import { useConsoleRouteElements } from "../console-app/ConsoleRoutes";
@@ -75,7 +76,12 @@ export function ConsoleWebHost() {
       .then(async () => {
         if (!active) return;
         // The start page is known only now. Going there before the shell shows saves rendering it twice.
-        if (startPath() === "/") await navigate(`${shellBase}${resolveConsoleEntry(app.getRoutes())}`, { replace: true });
+        if (startPath() === "/") {
+          const entry = resolveConsoleEntry(app.getRoutes());
+          // 首页 opened later must read anew.
+          if (entry !== "/dashboard") dropAhead();
+          await navigate(`${shellBase}${entry}`, { replace: true });
+        }
         React.startTransition(() => { setReady(true); setEntriesLoaded(true); });
       })
       .catch((e) => {
