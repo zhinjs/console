@@ -149,6 +149,13 @@ function lockedByOf(error, message) {
  */
 const SQLITE_BUSY_TEXT = /\bSQLITE_(?:BUSY|LOCKED)|\bdatabase (?:table |schema )?is locked\b/iu
 
+/**
+ * A feature lock said in words, for replies that lost the Host's `locked` code. It has to name the
+ * level that disabled the feature: a bare 「… is locked」 is any other lock (「Configuration file is
+ * locked: …」, 「Project plugin management is locked; …」), which the upper level has nothing to do with.
+ */
+const FEATURE_LOCK_TEXT = /lockedBy|\blocked (?:by|at) (?:the )?(?:global|adapter|endpoint)\b|已在\s*(?:全局|适配器|账号)\S*\s*禁用|已被\S*层停用/iu
+
 /** A named level still means a feature lock, even for a plugin called `database`. */
 function sqliteBusyOf(error, serverCode, message) {
   return !serverCode && SQLITE_BUSY_TEXT.test(message) && !lockedByOf(error, message)
@@ -193,7 +200,7 @@ export function statusFromError(error) {
   if (failure === 'refused') return { ...base, kind: 'error' }
 
   const sqliteBusy = sqliteBusyOf(error, serverCode, message)
-  if (serverCode === 'locked' || (!serverCode && !sqliteBusy && /\blocked\b|lockedBy|已在\s*(?:全局|适配器|账号)\S*\s*禁用|已被\S*层停用/iu.test(message))) {
+  if (serverCode === 'locked' || (!serverCode && !sqliteBusy && FEATURE_LOCK_TEXT.test(message))) {
     const lockedBy = lockedByOf(error, message)
     return { ...base, kind: 'locked', ...(lockedBy ? { lockedBy } : {}) }
   }

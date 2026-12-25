@@ -48,7 +48,17 @@ test('a raw SQLite busy error without a code is a busy database, not a feature l
   assert.equal(statusFromError(transportError('database is locked', 'locked')).kind, 'locked', 'the Host code wins over the text')
   assert.equal(statusFromError(transportError('database is locked', 'transaction_failed')).transaction?.outcome, 'rolled-back')
   assert.deepEqual([statusFromError(new Error('Feature database is locked: lockedBy=endpoint'))].map(s => [s.kind, s.lockedBy]), [['locked', 'endpoint']])
-  assert.equal(statusFromError(new Error('rss is locked')).kind, 'locked')
+})
+
+test('a file or project lock without a code is not a feature disabled by an upper level', () => {
+  for (const message of [
+    "Failed to patch config: Configuration file is locked: /app/.zhin.config.yml.zhin-lock. Refresh and retry after the current writer finishes; do not remove a live writer's lock.",
+    'Project plugin management is locked; stop its writer before retrying.',
+  ]) {
+    assert.deepEqual(statusFromError(new Error(message)), { kind: 'error', message })
+    assert.equal(statusFromError(transportError(message, undefined, { httpStatus: 400 })).kind, 'error')
+  }
+  assert.deepEqual([statusFromError(new Error('rss is locked by the global level'))].map(s => [s.kind, s.lockedBy]), [['locked', 'global']])
 })
 
 test('409 conflict, 503 database_busy and the gateway instance errors are told apart', () => {
