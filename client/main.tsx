@@ -4,9 +4,10 @@ import "@zhin.js/ui/styles.css";
 import "./style.css";
 import "../console-ui/src/fonts.css";
 // First: it asks the Host and starts the downloads before the imports below run.
-import { initialSession } from "./early";
+import { initialSession, startsAtHome } from "./early";
 import { LocaleProvider } from '@console/i18n'
 import { useI18n } from '../console-ui/src/i18n'
+import { readLocale } from '@console/i18n/locale.mjs'
 import { ConsoleUiLocale } from '@console/i18n/console-ui-locale'
 import * as React from "react";
 import * as ReactJsxDevRuntime from "react/jsx-dev-runtime";
@@ -23,6 +24,10 @@ import { resetConsoleRuntime } from "@console/utils/console-runtime";
 import { RouterProvider } from "react-router";
 import { createBrowserRouter } from "react-router-dom";
 import { getRouterBasename } from "./pagesBase";
+import { CONSOLE_SHELL_PATH, normalizeShellBase } from "./paths";
+import { consoleEntryFromAnswer } from "@console/bootstrap/default-entry.mjs";
+import { peekStartedEntries } from "@console/bootstrap/entries-request";
+import { captureApiRequestContext } from "@console/utils/auth";
 import { registerBuiltinConsolePages } from "@console/registerBuiltinShell";
 import { initializeTheme } from "@console/theme";
 import type { LoginPageProps } from "@console/pages/login";
@@ -75,6 +80,36 @@ async function prepareShell(): Promise<void> {
     ConsoleWebHost.preload(),
     pathname === null ? undefined : preloadRoute(app.getRoutes(), pathname === "/" ? "/dashboard" : pathname),
   ]);
+}
+
+/** The permissions are known: what 首页 reads can be asked for, before the shell and the page render. */
+function startHomeReads(): void {
+  if (!startsAtHome()) return;
+  const { apiBase, token } = captureApiRequestContext();
+  homeReads = import("@console/pages/dashboard").then((page) => {
+    const now = captureApiRequestContext();
+    // Not after a sign-out meanwhile.
+    if (now.apiBase === apiBase && now.token === token) return page.startHomeReads(readLocale(localStorage));
+  }).catch(() => undefined);
+}
+let homeReads: Promise<unknown> | null = null;
+
+/** How long the shell waits for the last answers of 首页: rendering the page twice takes longer on a slow device. */
+const HOME_READS_WAIT_MS = 150;
+
+/**
+ * The shell is about to render for the first time. At the site's root, go to 首页 now if the Host's plugins do
+ * not change the start page: the shell then need not wait for them.
+ */
+async function openStartPage(): Promise<void> {
+  const answer = peekStartedEntries();
+  if (stripBasename(window.location.pathname, getRouterBasename()) === "/") {
+    const home = answer && consoleEntryFromAnswer(app.getRoutes(), answer);
+    // The plugins' code decides: the shell loads it, so nothing here may hold it up.
+    if (!home) return;
+    void router.navigate(`${normalizeShellBase(CONSOLE_SHELL_PATH)}${home}`, { replace: true });
+  }
+  if (homeReads) await Promise.race([homeReads, new Promise((resolve) => setTimeout(resolve, HOME_READS_WAIT_MS))]);
 }
 
 // Signed in already: ./early started the shell and 首页; any other page in the address bar is known now that
@@ -149,7 +184,7 @@ function App() {
   }
 
   // `/auth/me` decides between the setup wizard and the shell, and feeds navigation permissions.
-  return <ConsoleSessionGate prepare={prepareShell}><ConsoleShell /></ConsoleSessionGate>;
+  return <ConsoleSessionGate prepare={prepareShell} onSession={startHomeReads} onReady={openStartPage}><ConsoleShell /></ConsoleSessionGate>;
 }
 
 // A data router, so pages can use `useBlocker` (unsaved-changes guard covers back/forward and navigate()).

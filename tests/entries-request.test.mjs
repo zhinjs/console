@@ -39,6 +39,20 @@ test('a Host without plugin pages does not download their loader', async () => {
   assert.deepEqual([state.loaded, state.shared], [[], 0])
 })
 
+test('a first page that shows without the plugins does not compete with their loader', async () => {
+  const { state, startEntriesRequest, peekStartedEntries, loadPluginPages } = setup(answer([{ id: 'x' }]))
+  startEntriesRequest(() => true)
+  assert.equal(peekStartedEntries(), null)
+  await new Promise(resolve => setTimeout(resolve, 5))
+  assert.deepEqual([state.loaded, state.shared], [[], 0])
+  assert.deepEqual(peekStartedEntries(), { entries: [{ id: 'x' }] })
+  state.context.token = 'b'
+  assert.equal(peekStartedEntries(), null, 'not for another credential')
+  state.context.token = 'a'
+  await loadPluginPages()
+  assert.deepEqual(state.loaded, [{ entries: [{ id: 'x' }] }], 'peeking leaves the answer for the loader')
+})
+
 test('a failed answer, or one for another Host or credential, is not used', async () => {
   for (const reply of [() => new Response('', { status: 503 }), () => { throw new TypeError('offline') }]) {
     const { state, startEntriesRequest, loadPluginPages } = setup(reply)

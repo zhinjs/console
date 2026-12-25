@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { resolveConsoleEntry } from '../console-ui/src/bootstrap/default-entry.mjs'
+import { consoleEntryFromAnswer, resolveConsoleEntry } from '../console-ui/src/bootstrap/default-entry.mjs'
 import { createHostRegistration } from '../console-ui/src/bootstrap/host-registration.mjs'
 
 test('hosts without Sandbox keep the management home, including failed or empty entry loads', () => {
@@ -41,4 +41,15 @@ test('entry follows the active Host registration and ignores pages arriving from
   assert.equal(resolveConsoleEntry(routes), '/dashboard')
   registration.capture().addRoute({ path: '/chat' })
   assert.equal(resolveConsoleEntry(routes), '/chat')
+})
+
+test('the start page is known from /entries alone unless a plugin may add a chat page', () => {
+  const routes = [{ path: '/dashboard' }, { path: '/chat', meta: { hideInMenu: true } }]
+  assert.equal(consoleEntryFromAnswer(routes, { entries: [{ id: 'rss', route: '/rss' }] }), '/dashboard')
+  assert.equal(consoleEntryFromAnswer(routes, { entries: [] }), '/dashboard')
+  assert.equal(consoleEntryFromAnswer(routes, []), '/dashboard', 'a bare empty list (Array.prototype.entries is a function)')
+  assert.equal(consoleEntryFromAnswer(routes, { entries: [{ id: 'sandbox', route: '/sandbox' }] }), null)
+  assert.equal(consoleEntryFromAnswer(routes, { entries: [{ id: 'chat', route: '/chat' }] }), null)
+  assert.equal(consoleEntryFromAnswer(routes, { entries: [{ id: 'old' }] }), null, 'an entry that does not name its page')
+  assert.equal(consoleEntryFromAnswer([{ path: '/chat' }], { entries: [] }), null)
 })

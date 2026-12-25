@@ -6,6 +6,7 @@ import ts from 'typescript'
 import { translate } from '../console-ui/src/i18n/locale.mjs'
 import * as model from '../console-ui/src/pages/attention/attention-model.mjs'
 import * as visiblePolling from '../console-ui/src/hooks/visible-polling.mjs'
+import { loadAhead } from './helpers/ahead.mjs'
 import * as mcpStatus from '../console-ui/src/pages/introspection/mcp-status-model.mjs'
 
 const require = createRequire(import.meta.url)
@@ -176,6 +177,7 @@ test('one shared read: refresh every 30 s while visible, on focus and on push ev
   const windowListeners = new Map()
   let gap = null
   let recovered = null
+  let failing = true
   globalThis.window = {
     addEventListener: (name, fn) => windowListeners.set(name, fn),
     removeEventListener: name => windowListeners.delete(name),
@@ -188,6 +190,7 @@ test('one shared read: refresh every 30 s while visible, on focus and on push ev
   globalThis.clearTimeout = id => { if (timers[id - 1]) timers[id - 1].fn = () => {} }
   try {
     const store = compile(await source('pages/attention/use-attention.ts'), {
+      '../../bootstrap/ahead': loadAhead(),
       react: environment().common.react,
       '@zhin.js/client': { SIDE_EVENT_PUSH: { ENDPOINT_LIFECYCLE: 'endpoint.lifecycle', LOGIN_PENDING: 'endpoint.login.pending', LOGIN_EXPIRED: 'endpoint.login.expired', REQUEST_RECEIVE: 'request.receive' } },
       '../../i18n': { useI18n: () => ({ locale: 'zh-CN' }) },
@@ -203,16 +206,26 @@ test('one shared read: refresh every 30 s while visible, on focus and on push ev
       }) },
       '../../utils/console-access.mjs': { hasConsolePermission: () => true },
       '../introspection/mcp-status-model.mjs': mcpStatus,
-      '../../utils/console-rpc': { requestConsole: async request => { requests.push(request); return { items: [], generatedAt: new Date().toISOString() } } },
+      '../../utils/console-rpc': { requestConsole: async request => { if (failing) throw new Error('down'); requests.push(request); return { items: [], generatedAt: new Date().toISOString() } } },
       '../../utils/instance-availability.mjs': { onInstanceRecovered: fn => { recovered = fn; return () => { recovered = null } } },
       '../../utils/read-error.mjs': { readErrorSummary: () => '' },
       '../dashboard-health': { summarizeOptional: () => ({}) },
       '../logs/read-state.mjs': { logPayloadAvailability: () => ({ available: true }) },
       './attention-model.mjs': model,
     })
+    await assert.rejects(store.startAttention('zh-CN'), /down/)
+    failing = false
+    store.subscribeAttention(() => {})()
+    assert.equal(requests.length, 1, 'a read that failed ahead is done again by the first subscriber')
+    await new Promise(resolve => realSetTimeout(resolve, 0))
+    requests.length = 0
+    polls.length = 0
+    timers.length = 0
+    await store.startAttention('zh-CN')
+    assert.equal(store.getAttentionState().status, 'ready', 'the list is there before anything shows it')
     const offA = store.subscribeAttention(() => {})
     const offB = store.subscribeAttention(() => {})
-    assert.equal(requests.length, 1, 'one read for any number of subscribers')
+    assert.equal(requests.length, 1, 'one read for any number of subscribers, started ahead or not')
     assert.deepEqual(requests[0], { type: 'attention.list', data: { locale: 'zh-CN' } })
     assert.equal(polls.length, 1)
     assert.equal(polls[0].ms, 30_000)
@@ -270,6 +283,7 @@ test('returning to the tab reads once: the focus right after the visibility read
   }
   try {
     const store = compile(await source('pages/attention/use-attention.ts'), {
+      '../../bootstrap/ahead': loadAhead(),
       react: environment().common.react,
       '@zhin.js/client': { SIDE_EVENT_PUSH: { ENDPOINT_LIFECYCLE: 'endpoint.lifecycle', LOGIN_PENDING: 'endpoint.login.pending', LOGIN_EXPIRED: 'endpoint.login.expired', REQUEST_RECEIVE: 'request.receive' } },
       '../../i18n': { useI18n: () => ({ locale: 'zh-CN' }) },
@@ -363,6 +377,7 @@ test('while the instance starts the shared read asks /pub/health and reads again
   const settle = () => new Promise(resolve => realSetTimeout(resolve, 0))
   try {
     const store = compile(await source('pages/attention/use-attention.ts'), {
+      '../../bootstrap/ahead': loadAhead(),
       react: environment().common.react,
       '@zhin.js/client': { SIDE_EVENT_PUSH: {} },
       '../../i18n': { useI18n: () => ({ locale: 'zh-CN' }) },
@@ -435,6 +450,7 @@ test('a Host without attention.list is asked once per session, not on every 30 s
   const settle = () => new Promise(resolve => realSetTimeout(resolve, 0))
   try {
     const store = compile(await source('pages/attention/use-attention.ts'), {
+      '../../bootstrap/ahead': loadAhead(),
       react: environment().common.react,
       '@zhin.js/client': { SIDE_EVENT_PUSH: {} },
       '../../i18n': { useI18n: () => ({ locale: 'zh-CN' }) },

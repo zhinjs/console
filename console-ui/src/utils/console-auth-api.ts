@@ -80,9 +80,11 @@ export type SessionLoad =
 let startedMe: { context: ApiRequestContext; result: Promise<AuthResult<ConsoleMe>> } | null = null
 
 /** Asks for `/auth/me` ahead of `loadConsoleSession`, while the rest of the start-up code still loads. */
-export function startConsoleSession(): void {
+export function startConsoleSession(): Promise<AuthResult<ConsoleMe>> {
   const context = captureApiRequestContext()
-  startedMe = { context, result: fetchMe(context.apiBase, context.token) }
+  const result = fetchMe(context.apiBase, context.token)
+  startedMe = { context, result }
+  return result
 }
 
 /** Reads `/auth/me` for the stored credential and publishes it (permissions → navigation). */

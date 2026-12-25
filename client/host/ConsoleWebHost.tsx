@@ -1,6 +1,7 @@
 import { useI18n } from '../../console-ui/src/i18n'
 import * as React from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { dropAhead } from "@console/bootstrap/ahead";
 import { loadPluginPages } from "@console/bootstrap/entries-request";
 import { ConsoleView } from "../console-app/ConsoleView";
 import { useConsoleRouteElements } from "../console-app/ConsoleRoutes";
@@ -51,6 +52,15 @@ function isBuiltinPage(path: string | null): boolean {
   return React.isValidElement(element) && typeof element.type === "function" && "preload" in element.type;
 }
 
+/** Runs `task` once the screen being rendered has been painted (soon, too, in a tab that is not painted). */
+function afterPaint(task: () => void): () => void {
+  let pending = true;
+  const run = () => { if (pending) { pending = false; task(); } };
+  const timer = setTimeout(run, 500);
+  const frame = requestAnimationFrame(() => setTimeout(run));
+  return () => { pending = false; clearTimeout(timer); cancelAnimationFrame(frame); };
+}
+
 export function ConsoleWebHost() {
   const navigate = useNavigate();
   const [entriesLoaded, setEntriesLoaded] = React.useState(false);
@@ -62,11 +72,16 @@ export function ConsoleWebHost() {
   React.useEffect(() => {
     // Signed out while the entries were loading: the address and the start page are the next session's.
     let active = true;
-    loadPluginPages()
+    const load = () => loadPluginPages()
       .then(async () => {
         if (!active) return;
         // The start page is known only now. Going there before the shell shows saves rendering it twice.
-        if (startPath() === "/") await navigate(`${shellBase}${resolveConsoleEntry(app.getRoutes())}`, { replace: true });
+        if (startPath() === "/") {
+          const entry = resolveConsoleEntry(app.getRoutes());
+          // 首页 opened later must read anew.
+          if (entry !== "/dashboard") dropAhead();
+          await navigate(`${shellBase}${entry}`, { replace: true });
+        }
         React.startTransition(() => { setReady(true); setEntriesLoaded(true); });
       })
       .catch((e) => {
@@ -74,7 +89,9 @@ export function ConsoleWebHost() {
         setReady(true);
         setEntriesLoaded(true);
       });
-    return () => { active = false; };
+    // A page that needs no plugin shows first; evaluating theirs would hold it up.
+    const cancel = ready ? afterPaint(load) : void load();
+    return () => { active = false; cancel?.(); };
   }, []);
 
   React.useEffect(() => startInboxCachePruning(), []);
