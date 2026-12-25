@@ -16,8 +16,11 @@ import { transactionDetailText, transactionFailureCopy, transactionNeedsInstance
 export interface UseActionReceiptOptions {
   /** Performs the write. Resolve with nothing or `{ status, items?, message? }` (see readSubmitResult). */
   readonly submit: (plan: ReceiptPlan) => Promise<unknown>
-  /** Read-only check after an unknown outcome: `{ applied: true | false | undefined }`. Never writes. */
-  readonly verify?: (plan: ReceiptPlan) => Promise<{ applied?: boolean; message?: string; apply?: ApplyOutcome } | undefined>
+  /**
+   * Read-only check after an unknown outcome: `{ applied: true | false | undefined }`. Never writes.
+   * `unknownSince` is when the outcome became unknown: the Host may still be applying the write.
+   */
+  readonly verify?: (plan: ReceiptPlan, unknownSince?: number) => Promise<{ applied?: boolean; message?: string; apply?: ApplyOutcome } | undefined>
   /** Called once the action settled as succeeded / partial (e.g. reload the list). */
   readonly onSettled?: (state: ActionReceiptState) => void
   /**
@@ -79,7 +82,7 @@ export function useActionReceipt({ submit, verify, onSettled, persistKey }: UseA
     const check = callbacks.current.verify
     if (current.phase !== 'unknown' || !check || !current.plan) return
     store.dispatch(key, { type: 'verify' })
-    check(current.plan).then(
+    check(current.plan, current.finishedAt).then(
       value => {
         const next = store.dispatch(key, { type: 'verified', value })
         if (next.phase === 'succeeded') callbacks.current.onSettled?.(next)

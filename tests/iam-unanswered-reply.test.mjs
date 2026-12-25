@@ -43,7 +43,7 @@ const USER = { id: 'u1', username: 'alice', displayName: 'Alice', disabled: fals
 
 /** Renders a page, presses the button matching `label`, and returns its receipt handlers. */
 function receiptOf(path, replies, rows, label) {
-  let options
+  let options, plan
   const pressed = []
   const pass = ({ children }) => React.createElement('div', null, children)
   const press = ({ children, onClick, onSelect }) => {
@@ -58,12 +58,13 @@ function receiptOf(path, replies, rows, label) {
     '../../i18n': { useI18n: () => ({ locale: 'zh-CN', t: zh, date: String }) },
     '../../console-routes.mjs': { CONSOLE_PATHS: {} },
     '../../components/StatusState': { StatusState: pass },
-    '../../components/ActionReceipt': { ActionReceipt: () => null, useActionReceipt: value => { options = value; return { state: { phase: 'idle' }, prepare() {} } } },
+    '../../components/ActionReceipt': { ActionReceipt: () => null, useActionReceipt: value => { options = value; return { state: { phase: 'idle' }, prepare(value) { plan = value } } } },
     '../../components/ApplyFeedback': { useSaveOutcome: () => ({ element: null, report() {} }) },
     '../../components/apply-outcome-model.mjs': outcomeModel, '../../components/action-receipt-model.mjs': receiptModel,
     '../../components/toast': { useToast: () => ({}) },
     '../../utils/console-auth-model.mjs': authModel, '../clipboard-copy.mjs': {},
     './access-model.mjs': accessModel, './token-create-outcome.mjs': tokenOutcome, './user-write-outcome.mjs': userOutcome,
+    './use-held-write': { useHeldWrite: () => [null, () => {}], useAccessReceiptKey: String },
     './access-components': new Proxy({}, { get: () => pass }),
     './use-iam': { ...iam(replies), useCanManageIam: () => true, useIamRead: () => list, useIamUsers: () => list },
     '../admin-pages.css': {},
@@ -71,7 +72,7 @@ function receiptOf(path, replies, rows, label) {
   renderToStaticMarkup(React.createElement(page.default))
   assert.equal(pressed.length, 1, label)
   pressed[0]()
-  return options
+  return { submit: () => options.submit(plan), verify: since => options.verify(plan, since) }
 }
 const revoke = replies => receiptOf('pages/access/tokens.tsx', replies, [TOKEN], '吊销')
 const disable = replies => receiptOf('pages/access/users.tsx', replies, [USER], '禁用')
@@ -81,6 +82,55 @@ test('「核对」 of a lost revoke decides only from a list that was read', asy
   await assert.rejects(revoke({ 'iam.tokens.list': ok({}) }).verify())
   assert.deepEqual(await revoke({ 'iam.tokens.list': ok({ tokens: [TOKEN] }) }).verify(), { applied: false })
   assert.deepEqual(await revoke({ 'iam.tokens.list': ok({ tokens: [] }) }).verify(), { applied: true })
+})
+
+test('「核对」 right after a lost revoke or disable does not claim 未执行 while the Host may still apply it', async () => {
+  const cases = [
+    since => revoke({ 'iam.tokens.list': ok({ tokens: [TOKEN] }) }).verify(since),
+    since => disable({ 'iam.users.list': ok({ users: [USER] }) }).verify(since),
+  ]
+  for (const check of cases) {
+    const early = await check(Date.now() - 1000)
+    assert.equal(early.applied, undefined)
+    assert.match(early.message, /秒后再核对/)
+    const settled = receiptModel.receiptReducer({ phase: 'verifying', finishedAt: 5 }, { type: 'verified', value: early })
+    assert.deepEqual([settled.phase, settled.finishedAt], ['unknown', 5])
+    assert.deepEqual(await check(Date.now() - tokenOutcome.TOKEN_CREATE_SETTLE_MS), { applied: false })
+  }
+  assert.deepEqual(await revoke({ 'iam.tokens.list': ok({ tokens: [] }) }).verify(Date.now()), { applied: true })
+})
+
+test('a held write outlives its page, per page, Host and user', () => {
+  let user = 'a'
+  let base = 'http://h1'
+  const page = () => load('pages/access/use-held-write.ts', {
+    react: { useCallback: run => run, useSyncExternalStore: (_, get) => get() },
+    '../../hooks/use-console-session': { useConsoleSession: () => ({ me: { kind: 'user', user: { id: user } } }) },
+    '../../utils/auth': { getApiBase: () => base },
+  })
+  const { useHeldWrite } = page()
+  const held = { action: 'delete' }
+  useHeldWrite('users')[1](held)
+  assert.equal(useHeldWrite('users')[0], held)
+  assert.equal(useHeldWrite('roles')[0], null)
+  user = 'b'
+  assert.equal(useHeldWrite('users')[0], null)
+  user = 'a'; base = 'http://h2'
+  assert.equal(useHeldWrite('users')[0], null)
+  base = 'http://h1'
+  useHeldWrite('users')[1](value => value === held ? null : value)
+  assert.equal(useHeldWrite('users')[0], null)
+})
+
+test('an access request nobody answers ends by itself', async () => {
+  let signal
+  const hook = load('pages/access/use-iam.ts', {
+    react: React, '../../i18n': {}, '../../hooks/use-console-access': {}, '../../utils/console-access.mjs': {},
+    '../../utils/auth': { apiFetch: async (_, init) => { signal = init.signal; throw new DOMException('signal timed out', 'TimeoutError') } },
+    './access-model.mjs': accessModel, './iam-request.mjs': iamModel,
+  })
+  await assert.rejects(hook.iamRequest('iam.users.delete', {}, zh), error => tokenOutcome.tokenCreateUnknown(error))
+  assert.ok(signal instanceof AbortSignal)
 })
 
 test('a revoke or disable the Host did not answer is an unknown outcome, never 已完成', async () => {

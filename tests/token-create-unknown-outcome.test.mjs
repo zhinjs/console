@@ -97,8 +97,8 @@ test('「核对」 finds a token of that name created around the attempt; an old
 test('both dialogs lock 「签发」/「创建」 on an unknown outcome and offer a read-only 「核对」', () => {
   const admin = read('pages/access/tokens.tsx')
   assert.match(admin, /if \(tokenCreateUnknown\(caught\)\) onHeld\(/)
-  // The page keeps the hold, so closing and reopening the dialog stays locked.
-  assert.match(admin, /const \[issueHold, setIssueHold\] = useState/)
+  // The hold outlives the dialog and the page, so closing and reopening either stays locked.
+  assert.match(admin, /const \[issueHold, setIssueHold\] = useHeldWrite/)
   assert.match(admin, /held=\{issueHold\} onHeld=\{setIssueHold\}/)
   assert.match(admin, /disabled=\{saving \|\| !userId \|\| held !== null\}>\{saving \? i18n\.t\("处理中\.\.\."\) : i18n\.t\("签发"\)\}/)
   assert.match(admin, /kind="unknown"[^>]*onVerify=/)
@@ -107,6 +107,7 @@ test('both dialogs lock 「签发」/「创建」 on an unknown outcome and offe
   assert.match(admin, /onHeld\(current => current === held \? null : current\)/, 'a stale check never clears a newer hold')
   assert.match(admin, /throw tokenCreateMissingSecret\(/)
   assert.match(admin, /knownIds: before/)
+  assert.match(admin, /const before = await iamRead\(IAM_RPC\.TOKENS_LIST, \{ userId \}/)
   assert.doesNotMatch(admin.slice(admin.indexOf('const check = async'), admin.indexOf('return (\n    <Dialog open')), /TOKENS_CREATE/, '「核对」 never issues again')
   const own = read('pages/account/index.tsx')
   assert.match(own, /if \(tokenCreateUnknown\(failure\)\) \{[^}]*setHeld\(/)

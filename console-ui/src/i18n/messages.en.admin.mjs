@@ -121,6 +121,7 @@ export const adminMessages = Object.freeze({
   "删除请求已发出，但没有收到可信的答复，角色可能已经删除。请先核对，不要直接重新删除。": "The delete request was sent but no reliable answer came back, so the role may have been deleted. Check first instead of deleting again.",
   "创建请求已发出，但没有收到可信的答复，角色可能已经创建。请先核对，不要直接重新创建。": "The create request was sent but no reliable answer came back, so the role may have been created. Check first instead of creating it again.",
   "保存请求已发出，但没有收到可信的答复，修改可能已经生效。请先核对，不要直接重新保存。": "The save request was sent but no reliable answer came back, so the change may have been applied. Check first instead of saving again.",
+  "核对结果：暂时还没有看到这次修改，但 Host 可能仍在处理。请 {0} 秒后再核对。": "Check result: this change does not show yet, but the Host may still be working on it. Check again in {0} seconds.",
   "核对失败：没有读到用户列表，请稍后再核对。": "Check failed: the user list could not be read. Check again later.",
   "创建请求已发出，但没有收到可信的答复，用户可能已经创建。请先核对，不要直接重新创建。": "The create request was sent but no reliable answer came back, so the user may have been created. Check first instead of creating it again.",
   "重置请求已发出，但没有收到可信的答复，密码可能已经重置。请先核对，不要直接重新重置。": "The reset request was sent but no reliable answer came back, so the password may have been reset. Check first instead of resetting it again.",
