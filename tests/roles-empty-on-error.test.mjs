@@ -5,6 +5,7 @@ import { createRequire } from 'node:module'
 import ts from 'typescript'
 import { translate } from '../console-ui/src/i18n/locale.mjs'
 import * as accessModel from '../console-ui/src/pages/access/access-model.mjs'
+import * as iamRequest from '../console-ui/src/pages/access/iam-request.mjs'
 
 // 「Console 角色」 said 「还没有角色……检查 Host 版本」 and offered 「新建角色」 under a failed read:
 // nobody knows whether there are roles, so only the read error may show.
@@ -61,4 +62,33 @@ test('a failed refresh keeps the roles read before', () => {
   const html = render({ data: { roles: [role], plugins: [] }, loaded: true, error: 'HTTP 500', errorKind: 'failed' })
   assert.match(html, /<load-error>HTTP 500/)
   assert.match(html, /客服/)
+})
+
+test('a 2xx without a payload is a failed read, not an empty list', async () => {
+  const hook = await readFile(new URL('../console-ui/src/pages/access/use-iam.ts', import.meta.url), 'utf8')
+  const compiled = ts.transpileModule(hook, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
+  const read = async body => {
+    let state
+    const effects = []
+    const deps = {
+      react: {
+        useState: initial => [state = initial, next => { state = typeof next === 'function' ? next(state) : next }],
+        useRef: current => ({ current }), useCallback: run => run, useEffect: run => { effects.push(run) },
+      },
+      '../../i18n': { useI18n: () => ({ t: (message, values) => translate('zh-CN', message, values) }) },
+      '../../utils/auth': { apiFetch: async () => new Response(body, { status: 200 }) },
+      '../../hooks/use-console-access': {}, '../../utils/console-access.mjs': {},
+      './access-model.mjs': accessModel, './iam-request.mjs': iamRequest,
+    }
+    const module = { exports: {} }
+    new Function('require', 'module', 'exports', compiled)(name => { assert.ok(name in deps, name); return deps[name] }, module, module.exports)
+    module.exports.useIamRead('iam.roles.list', accessModel.readRoles, [])
+    effects.forEach(run => run())
+    await new Promise(resolve => setTimeout(resolve, 20))
+    return state
+  }
+  const broken = await read('<html>proxy</html>')
+  assert.deepEqual([broken.loaded, broken.loading, broken.errorKind], [false, false, 'failed'])
+  const empty = await read(JSON.stringify({ success: true, data: { roles: [] } }))
+  assert.deepEqual([empty.loaded, empty.error, empty.data], [true, null, []])
 })

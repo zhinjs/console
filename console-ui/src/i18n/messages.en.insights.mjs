@@ -128,6 +128,7 @@ export const insightsMessages = Object.freeze({
   "进度条是今天已用占上限的比例。": "Bars show the share of the limit used today.",
   "进度条是本月已用占上限的比例。": "Bars show the share of the limit used this month.",
   "客户花费读取失败": "Could not load customer spend",
+  "与 Host 的连接已断开，恢复后请重试。": "The connection to the Host dropped. Try again once it is back.",
   "显示全部 {0} 个客户": "Show all {0} customers",
   "只显示花费最高的 {0} 个客户": "Show only the top {0} customers",
   "已从配置移除": "Removed from config",

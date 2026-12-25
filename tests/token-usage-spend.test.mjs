@@ -101,8 +101,8 @@ function fixture(rpc) {
     '../i18n': { useI18n: () => ({ locale: 'zh-CN', t: (message, values) => translate('zh-CN', message, values) }) },
     'lucide-react': new Proxy({}, { get: () => 'svg' }),
     '@zhin.js/ui': new Proxy({}, { get: (_, name) => name === 'useContainerAtLeast' ? () => true : plain(String(name)) }),
-    '../components/StatusState': { StatusState: ({ kind, error, title, compact, onRetry }) => React.createElement('status-state', {
-      kind: kind ?? statusModel.statusFromError(error).kind, detail: error.message, compact: String(Boolean(compact)), retry: String(Boolean(onRetry)),
+    '../components/StatusState': { StatusState: ({ kind, error, title, description, compact, onRetry }) => React.createElement('status-state', {
+      kind: kind ?? statusModel.statusFromError(error).kind, detail: error.message, compact: String(Boolean(compact)), retry: String(Boolean(onRetry)), description,
     }, title) },
     '../components/status-state-model.mjs': statusModel,
     '../utils/plugin-rpc': { pluginRpc: (plugin, method, input) => { calls.push({ plugin, method, input }); return rpc(input, calls.length) } },
@@ -172,7 +172,8 @@ test('page section: one line without ai.budget, nothing on an older Host or with
   // The Host's text goes to 技术详情 (StatusState), never into the sentence people read.
   const failed = error => fixture(async () => { throw error }).load()
   assert.equal(await failed(failure(500)), '<status-state kind="error" detail="HTTP 500" compact="false" retry="true">客户花费读取失败</status-state>')
-  assert.match(await failed(new TypeError('Failed to fetch')), /kind="disconnected"/)
+  assert.match(await failed(new TypeError('Failed to fetch')), /kind="disconnected".*恢复后请重试/)
+  assert.match(await fixture(async () => ({})).load(), /kind="error".* description="实例返回的花费数据格式不对/, 'our own advice stays visible')
   // A read that timed out is not 「结果未知，不要直接重试」: reading again is safe.
   assert.match(await failed(Object.assign(new Error('request timed out'), { status: 504 })), /kind="error"/)
 })

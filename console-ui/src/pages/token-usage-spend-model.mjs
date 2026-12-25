@@ -18,7 +18,7 @@ const isDay = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v
 const COUNTS = ['cost', 'tokens', 'inputTokens', 'outputTokens', 'cacheReadTokens', 'images', 'calls', 'estimatedCalls', 'unpricedCalls']
 
 function assertShape(valid, locale) {
-  if (!valid) throw new Error(translate(locale, '实例返回的花费数据格式不对，请确认实例版本。'))
+  if (!valid) throw Object.assign(new Error(translate(locale, '实例返回的花费数据格式不对，请确认实例版本。')), { name: 'SpendReportError' })
 }
 const isTotals = value => isPlainObject(value) && COUNTS.every(key => isAmount(value[key]))
 const isUse = value => isPlainObject(value) && isAmount(value.cost) && isAmount(value.tokens)

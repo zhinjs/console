@@ -69,8 +69,12 @@ export function CustomerSpend({ refresh = 0 }: { refresh?: number }) {
 function SpendError({ error, compact, onRetry }: { error: unknown; compact?: boolean; onRetry: () => void }) {
   const { t } = useI18n()
   // `unknown` (a timeout) tells people not to retry, which is meant for writes; reading again is always safe.
-  const kind = statusFromError(error).kind === 'unknown' ? 'error' : undefined
-  return <StatusState compact={compact} kind={kind} error={error} title={t("客户花费读取失败")} onRetry={onRetry} />
+  const read = statusFromError(error).kind
+  const kind = read === 'unknown' ? 'error' : read
+  // This block does not read again by itself, and a malformed report comes with our own advice.
+  const description = kind === 'disconnected' ? t("与 Host 的连接已断开，恢复后请重试。")
+    : error instanceof Error && error.name === 'SpendReportError' ? error.message : undefined
+  return <StatusState compact={compact} kind={kind} error={error} description={description} title={t("客户花费读取失败")} onRetry={onRetry} />
 }
 
 /** Mounted once there is a report, so the width hook finds the card on its first effect. */
