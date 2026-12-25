@@ -70,11 +70,19 @@ export default function AiHubPage(): ReactElement {
   const [probeEpoch, setProbeEpoch] = useState(0)
   const [copiedCli, setCopiedCli] = useState(false)
 
+  const install = usePackageAction({
+    onSettled: (state) => {
+      if (state.phase === 'succeeded') setProbeEpoch((value) => value + 1)
+    },
+  })
+
   useEffect(() => {
     if (!scopeActive) {
       setAvailability('installed')
       return
     }
+    // A language change re-runs this: the instance the gateway stopped would read as installed.
+    if (install.inFlight) return
     const controller = new AbortController()
     setAvailability('checking')
     void probeAgentAvailability(apiFetch, controller.signal, i18n.locale).then((result) => {
@@ -82,12 +90,6 @@ export default function AiHubPage(): ReactElement {
     })
     return () => controller.abort()
   }, [scope, scopeActive, probeEpoch, i18n.locale])
-
-  const install = usePackageAction({
-    onSettled: (state) => {
-      if (state.phase === 'succeeded') setProbeEpoch((value) => value + 1)
-    },
-  })
 
   // The receipt keeps the page from reloading into the restarted instance; once AI is there, let it.
   // `operation` outlives a receipt the user closed, and `reset` clears it.

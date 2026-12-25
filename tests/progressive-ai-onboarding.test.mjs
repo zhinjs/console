@@ -570,10 +570,12 @@ test('ai-hub.tsx hides the 6-item sidebar rail and renders calm activation card 
   // A probe during the install finds the instance stopped (503), which reads as installed.
   for (const [inFlight, card, resets] of [[true, true, 0], [false, false, 1]]) {
     let reset = 0
-    const running = await mountAiHub(() => Response.json({ success: false, code: 'instance_unavailable' }, { status: 503 }), { install: { inFlight, busy: inFlight, operation: 'install', reset() { reset++ } } })
+    let probes = 0
+    const running = await mountAiHub(() => (probes++, Response.json({ success: false, code: 'instance_unavailable' }, { status: 503 })), { install: { inFlight, busy: inFlight, operation: 'install', reset() { reset++ } } })
     try {
       const all = nodes(running.value)
       assert.equal(all.some(n => n.props?.['data-ai-hub-activation'] !== undefined), card, 'the progress stays on screen until it settles')
+      assert.equal(probes, inFlight ? 0 : 1, 'nothing is probed while the gateway installs')
       assert.equal(reset, resets, 'the page hold is released once the agent answers')
     } finally {
       running.unmount()
