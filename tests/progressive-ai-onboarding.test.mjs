@@ -310,12 +310,15 @@ test('QuickSetupCard renders in InferenceWorkspace, chains savePlan -> /key/prep
   harness = await loadQuickSetupWorkspace({
     savePlan: async (plan, options) => {
       planCalls.push(plan)
-      const [accountId] = Object.keys(plan.accounts)
+      const [plannedId] = Object.keys(plan.accounts)
+      // Like the Host: a new account is stored under an id of its own.
+      const accountId = `accounts:${plannedId}`
+      options.onBindings?.({ accounts: { [plannedId]: accountId } })
       const [profileId] = Object.keys(plan.profiles)
       const committedView = {
         ...emptyView(),
         revision: 2,
-        accounts: { [accountId]: { id: accountId, serviceId: plan.accounts[accountId].service, label: 'OpenAI', authentication: { method: 'api-key' }, revision: 1, incarnation: 'inc-1', rootId: '/host', ownerId: 'host' } },
+        accounts: { [accountId]: { id: accountId, serviceId: plan.accounts[plannedId].service, label: 'OpenAI', authentication: { method: 'api-key' }, revision: 1, incarnation: 'inc-1', rootId: '/host', ownerId: 'host' } },
         profiles: { [profileId]: { id: profileId, accountId, model: plan.profiles[profileId].model, parameters: {}, label: plan.profiles[profileId].label, revision: 1, rootId: '/host', ownerId: 'host' } },
         statuses: { [accountId]: { status: 'disconnected', revision: 7 } },
         purposes: { defaults: { chat: profileId } },
@@ -352,6 +355,7 @@ test('QuickSetupCard renders in InferenceWorkspace, chains savePlan -> /key/prep
     assert.equal(planCalls.length, 1, 'atomic savePlan ran once')
     assert.equal(keyCalls.length, 1, '/key/prepare ran automatically on committed render')
     assert.equal(keyCalls[0].path, '/key/prepare')
+    assert.equal(keyCalls[0].body.accountId, `accounts:${Object.keys(planCalls[0].accounts)[0]}`, 'the key goes to the id the Host stored')
     assert.equal(keyCalls[0].body.expectedRevision, 7, 'uses newly created account revision from committed.view')
     assert.equal(keyCalls[0].body.key, 'sk-live-secret')
 
@@ -365,6 +369,7 @@ test('QuickSetupCard renders in InferenceWorkspace, chains savePlan -> /key/prep
 
     assert.equal(planCalls.length, 1, 'retry never duplicates Service/Account/Profile')
     assert.equal(keyCalls.length, 2, 'retry invokes /key/prepare again')
+    assert.equal(keyCalls[1].body.accountId, keyCalls[0].body.accountId)
     assert.equal(harness.toasts.length, 1)
     assert.equal(nodes(harness.runtime.value).some(n => n.type === 'tabs'), true, 'switches to full view after completion')
   } finally {

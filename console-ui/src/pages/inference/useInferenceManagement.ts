@@ -22,6 +22,8 @@ interface Prepared {
   prepared: ObjectValue
   fingerprint: string
   baseRevision: number
+  /** `POST /plan` only: the ids a plan used → the ids the Host stored the resources under. */
+  bindings?: PlanBindings
   /** Deprecated forms the Host accepted and converted (ADR 0066 `purposes.decisions.ambient`). */
   warnings?: Array<{ path?: string; code?: string; message?: string }>
 }
@@ -37,8 +39,16 @@ export interface InferenceSource {
   readonly connectionScope?: string
   readonly base: string
 }
+/** Plan ids → stored ids. A new resource gets its id from the Host, never the one the plan proposed. */
+export interface PlanBindings {
+  readonly services?: Readonly<Record<string, string>>
+  readonly accounts?: Readonly<Record<string, string>>
+  readonly profiles?: Readonly<Record<string, string>>
+}
 interface SaveOptions {
   readonly source?: InferenceSource
+  /** Called once a plan committed, before the reload: use it to address what the plan created. */
+  readonly onBindings?: (bindings: PlanBindings) => void
   /** Called only for a read whose revision matches this submission's committed receipt. */
   readonly onCommitted?: (source: InferenceSource) => void
   /** Called once the change committed, with the Host's review warnings (empty when none). */
@@ -264,6 +274,7 @@ export function useInferenceManagement(connectionScope?: string, initialOwnerId?
         throw new InferenceRequestError(
           result.code ?? (result.status === 'conflict' ? 'conflict' : 'unavailable')
         )
+      options.onBindings?.(prepared.bindings ?? {})
       options.onWarnings?.(Array.isArray(prepared.warnings) ? prepared.warnings : [])
       const committed = await load(identity.ownerId)
       if (committed && result.receipt?.graphRevision === committed.view.revision)

@@ -193,11 +193,14 @@ export function QuickSetupCard({
     setFormError('')
     const trimmedKey = apiKey.trim()
     let committedReceived = false
+    // `/key/prepare` needs the id the Host stored the account under, not the one the plan proposed.
+    let accountId = built.accountId
     setPhase('creating')
     onPhaseChange?.(true)
 
     const saved = await m.savePlan(built.plan, {
       source: m.source,
+      onBindings: (bindings) => { accountId = bindings.accounts?.[built.accountId] ?? accountId },
       onCommitted: (committed) => {
         committedReceived = true
         if (!built.needsKeyPrepare) {
@@ -214,7 +217,7 @@ export function QuickSetupCard({
           pendingKeyRef.current = trimmedKey
           keyStepStartedRef.current = false
           setCreatedAccount({
-            accountId: built.accountId,
+            accountId,
             profileLabel: built.profileLabel,
             committed,
           })
@@ -233,7 +236,7 @@ export function QuickSetupCard({
       if (built.needsKeyPrepare) {
         pendingKeyRef.current = trimmedKey
         setCreatedAccount({
-          accountId: built.accountId,
+          accountId,
           profileLabel: built.profileLabel,
           committed: null,
         })
