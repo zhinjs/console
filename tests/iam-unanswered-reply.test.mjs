@@ -9,6 +9,7 @@ import * as iamModel from '../console-ui/src/pages/access/iam-request.mjs'
 import * as outcomeModel from '../console-ui/src/components/apply-outcome-model.mjs'
 import * as receiptModel from '../console-ui/src/components/action-receipt-model.mjs'
 import * as tokenOutcome from '../console-ui/src/pages/access/token-create-outcome.mjs'
+import * as userOutcome from '../console-ui/src/pages/access/user-write-outcome.mjs'
 import * as authModel from '../console-ui/src/utils/console-auth-model.mjs'
 import { statusFromError } from '../console-ui/src/components/status-state-model.mjs'
 
@@ -62,7 +63,7 @@ function receiptOf(path, replies, rows, label) {
     '../../components/apply-outcome-model.mjs': outcomeModel, '../../components/action-receipt-model.mjs': receiptModel,
     '../../components/toast': { useToast: () => ({}) },
     '../../utils/console-auth-model.mjs': authModel, '../clipboard-copy.mjs': {},
-    './access-model.mjs': accessModel, './token-create-outcome.mjs': tokenOutcome,
+    './access-model.mjs': accessModel, './token-create-outcome.mjs': tokenOutcome, './user-write-outcome.mjs': userOutcome,
     './access-components': new Proxy({}, { get: () => pass }),
     './use-iam': { ...iam(replies), useCanManageIam: () => true, useIamRead: () => list, useIamUsers: () => list },
     '../admin-pages.css': {},
@@ -91,6 +92,55 @@ test('a revoke or disable the Host did not answer is an unknown outcome, never �
   // What the Host refused was certainly not applied.
   const refused = () => new Response(JSON.stringify({ success: false, code: 'not_found', error: 'x' }), { status: 404 })
   await assert.rejects(revoke({ 'iam.tokens.revoke': refused }).submit(), error => statusFromError(error).kind === 'error')
+})
+
+test('「核对」 of a lost disable settles when the user is gone, and a missing list decides nothing', async () => {
+  await assert.rejects(disable({ 'iam.users.list': HTML }).verify())
+  const gone = await disable({ 'iam.users.list': ok({ users: [] }) }).verify()
+  assert.equal(gone.applied, false)
+  assert.match(gone.message, /alice 已不存在/)
+  const settled = receiptModel.receiptReducer({ phase: 'verifying' }, { type: 'verified', value: gone })
+  assert.equal(receiptModel.receiptBlocksActions(settled), false)
+  assert.deepEqual(await disable({ 'iam.users.list': ok({ users: [{ ...USER, disabled: true }] }) }).verify(), { applied: true })
+})
+
+test('a changed payload never shows the rows read for the previous one, also when its read fails', async () => {
+  const slots = []
+  let cursor, effects
+  const slot = make => { const index = cursor++; if (!(index in slots)) slots[index] = make(); return index }
+  const same = (a, b) => a && a.length === b.length && a.every((item, index) => Object.is(item, b[index]))
+  const react = {
+    useState: initial => { const index = slot(() => typeof initial === 'function' ? initial() : initial); return [slots[index], next => { slots[index] = typeof next === 'function' ? next(slots[index]) : next }] },
+    useRef: current => slots[slot(() => ({ current }))],
+    useCallback: (run, deps) => { const index = slot(() => ({})); if (!same(slots[index].deps, deps)) slots[index] = { run, deps }; return slots[index].run },
+    useEffect: (run, deps) => { const index = slot(() => ({})); if (!same(slots[index].deps, deps)) { const previous = slots[index]; effects.push(() => { previous.stop?.(); slots[index].stop = run() }); slots[index] = { deps } } },
+  }
+  const i18n = { t: zh }
+  let reply = ok({ tokens: [TOKEN] })
+  const hook = load('pages/access/use-iam.ts', {
+    react, '../../i18n': { useI18n: () => i18n }, '../../hooks/use-console-access': {}, '../../utils/console-access.mjs': {},
+    '../../utils/auth': { apiFetch: async () => reply() }, './access-model.mjs': accessModel, './iam-request.mjs': iamModel,
+  })
+  const render = payload => { cursor = 0; effects = []; const value = hook.useIamRead('iam.tokens.list', accessModel.readTokens, [], payload); for (const run of effects) run(); return value }
+  const settle = () => new Promise(resolve => setTimeout(resolve, 5))
+  render({}); await settle()
+  assert.equal(render({}).data.length, 1)
+  // A failed refresh of the same listing keeps its rows.
+  reply = () => new Response('', { status: 500 })
+  render({}).refresh(); await settle()
+  assert.deepEqual([render({}).loaded, render({}).data.length], [true, 1])
+  // The very first render under another filter already shows nothing of it.
+  const first = render({ userId: 'u2' })
+  assert.deepEqual([first.loaded, first.loading, first.data.length, first.error], [false, true, 0, null])
+  await settle()
+  const failed = render({ userId: 'u2' })
+  assert.deepEqual([failed.loaded, failed.loading, failed.data.length], [false, false, 0])
+  assert.ok(failed.error)
+})
+
+test('a lost connection is an unknown outcome however the browser words it', async () => {
+  const lost = () => { throw new TypeError('The network connection was lost.') }
+  await assert.rejects(iam({ 'iam.users.delete': lost }).iamRequest('iam.users.delete', {}, zh), error => tokenOutcome.tokenCreateUnknown(error))
 })
 
 test('a write whose read-back was not read says so, and claims no mismatch', async () => {
@@ -142,6 +192,13 @@ test('own account: a missing list is a failed read, an unanswered revoke is unkn
     const password = await api.changeOwnPassword('old', 'new')
     assert.equal(password.ok, false)
     assert.match(authModel.authErrorMessage(password, zh, 'password'), /密码可能已经修改/)
+    // So may a timeout, a lost connection or a proxy's 502 / 504; what the Host refused did not change it.
+    for (const lost of [async () => new Response('x', { status: 504 }), async () => new Response('x', { status: 502 }), async () => { throw new TypeError('Failed to fetch') }]) {
+      globalThis.fetch = lost
+      assert.equal(tokenOutcome.tokenCreateUnknown(tokenOutcome.authFailureAsError(await api.changeOwnPassword('old', 'new'))), true)
+    }
+    globalThis.fetch = async () => new Response(JSON.stringify({ success: false, code: 'unauthorized', error: 'x' }), { status: 401 })
+    assert.equal(tokenOutcome.tokenCreateUnknown(tokenOutcome.authFailureAsError(await api.changeOwnPassword('old', 'new'))), false)
     globalThis.fetch = async () => ok({ tokens: [] })()
     assert.deepEqual((await api.listOwnTokens()).data, [])
     globalThis.fetch = async () => ok({ revoked: true })()
@@ -149,5 +206,6 @@ test('own account: a missing list is a failed read, an unanswered revoke is unkn
   } finally { globalThis.fetch = realFetch }
   assert.match(read('pages/account/index.tsx'), /if \(!result\.ok && tokenCreateUnknown\(authFailureAsError\(result\)\)\) \{\s*\/\/.*\s*return \{ status: 'unknown'/)
   assert.match(read('pages/account/index.tsx'), /if \(!result\.ok\) return \{ message: i18n\.t\('核对失败/)
+  assert.match(read('pages/account/index.tsx'), /if \(tokenCreateUnknown\(authFailureAsError\(result\)\)\) \{\s*uncertain\.current = true\s*setError\(authErrorMessage\(invalidReplyResult/)
   assert.match(read('pages/account/index.tsx'), /if \(!me\.ok && me\.status !== 401\) throw/)
 })

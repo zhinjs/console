@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type ReactNode } from 'react'
+import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Copy, Eye, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { useI18n } from '../../i18n'
 import { Badge, Button, Card, ConfirmDialog, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, PageHeader, PageShell, Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Textarea } from '@zhin.js/ui'
@@ -43,7 +43,9 @@ export default function AccessRolesPage() {
   const state = useIamRead(IAM_RPC.ROLES_LIST, readRolesData, EMPTY)
   const { roles, plugins } = state.data
   const [pending, setPending] = useState<Pending | null>(null)
-  const close = () => setPending(null)
+  // A delete being sent keeps its confirmation open: closing it would unlock the page before the outcome is known.
+  const deleting = useRef(false)
+  const close = () => { if (!deleting.current) setPending(null) }
   const toast = useToast()
   const [hold, setHold] = useState<RoleHold | null>(null)
   const [checking, setChecking] = useState(false)
@@ -179,12 +181,15 @@ export default function AccessRolesPage() {
           confirmLabel={i18n.t("删除")}
           confirmText={pending.role.name}
           onConfirm={async () => {
+            deleting.current = true
             try {
               await iamRequest(IAM_RPC.ROLES_DELETE, { id: pending.role.id }, i18n.t)
             } catch (caught) {
               // It may have been deleted: close the confirmation and lock role writes until 「核对」.
               if (roleWriteUnknown(caught)) { setHold({ action: 'delete', id: pending.role.id, name: pending.role.name, since: Date.now(), error: caught }); return }
               throw caught
+            } finally {
+              deleting.current = false
             }
             done(i18n.t("已删除角色 {0}", [pending.role.name]), pending.role.name, null)
           }} />

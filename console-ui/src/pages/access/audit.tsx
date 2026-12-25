@@ -14,6 +14,7 @@ import { FormField, IamLoadError } from './access-components'
 import { iamRead, useIamUsers } from './use-iam'
 import { auditEntriesForTarget } from '../scope/records-model.mjs'
 
+const NO_ENTRIES: IamAuditEntry[] = []
 const EMPTY_FILTER = { actor: '', action: '', since: '', until: '' }
 
 export default function AccessAuditPage() {
@@ -24,11 +25,14 @@ export default function AccessAuditPage() {
   const usersById = useMemo(() => new Map(users.data.map(user => [user.id, user])), [users.data])
   const [draft, setDraft] = useState(EMPTY_FILTER)
   const [filter, setFilter] = useState<AuditFilter>(EMPTY_FILTER)
-  const [entries, setEntries] = useState<IamAuditEntry[]>([])
+  // What was read, and for which filter: rows of the previous filter are never shown under a new one.
+  const filterKey = JSON.stringify(filter)
+  const [read, setRead] = useState<{ key: string; entries: IamAuditEntry[]; next: number | null } | null>(null)
+  const loaded = read?.key === filterKey
+  const entries = loaded ? read.entries : NO_ENTRIES
+  const next = loaded ? read.next : null
   const [selectedEntry, setSelectedEntry] = useState<IamAuditEntry | null>(null)
-  const [next, setNext] = useState<number | null>(null)
   const [loading, setLoading] = useState(true)
-  const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState<{ message: string; kind: IamErrorKind; failure: unknown } | null>(null)
   const sequence = useRef(0)
   // `?target=adapter:<alias>` / `endpoint:<alias>/<id>` from an object page's 记录 tab. The Host
@@ -44,9 +48,7 @@ export default function AccessAuditPage() {
     iamRead(IAM_RPC.AUDIT_LIST, auditQuery(filter, before), i18n.t).then(reply => {
       if (request !== sequence.current) return
       const page = readAuditPage(reply)
-      setEntries(previous => (before === undefined ? page.entries : [...previous, ...page.entries]))
-      setNext(page.next)
-      setLoaded(true)
+      setRead(previous => ({ key: filterKey, next: page.next, entries: before === undefined || previous?.key !== filterKey ? page.entries : [...previous.entries, ...page.entries] }))
       setError(null)
       setLoading(false)
     }, (caught: unknown) => {
@@ -54,7 +56,7 @@ export default function AccessAuditPage() {
       setError({ message: caught instanceof Error ? caught.message : String(caught), kind: iamErrorKind(caught), failure: caught })
       setLoading(false)
     })
-  }, [filter, i18n])
+  }, [filter, filterKey, i18n])
 
   useEffect(() => {
     load()
