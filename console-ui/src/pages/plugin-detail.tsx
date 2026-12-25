@@ -27,6 +27,7 @@ import { IAM_RPC, readPluginPermissionCatalog, type PluginPermission } from './a
 import { GATEWAY_RPC, readPackageList, relativeConfigPath } from './ops/gateway-model.mjs'
 import { DeclarePluginDialog } from './ops/plugin-declare'
 import { gatewayRequest } from './ops/use-gateway'
+import { iamRead } from './access/use-iam'
 import { PackageActionPanel, usePackageAction } from './PackageAction'
 import { defaultInstanceKey, installedPackage, sourceLabel, type PackageListEntry } from './plugin-package-model.mjs'
 import { pluginPermissionGroups, pluginScopeSummary, pluginSettableLevels, type PluginScopeSummary, type PluginSettableLevels } from './plugin-scope-model.mjs'
@@ -179,7 +180,7 @@ export default function PluginDetailPage({ plugin: pluginName, tab }: PluginDeta
   const [featureList] = useOptionalRead<FeatureList>(hasConsolePermission('feature.view') && Boolean(instanceKey),
     async () => readFeatureList(await requestConsole<unknown>({ type: FEATURE_RPC.LIST })), [instanceKey])
   const [permissions] = useOptionalRead<PluginPermission[]>(hasConsolePermission('iam.view'),
-    async () => readPluginPermissionCatalog(await gatewayRequest(IAM_RPC.ROLES_LIST, {}, i18n.t)), [i18n])
+    async () => readPluginPermissionCatalog(await iamRead(IAM_RPC.ROLES_LIST, {}, i18n.t)), [i18n])
 
   const packageAction = usePackageAction({
     onSettled: (state, result) => {

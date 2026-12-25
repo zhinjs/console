@@ -49,20 +49,31 @@ export interface IamReadState<T> {
   refresh: () => void
 }
 
-/** Loads one `iam.*` listing; a failed refresh keeps the last good data. */
+/** A listing not read yet, for the payload `key`. */
+function unread<T>(key: string, data: T): Omit<IamReadState<T>, 'refresh'> & { key: string } {
+  return { key, data, loading: true, loaded: false, error: null, errorKind: null, failure: null }
+}
+
+/**
+ * Loads one `iam.*` listing; a failed refresh keeps the last good data. Another payload (a changed
+ * filter) starts over: rows read for the previous one are never shown under it.
+ */
 export function useIamRead<T>(type: string, read: (payload: unknown) => T, initial: T, payload: Record<string, unknown> = {}): IamReadState<T> {
   const i18n = useI18n()
-  const [state, setState] = useState<Omit<IamReadState<T>, 'refresh'>>({ data: initial, loading: true, loaded: false, error: null, errorKind: null, failure: null })
+  const key = JSON.stringify(payload)
+  const [stored, setState] = useState(() => unread(key, initial))
+  // Until the load for a new payload starts, the stored state still belongs to the previous one.
+  const { key: _key, ...state } = stored.key === key ? stored : unread(key, initial)
   const sequence = useRef(0)
   const readRef = useRef(read)
   readRef.current = read
-  const key = JSON.stringify(payload)
+  const initialRef = useRef(initial)
   const load = useCallback(() => {
     const request = ++sequence.current
-    setState(previous => ({ ...previous, loading: true }))
+    setState(previous => previous.key === key ? { ...previous, loading: true } : unread(key, initialRef.current))
     iamRead(type, JSON.parse(key) as Record<string, unknown>, i18n.t).then(reply => {
       if (request !== sequence.current) return
-      setState({ data: readRef.current(reply), loading: false, loaded: true, error: null, errorKind: null, failure: null })
+      setState({ key, data: readRef.current(reply), loading: false, loaded: true, error: null, errorKind: null, failure: null })
     }, (error: unknown) => {
       if (request !== sequence.current) return
       setState(previous => ({ ...previous, loading: false, error: error instanceof Error ? error.message : String(error), errorKind: iamErrorKind(error), failure: error }))

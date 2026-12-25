@@ -72,7 +72,7 @@ test('a 2xx without a payload is a failed read, not an empty list', async () => 
     const effects = []
     const deps = {
       react: {
-        useState: initial => [state = initial, next => { state = typeof next === 'function' ? next(state) : next }],
+        useState: initial => [state = typeof initial === 'function' ? initial() : initial, next => { state = typeof next === 'function' ? next(state) : next }],
         useRef: current => ({ current }), useCallback: run => run, useEffect: run => { effects.push(run) },
       },
       '../../i18n': { useI18n: () => ({ t: (message, values) => translate('zh-CN', message, values) }) },

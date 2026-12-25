@@ -76,6 +76,7 @@ async function renderPage(updateItem) {
       }
       throw new Error('not in test')
     } },
+    './access/use-iam': { iamRead: async () => { throw new Error('not in test') } },
     './PackageAction': { PackageActionPanel: 'package-action-panel', usePackageAction: () => ({ busy: false, operation: null, receipt: { state: { phase: 'idle' } },
       prepare: async (operation, subject) => { prepared.push({ operation, subject }) } }) },
     ...realModules,

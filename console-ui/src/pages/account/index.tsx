@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Plus, RefreshCw, Trash2, UserCog } from 'lucide-react'
 import { useI18n } from '../../i18n'
@@ -17,7 +17,7 @@ import { hasConsolePermission } from '../../utils/console-access.mjs'
 import { requestSetup } from '../../utils/console-session.mjs'
 import { changeOwnPassword, createOwnToken, fetchMe, listOwnTokens, readOwnTokenList, revokeOwnToken } from '../../utils/console-auth-api'
 import {
-  MIN_PASSWORD_LENGTH, TOKEN_EXPIRY_DAYS, authErrorMessage, newPasswordProblem, principalLabel, tokenExpiresAt,
+  MIN_PASSWORD_LENGTH, TOKEN_EXPIRY_DAYS, authErrorMessage, invalidReplyResult, newPasswordProblem, principalLabel, tokenExpiresAt,
   tokenNameProblem, tokenState, type AuthFailure,
 } from '../../utils/console-auth-model.mjs'
 import { CONSOLE_PATHS as P } from '../../console-routes.mjs'
@@ -104,6 +104,7 @@ function PasswordSection() {
   const [confirm, setConfirm] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const uncertain = useRef(false)
 
   const submit = async () => {
     if (!current) { setError(i18n.t('请输入当前密码。')); return }
@@ -115,7 +116,15 @@ function PasswordSection() {
     setError('')
     const result = await changeOwnPassword(current, next)
     setBusy(false)
-    if (!result.ok) { setError(authErrorMessage(result, i18n.t, 'password')); return }
+    if (!result.ok) {
+      // A timeout, a lost connection or a proxy's 502 / 504: the password may have changed. If it did,
+      // the old session is gone and another try answers 401, which is not 「当前密码错误」 then.
+      if (tokenCreateUnknown(authFailureAsError(result))) uncertain.current = true
+      const unknown = uncertain.current && (result.code === 'unauthorized' || tokenCreateUnknown(authFailureAsError(result)))
+      setError(authErrorMessage(unknown ? invalidReplyResult(result.status) : result, i18n.t, 'password'))
+      return
+    }
+    uncertain.current = false
     setCurrent(''); setNext(''); setConfirm('')
     // The password is never read back: the check is that the new session the Host issued signs in.
     void saved.report(i18n.t('密码已修改。其他设备上的登录已全部退出。'), outcomeFromAccessWrite({ secret: true }), async () => {
