@@ -71,8 +71,10 @@ export default function AiHubPage(): ReactElement {
   const [copiedCli, setCopiedCli] = useState(false)
 
   const install = usePackageAction()
-  // The stopped instance answers nothing a probe could read while the gateway installs.
-  const installing = install.inFlight
+  // Until the install has a known outcome its receipt stays on screen: the stopped instance answers
+  // nothing a probe could read, and an unknown outcome is settled by the receipt's own check.
+  const installing = install.inFlight || install.receipt.state.phase === 'unknown'
+  const attempted = install.operation !== null
 
   useEffect(() => {
     if (!scopeActive) {
@@ -83,15 +85,15 @@ export default function AiHubPage(): ReactElement {
     if (installing) return
     const controller = new AbortController()
     setAvailability('checking')
-    void probeAgentAvailability(apiFetch, controller.signal, i18n.locale).then((result) => {
+    void probeAgentAvailability(apiFetch, controller.signal, i18n.locale, { requireAnswer: attempted }).then((result) => {
       if (!controller.signal.aborted) setAvailability(result)
     })
     return () => controller.abort()
-  }, [scope, scopeActive, probeEpoch, i18n.locale, installing])
+  }, [scope, scopeActive, probeEpoch, i18n.locale, installing]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // The receipt keeps the page from reloading into the restarted instance; once AI is there, let it.
   // `operation` outlives a receipt the user closed, and `reset` clears it.
-  const installed = availability === 'installed' && install.operation !== null && !installing
+  const installed = availability === 'installed' && attempted && !installing
   useEffect(() => {
     if (installed) install.reset()
   }, [installed]) // eslint-disable-line react-hooks/exhaustive-deps

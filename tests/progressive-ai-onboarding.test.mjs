@@ -567,16 +567,24 @@ test('ai-hub.tsx hides the 6-item sidebar rail and renders calm activation card 
     notInstalled.unmount()
   }
 
-  // A probe during the install finds the instance stopped (503), which reads as installed.
-  for (const [inFlight, card, resets] of [[true, true, 0], [false, false, 1]]) {
+  // A stopped instance (503) or a lost connection never counts as installed after an install attempt.
+  const stopped = () => Response.json({ success: false, code: 'instance_unavailable' }, { status: 503 })
+  for (const [phase, inFlight, reply, probed] of [
+    ['submitting', true, stopped, 0],
+    ['unknown', false, stopped, 0],
+    ['unknown', false, () => Response.json({ success: true, data: [{ id: 'host' }] }), 0],
+    ['failed', false, stopped, 1],
+    ['failed', false, () => { throw new Error('offline') }, 1],
+  ]) {
     let reset = 0
     let probes = 0
-    const running = await mountAiHub(() => (probes++, Response.json({ success: false, code: 'instance_unavailable' }, { status: 503 })), { install: { inFlight, busy: inFlight, operation: 'install', reset() { reset++ } } })
+    const running = await mountAiHub(() => (probes++, reply()), { install: { inFlight, busy: inFlight, operation: 'install', receipt: { state: { phase } }, reset() { reset++ } } })
     try {
       const all = nodes(running.value)
-      assert.equal(all.some(n => n.props?.['data-ai-hub-activation'] !== undefined), card, 'the progress stays on screen until it settles')
-      assert.equal(probes, inFlight ? 0 : 1, 'nothing is probed while the gateway installs')
-      assert.equal(reset, resets, 'the page hold is released once the agent answers')
+      assert.ok(all.some(n => n.props?.['data-ai-hub-activation'] !== undefined), `${phase}: the receipt stays on screen`)
+      assert.ok(all.some(n => n.type === 'package-action-panel'))
+      assert.equal(probes, probed, phase)
+      assert.equal(reset, 0, `${phase}: the receipt is not cleared`)
     } finally {
       running.unmount()
     }
