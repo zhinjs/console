@@ -97,8 +97,8 @@ test('「核对」 finds a token of that name created around the attempt; an old
 test('both dialogs lock 「签发」/「创建」 on an unknown outcome and offer a read-only 「核对」', () => {
   const admin = read('pages/access/tokens.tsx')
   assert.match(admin, /if \(tokenCreateUnknown\(caught\)\) onHeld\(/)
-  // The page keeps the hold, so closing and reopening the dialog stays locked.
-  assert.match(admin, /const \[issueHold, setIssueHold\] = useState/)
+  // The hold outlives the dialog and the page, so closing and reopening either stays locked.
+  assert.match(admin, /const \[issueHold, setIssueHold\] = useHeldWrite/)
   assert.match(admin, /held=\{issueHold\} onHeld=\{setIssueHold\}/)
   assert.match(admin, /disabled=\{saving \|\| !userId \|\| held !== null\}>\{saving \? i18n\.t\("处理中\.\.\."\) : i18n\.t\("签发"\)\}/)
   assert.match(admin, /kind="unknown"[^>]*onVerify=/)

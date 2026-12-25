@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { useEffect, useId, useMemo, useState, type Dispatch, type SetStateAction } from 'react'
 import { Copy, KeyRound, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { CONSOLE_PATHS } from '../../console-routes.mjs'
@@ -13,7 +13,8 @@ import { useToast } from '../../components/toast'
 import { TOKEN_EXPIRY_DAYS, tokenExpiresAt, tokenNameProblem } from '../../utils/console-auth-model.mjs'
 import { copyText } from '../clipboard-copy.mjs'
 import { IAM_RPC, readTokens, tokenExpired, type IamToken, type IamUser } from './access-model.mjs'
-import { tokenCreateCheck, tokenCreateMissingSecret, tokenCreateUnknown, tokenListOf } from './token-create-outcome.mjs'
+import { useAccessReceiptKey, useHeldWrite } from './use-held-write'
+import { receiptWriteCheck, tokenCreateCheck, tokenCreateMissingSecret, tokenCreateUnknown, tokenListOf } from './token-create-outcome.mjs'
 import { FormField, IamLoadError, ReadOnlyNotice } from './access-components'
 import { iamRead, iamRequest, useCanManageIam, useIamRead, useIamUsers } from './use-iam'
 import '../admin-pages.css'
@@ -38,16 +39,16 @@ export default function AccessTokensPage() {
   const usersById = useMemo(() => new Map(users.data.map(user => [user.id, user])), [users.data])
   const [issuing, setIssuing] = useState(false)
   const [issued, setIssued] = useState<{ name: string; token: string; user: string } | null>(null)
-  const [issueHold, setIssueHold] = useState<IssueHold | null>(null)
+  const [issueHold, setIssueHold] = useHeldWrite<IssueHold>('tokens')
   const now = Date.now()
   const when = (value: number | null) => (value ? i18n.date(value, { dateStyle: 'medium', timeStyle: 'short' }) : '—')
 
   const saved = useSaveOutcome()
-  const target = useRef<IamToken | null>(null)
   const receipt = useActionReceipt({
-    submit: async () => {
-      if (!target.current) throw new Error('no target')
-      const revoked = target.current
+    persistKey: useAccessReceiptKey('tokens'),
+    submit: async plan => {
+      const revoked = plan.payload as IamToken | undefined
+      if (!revoked) throw new Error('no target')
       try {
         await iamRequest(IAM_RPC.TOKENS_REVOKE, { id: revoked.id }, i18n.t)
       } catch (caught) {
@@ -62,18 +63,18 @@ export default function AccessTokensPage() {
       })
       return { status: 'saved', apply: outcomeFromAccessWrite(), ...(mismatch ? { mismatch } : {}), ...(unverified ? { message: i18n.t('保存后没能重新读取核对，请刷新确认保存的值。') } : {}) }
     },
-    verify: async () => {
-      const current = target.current
+    verify: async (plan, unknownSince) => {
+      const current = plan.payload as IamToken | undefined
       if (!current) return undefined
       const list = readTokens(await iamRead(IAM_RPC.TOKENS_LIST, { userId: current.userId }, i18n.t))
-      return { applied: !list.some(token => token.id === current.id) }
+      return receiptWriteCheck(!list.some(token => token.id === current.id), unknownSince, i18n.locale)
     },
     onSettled: () => tokens.refresh(),
   })
   const prepareRevoke = (token: IamToken) => {
-    target.current = token
     const owner = usersById.get(token.userId)?.username ?? token.userId
     receipt.prepare({
+      payload: token,
       title: i18n.t('吊销令牌 {0}', [token.name]),
       changes: [
         i18n.t('所属用户：{0}', [owner]),

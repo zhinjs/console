@@ -13,7 +13,8 @@ import {
 } from './access-model.mjs'
 import { BindingBadges, BindingsEditor, FormField, IamLoadError, ReadOnlyNotice } from './access-components'
 import { iamRead, iamRequest, useCanManageIam, useIamRead, useIamUsers } from './use-iam'
-import { tokenCreateUnknown } from './token-create-outcome.mjs'
+import { receiptWriteCheck, tokenCreateUnknown } from './token-create-outcome.mjs'
+import { useAccessReceiptKey, useHeldWrite } from './use-held-write'
 import { userWriteCheck, type UserWritePlan } from './user-write-outcome.mjs'
 import { useToast } from '../../components/toast'
 import '../admin-pages.css'
@@ -26,6 +27,8 @@ type Pending =
   | { kind: 'delete'; user: IamUser }
 
 const EMPTY_ROLES: IamRole[] = []
+
+interface DisableTarget { readonly user: IamUser; readonly disabled: boolean }
 
 /** A user write with an unknown outcome, not yet 核对-ed: every user write stays locked until then. */
 interface UserHold extends UserWritePlan { readonly error: unknown; readonly text?: string }
@@ -67,11 +70,11 @@ export default function AccessUsersPage() {
     void saved.report(subject, outcomeFromAccessWrite({ secret }), check)
     users.refresh()
   }
-  // Enable / disable goes through the receipt (禁用 is a danger plan); the target rides in a ref.
-  const target = useRef<{ user: IamUser; disabled: boolean } | null>(null)
+  // Enable / disable goes through the receipt (禁用 is a danger plan); the target rides in the plan.
   const receipt = useActionReceipt({
-    submit: async () => {
-      const current = target.current
+    persistKey: useAccessReceiptKey('users'),
+    submit: async plan => {
+      const current = plan.payload as DisableTarget | undefined
       if (!current) throw new Error('no target')
       try {
         await iamRequest(IAM_RPC.USERS_DISABLE, { id: current.user.id, disabled: current.disabled }, i18n.t)
@@ -86,8 +89,8 @@ export default function AccessUsersPage() {
       })
       return { status: 'saved', apply: outcomeFromAccessWrite(), ...(mismatch ? { mismatch } : {}), ...(unverified ? { message: i18n.t('保存后没能重新读取核对，请刷新确认保存的值。') } : {}) }
     },
-    verify: async () => {
-      const current = target.current
+    verify: async (plan, unknownSince) => {
+      const current = plan.payload as DisableTarget | undefined
       if (!current) return undefined
       const reply = await iamRead(IAM_RPC.USERS_LIST, {}, i18n.t)
       const found = readUsers(reply).find(user => user.id === current.user.id)
@@ -96,14 +99,15 @@ export default function AccessUsersPage() {
         users.refresh()
         return { applied: false, message: i18n.t('用户 {0} 已不存在，可能已在别处删除。', [current.user.username]) }
       }
-      return { applied: found.disabled === current.disabled }
+      return receiptWriteCheck(found.disabled === current.disabled, unknownSince, i18n.locale)
     },
     onSettled: () => users.refresh(),
   })
   const prepareDisabled = (user: IamUser, disabled: boolean) => {
-    target.current = { user, disabled }
+    const payload: DisableTarget = { user, disabled }
     const lastOwner = disabled && breaksLastOwner(users.data, user.id, { disable: true })
     receipt.prepare(disabled ? {
+      payload,
       title: i18n.t('禁用用户 {0}', [user.username]),
       changes: [
         i18n.t('{0} 的会话和 API 令牌立即失效', [user.username]),
@@ -113,6 +117,7 @@ export default function AccessUsersPage() {
       danger: true,
       confirmLabel: i18n.t('禁用'),
     } : {
+      payload,
       title: i18n.t('启用用户 {0}', [user.username]),
       changes: [i18n.t('{0} 可以重新登录，角色绑定保持不变', [user.username])],
       confirmLabel: i18n.t('启用'),
@@ -132,7 +137,7 @@ export default function AccessUsersPage() {
     done(i18n.t("已删除 {0}", [user.username]), async () => recordReadBack(userReadBackView(await readUser(item => item.id === user.id)), null))
   }
   const toast = useToast()
-  const [hold, setHold] = useState<UserHold | null>(null)
+  const [hold, setHold] = useHeldWrite<UserHold>('users')
   const [checking, setChecking] = useState(false)
   // The settle wait counts from the failure (the request itself may have taken long).
   const holdWrite = (plan: UserWritePlan, error: unknown) => setHold({ ...plan, since: Date.now(), error })

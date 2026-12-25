@@ -11,6 +11,7 @@ import {
 } from './access-model.mjs'
 import { FormField, IamLoadError, PermissionChecklist, ReadOnlyNotice, RolePermissionView } from './access-components'
 import { iamRead, iamRequest, useCanManageIam, useIamRead } from './use-iam'
+import { useHeldWrite } from './use-held-write'
 import { roleWriteCheck, roleWriteUnknown, type RoleWritePlan } from './role-write-outcome.mjs'
 import { useToast } from '../../components/toast'
 import '../admin-pages.css'
@@ -47,7 +48,7 @@ export default function AccessRolesPage() {
   const deleting = useRef(false)
   const close = () => { if (!deleting.current) setPending(null) }
   const toast = useToast()
-  const [hold, setHold] = useState<RoleHold | null>(null)
+  const [hold, setHold] = useHeldWrite<RoleHold>('roles')
   const [checking, setChecking] = useState(false)
   const locked = hold !== null
   // Read-only: lists the roles; never sends the write again. Applies only to the hold it started from.

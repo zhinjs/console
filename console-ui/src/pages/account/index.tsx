@@ -23,7 +23,8 @@ import {
 import { CONSOLE_PATHS as P } from '../../console-routes.mjs'
 import { builtinRoleLabel, scopeLabel } from '../access/access-model.mjs'
 import { IssuedTokenDialog } from '../access/tokens'
-import { authFailureAsError, tokenCreateCheck, tokenCreateMissingSecret, tokenCreateUnknown, tokenListOf } from '../access/token-create-outcome.mjs'
+import { useAccessReceiptKey, useHeldWrite } from '../access/use-held-write'
+import { authFailureAsError, receiptWriteCheck, tokenCreateCheck, tokenCreateMissingSecret, tokenCreateUnknown, tokenListOf } from '../access/token-create-outcome.mjs'
 import { useToast } from '../../components/toast'
 import type { ConsoleApiTokenView, ConsoleMe } from '../../contracts/console-auth'
 import { MyChatIdentitySection } from '../../scope/ChatIdentityPanels'
@@ -176,6 +177,7 @@ function TokensSection() {
   useEffect(() => { void load() }, [load])
 
   const receipt = useActionReceipt({
+    persistKey: useAccessReceiptKey('account'),
     submit: async plan => {
       const target = plan.payload as ConsoleApiTokenView | undefined
       if (!target) throw new Error('no target')
@@ -190,13 +192,13 @@ function TokensSection() {
       const mismatch = list.ok ? recordReadBack(list.data.find(token => token.id === target.id) ?? null, null) : null
       return { status: 'saved', apply: outcomeFromAccessWrite(), ...(mismatch ? { mismatch } : {}), ...(list.ok ? {} : { message: i18n.t('保存后没能重新读取核对，请刷新确认保存的值。') }) }
     },
-    verify: async plan => {
+    verify: async (plan, unknownSince) => {
       const current = plan.payload as ConsoleApiTokenView | undefined
       const result = await listOwnTokens()
       if (!current) return undefined
       if (!result.ok) return { message: i18n.t('核对失败：没有读到令牌列表，请稍后再核对。') }
       setTokens(result.data)
-      return { applied: !result.data.some(token => token.id === current.id) }
+      return receiptWriteCheck(!result.data.some(token => token.id === current.id), unknownSince, i18n.locale)
     },
     onSettled: () => { void load() },
   })
@@ -272,7 +274,7 @@ function CreateTokenDialog({ open, onOpenChange, onCreated, onUncertain, knownId
   const toast = useToast()
   // A token may have been created (no trustworthy answer): 「创建」 stays locked until 「核对」 finds none.
   // Kept while the dialog is closed (it stays mounted), so reopening it stays locked.
-  const [held, setHeld] = useState<{ name: string; since: number; error: unknown; action: 'create'; knownIds: readonly string[] | null; text?: string } | null>(null)
+  const [held, setHeld] = useHeldWrite<{ name: string; since: number; error: unknown; action: 'create'; knownIds: readonly string[] | null; text?: string }>('account')
   const [checking, setChecking] = useState(false)
   const [name, setName] = useState('')
   const [days, setDays] = useState(String(TOKEN_EXPIRY_DAYS[1]))

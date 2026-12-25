@@ -53,6 +53,17 @@ export function tokenCreateUnknown(error) {
   return outcomeUnknown(statusFromError(error)) || gatewayTimeout(error)
 }
 
+/**
+ * 「核对」 of a receipt write (disable, revoke) as `{ applied, message? }`. Not applied sooner than
+ * `TOKEN_CREATE_SETTLE_MS` after the outcome became unknown decides nothing: the Host may still be
+ * applying it, and 「未执行」 would unlock a write that then lands.
+ */
+export function receiptWriteCheck(applied, since, locale = 'zh-CN', now = Date.now()) {
+  const wait = applied || !Number.isFinite(since) ? 0 : Math.ceil((since + TOKEN_CREATE_SETTLE_MS - now) / 1000)
+  if (wait <= 0) return { applied }
+  return { message: translate(locale, '核对结果：暂时还没有看到这次修改，但 Host 可能仍在处理。请 {0} 秒后再核对。', [wait]) }
+}
+
 /** The token array of a list reply (`{ tokens: [...] }`), or `null` when the reply has none. */
 export function tokenListOf(payload) {
   if (Array.isArray(payload)) return payload

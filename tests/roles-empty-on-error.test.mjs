@@ -32,6 +32,7 @@ function render(read) {
     '../../components/toast': { useToast: () => ({}) },
     './access-model.mjs': accessModel,
     './access-components': { IamLoadError: ({ error }) => React.createElement('load-error', null, error), ReadOnlyNotice: () => null },
+    './use-held-write': { useHeldWrite: () => [null, () => {}] },
     './use-iam': { useCanManageIam: () => true, useIamRead: () => state },
     './role-write-outcome.mjs': {},
     '../admin-pages.css': {},

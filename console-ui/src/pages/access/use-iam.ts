@@ -10,11 +10,15 @@ type Translate = (message: string, values?: readonly unknown[]) => string
 
 let requestSequence = 0
 
+/** Like the `/auth/*` calls: a request nobody answers ends as a lost connection (a write: outcome unknown). */
+const TIMEOUT_MS = 15_000
+
 async function send(type: string, payload: Record<string, unknown>, t: Translate): Promise<{ json: unknown; data: unknown }> {
   const response = await apiFetch('/api/console/request', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ...payload, type, requestId: ++requestSequence }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   }).catch((error: unknown) => {
     // Every browser words a lost connection differently; the tag makes it one whatever it says.
     throw Object.assign(new Error(error instanceof Error ? error.message : String(error)), { details: { transport: 'network' } })

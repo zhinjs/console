@@ -35,3 +35,10 @@ export declare function tokenCreateCheck(
   locale?: string,
   now?: number,
 ): { issued: boolean; settled: boolean; ids: string[]; text: string }
+
+export declare function receiptWriteCheck(
+  applied: boolean,
+  since?: number,
+  locale?: string,
+  now?: number,
+): { applied?: boolean; message?: string }
