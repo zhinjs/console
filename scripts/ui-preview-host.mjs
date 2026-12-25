@@ -362,7 +362,31 @@ function scheduleWrite(type, input) {
 const assistantJobs = { eventsActive: true, jobs: [{ id: 'job-daily', label: '每日群聊摘要', enabled: true, state: { lastStatus: 'ok', nextRunAtMs: now + 14 * HOUR } }, { id: 'job-watch', label: '错误巡检', enabled: true, state: { lastStatus: 'error', lastError: 'timeout', nextRunAtMs: now + HOUR } }] }
 const toolApprovals = { available: true, pending: [{ id: 'approval-1', toolName: 'shell.exec', sessionKey: 'icqq:preview-community:group:20001', requesterId: '10001', createdAt: now - 5 * 60_000, expiresAt: now + 25 * 60_000, status: 'pending', args: { command: 'ls' } },
   { id: 'approval-2', toolName: 'file.write', sessionKey: 'personal-session:v1:ab12cd34ef56a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2', requesterId: null, createdAt: now - 2 * 60_000, expiresAt: now + 28 * 60_000, status: 'pending', args: { path: 'notes.md' } }] }
+// 客户花费（zhinjs/zhin#1723）：接近上限、到上限、没有上限、已从配置移除、没有价格的模型和未归属会话。
+const spendTotals = (cost, calls, input, extra = {}) => ({ cost, tokens: Math.round(input * 1.2), inputTokens: input, outputTokens: Math.round(input * 0.2), cacheReadTokens: Math.round(input * 0.4), images: 0, calls, estimatedCalls: 0, unpricedCalls: 0, ...extra })
+const aiSpend = (body = {}) => {
+  const today = new Date().toISOString().slice(0, 10)
+  const model = (service, name, ...rest) => ({ service, model: name, ...spendTotals(...rest) })
+  const customer = (id, name, totals, current, models, configured = true) => ({ id, name, configured, ...totals, current: { tokens: totals.tokens, cost: totals.cost, ...current }, models })
+  return {
+    enabled: true, currency: 'CNY', timeZone: 'Asia/Shanghai', period: 'month', currentPeriod: { from: `${today.slice(0, 7)}-01`, to: today },
+    current: { cost: 143.68, tokens: 9_812_000, maxCost: 300 }, range: { from: body.from ?? `${today.slice(0, 7)}-01`, to: body.to ?? today },
+    total: spendTotals(143.68, 2_304, 8_176_000, { estimatedCalls: 6, unpricedCalls: 12 }),
+    customers: [
+      customer('tea-shop', '茶小满旗舰店', spendTotals(50.02, 902, 3_020_000), { maxCost: 50 }, [model('DeepSeek', 'deepseek-v4-flash', 38.5, 820, 2_600_000), model('Night Router', 'gpt-6-luna', 11.52, 82, 420_000)]),
+      customer('gym', '力动健身会员群', spendTotals(41.3, 640, 2_300_000, { estimatedCalls: 6 }), { maxCost: 50 }, [model('DeepSeek', 'deepseek-v4-flash', 41.3, 640, 2_300_000, { estimatedCalls: 6 })]),
+      customer('school', '晨星培训', spendTotals(32.06, 510, 1_900_000), { maxTokens: 8_000_000 }, [model('DeepSeek', 'deepseek-v4-flash', 32.06, 510, 1_900_000)]),
+      customer('bakery', '麦田烘焙', spendTotals(0.0042, 14, 2_100, { unpricedCalls: 12 }), {}, [model('DeepSeek', 'deepseek-v4-flash', 0.0042, 2, 300), model('Night Router', 'gemini-3.8-flash', 0, 12, 1_800, { unpricedCalls: 12 })]),
+      customer('old-cafe', 'old-cafe', spendTotals(12.1, 180, 600_000), {}, [model('DeepSeek', 'deepseek-v4-flash', 12.1, 180, 600_000)], false),
+    ],
+    unassigned: { ...spendTotals(8.1958, 58, 353_900), models: [model('DeepSeek', 'deepseek-v4-flash', 8.1958, 58, 353_900)], sources: [
+      { source: 'icqq/preview-community/group:20001', ...spendTotals(6.2, 40, 270_000) },
+      { source: 'icqq/preview-community/private:10001', ...spendTotals(1.9958, 18, 83_900) },
+    ] },
+  }
+}
 const pluginRoot = {
+  'ai-spend': body => process.env.UI_PREVIEW_AI_SPEND === 'off' ? { enabled: false } : aiSpend(body),
   decisions: body => ({ persistent: true, items: decisions.filter(row => (!body.platform || row.platform === body.platform) && (!body.sceneId || row.scene_id === body.sceneId)), nextBefore: null }),
   'usage-stats': body => usageStats(body),
   ambient: () => ambientStatus,

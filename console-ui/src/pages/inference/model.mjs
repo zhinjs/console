@@ -919,6 +919,7 @@ const PROBE_KIND_TEXT = {
   auth: (locale) => translate(locale, '鉴权失败'),
   rate_limit: (locale) => translate(locale, '限流'),
   quota_exhausted: (locale) => translate(locale, '额度用完'),
+  budget_exhausted: (locale) => translate(locale, '到花费上限'),
   billing: (locale) => translate(locale, '余额不足'),
   server: (locale) => translate(locale, '服务异常'),
   timeout: (locale) => translate(locale, '超时'),

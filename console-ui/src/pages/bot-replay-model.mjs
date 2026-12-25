@@ -338,6 +338,7 @@ export function foldReplayRows(rows) {
 
 const judgeErrorLabels = t => ({
   quota_exhausted: t('额度用完'),
+  budget_exhausted: t('到花费上限'),
   billing: t('余额不足'),
   auth: t('密钥被拒'),
   timeout: t('超时'),
