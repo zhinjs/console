@@ -444,6 +444,12 @@ const chatPeople = [
   { id: 'cp_trusted4helper5z6a7b8c9d2e', displayName: '运维值班', identities: [{ adapter: 'icqq', userId: '10003', linkMethod: 'implicit', lastSeenAt: Date.now() - 50 * MINUTE }],
     roles: [chatRoles[3]] },
 ]
+// 黑名单 (chat-blocks.*). UI_PREVIEW_BLOCKS=legacy: a Host without the RPCs; =empty: nobody blocked.
+const chatBlocks = process.env.UI_PREVIEW_BLOCKS === 'empty' ? [] : [
+  { level: 'global', key: '', adapter: 'icqq', userId: '10005', displayName: '新同学', blockedBy: 'user:u-owner', blockedAt: Date.now() - 20 * MINUTE },
+  { level: 'conversation', key: 'icqq/preview-community/group:20001', adapter: 'icqq', userId: '10003', blockedBy: 'chat:icqq:10004', blockedAt: Date.now() - 26 * 60 * MINUTE },
+  { level: 'adapter', key: 'telegram', adapter: 'telegram', userId: '777', displayName: 'support-user', blockedBy: 'user:u-owner', blockedAt: Date.now() - 3 * 86_400_000 },
+]
 const recentSpeakers = [
   { adapter: 'icqq', userId: '10001', lastSeenAt: Date.now() - 2 * MINUTE, lastDisplayName: '演示同事', principalId: 'implicit:icqq:10001' },
   { adapter: 'icqq', userId: '10002', lastSeenAt: Date.now() - 4 * MINUTE, lastDisplayName: '测试同学', principalId: 'cp_demo2colleague3x5z6a7b8c9d' },
@@ -1050,6 +1056,18 @@ const server = createServer(async (request, response) => {
       const adapter = typeof body.key === 'string' && body.key ? body.key.split('/')[0] : null
       json(envelope({ principals: chatPeople.map(person => ({ ...person, identities: person.identities.filter(identity => !adapter || identity.adapter === adapter) }))
         .filter(person => person.identities.length) })); return
+    }
+    if (typeof type === 'string' && type.startsWith('chat-blocks.')) {
+      if (process.env.UI_PREVIEW_BLOCKS === 'legacy') { json({ success: false, error: `Unknown RPC type: ${type}` }, 400); return }
+      const key = typeof body.key === 'string' ? body.key : ''
+      if (scopedAccess && !/^icqq(?:\/|$)/u.test(key)) { json({ success: false, error: '没有 iam.manage 权限', type }, 403); return }
+      if (type === 'chat-blocks.list') { json(envelope({ blocks: chatBlocks.filter(entry => !key || entry.key === key || entry.key.startsWith(`${key}/`)) })); return }
+      const index = chatBlocks.findIndex(entry => entry.key === key && entry.adapter === body.adapter && entry.userId === body.userId)
+      if (type === 'chat-blocks.remove') { if (index >= 0) chatBlocks.splice(index, 1); json(envelope({ status: index >= 0 ? 'saved' : 'unchanged' })); return }
+      if (body.userId === '10000') { json({ success: false, code: 'target-owner', error: '对方是机器人主人，不能拉黑；请先撤销其 owner 角色', type }, 409); return }
+      const speaker = recentSpeakers.find(entry => entry.adapter === body.adapter && entry.userId === body.userId)
+      if (index < 0) chatBlocks.unshift({ level: body.level, key, adapter: body.adapter, userId: body.userId, ...(speaker ? { displayName: speaker.lastDisplayName } : {}), blockedBy: 'user:u-owner', blockedAt: Date.now() })
+      json(envelope({ status: index < 0 ? 'saved' : 'unchanged' })); return
     }
     if (type === 'chat-identities.recent') {
       const adapter = typeof body.key === 'string' && body.key ? body.key.split('/')[0] : null

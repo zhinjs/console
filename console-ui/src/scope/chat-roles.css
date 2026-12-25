@@ -70,6 +70,7 @@
 .console-chat-member-body { display: grid; gap: var(--console-space-3); grid-template-columns: minmax(0, 2fr) minmax(0, 1.5fr) minmax(0, 1fr); }
 .console-chat-member-label { display: block; margin-bottom: var(--console-space-1); color: hsl(var(--muted-foreground)); font-size: var(--console-text-label); font-weight: var(--console-weight-strong); }
 .console-chat-member-identity { display: inline-flex; max-width: 100%; align-items: center; }
+.console-chat-blocked-badge { flex-shrink: 0; margin-left: var(--console-space-1); }
 .console-chat-member-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--console-space-2); }
 .console-chat-member-actions .console-admin-note { display: inline-flex; align-items: center; gap: var(--console-space-1); }
 .console-chat-member-actions .console-admin-note > svg { width: 0.875rem; height: 0.875rem; }
@@ -97,4 +98,24 @@
 @media (width < 40rem) {
   .console-chat-import-row { grid-template-columns: auto minmax(0, 1fr); }
   .console-chat-import-actions { grid-column: 2; justify-content: flex-start; }
+}
+
+/* 黑名单 (pages/chat-members/ChatBlocks.tsx). Tokens only. */
+.console-chat-blocks { display: grid; overflow: hidden; padding: 0; }
+.console-chat-block {
+  display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto auto; align-items: center; gap: var(--console-space-3);
+  border-bottom: var(--console-border-hairline, 1px) solid var(--console-border-subtle); padding: var(--console-space-3) var(--console-space-4);
+}
+.console-chat-block:last-child { border-bottom: 0; }
+.console-chat-block-who { display: grid; min-width: 0; gap: var(--console-space-1); }
+.console-chat-block-who > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.console-chat-block-who strong { font-size: var(--console-text-body); font-weight: var(--console-weight-strong); }
+.console-chat-block-who code { color: hsl(var(--muted-foreground)); font-family: var(--console-font-mono); font-size: var(--console-text-label); }
+.console-chat-block-scope { height: auto; justify-self: start; max-width: 100%; overflow-wrap: anywhere; padding-block: var(--console-space-1); white-space: normal; }
+.console-chat-me-notice:empty { position: absolute; }
+.console-chat-block-time { color: hsl(var(--muted-foreground)); font-size: var(--console-text-label); }
+@media (width < 40rem) {
+  .console-chat-block { grid-template-columns: minmax(0, 1fr) auto; }
+  .console-chat-block > button { grid-column: 2; grid-row: 1; }
+  .console-chat-block-scope, .console-chat-block-time { grid-column: 1 / -1; }
 }
