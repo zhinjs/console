@@ -553,6 +553,24 @@ test('browser receipt-storage failure prevents a new untrackable apply without b
   f.runtime.unmount()
 })
 
+test('a committed plan reports the ids the Host stored even when the reload does not match the receipt', async () => {
+  const f = fixture()
+  await ready(f)
+  const bindings = [], committed = []
+  const saving = f.runtime.value.savePlan({ version: 1 }, { onBindings: value => bindings.push(value), onCommitted: value => committed.push(value) })
+  await f.runtime.settle()
+  f.answer('/plan', { prepared: { ciphertext: 'synthetic' }, fingerprint: 'f', baseRevision: 1, bindings: { accounts: { 'account-draft': 'accounts:stored' } } })
+  await f.runtime.settle()
+  assert.deepEqual(bindings, [], 'nothing is reported before the apply commits')
+  f.answer('/apply', { status: 'committed', receipt: { graphRevision: 2 } })
+  await f.runtime.settle()
+  await ready(f) // still at revision 1, so `onCommitted` is not called
+  assert.equal(await saving, true)
+  assert.deepEqual(bindings, [{ accounts: { 'account-draft': 'accounts:stored' } }])
+  assert.deepEqual(committed, [])
+  f.runtime.unmount()
+})
+
 test('proved HTTP precommit rejection clears the pending receipt and leaves saving available', async () => {
   const f = fixture()
   await ready(f)

@@ -659,6 +659,8 @@ export function AccountForm({
       : { method: authMethod, ...(authMethod === 'api-key' && envSource ? { source: envSource } : {}) }
     const updateService = !service || (updating && canEditService)
     let committedReceived = false
+    // `/key/prepare` needs the id the Host stored the account under, not the one the plan proposed.
+    let savedAccount = targetAccount
     const saved = await m.savePlan({
       version: 1,
       ...(updateService
@@ -682,12 +684,13 @@ export function AccountForm({
       source,
       ...(directKey
         ? {
+            onBindings: (bindings) => { savedAccount = bindings.accounts?.[targetAccount] ?? savedAccount },
             onCommitted: (committed) => {
               committedReceived = true
               pendingKeyRef.current = directKey
               keyStepStartedRef.current = false
               setPendingKeyAccount({
-                accountId: targetAccount,
+                accountId: savedAccount,
                 name: label || targetAccount,
                 committed,
               })

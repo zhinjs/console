@@ -110,11 +110,16 @@ export function usePackageAction({ onSettled }: { onSettled?: (state: ActionRece
   }, [planning, transaction, receipt, i18n])
 
   const clearNeed = useCallback((instanceKey: string) => setNeeds(previous => previous.filter(need => need.instanceKey !== instanceKey)), [])
+  // `receipt` and `transaction` are new objects on every render. `reset` keeps one identity, so an
+  // effect that opens a surface through it does not run again on each render.
+  const latest = useRef({ receipt, transaction })
+  latest.current = { receipt, transaction }
   // Closing the surface: an unknown outcome (or a request in flight) keeps its receipt and operation.
   const reset = useCallback(() => {
+    const { receipt, transaction } = latest.current
     if (receiptBlocksActions(receipt.state) && receipt.state.phase !== 'prepared' && receipt.state.phase !== 'confirming') return
     receipt.reset(); receipt.cancel(); transaction.reset(); setPlanError(null); setNeeds([]); setResult(null); setOperation(null); resultRef.current = null
-  }, [receipt, transaction])
+  }, [])
 
   return {
     receipt, progress: transaction.progress, running: transaction.running, planning, planError, needs, result, operation,

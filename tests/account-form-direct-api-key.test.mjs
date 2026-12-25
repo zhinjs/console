@@ -112,7 +112,10 @@ async function mountAccountForm({ view = makeView(), saveKeyResult = true, skipO
     setError: (msg) => errors.push(msg),
     savePlan: async (plan, options = {}) => {
       planCalls.push({ plan, options })
-      const [accountId, accountDraft] = Object.entries(plan.accounts)[0]
+      const [plannedId, accountDraft] = Object.entries(plan.accounts)[0]
+      // Like the Host: a new account is stored under an id of its own.
+      const accountId = `accounts:${plannedId}`
+      options.onBindings?.({ accounts: { [plannedId]: accountId } })
       const nextView = {
         ...state.source.view,
         revision: state.source.view.revision + 1,
@@ -207,7 +210,7 @@ test('AccountForm stores a direct API key via /key/prepare instead of putting it
     assert.equal(form.saveCalls.length, 1)
     assert.equal(form.saveCalls[0].path, '/key/prepare')
     assert.deepEqual(form.saveCalls[0].body, {
-      accountId,
+      accountId: `accounts:${accountId}`,
       expectedRevision: 7,
       key: 'sk-test-synthetic-key',
     })
@@ -296,7 +299,7 @@ test('AccountForm allows non-admin Console users to paste a direct API key witho
     assert.deepEqual(accountDraft.auth, { method: 'api-key' })
     assert.equal(form.saveCalls.length, 1)
     assert.deepEqual(form.saveCalls[0].body, {
-      accountId,
+      accountId: `accounts:${accountId}`,
       expectedRevision: 7,
       key: 'sk-test-synthetic-user-key',
     })
