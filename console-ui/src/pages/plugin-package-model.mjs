@@ -164,6 +164,11 @@ export function verifyPackageState(operation, name, version, list, t) {
   return version ? { applied: true, message: t('{0} 已是 {1}。', [name, entry.installedVersion]) } : { applied: undefined, message: t('{0} 当前是 {1}。', [name, entry.installedVersion]) }
 }
 
+/** A proxy gave up (502 / 504 without the gateway's own answer): the transaction may still be running. */
+export function transactionReplyLost(error) {
+  return isRecord(error) && (error.status === 502 || error.status === 504) && !error.hostMessage
+}
+
 /** A refusal because another dependency transaction is running (409 `conflict`). */
 export function transactionBusy(error) {
   return isRecord(error) && (error.status === 409 || error.code === 'conflict')

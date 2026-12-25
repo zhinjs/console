@@ -10,7 +10,7 @@ import { TransactionProgress } from './ops/ops-components'
 import { ConfigurationNeedsPanel } from './ops/plugin-declare'
 import { gatewayRequest, useGatewayTransaction } from './ops/use-gateway'
 import {
-  packagePlanRequest, packageReceiptPlan, packageSpec, packageTransactionRequest, transactionReceiptValue, verifyPackageState,
+  packagePlanRequest, packageReceiptPlan, packageSpec, packageTransactionRequest, transactionReceiptValue, transactionReplyLost, verifyPackageState,
 } from './plugin-package-model.mjs'
 
 type TransactionResult = NonNullable<PackageProgressState['result']>
@@ -54,7 +54,11 @@ export interface PackageAction {
  * `gateway.packages.install|update|uninstall` (progress from `gateway.packages.progress`) →
  * 成功 / 部分完成（需要配置）/ 未执行（已回滚）/ 结果未知（只读核对 `gateway.packages.list`）.
  */
-export function usePackageAction({ onSettled }: { onSettled?: (state: ActionReceiptState, result: TransactionResult | null) => void } = {}): PackageAction {
+export function usePackageAction({ onSettled, confirmInstalled }: {
+  onSettled?: (state: ActionReceiptState, result: TransactionResult | null) => void
+  /** Settles a check the package list cannot (an install without a target version): does the package work? */
+  confirmInstalled?: () => Promise<boolean>
+} = {}): PackageAction {
   const i18n = useI18n()
   // The receipt stays on screen until dismissed: a reload the restarted instance asked for waits for it.
   const transaction = useGatewayTransaction({ keepPageUntilReset: true })
@@ -71,6 +75,7 @@ export function usePackageAction({ onSettled }: { onSettled?: (state: ActionRece
       if (!current) throw new Error(i18n.t('没有要执行的依赖事务。'))
       const request = packageTransactionRequest(current.operation, { packages: [current.spec] })
       const outcome = await transaction.run(request.type, request.data)
+      if (transactionReplyLost(outcome.error)) return transactionReceiptValue(null, i18n.t)
       if (outcome.error) throw outcome.error
       resultRef.current = outcome.result
       setResult(outcome.result)
@@ -82,7 +87,9 @@ export function usePackageAction({ onSettled }: { onSettled?: (state: ActionRece
       const current = pendingPackage(plan)
       if (!current) return undefined
       const list = readPackageList(await gatewayRequest(GATEWAY_RPC.PACKAGES_LIST, {}, i18n.t))
-      return verifyPackageState(current.operation, current.subject.name, current.subject.version, list, i18n.t)
+      const state = verifyPackageState(current.operation, current.subject.name, current.subject.version, list, i18n.t)
+      if (state.applied === undefined && confirmInstalled && await confirmInstalled()) return { ...state, applied: true }
+      return state
     },
     onSettled: state => onSettled?.(state, resultRef.current),
   })

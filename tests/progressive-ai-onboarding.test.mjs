@@ -527,7 +527,7 @@ async function mountAiHub(probeResponse, { permissions = null, install = {} } = 
     './bot-replay': { default: 'bot-replay' },
     './PackageAction': {
       PackageActionPanel: 'package-action-panel',
-      usePackageAction: () => ({ busy: false, inFlight: false, operation: null, receipt: { state: { phase: 'idle' } }, prepare: async () => {}, reset() {}, ...(typeof install === 'function' ? install() : install) }),
+      usePackageAction: options => ({ busy: false, inFlight: false, operation: null, receipt: { state: { phase: 'idle' } }, prepare: async () => {}, reset() {}, ...(typeof install === 'function' ? install(options) : install) }),
     },
     '../utils/console-access.mjs': { hasConsolePermission: name => !permissions || permissions.includes(name) },
     './workrooms': { default: 'workrooms' },
@@ -575,6 +575,7 @@ test('ai-hub.tsx hides the 6-item sidebar rail and renders calm activation card 
     ['unknown', false, () => Response.json({ success: true, data: [{ id: 'host' }] }), 0],
     ['failed', false, stopped, 1],
     ['failed', false, () => { throw new Error('offline') }, 1],
+    ['failed', false, () => Response.json({ success: false, code: 'forbidden' }, { status: 403 }), 1],
   ]) {
     let reset = 0
     let probes = 0
@@ -588,6 +589,26 @@ test('ai-hub.tsx hides the 6-item sidebar rail and renders calm activation card 
     } finally {
       running.unmount()
     }
+  }
+
+  // Installed, but the instance is stopped or this role may not read AI: the hub shows that itself.
+  const succeeded = await mountAiHub(stopped, { install: { operation: 'install', receipt: { state: { phase: 'succeeded' } } } })
+  try {
+    assert.ok(nodes(succeeded.value).some(n => n.type === 'one-screen-config'))
+  } finally {
+    succeeded.unmount()
+  }
+
+  // A check after a lost reply asks the agent itself.
+  let confirm
+  let answer = stopped
+  const lost = await mountAiHub(() => answer(), { install: options => { confirm = options.confirmInstalled; return { operation: 'install', receipt: { state: { phase: 'unknown' } } } } })
+  try {
+    assert.equal(await confirm(), false)
+    answer = () => Response.json({ success: true, data: [{ id: 'host' }] })
+    assert.equal(await confirm(), true)
+  } finally {
+    lost.unmount()
   }
 
   // The probe waits for the end of the install, then opens the hub.

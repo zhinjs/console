@@ -31,5 +31,6 @@ export function transactionReceiptValue(result: TransactionResult | null | undef
 export function installedPackage<T extends { name: string }>(list: { packages: readonly T[] } | null | undefined, name: string): T | null
 export function verifyPackageState(operation: GatewayPackageOperation, name: string, version: string | undefined | null,
   list: { packages: readonly PackageListEntry[] } | null | undefined, t: Translate): { applied: boolean | undefined; message: string }
+export function transactionReplyLost(error: unknown): boolean
 export function transactionBusy(error: unknown): boolean
 export function defaultInstanceKey(name: string): string

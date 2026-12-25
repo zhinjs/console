@@ -70,10 +70,13 @@ export default function AiHubPage(): ReactElement {
   const [probeEpoch, setProbeEpoch] = useState(0)
   const [copiedCli, setCopiedCli] = useState(false)
 
-  const install = usePackageAction()
+  const install = usePackageAction({
+    confirmInstalled: async () => await probeAgentAvailability(apiFetch, undefined, i18n.locale, { requireAnswer: true }) === 'installed',
+  })
+  const installPhase = install.receipt.state.phase
   // Until the install has a known outcome its receipt stays on screen: the stopped instance answers
   // nothing a probe could read, and an unknown outcome is settled by the receipt's own check.
-  const installing = install.inFlight || install.receipt.state.phase === 'unknown'
+  const installing = install.inFlight || installPhase === 'unknown'
   const attempted = install.operation !== null
 
   useEffect(() => {
@@ -85,7 +88,7 @@ export default function AiHubPage(): ReactElement {
     if (installing) return
     const controller = new AbortController()
     setAvailability('checking')
-    void probeAgentAvailability(apiFetch, controller.signal, i18n.locale, { requireAnswer: attempted }).then((result) => {
+    void probeAgentAvailability(apiFetch, controller.signal, i18n.locale, { requireAnswer: attempted && installPhase !== 'succeeded' }).then((result) => {
       if (!controller.signal.aborted) setAvailability(result)
     })
     return () => controller.abort()
