@@ -288,8 +288,10 @@ function CreateTokenDialog({ open, onOpenChange, onCreated, onUncertain, knownId
     if (problem) { setError(problem === 'empty' ? i18n.t('请输入令牌名称。') : i18n.t('名称最多 128 个字符。')); return }
     if (held) return
     setBusy(true)
+    // Read right before the create: a namesake missed here would keep 「核对」 from ever unlocking.
+    const listed = await listOwnTokens()
+    const before = listed.ok ? listed.data.map(token => token.id) : knownIds
     const since = Date.now()
-    const before = knownIds
     const result = await createOwnToken({ name: name.trim(), expiresAt: tokenExpiresAt(Number(days)) })
     setBusy(false)
     if (!result.ok) {

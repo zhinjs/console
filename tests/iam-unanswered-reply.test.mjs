@@ -100,20 +100,24 @@ test('「核对」 right after a lost revoke or disable does not claim 未执行
   assert.deepEqual(await revoke({ 'iam.tokens.list': ok({ tokens: [] }) }).verify(Date.now()), { applied: true })
 })
 
-test('a held write outlives its page, per page and connection', () => {
-  let scope = 'a'
+test('a held write outlives its page, per page, Host and user', () => {
+  let user = 'a'
+  let base = 'http://h1'
   const page = () => load('pages/access/use-held-write.ts', {
     react: { useCallback: run => run, useSyncExternalStore: (_, get) => get() },
-    '../../utils/useInboxCacheScope': { useInboxCacheScope: () => scope },
+    '../../hooks/use-console-session': { useConsoleSession: () => ({ me: { kind: 'user', user: { id: user } } }) },
+    '../../utils/auth': { getApiBase: () => base },
   })
   const { useHeldWrite } = page()
   const held = { action: 'delete' }
   useHeldWrite('users')[1](held)
   assert.equal(useHeldWrite('users')[0], held)
   assert.equal(useHeldWrite('roles')[0], null)
-  scope = 'b'
+  user = 'b'
   assert.equal(useHeldWrite('users')[0], null)
-  scope = 'a'
+  user = 'a'; base = 'http://h2'
+  assert.equal(useHeldWrite('users')[0], null)
+  base = 'http://h1'
   useHeldWrite('users')[1](value => value === held ? null : value)
   assert.equal(useHeldWrite('users')[0], null)
 })

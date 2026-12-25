@@ -107,6 +107,7 @@ test('both dialogs lock 「签发」/「创建」 on an unknown outcome and offe
   assert.match(admin, /onHeld\(current => current === held \? null : current\)/, 'a stale check never clears a newer hold')
   assert.match(admin, /throw tokenCreateMissingSecret\(/)
   assert.match(admin, /knownIds: before/)
+  assert.match(admin, /const before = await iamRead\(IAM_RPC\.TOKENS_LIST, \{ userId \}/)
   assert.doesNotMatch(admin.slice(admin.indexOf('const check = async'), admin.indexOf('return (\n    <Dialog open')), /TOKENS_CREATE/, '「核对」 never issues again')
   const own = read('pages/account/index.tsx')
   assert.match(own, /if \(tokenCreateUnknown\(failure\)\) \{[^}]*setHeld\(/)

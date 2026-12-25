@@ -208,8 +208,9 @@ function IssueTokenDialog({ users, initialUser, held, onHeld, knownIds, onClose,
     if (nameError || !userId || held) return
     setSaving(true)
     setError(null)
+    // Read right before the create: a namesake missed here would keep 「核对」 from ever unlocking.
+    const before = await iamRead(IAM_RPC.TOKENS_LIST, { userId }, i18n.t).then(reply => readTokens(reply).map(token => token.id), () => knownIds(userId))
     const since = Date.now()
-    const before = knownIds(userId)
     try {
       const expiresAt = tokenExpiresAt(Number(days))
       const reply = await iamRequest<{ token?: unknown; record?: { name?: unknown; id?: unknown } }>(IAM_RPC.TOKENS_CREATE, { userId, name: name.trim(), ...(expiresAt ? { expiresAt } : {}) }, i18n.t)
