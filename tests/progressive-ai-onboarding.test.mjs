@@ -527,7 +527,7 @@ async function mountAiHub(probeResponse, { permissions = null, install = {} } = 
     './bot-replay': { default: 'bot-replay' },
     './PackageAction': {
       PackageActionPanel: 'package-action-panel',
-      usePackageAction: () => ({ busy: false, inFlight: false, operation: null, receipt: { state: { phase: 'idle' } }, prepare: async () => {}, reset() {}, ...install }),
+      usePackageAction: () => ({ busy: false, inFlight: false, operation: null, receipt: { state: { phase: 'idle' } }, prepare: async () => {}, reset() {}, ...(typeof install === 'function' ? install() : install) }),
     },
     '../utils/console-access.mjs': { hasConsolePermission: name => !permissions || permissions.includes(name) },
     './workrooms': { default: 'workrooms' },
@@ -580,6 +580,22 @@ test('ai-hub.tsx hides the 6-item sidebar rail and renders calm activation card 
     } finally {
       running.unmount()
     }
+  }
+
+  // The probe waits for the end of the install, then opens the hub.
+  const live = { inFlight: true, busy: true, operation: 'install', receipt: { state: { phase: 'submitting' } }, reset() { live.operation = null } }
+  let liveProbes = 0
+  const ending = await mountAiHub(() => (liveProbes++, Response.json({ success: true, data: [{ id: 'host' }] })), { install: () => live })
+  try {
+    assert.equal(liveProbes, 0)
+    Object.assign(live, { inFlight: false, busy: false, receipt: { state: { phase: 'succeeded' } } })
+    ending.render()
+    await ending.settle()
+    assert.equal(liveProbes, 1)
+    assert.equal(live.operation, null, 'released')
+    assert.ok(nodes(ending.value).some(n => n.type === 'one-screen-config'))
+  } finally {
+    ending.unmount()
   }
 
   const viewer = await mountAiHub(() => new Response('Not Found', { status: 404 }), { permissions: [] })

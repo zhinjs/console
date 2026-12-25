@@ -70,30 +70,28 @@ export default function AiHubPage(): ReactElement {
   const [probeEpoch, setProbeEpoch] = useState(0)
   const [copiedCli, setCopiedCli] = useState(false)
 
-  const install = usePackageAction({
-    onSettled: (state) => {
-      if (state.phase === 'succeeded') setProbeEpoch((value) => value + 1)
-    },
-  })
+  const install = usePackageAction()
+  // The stopped instance answers nothing a probe could read while the gateway installs.
+  const installing = install.inFlight
 
   useEffect(() => {
     if (!scopeActive) {
       setAvailability('installed')
       return
     }
-    // A language change re-runs this: the instance the gateway stopped would read as installed.
-    if (install.inFlight) return
+    // Runs again when the install ends, whether it succeeded or was rolled back.
+    if (installing) return
     const controller = new AbortController()
     setAvailability('checking')
     void probeAgentAvailability(apiFetch, controller.signal, i18n.locale).then((result) => {
       if (!controller.signal.aborted) setAvailability(result)
     })
     return () => controller.abort()
-  }, [scope, scopeActive, probeEpoch, i18n.locale])
+  }, [scope, scopeActive, probeEpoch, i18n.locale, installing])
 
   // The receipt keeps the page from reloading into the restarted instance; once AI is there, let it.
   // `operation` outlives a receipt the user closed, and `reset` clears it.
-  const installed = availability === 'installed' && install.operation !== null && !install.inFlight
+  const installed = availability === 'installed' && install.operation !== null && !installing
   useEffect(() => {
     if (installed) install.reset()
   }, [installed]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -111,10 +109,7 @@ export default function AiHubPage(): ReactElement {
     setSearchParams(nextParams, { replace: true })
   }
 
-  // The stopped instance answers nothing a probe could read while the gateway installs: stay on the
-  // card, so the progress and a rollback are not hidden.
-  const installing = install.inFlight
-
+  // While installing stay on the card, so the progress and a rollback are not hidden.
   if (availability === 'checking' && !installing) {
     return (
       <PageShell className="min-w-0 w-full overflow-x-clip">
