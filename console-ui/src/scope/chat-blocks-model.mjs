@@ -37,6 +37,25 @@ export function blocksListRequests(adapters = []) {
   return adapters.map(adapter => scopeKey({ adapter })).filter(Boolean).map(key => ({ type: CHAT_BLOCKS_RPC.LIST, level: 'adapter', key }))
 }
 
+/**
+ * The list from `Promise.allSettled` over `blocksListRequests(adapters)`: `{ blocks, failedAdapters }`
+ * when at least one reply arrived, `{ error }` when every request failed. An alias that is no scope
+ * key was never asked for and counts as failed.
+ */
+export function settleBlockLists(requests, results, adapters = []) {
+  const payloads = results.filter(result => result.status === 'fulfilled').map(result => result.value)
+  const failure = results.find(result => result.status === 'rejected')
+  if (!payloads.length) return { error: failure ? failure.reason : new Error(adapters.join(', ')) }
+  const answered = new Set(requests.filter((_, index) => results[index]?.status === 'fulfilled').map(request => request.key))
+  return { blocks: readBlocks(payloads), failedAdapters: adapters.filter(adapter => !answered.has(adapter)) }
+}
+
+/** Whether the person is an `owner` wherever the block applies: the Host never ignores them there. */
+export function exemptFromBlock(block, person) {
+  return (person?.roles ?? []).some(role => role.role === 'owner'
+    && (role.level === 'global' || role.key === block.key || block.key.startsWith(`${role.key}/`)))
+}
+
 /** Blocks an identity at 全局 or on its own adapter. */
 export const blockRequest = (identity, level) =>
   ({ type: CHAT_BLOCKS_RPC.ADD, ...at(level, identity.adapter), adapter: identity.adapter, userId: identity.userId })
@@ -47,7 +66,7 @@ export const unblockRequest = block =>
 /** The blocks that concern an identity of `person`: its own, and a global one on any identity of the same person. */
 export function blocksOfIdentity(blocks, identity, person) {
   const same = (block, other) => block.adapter === other.adapter && block.userId === other.userId
-  return blocks.filter(block => same(block, identity) || (block.level === 'global' && (person?.identities ?? []).some(other => same(block, other))))
+  return blocks.filter(block => !exemptFromBlock(block, person)).filter(block => same(block, identity) || (block.level === 'global' && (person?.identities ?? []).some(other => same(block, other))))
 }
 
 /** Blocks whose id, name, adapter or scope matches the query (case-insensitive). */

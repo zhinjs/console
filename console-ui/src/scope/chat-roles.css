@@ -111,7 +111,8 @@
 .console-chat-block-who > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .console-chat-block-who strong { font-size: var(--console-text-body); font-weight: var(--console-weight-strong); }
 .console-chat-block-who code { color: hsl(var(--muted-foreground)); font-family: var(--console-font-mono); font-size: var(--console-text-label); }
-.console-chat-block-scope { justify-self: start; max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
+.console-chat-block-scope { height: auto; justify-self: start; max-width: 100%; overflow-wrap: anywhere; padding-block: var(--console-space-1); white-space: normal; }
+.console-chat-me-notice:empty { position: absolute; }
 .console-chat-block-time { color: hsl(var(--muted-foreground)); font-size: var(--console-text-label); }
 @media (width < 40rem) {
   .console-chat-block { grid-template-columns: minmax(0, 1fr) auto; }

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
-  blockRefusal, blockRequest, blocksListRequests, blocksOfIdentity, filterBlocks, readBlocks, unblockRequest,
+  blockRefusal, blockRequest, blocksListRequests, blocksOfIdentity, exemptFromBlock, filterBlocks, readBlocks, settleBlockLists, unblockRequest,
 } from '../console-ui/src/scope/chat-blocks-model.mjs'
 import { englishMessages } from '../console-ui/src/i18n/messages.en.mjs'
 
@@ -34,6 +34,26 @@ test('a global block marks every identity of the person, a narrower one only its
   assert.deepEqual(blocksOfIdentity([everywhere, here], tg, person), [everywhere])
   assert.deepEqual(blocksOfIdentity([everywhere, here], qq, person), [everywhere, here])
   assert.deepEqual(blocksOfIdentity([everywhere], { adapter: 'qq', userId: '8' }, { identities: [{ adapter: 'qq', userId: '8' }] }), [])
+})
+
+test('one unreadable adapter leaves the others listed', () => {
+  const requests = blocksListRequests(['qq', 'tg'])
+  const ok = { status: 'fulfilled', value: { blocks: [block('adapter', 'qq', 'qq', '1')] } }, bad = { status: 'rejected', reason: new Error('x') }
+  const settled = settleBlockLists(requests, [ok, bad], ['qq', 'tg'])
+  assert.deepEqual([settled.blocks.length, settled.failedAdapters], [1, ['tg']])
+  assert.equal(settleBlockLists(requests, [bad, bad], ['qq', 'tg']).error, bad.reason)
+  assert.ok(settleBlockLists([], [], ['Bad Alias']).error, 'nothing asked is never an empty blocklist')
+  assert.deepEqual(settleBlockLists(blocksListRequests(), [ok]).failedAdapters, [])
+})
+
+test('someone who became an owner is not shown as blocked where that role applies', () => {
+  const owner = (level, key) => ({ identities: [{ adapter: 'qq', userId: '7' }], roles: [{ level, key, role: 'owner' }] })
+  const here = block('endpoint', 'qq/bot', 'qq', '7')
+  assert.equal(exemptFromBlock(here, owner('global', '')), true)
+  assert.equal(exemptFromBlock(here, owner('adapter', 'qq')), true)
+  assert.equal(exemptFromBlock(here, owner('endpoint', 'qq/bot2')), false)
+  assert.equal(exemptFromBlock(block('global', '', 'qq', '7'), owner('adapter', 'qq')), false)
+  assert.deepEqual(blocksOfIdentity([here], { adapter: 'qq', userId: '7' }, owner('global', '')), [])
 })
 
 test('known refusals have authored text in both languages, others show the Host message', () => {

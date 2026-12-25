@@ -7,16 +7,16 @@ import { statusFromError } from '../../components/status-state-model.mjs'
 import { requestConsole } from '../../utils/console-rpc'
 import { ObjectSection } from '../../scope/ObjectPageLayout'
 import { GrantIdentityPicker } from '../../scope/ChatIdentityPanels'
-import { isMissingIdentityRpc, type ChatIdentityView } from '../../scope/chat-identity-model.mjs'
+import { isMissingIdentityRpc, type ChatIdentityView, type ChatPrincipalView } from '../../scope/chat-identity-model.mjs'
 import { SCOPE_LEVEL_LABELS, scopeIdentity } from '../../scope/scope-tree.mjs'
 import {
-  blockKey, blockRefusal, blockRequest, blockScope, blocksListRequests, filterBlocks, readBlocks, unblockRequest,
+  blockKey, blockRefusal, blockRequest, blockScope, blocksListRequests, exemptFromBlock, filterBlocks, settleBlockLists, unblockRequest,
   type ChatBlockIdentity, type ChatBlockView,
 } from '../../scope/chat-blocks-model.mjs'
 
 export type ChatBlocksState =
   | { status: 'loading' }
-  | { status: 'ready'; blocks: ChatBlockView[] }
+  | { status: 'ready'; blocks: ChatBlockView[]; failedAdapters: string[] }
   | { status: 'unsupported' }
   | { status: 'failed'; error: unknown }
 
@@ -28,10 +28,14 @@ export function useChatBlocks(adapters: string) {
   const ticket = useRef(0)
   const load = useCallback(() => {
     const current = ++ticket.current
-    Promise.all(blocksListRequests(adapters ? adapters.split('\u0000') : []).map(request => requestConsole<unknown>(request))).then(
-      payloads => { if (current === ticket.current) setState({ status: 'ready', blocks: readBlocks(payloads) }) },
-      (error: unknown) => { if (current === ticket.current) setState(isMissingIdentityRpc(error) ? { status: 'unsupported' } : { status: 'failed', error }) },
-    )
+    const list = adapters ? adapters.split('\u0000') : []
+    const requests = blocksListRequests(list)
+    void Promise.allSettled(requests.map(request => requestConsole<unknown>(request))).then(results => {
+      if (current !== ticket.current) return
+      const settled = settleBlockLists(requests, results, list)
+      if ('error' in settled) setState(isMissingIdentityRpc(settled.error) ? { status: 'unsupported' } : { status: 'failed', error: settled.error })
+      else setState({ status: 'ready', ...settled })
+    })
   }, [adapters])
   useEffect(() => { load(); return () => { ticket.current += 1 } }, [load])
   return { state, refresh: load }
@@ -48,26 +52,39 @@ export function useBlockScopeLabel() {
 }
 
 /** 「黑名单」: whom the bot ignores and where, with 解除. Hidden on a Host without `chat-blocks.*`. */
-export function ChatBlocksSection({ state, onRefresh, onAdd }: { state: ChatBlocksState; onRefresh: () => void; onAdd: () => void }) {
+export function ChatBlocksSection({ state, principals, scoped, onRefresh, onAdd }: {
+  state: ChatBlocksState
+  principals: readonly ChatPrincipalView[]
+  /** The caller manages only some adapters: global blocks are not in the list. */
+  scoped: boolean
+  onRefresh: () => void
+  onAdd: () => void
+}) {
   const i18n = useI18n()
   const scopeLabel = useBlockScopeLabel()
   const [query, setQuery] = useState('')
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState('')
+  const noticeRef = useRef<HTMLParagraphElement>(null)
   if (state.status === 'unsupported') return null
+  const exempt = (block: ChatBlockView) => exemptFromBlock(block, principals.find(person => person.identities.some(identity => identity.adapter === block.adapter && identity.userId === block.userId)))
   const blocks = state.status === 'ready' ? state.blocks : []
   const shown = filterBlocks(blocks, query)
   const unblock = async (block: ChatBlockView) => {
-    setBusy(blockKey(block)); setError(null)
+    setBusy(blockKey(block)); setError(null); setNotice('')
     try {
       await requestConsole<unknown>(unblockRequest(block))
+      setNotice(i18n.t('已解除拉黑 {0}（{1}）', [block.displayName ?? block.userId, scopeLabel(block)]))
+      // The pressed button leaves with its row: keep the keyboard position in this section.
+      noticeRef.current?.focus()
       onRefresh()
     } catch (failure) {
       setError(statusFromError(failure).message || i18n.t('操作失败'))
     } finally { setBusy(null) }
   }
   return (
-    <ObjectSection title={i18n.t('黑名单')} description={i18n.t('机器人不处理这些人的消息：命令、插件和 AI 都不响应。消息仍会记录。')}
+    <ObjectSection title={i18n.t('黑名单')} description={`${i18n.t('机器人不处理这些人的消息：命令、插件和 AI 都不响应。消息仍会记录。')}${scoped ? ` ${i18n.t('你只管理部分适配器，全局拉黑的人不在这里列出。')}` : ''}`}
       actions={<Button variant="secondary" size="sm" onClick={onAdd} disabled={state.status !== 'ready'}><Ban />{i18n.t('拉黑…')}</Button>}>
       {state.status === 'failed' ? <StatusState error={state.error} onRetry={onRefresh} permissions={['iam.manage']} />
         : state.status === 'loading' ? <StatusState kind="loading" />
@@ -87,6 +104,7 @@ export function ChatBlocksSection({ state, onRefresh, onAdd }: { state: ChatBloc
                     <div className="console-chat-block-who">
                       <strong>{block.displayName ?? block.userId}</strong>
                       <code>{block.adapter} / {block.userId}</code>
+                      {exempt(block) ? <span className="console-chat-role-sub">{i18n.t('现在是所有者，拉黑不生效')}</span> : null}
                     </div>
                     <Badge variant="outline" size="sm" className="console-chat-block-scope" title={scopeLabel(block)}>{scopeLabel(block)}</Badge>
                     <span className="console-chat-block-time" title={block.blockedBy ? i18n.t('由 {0} 拉黑', [block.blockedBy]) : undefined}>
@@ -100,6 +118,10 @@ export function ChatBlocksSection({ state, onRefresh, onAdd }: { state: ChatBloc
             ) : <StatusState kind="empty" title={i18n.t('没有匹配的人。')} />}
           </>
         )}
+      {state.status === 'ready' && state.failedAdapters.length ? (
+        <p role="status" className="console-admin-note">{i18n.t('无法读取这些适配器的黑名单：{0}。', [state.failedAdapters.join(i18n.t('、'))])}</p>
+      ) : null}
+      <p ref={noticeRef} tabIndex={-1} role="status" className="console-chat-me-notice">{notice}</p>
       {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
     </ObjectSection>
   )
@@ -115,6 +137,9 @@ export function BlockDialog({ identities, name, adapters, onClose, onDone }: {
 }) {
   const i18n = useI18n()
   const everywhere = adapters.length === 0
+  // The dialog has no trigger element of its own: give the focus back to the button that opened it.
+  const [opener] = useState(() => document.activeElement)
+  useEffect(() => () => { setTimeout(() => { if (opener instanceof HTMLElement && opener.isConnected) opener.focus() }) }, [opener])
   const [adapter, setAdapter] = useState(identities?.[0]?.adapter ?? adapters[0] ?? '')
   const [picked, setPicked] = useState<(ChatBlockIdentity & { label: string }) | null>(() => {
     const first = identities?.[0]
@@ -197,6 +222,12 @@ export function BlockDialog({ identities, name, adapters, onClose, onDone }: {
               ) : null}
             </>
           )}
+          {!identities && !manual ? (
+            <div className="grid gap-1 text-sm">
+              <span className="text-muted-foreground">{i18n.t('选中的人')}</span>
+              <span className="console-chat-picked" aria-live="polite">{picked ? <>{picked.label} <code>{picked.adapter} / {picked.userId}</code></> : <span className="text-muted-foreground">{i18n.t('在上方列表中选择')}</span>}</span>
+            </div>
+          ) : null}
           <div className="grid gap-1 text-sm">
             <span className="text-muted-foreground">{i18n.t('范围')}</span>
             <SelectField aria-label={i18n.t('范围')} value={level} onValueChange={value => setLevel(value as 'global' | 'adapter')} options={scopeOptions} />
