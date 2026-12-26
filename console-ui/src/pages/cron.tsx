@@ -14,6 +14,7 @@ import { CONSOLE_RPC } from '../contracts/zhin-console'
 import { requestConsole } from '../utils/console-rpc'
 import { hasConsolePermission } from '../utils/console-access.mjs'
 import { describeCron, relativeUntil } from './cron-schedule.mjs'
+import { scheduleAiGuide } from './schedule-ai-guide.mjs'
 import { taskTabHref } from './task-hub-model.mjs'
 import { isPluginInternalSchedule, memoryScheduleLastRun, memoryScheduleTitle, type MemoryScheduleLike } from './schedule-memory-model.mjs'
 import { validateAssistantJobs, explainJobError, type AssistantJob } from './assistant-jobs-model.mjs'
@@ -189,7 +190,8 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
   const [persistentAvailable, setPersistentAvailable] = useState(false)
   const [jobStates, setJobStates] = useState<Map<string, AssistantJob['state']>>(() => new Map())
   // The Host reports the assistant as off (200 `status: 'disabled'`, #1250): show 「未启用」 and why.
-  const [assistantOff, setAssistantOff] = useState<string | null>(null)
+  // undefined until that read answers.
+  const [assistantOff, setAssistantOff] = useState<{ reason: string; description: string } | null | undefined>(undefined)
   const [cronValidation, setCronValidation] = useState<{ expression: string; valid: boolean; error?: string } | null>(null)
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [search, setSearch] = useState('')
@@ -231,7 +233,7 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
         .then((data) => {
           if (!current()) return
           setJobStates(new Map((data?.jobs ?? []).map((job) => [job.id, job.state])))
-          setAssistantOff(featureDisabledState(data, i18n.locale)?.description ?? null)
+          setAssistantOff(featureDisabledState(data, i18n.locale))
         })
     } catch (err) {
       if (current()) setError(err)
@@ -432,6 +434,8 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
 
   if (!isInboxCacheScopeActive(connectionScope)) return null
 
+  const aiGuide = scheduleAiGuide(assistantOff, i18n.locale)
+
   return (
     <div className="console-page console-resource-page console-schedule-page">
       <div className="flex flex-wrap items-center justify-end gap-2">
@@ -452,10 +456,10 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
       <div>
           {loading ? <StatusState kind="loading" placeholder={<div className="grid grid-cols-1 gap-4">{[...Array(3)].map((_, i) => <Skeleton key={i} className="h-32" />)}</div>} /> : error ? <ScheduleReadFailure error={error} onRetry={() => { setError(null); setLoading(true); void fetchCrons() }} /> : <>
       {assistantOff ? <Alert role="status">
-        <AlertDescription><strong>{i18n.t("定时 AI 任务未启用")}</strong> {assistantOff}</AlertDescription>
+        <AlertDescription><strong>{i18n.t("定时 AI 任务未启用")}</strong> {assistantOff.description}</AlertDescription>
       </Alert> : !readOnly && !persistentAvailable && <Alert>
         <AlertDescription>
-          {i18n.t("未启用持久化 AI 调度，暂不可增改任务；插件任务仍可查看。")}</AlertDescription>
+          {i18n.t("定时任务由 AI 执行，现在还不能新建或修改；插件自带的任务仍可查看。")}</AlertDescription>
       </Alert>}
 
       {(persistentCrons.length > 0 || memoryCrons.length > 0) && <div className="console-cron-toolbar">
@@ -480,8 +484,9 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
         </div>
         {persistentCrons.length === 0 ? (
           <StatusState kind="empty" illustration="tasks" title={i18n.t("暂无持久化定时任务")}
-            description={readOnly ? i18n.t("当前身份只能查看实例中已存在的任务") : persistentAvailable ? i18n.t("新建一个定时 AI 任务，它会按计划自动运行。") : i18n.t("启用持久化 AI 调度后可在这里管理任务")}
-            action={!readOnly && persistentAvailable ? { label: i18n.t("新建定时任务"), icon: Plus, onSelect: () => setAddDialogOpen(true) } : undefined} />
+            description={readOnly ? i18n.t("当前身份只能查看实例中已存在的任务") : persistentAvailable ? i18n.t("新建一个定时 AI 任务，它会按计划自动运行。") : aiGuide.description}
+            action={!readOnly && persistentAvailable ? { label: i18n.t("新建定时任务"), icon: Plus, onSelect: () => setAddDialogOpen(true) } : undefined}
+            actions={!readOnly && !persistentAvailable && aiGuide.action ? <Button size="sm" asChild><Link to={aiGuide.action.to}>{aiGuide.action.label}</Link></Button> : undefined} />
         ) : visiblePersistentCrons.length === 0 ? <StatusState kind="empty" compact title={i18n.t("没有匹配的任务")} description={i18n.t("换一个关键词或状态，或清除筛选。")}
           actions={<Button size="sm" variant="secondary" onClick={() => { setSearch(''); setStatusFilter('all') }}>{i18n.t("清除筛选")}</Button>} /> : (
           <div className="console-resource-list console-schedule-list">

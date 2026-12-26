@@ -12,6 +12,7 @@ import * as applyOutcome from '../console-ui/src/components/apply-outcome-model.
 import { taskTabHref } from '../console-ui/src/pages/task-hub-model.mjs'
 import * as scheduleMemory from '../console-ui/src/pages/schedule-memory-model.mjs'
 import * as scheduleTarget from '../console-ui/src/pages/schedule-target-model.mjs'
+import * as scheduleAiGuide from '../console-ui/src/pages/schedule-ai-guide.mjs'
 import * as scheduleAgent from '../console-ui/src/pages/schedule-agent-model.mjs'
 import * as featureDisabled from '../console-ui/src/utils/feature-disabled.mjs'
 import { createInboxCacheAuthority } from '../console-ui/src/utils/inbox-cache-scope.mjs'
@@ -71,7 +72,7 @@ function fixture({ readOnly = false, available = true, jobs = [], deferJobs = fa
     '../utils/console-rpc': { requestConsole: input => new Promise((resolve, reject) => calls.push({ input, resolve, reject, answered: false, scope: authority.current() })) },
     '../utils/useInboxCacheScope': { useInboxCacheScope: () => authority.current() }, '../utils/inbox-cache': { isInboxCacheScopeActive: scope => authority.active(scope) },
     '../utils/console-access.mjs': { hasConsolePermission: () => !readOnly }, './cron-schedule.mjs': { describeCron, relativeUntil },
-    './assistant-jobs-model.mjs': { validateAssistantJobs, explainJobError }, './task-hub-model.mjs': { taskTabHref }, './schedule-memory-model.mjs': scheduleMemory, './schedule-target-model.mjs': scheduleTarget, './schedule-agent-model.mjs': scheduleAgent, '../utils/feature-disabled.mjs': featureDisabled,
+    './assistant-jobs-model.mjs': { validateAssistantJobs, explainJobError }, './task-hub-model.mjs': { taskTabHref }, './schedule-memory-model.mjs': scheduleMemory, './schedule-target-model.mjs': scheduleTarget, './schedule-agent-model.mjs': scheduleAgent, './schedule-ai-guide.mjs': scheduleAiGuide, '../utils/feature-disabled.mjs': featureDisabled,
     './ScheduleExecutions': { ScheduleExecutions: 'schedule-executions' },
     './ScheduleReadFailure': { ScheduleReadFailure: 'schedule-read-failure' },
     '../components/log-panel/LogPanel': { useLogPanel: () => ({ available: false, open() {} }) },
@@ -691,4 +692,20 @@ test('read-only identities see the Agent but cannot change it', async () => {
   assert.equal(runStatus(f, 'task:paused').node.props.onChangeAgent, undefined)
   expand(f, 'task:plain'); assert.equal(button(row(f.tree, 'task:plain'), '修改 Agent'), undefined)
   f.close()
+})
+
+test('without a schedule engine the empty list links to what is missing; read-only identities get no button', async () => {
+  const link = async (options, data) => {
+    const f = fixture({ available: false, autoLoad: false, deferJobs: true, ...options })
+    f.answer('schedule:list', { persistent: [], memory, capabilities: { persistent: false } }); await f.settle()
+    const find = () => elements(f.tree).find(node => node.type === 'a' && ['接入 AI', '去开启'].includes(text(node)))
+    assert.equal(find(), undefined, 'the reason is still being read')
+    f.httpCalls.at(-1).resolve({ ok: true, json: async () => ({ success: true, data: { jobs: [], eventsActive: false, ...data } }) }); await f.settle()
+    const found = find(); f.close(); return found && [text(found), found.props.to]
+  }
+  const disabled = reason => ({ status: 'disabled', reason, message: reason })
+  assert.deepEqual(await link({}, disabled('agent-not-installed')), ['接入 AI', '/ai'])
+  assert.deepEqual(await link({}, disabled('assistant-disabled')), ['去开启', '/ops/config?section=config%3Aassistant'])
+  assert.deepEqual(await link({}, {}), ['接入 AI', '/ai'])
+  assert.equal(await link({ readOnly: true }, disabled('agent-not-installed')), undefined)
 })
