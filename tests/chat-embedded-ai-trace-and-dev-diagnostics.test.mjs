@@ -12,6 +12,8 @@ import * as renderingDiagModel from '../console-ui/src/pages/endpoint-detail/ren
 import * as messageDiagModel from '../console-ui/src/pages/endpoint-detail/message-diagnostics.mjs'
 import * as traceModel from '../console-ui/src/pages/conversation-trace-model.mjs'
 import * as reactionsModel from '../console-ui/src/pages/endpoint-detail/message-reactions-model.mjs'
+import * as botReplayModel from '../console-ui/src/pages/bot-replay-model.mjs'
+import * as conversationDecisionsModel from '../console-ui/src/pages/endpoint-detail/conversation-decisions-model.mjs'
 
 const require = createRequire(import.meta.url)
 const read = (path) => readFile(new URL(`../console-ui/src/${path}`, import.meta.url), 'utf8')
@@ -211,11 +213,14 @@ function loadDrawerModule({ turns = [], loading = false, error = null, scopeActi
     },
     '../../i18n': { useI18n: () => i18nStub },
     '../../hooks/useDeveloperMode': { useDeveloperMode: () => [false, () => {}] },
+    '../../hooks/use-console-access': { useConsoleAccess: () => ({ permissions: ['decisions:read'] }) },
+    '../../utils/console-access.mjs': { hasConsolePermission: () => true },
     '../../utils/agent-session': {
       buildSessionKey: (platform, endpointId, scope, sceneId) => `${platform}:${endpointId}:${scope}:${sceneId}`,
       agentSessionsPath: (key) => `/agent/sessions?sessionKey=${encodeURIComponent(key)}`,
     },
     '../../utils/auth': { apiFetch: async () => ({ ok: true, json: async () => ({}) }) },
+    '../../utils/plugin-rpc': { pluginRpc: async () => ({ persistent: true, items: [], nextBefore: null }) },
     '../../utils/inbox-cache': { isInboxCacheScopeActive: () => scopeActive },
     '../../utils/useInboxCacheScope': { useInboxCacheScope: () => (scopeActive ? 'scope-live' : undefined) },
     '../ConversationTrace': {
@@ -228,7 +233,9 @@ function loadDrawerModule({ turns = [], loading = false, error = null, scopeActi
         return { turns, loading, error, errorKind: null, revision: 1, refresh: () => {} }
       },
     },
+    '../bot-replay-model.mjs': botReplayModel,
     '../conversation-trace-model.mjs': traceModel,
+    './conversation-decisions-model.mjs': conversationDecisionsModel,
     './message-diagnostics.mjs': messageDiagModel,
     '../conversation-trace.css': {},
   })
