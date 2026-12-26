@@ -623,8 +623,8 @@
 .console-sheet-content,
 .console-drawer-panel,
 .console-command-center {
-  border-color: var(--zc-glass-border);
-  background-color: var(--zc-glass-bg-strong);
+  border-color: hsl(var(--console-line) / 0.92);
+  background-color: var(--zc-glass-bg-overlay);
   background-image: var(--zc-glass-sheen);
   -webkit-backdrop-filter: blur(var(--zc-glass-blur)) saturate(145%);
   backdrop-filter: blur(var(--zc-glass-blur)) saturate(145%);
@@ -635,8 +635,8 @@
 }
 
 .console-popover {
-  border-color: var(--zc-glass-border);
-  background-color: var(--zc-glass-bg-strong);
+  border-color: hsl(var(--console-line) / 0.92);
+  background-color: var(--zc-glass-bg-overlay);
   background-image: var(--zc-glass-sheen);
   -webkit-backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
   backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
@@ -691,7 +691,17 @@
 }
 
 /* Guard per xiaxia-design renew.md: never create a backdrop-filter containing block around fixed overlays. */
-:where(.console-card, .console-glass-card, .console-stat-card, .console-record-card):has(.console-drawer-panel, .console-drawer-overlay, .console-sheet-content, [role="dialog"], [role="alertdialog"]) {
+:where(
+  .console-card,
+  .console-glass-card,
+  .console-stat-card,
+  .console-record-card,
+  .console-list-group,
+  .console-resource-list,
+  .console-log-workbench,
+  .console-attention-list,
+  .console-settings-tree-sidebar
+):has(.console-drawer-panel, .console-drawer-overlay, .console-sheet-content, [role="dialog"], [role="alertdialog"]) {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
@@ -714,7 +724,8 @@
 
 .console-card--interactive:hover {
   border-color: hsl(var(--console-primary-line));
-  box-shadow: var(--console-card-hover-elevation);
+  /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with hover elevation */
+  box-shadow: var(--zc-glass-highlight), var(--console-card-hover-elevation);
 }
 
 .console-hero {
@@ -794,7 +805,8 @@
 .console-stat-card.is-link:hover,
 button.console-stat-card:hover {
   border-color: hsl(var(--console-primary-line));
-  box-shadow: var(--console-card-hover-elevation);
+  /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with hover elevation */
+  box-shadow: var(--zc-glass-highlight), var(--console-card-hover-elevation);
 }
 
 .console-stat-card::before,
@@ -816,13 +828,13 @@ button.console-stat-card:hover {
 .console-stat-card[data-tone="danger"],
 .console-stat-card.is-danger {
   border-color: hsl(var(--console-danger) / 0.34);
-  background: hsl(var(--console-surface));
+  background-color: var(--zc-glass-bg);
 }
 
 .console-stat-card[data-tone="warning"],
 .console-stat-card.is-warning {
   border-color: hsl(var(--console-warn) / 0.34);
-  background: hsl(var(--console-surface));
+  background-color: var(--zc-glass-bg);
 }
 
 /* Controls: sleek cyan-teal primary, cool-slate soft/outline buttons, crisp inputs, tabs & chips */
@@ -1214,7 +1226,7 @@ button.console-stat-card:hover {
     opacity: 1;
   }
 
-  /* ── Sticky tabs, sub-navigation & filter control bars (100% opaque, zero sibling overlap) ── */
+  /* ── Sticky tabs, sub-navigation & filter control bars (frosted glass, zero sibling overlap) ── */
   .console-page-tabs.is-sticky {
     position: sticky;
     top: 0;
@@ -1222,7 +1234,10 @@ button.console-stat-card:hover {
     margin-inline: calc(var(--console-space-3) * -1);
     padding-block: var(--console-space-2);
     padding-inline: var(--console-space-3);
-    background: hsl(var(--console-bg));
+    background-color: var(--zc-glass-bg-strong);
+    -webkit-backdrop-filter: blur(var(--zc-glass-blur)) saturate(140%);
+    backdrop-filter: blur(var(--zc-glass-blur)) saturate(140%);
+    border-bottom-color: var(--zc-glass-border);
   }
 
   .console-sticky-tablist {
@@ -1236,8 +1251,10 @@ button.console-stat-card:hover {
     z-index: 20;
     margin-inline: calc(var(--console-space-3) * -1);
     padding: var(--console-space-2) var(--console-space-3);
-    border-bottom: var(--console-border-hairline) solid hsl(var(--console-line));
-    background: hsl(var(--console-bg));
+    border-bottom: var(--console-border-hairline) solid var(--zc-glass-border);
+    background-color: var(--zc-glass-bg-strong);
+    -webkit-backdrop-filter: blur(var(--zc-glass-blur)) saturate(140%);
+    backdrop-filter: blur(var(--zc-glass-blur)) saturate(140%);
   }
 
   .console-aihub-aside {
@@ -1252,11 +1269,15 @@ button.console-stat-card:hover {
   }
 
   .console-sticky-filterbar-surface {
-    border: var(--console-border-hairline) solid hsl(var(--console-line));
+    border: var(--console-border-hairline) solid var(--zc-glass-border);
+    border-bottom-color: var(--zc-glass-border);
     border-radius: var(--console-radius-3);
-    background: hsl(var(--console-surface));
+    background-color: var(--zc-glass-bg-strong);
+    -webkit-backdrop-filter: blur(var(--zc-glass-blur)) saturate(140%);
+    backdrop-filter: blur(var(--zc-glass-blur)) saturate(140%);
     padding: var(--console-space-3) var(--console-space-4);
-    box-shadow: var(--console-card-elevation);
+    /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with card elevation */
+    box-shadow: var(--zc-glass-highlight), var(--console-card-elevation);
   }
 
   @media (width >= 48rem) {
@@ -1266,15 +1287,20 @@ button.console-stat-card:hover {
       z-index: 18;
       margin-inline: calc(var(--console-space-3) * -1);
       padding: var(--console-space-2) var(--console-space-3);
-      border-bottom: var(--console-border-hairline) solid hsl(var(--console-line));
-      background: hsl(var(--console-bg));
+      border-bottom: var(--console-border-hairline) solid var(--zc-glass-border);
+      background-color: var(--zc-glass-bg-strong);
+      -webkit-backdrop-filter: blur(var(--zc-glass-blur)) saturate(140%);
+      backdrop-filter: blur(var(--zc-glass-blur)) saturate(140%);
     }
 
     .console-sticky-filterbar {
       position: sticky;
       top: var(--zc-sticky-offset, 0px);
       z-index: 18;
-      background: hsl(var(--console-surface));
+      background-color: var(--zc-glass-bg-strong);
+      -webkit-backdrop-filter: blur(var(--zc-glass-blur)) saturate(140%);
+      backdrop-filter: blur(var(--zc-glass-blur)) saturate(140%);
+      border-bottom-color: var(--zc-glass-border);
       box-shadow: var(--console-elevation-2);
     }
   }
@@ -1301,7 +1327,13 @@ button.console-stat-card:hover {
   .console-command-center,
   .console-tabbar,
   .console-segmented,
-  .console-list-group {
+  .console-list-group,
+  .console-page-tabs.is-sticky,
+  .console-sticky-tablist--always,
+  .console-aihub-mobile-nav,
+  .console-sticky-filterbar-surface,
+  .console-sticky-filterbar,
+  .console-sticky-tablist {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }

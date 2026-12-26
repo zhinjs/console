@@ -27,8 +27,12 @@
 
 /* ---- ActionReceipt ---- */
 .console-receipt {
-  display: flex; flex-direction: column; gap: var(--console-space-2); border: var(--console-border-hairline) solid var(--console-border-default); border-radius: var(--console-card-radius);
-  background: hsl(var(--card)); padding: var(--console-space-4) var(--console-space-4); box-shadow: var(--console-card-elevation);
+  display: flex; flex-direction: column; gap: var(--console-space-2); border: var(--console-border-hairline) solid var(--zc-glass-border); border-radius: var(--console-card-radius);
+  background-color: var(--zc-glass-bg); background-image: var(--zc-glass-sheen);
+  -webkit-backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%); backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
+  padding: var(--console-space-4) var(--console-space-4);
+  /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with card elevation */
+  box-shadow: var(--zc-glass-highlight), var(--console-card-elevation);
 }
 .console-receipt--succeeded { border-color: hsl(var(--success) / 0.45); }
 .console-receipt--partial, .console-receipt--unknown, .console-receipt--confirming { border-color: hsl(var(--warning) / 0.55); }
@@ -98,3 +102,11 @@
 }
 .console-apply-subject-wrap { display: flex; flex-direction: column; gap: var(--console-space-2); }
 .console-apply-subject { font-size: var(--console-text-label); font-weight: var(--console-weight-strong); overflow-wrap: anywhere; }
+
+/* stylelint-disable-next-line console/media-queries -- prefers-reduced-transparency accessibility fallback */
+@media (prefers-reduced-transparency: reduce) {
+  .console-receipt {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

@@ -22,9 +22,11 @@
     min-height: var(--console-control-height-compact);
     align-items: center;
     gap: var(--console-space-2);
-    border: var(--console-border-hairline) solid var(--console-border-default);
+    border: var(--console-border-hairline) solid var(--zc-glass-border);
     border-radius: var(--console-radius-full);
-    background: hsl(var(--card));
+    background-color: var(--zc-glass-bg-subtle);
+    -webkit-backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(140%);
+    backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(140%);
     padding: 0 var(--console-space-3);
     color: hsl(var(--muted-foreground));
     font-size: var(--console-text-label);
@@ -71,9 +73,14 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    border: var(--console-border-hairline) solid var(--zc-glass-border);
     border-radius: var(--console-radius-4);
-    background: hsl(var(--card));
-    box-shadow: var(--console-card-elevation);
+    background-color: var(--zc-glass-bg);
+    background-image: var(--zc-glass-sheen);
+    -webkit-backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
+    backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
+    /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with card elevation */
+    box-shadow: var(--zc-glass-highlight), var(--console-card-elevation);
   }
 
   .console-attention-row {
@@ -124,9 +131,14 @@
     flex-direction: column;
     align-items: center;
     gap: var(--console-space-2);
+    border: var(--console-border-hairline) solid var(--zc-glass-border);
     border-radius: var(--console-radius-4);
-    background: hsl(var(--card));
-    box-shadow: var(--console-card-elevation);
+    background-color: var(--zc-glass-bg);
+    background-image: var(--zc-glass-sheen);
+    -webkit-backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
+    backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
+    /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with card elevation */
+    box-shadow: var(--zc-glass-highlight), var(--console-card-elevation);
     padding: var(--console-space-7) var(--console-space-4);
     text-align: center;
   }
@@ -177,8 +189,12 @@
 
   /* ---------- Dashboard section: the same rows, flat inside the panel (no card in a card) ---------- */
   .console-attention-list.is-summary {
+    border: 0;
     border-radius: 0;
     background: transparent;
+    background-image: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
     box-shadow: none;
   }
 
@@ -239,5 +255,15 @@
     /* Dashboard rows: 详情 and the action share one line under the sentence. */
     .console-attention-list.is-summary .console-attention-row-actions > :first-child { grid-column: auto; }
     .console-attention-list.is-summary .console-attention-row-actions > :last-child:nth-child(2) { grid-column: auto; }
+  }
+
+  /* stylelint-disable-next-line console/media-queries -- prefers-reduced-transparency accessibility fallback */
+  @media (prefers-reduced-transparency: reduce) {
+    .console-attention-list,
+    .console-attention-empty,
+    .console-attention-filter {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
   }
 }

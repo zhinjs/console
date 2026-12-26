@@ -38,7 +38,9 @@
   margin-inline: calc(var(--console-space-2) * -1);
   padding: var(--console-space-2);
   /* The rule lines up with the content; only the focus-ring room sticks out on both sides. */
-  background: hsl(var(--console-bg));
+  background-color: var(--zc-glass-bg-strong);
+  -webkit-backdrop-filter: blur(var(--zc-glass-blur)) saturate(140%);
+  backdrop-filter: blur(var(--zc-glass-blur)) saturate(140%);
   background-image: linear-gradient(hsl(var(--console-line)), hsl(var(--console-line)));
   background-position: center bottom;
   background-repeat: no-repeat;
@@ -163,4 +165,12 @@ a.console-scope-crumb:focus-visible { outline: var(--console-border-focus) solid
 .console-scope-picker-note { display: flex; align-items: center; gap: var(--console-space-2); border-top: var(--console-border-hairline) solid var(--console-border-subtle); padding-top: var(--console-space-2); color: hsl(var(--muted-foreground)); font-size: var(--console-text-label); }
 .console-scope-picker-note svg { width: 0.875rem; height: 0.875rem; flex-shrink: 0; }
 @media (width < 48rem) { .console-scope-picker-item { min-height: 2.75rem; } }
+
+/* stylelint-disable-next-line console/media-queries -- prefers-reduced-transparency accessibility fallback */
+@media (prefers-reduced-transparency: reduce) {
+  .console-object-tablist-scroll {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
 

@@ -47,7 +47,10 @@ a.console-scope-task:focus-visible { outline: var(--console-border-focus) solid 
 .console-scope-login-grid { display: grid; gap: var(--console-space-3); grid-template-columns: repeat(auto-fill, minmax(min(24rem, 100%), 1fr)); }
 .console-login-card {
   display: flex; flex-direction: column; gap: var(--console-space-3); border: var(--console-border-hairline, 1px) solid hsl(var(--warning) / 0.45); border-radius: var(--console-radius-3);
-  background: hsl(var(--card)); padding: var(--console-space-4);
+  background-color: var(--zc-glass-bg); background-image: var(--zc-glass-sheen);
+  -webkit-backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%); backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
+  /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with card elevation */
+  box-shadow: var(--zc-glass-highlight), var(--console-card-elevation); padding: var(--console-space-4);
 }
 .console-login-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--console-space-2); }
 .console-login-card-head svg { width: 1rem; height: 1rem; color: hsl(var(--warning)); }
@@ -78,9 +81,14 @@ a.console-scope-task:focus-visible { outline: var(--console-border-focus) solid 
  */
 .console-connection-manager {
   margin-top: var(--console-space-3);
-  border: var(--console-border-hairline) solid var(--console-border-subtle);
+  border: var(--console-border-hairline) solid var(--zc-glass-border);
   border-radius: var(--console-radius-4);
-  background: hsl(var(--card));
+  background-color: var(--zc-glass-bg);
+  background-image: var(--zc-glass-sheen);
+  -webkit-backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
+  backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
+  /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with card elevation */
+  box-shadow: var(--zc-glass-highlight), var(--console-card-elevation);
 }
 .console-connection-manager-header {
   display: flex;
@@ -135,3 +143,12 @@ a.console-scope-task:focus-visible { outline: var(--console-border-focus) solid 
 .console-scope-login-hero .console-tile { background: var(--console-hero-overlay); }
 .console-scope-login-hero .console-scope-task-list { border-radius: var(--console-radius-4); background: var(--console-hero-overlay); }
 .console-scope-filter { max-width: 26rem; }
+
+/* stylelint-disable-next-line console/media-queries -- prefers-reduced-transparency accessibility fallback */
+@media (prefers-reduced-transparency: reduce) {
+  .console-login-card,
+  .console-connection-manager {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

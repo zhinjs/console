@@ -4,20 +4,20 @@ import test from 'node:test'
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 
-test('scrollport .console-main stays flush (padding: 0) and sticky bars are opaque at z-index 20', () => {
+test('scrollport .console-main stays flush (padding: 0) and sticky bars use strong frosted glass at z-index 20', () => {
   const designSystem = read('console-ui/src/design-system.css')
   const mainBlock = designSystem.match(/\.console-main\s*\{[^}]*\}/)?.[0] ?? ''
   assert.doesNotMatch(mainBlock, /padding\s*:/, 'design-system.css must not re-add padding to .console-main over shell.css padding: 0')
 
   const styleCss = read('client/style.css')
-  assert.match(styleCss, /\.console-page-tabs\.is-sticky\s*\{[^}]*top:\s*0;[^}]*z-index:\s*20;[^}]*background:\s*hsl\(var\(--console-bg\)\);/s)
+  assert.match(styleCss, /\.console-page-tabs\.is-sticky\s*\{[^}]*top:\s*0;[^}]*z-index:\s*20;[^}]*background-color:\s*var\(--zc-glass-bg-strong\);[^}]*backdrop-filter:/s)
 
   const logCss = read('console-ui/src/pages/logs/disclosure.css')
-  assert.match(logCss, /\.console-log-sticky-head\s*\{[^}]*position:\s*sticky;[^}]*top:\s*0;[^}]*z-index:\s*20;[^}]*background:\s*hsl\(var\(--console-surface\)\);/)
-  assert.doesNotMatch(logCss, /--console-surface\)\s*\/\s*0\./, 'sticky log head must be 100% opaque')
+  assert.match(logCss, /\.console-log-sticky-head\s*\{[^}]*position:\s*sticky;[^}]*top:\s*0;[^}]*z-index:\s*20;[^}]*background-color:\s*var\(--zc-glass-bg-strong\);[^}]*backdrop-filter:/s)
+  assert.doesNotMatch(logCss, /--console-surface\)\s*\/\s*0\./, 'sticky log head must use the glass strong token rather than a raw translucent surface literal')
 
   const objectPageCss = read('console-ui/src/scope/object-page.css')
-  assert.match(objectPageCss, /\.console-object-tablist-scroll\s*\{[^}]*position:\s*sticky;[^}]*top:\s*0;[^}]*z-index:\s*20;[^}]*background:\s*hsl\(var\(--console-bg\)\);/s)
+  assert.match(objectPageCss, /\.console-object-tablist-scroll\s*\{[^}]*position:\s*sticky;[^}]*top:\s*0;[^}]*z-index:\s*20;[^}]*background-color:\s*var\(--zc-glass-bg-strong\);[^}]*backdrop-filter:/s)
   // The tablist sits 20px (section gap) under the header row; an upward shield would paint over its badges and buttons.
   const tablistBlock = objectPageCss.match(/\.console-object-tablist-scroll\s*\{[^}]*\}/)?.[0] ?? ''
   assert.doesNotMatch(tablistBlock, /box-shadow\s*:/, 'sticky tablist must not paint over the row above it')

@@ -6,6 +6,7 @@
   :root, .light, .dark, [data-theme="light"], [data-theme="dark"], [data-theme="system"] {
     --zc-glass-bg: hsl(var(--console-surface) / 0.72);
     --zc-glass-bg-strong: hsl(var(--console-surface) / 0.84);
+    --zc-glass-bg-overlay: hsl(var(--console-surface) / 0.92);
     --zc-glass-bg-subtle: hsl(var(--console-surface) / 0.56);
     --zc-glass-border: hsl(var(--console-line) / 0.76);
     --zc-glass-border-hover: hsl(var(--console-primary-line) / 0.86);
@@ -35,6 +36,7 @@
   .dark, [data-theme="dark"] {
     --zc-glass-bg: hsl(var(--console-surface) / 0.68);
     --zc-glass-bg-strong: hsl(var(--console-surface) / 0.8);
+    --zc-glass-bg-overlay: hsl(var(--console-surface) / 0.9);
     --zc-glass-bg-subtle: hsl(var(--console-sunken) / 0.58);
     --zc-glass-border: hsl(var(--console-line) / 0.88);
     --zc-glass-border-hover: hsl(var(--console-primary-line) / 0.94);
@@ -63,6 +65,7 @@
     [data-theme="system"] {
       --zc-glass-bg: hsl(var(--console-surface) / 0.68);
       --zc-glass-bg-strong: hsl(var(--console-surface) / 0.8);
+      --zc-glass-bg-overlay: hsl(var(--console-surface) / 0.9);
       --zc-glass-bg-subtle: hsl(var(--console-sunken) / 0.58);
       --zc-glass-border: hsl(var(--console-line) / 0.88);
       --zc-glass-border-hover: hsl(var(--console-primary-line) / 0.94);
@@ -93,6 +96,7 @@
     :root, .light, .dark, [data-theme="light"], [data-theme="dark"], [data-theme="system"] {
       --zc-glass-bg: hsl(var(--console-surface));
       --zc-glass-bg-strong: hsl(var(--console-surface));
+      --zc-glass-bg-overlay: hsl(var(--console-surface));
       --zc-glass-bg-subtle: hsl(var(--console-sunken));
       --zc-glass-sheen: none;
       --zc-glass-blur: 0px;
@@ -120,7 +124,8 @@
     flex-shrink: 0;
     width: var(--zc-sidebar-width);
     border-right: var(--console-border-hairline) solid var(--zc-glass-border);
-    background: var(--zc-glass-bg-strong);
+    background-color: var(--zc-glass-bg-strong);
+    background-image: var(--zc-glass-sheen);
     -webkit-backdrop-filter: blur(var(--zc-glass-blur)) saturate(140%);
     backdrop-filter: blur(var(--zc-glass-blur)) saturate(140%);
     transition: width var(--console-motion-base) var(--console-ease-out);
@@ -131,7 +136,7 @@
       margin: var(--console-space-3) 0 var(--console-space-3) var(--console-space-3);
       border: var(--console-border-hairline) solid var(--zc-glass-border);
       border-radius: var(--console-radius-4);
-      background: var(--zc-glass-bg-strong);
+      background-color: var(--zc-glass-bg-strong);
       box-shadow: var(--console-elevation-2);
     }
   }
@@ -148,7 +153,7 @@
     margin: 0;
     border-radius: 0;
     border-right: var(--console-border-hairline) solid var(--zc-glass-border);
-    background: var(--zc-glass-bg-strong);
+    background-color: var(--zc-glass-bg-strong);
     transform: translateX(-100%);
     box-shadow: none;
     transition: transform var(--console-motion-slow) var(--console-ease-out), box-shadow var(--console-motion-slow) var(--console-ease-out);
@@ -539,7 +544,8 @@
     justify-content: space-between;
     gap: var(--console-space-3);
     border-bottom: var(--console-border-hairline) solid var(--zc-glass-border);
-    background: var(--zc-glass-bg-strong);
+    background-color: var(--zc-glass-bg-strong);
+    background-image: var(--zc-glass-sheen);
     -webkit-backdrop-filter: blur(var(--zc-glass-blur)) saturate(140%);
     backdrop-filter: blur(var(--zc-glass-blur)) saturate(140%);
     padding: 0 var(--console-space-5);
@@ -555,7 +561,7 @@
       margin: 0;
       border: var(--console-border-hairline) solid var(--zc-glass-border);
       border-radius: var(--console-radius-4);
-      background: var(--zc-glass-bg-strong);
+      background-color: var(--zc-glass-bg-strong);
       /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with elevation-2 */
       box-shadow: var(--zc-glass-highlight), var(--console-elevation-2);
     }

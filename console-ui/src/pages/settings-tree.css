@@ -13,11 +13,15 @@
     gap: var(--console-space-3);
     width: 100%;
     padding: var(--console-space-3) var(--console-space-4);
-    border: var(--console-border-hairline) solid hsl(var(--console-line));
+    border: var(--console-border-hairline) solid var(--zc-glass-border);
     border-radius: var(--console-card-radius);
-    background: hsl(var(--console-surface));
+    background-color: var(--zc-glass-bg);
+    background-image: var(--zc-glass-sheen);
+    -webkit-backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
+    backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
     color: hsl(var(--foreground));
-    box-shadow: var(--console-card-elevation);
+    /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with card elevation */
+    box-shadow: var(--zc-glass-highlight), var(--console-card-elevation);
     text-align: left;
     cursor: pointer;
     transition:
@@ -26,7 +30,7 @@
   }
 
   .console-settings-tree-mobile-bar:hover {
-    background: hsl(var(--console-sunken));
+    background-color: hsl(var(--console-sunken));
   }
 
   .console-settings-tree-mobile-bar:focus-visible,
@@ -61,10 +65,14 @@
     display: flex;
     flex-direction: column;
     min-width: 0;
-    border: var(--console-border-hairline) solid hsl(var(--console-line));
+    border: var(--console-border-hairline) solid var(--zc-glass-border);
     border-radius: var(--console-radius-4);
-    background: hsl(var(--console-surface));
-    box-shadow: var(--console-card-elevation);
+    background-color: var(--zc-glass-bg);
+    background-image: var(--zc-glass-sheen);
+    -webkit-backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
+    backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
+    /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with card elevation */
+    box-shadow: var(--zc-glass-highlight), var(--console-card-elevation);
     overflow: hidden;
   }
 
@@ -274,6 +282,15 @@
       top: var(--console-space-4);
       z-index: 10;
       max-height: calc(100dvh - var(--zc-topbar-height, 3.5rem) - var(--console-space-8));
+    }
+  }
+
+  /* stylelint-disable-next-line console/media-queries -- prefers-reduced-transparency accessibility fallback */
+  @media (prefers-reduced-transparency: reduce) {
+    .console-settings-tree-mobile-bar,
+    .console-settings-tree-sidebar {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
     }
   }
 }
