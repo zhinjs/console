@@ -660,14 +660,26 @@
   to { opacity: 0; }
 }
 
-/* Top-level cards take the Aurora frosted-glass surface; nested cards stay sunken. */
+/* Top-level cards take the Liquid Glass surface; nested cards stay sunken, and cards with fixed drawers/tables keep stable rendering. */
 :where(.console-card) {
-  background: var(--zc-glass-bg);
-  -webkit-backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(125%);
-  backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(125%);
+  background-color: var(--zc-glass-bg);
+  background-image: var(--zc-glass-sheen);
+  -webkit-backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
+  backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
   border-color: var(--zc-glass-border);
   /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with card elevation */
   box-shadow: var(--zc-glass-highlight), var(--console-card-elevation);
+}
+
+/* Guard per xiaxia-design renew.md: never create a backdrop-filter containing block around fixed overlays. */
+:where(.console-card):has(.console-drawer-panel, [role="dialog"]) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Data tables inside glass cards keep a crisp steady background for high legibility. */
+:where(.console-card) table tbody {
+  background-color: hsl(var(--console-surface) / 0.88);
 }
 
 /* A group inside a panel is a sunken fill, not a second bordered card. */
@@ -698,9 +710,10 @@
 }
 
 .console-glass-card {
-  background: var(--zc-glass-bg);
-  -webkit-backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(130%);
-  backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(130%);
+  background-color: var(--zc-glass-bg);
+  background-image: var(--zc-glass-sheen);
+  -webkit-backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
+  backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
   border: var(--console-border-hairline) solid var(--zc-glass-border);
   border-radius: var(--console-card-radius);
   /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with card elevation */

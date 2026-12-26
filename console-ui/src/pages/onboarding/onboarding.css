@@ -41,14 +41,19 @@
 
   .console-onboarding-item {
     padding: var(--console-space-4);
-    border: var(--console-border-hairline) solid transparent;
+    border: var(--console-border-hairline) solid var(--zc-glass-border);
     border-radius: var(--console-radius-3);
-    background: hsl(var(--console-sunken));
-    transition: border-color var(--console-motion-fast) var(--console-ease-out);
+    background: var(--zc-glass-bg-subtle);
+    transition:
+      border-color var(--console-motion-fast) var(--console-ease-out),
+      background-color var(--console-motion-fast) var(--console-ease-out),
+      transform var(--console-motion-fast) var(--console-ease-out);
   }
 
   .console-onboarding-item[data-current='true'] {
-    border-color: hsl(var(--primary) / 0.45);
+    border-color: hsl(var(--console-primary-line));
+    background-color: var(--zc-glass-bg-strong);
+    background-image: var(--zc-hero-sheen);
   }
 
   .console-onboarding-item-main {

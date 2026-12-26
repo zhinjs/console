@@ -1,5 +1,13 @@
 @layer components {
-  .console-login { display: grid; place-items: center; min-height: 100dvh; padding: var(--console-space-5) var(--console-space-4); background: hsl(var(--console-bg)); }
+  .console-login {
+    display: grid;
+    place-items: center;
+    min-height: 100dvh;
+    padding: var(--console-space-5) var(--console-space-4);
+    background-color: hsl(var(--console-bg));
+    background-image: var(--zc-aurora-canvas);
+    background-attachment: fixed;
+  }
   .console-login-aurora { height: 32.5rem; }
   /* One centered column, 440 wide (the Login design). */
   .console-login-layout { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--console-space-4); width: min(100%,440px); }
@@ -12,12 +20,29 @@
   .console-login-notes { display: flex; align-items: flex-start; gap: var(--console-space-2); color: hsl(var(--console-muted)); font-size: var(--console-text-sm); text-align: left; }
   .console-login-notes svg { width: 15px; height: 15px; flex: none; }
 
-  .console-login-panel { padding: var(--console-space-5); border: var(--console-border-hairline) solid var(--console-border-default); border-radius: var(--console-card-radius); background: hsl(var(--card));
-    box-shadow: var(--console-card-elevation);
+  .console-login-panel {
+    padding: var(--console-space-5);
+    border: var(--console-border-hairline) solid var(--zc-glass-border);
+    border-radius: var(--console-card-radius);
+    background-color: var(--zc-glass-bg-strong);
+    background-image: var(--zc-glass-sheen);
+    -webkit-backdrop-filter: blur(var(--zc-glass-blur)) saturate(160%);
+    backdrop-filter: blur(var(--zc-glass-blur)) saturate(160%);
+    /* stylelint-disable-next-line console/scale-values -- liquid glass specular rim layered with elevation-3 */
+    box-shadow: var(--zc-glass-highlight), var(--console-elevation-3);
   }
   .console-login-panel-head { display: flex; justify-content: flex-end; margin-bottom: var(--console-space-3); }
   .console-login-form { display: grid; gap: var(--console-space-4); }
-  .console-login-modes { display: grid; grid-template-columns: 1fr 1fr; gap: var(--console-space-1); margin-bottom: var(--console-space-4); padding: var(--console-space-1); border: var(--console-border-hairline) solid var(--console-border-default); border-radius: var(--console-radius-2); background: hsl(var(--console-sunken)); }
+  .console-login-modes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--console-space-1);
+    margin-bottom: var(--console-space-4);
+    padding: var(--console-space-1);
+    border: var(--console-border-hairline) solid var(--zc-glass-border);
+    border-radius: var(--console-radius-full);
+    background: var(--zc-glass-bg-subtle);
+  }
   .console-login-modes > button { justify-content: center; gap: var(--console-space-2); }
   .console-login-modes svg { width: 15px; height: 15px; }
   .console-login-field { display: grid; gap: var(--console-space-1); min-width: 0; font-size: var(--console-text-label); font-weight: var(--console-weight-medium); }

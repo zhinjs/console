@@ -9,14 +9,39 @@
   .console-setup-lead { display: flex; gap: var(--console-space-2); margin: calc(var(--console-space-2) * -1) 0 0; color: hsl(var(--muted-foreground)); font-size: var(--console-text-label); line-height: 1.7; }
   .console-setup-lead svg { width: 16px; height: 16px; flex: none; margin-top: var(--console-space-1); }
   .console-setup-steps { display: flex; flex-wrap: wrap; gap: var(--console-space-2); margin: 0; padding: 0; list-style: none; }
-  .console-setup-steps li { display: flex; align-items: center; gap: var(--console-space-2); padding: var(--console-space-2) var(--console-space-3); border: var(--console-border-hairline) solid hsl(var(--border)); border-radius: var(--console-radius-full); color: hsl(var(--muted-foreground)); font-size: var(--console-text-label); }
-  .console-setup-steps li[data-state='current'] { border-color: hsl(var(--primary)); color: hsl(var(--foreground)); font-weight: var(--console-weight-medium); }
+  .console-setup-steps li {
+    display: flex;
+    align-items: center;
+    gap: var(--console-space-2);
+    padding: var(--console-space-2) var(--console-space-3);
+    border: var(--console-border-hairline) solid var(--zc-glass-border);
+    border-radius: var(--console-radius-full);
+    background: var(--zc-glass-bg-subtle);
+    color: hsl(var(--muted-foreground));
+    font-size: var(--console-text-label);
+    transition: border-color var(--console-motion-fast) var(--console-ease-out), background-color var(--console-motion-fast) var(--console-ease-out);
+  }
+  .console-setup-steps li[data-state='current'] {
+    border-color: hsl(var(--console-primary-line));
+    background-color: hsl(var(--console-primary-soft));
+    background-image: var(--zc-hero-sheen);
+    color: hsl(var(--foreground));
+    font-weight: var(--console-weight-strong);
+  }
   .console-setup-steps li[data-state='done'] { color: hsl(var(--foreground)); }
   .console-setup-step-mark svg { width: 14px; height: 14px; }
   .console-setup-body { display: grid; gap: var(--console-space-4); }
   .console-setup-body h2 { margin: 0; font-size: var(--console-text-section); font-weight: var(--console-weight-strong); }
   .console-setup-note { margin: 0; color: hsl(var(--muted-foreground)); font-size: var(--console-text-label); line-height: 1.7; }
-  .console-setup-fields { display: grid; gap: var(--console-space-4); margin: 0; padding: var(--console-space-4); border: var(--console-border-hairline) solid hsl(var(--border)); border-radius: var(--console-radius-2); }
+  .console-setup-fields {
+    display: grid;
+    gap: var(--console-space-4);
+    margin: 0;
+    padding: var(--console-space-4);
+    border: var(--console-border-hairline) solid var(--zc-glass-border);
+    border-radius: var(--console-radius-3);
+    background: var(--zc-glass-bg-subtle);
+  }
   .console-setup-fields legend { padding: 0 var(--console-space-1); font-size: var(--console-text-label); font-weight: var(--console-weight-strong); }
   .console-setup-status { display: flex; align-items: center; gap: var(--console-space-2); margin: 0; font-size: var(--console-text-label); color: hsl(var(--muted-foreground)); }
   .console-setup-status svg { width: 16px; height: 16px; }

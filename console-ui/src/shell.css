@@ -4,69 +4,99 @@
  */
 @layer base {
   :root, .light, .dark, [data-theme="light"], [data-theme="dark"], [data-theme="system"] {
-    --zc-glass-bg: hsl(var(--console-surface) / 0.8);
-    --zc-glass-bg-strong: hsl(var(--console-surface) / 0.88);
-    --zc-glass-bg-subtle: hsl(var(--console-surface) / 0.62);
-    --zc-glass-border: hsl(var(--console-line) / 0.78);
-    --zc-glass-border-hover: hsl(var(--console-primary-line) / 0.82);
-    --zc-glass-highlight: inset 0 1px 0 hsl(var(--console-on-primary) / 0.72);
-    --zc-glass-blur: 16px;
-    --zc-glass-blur-sm: 12px;
+    --zc-glass-bg: hsl(var(--console-surface) / 0.72);
+    --zc-glass-bg-strong: hsl(var(--console-surface) / 0.84);
+    --zc-glass-bg-subtle: hsl(var(--console-surface) / 0.56);
+    --zc-glass-border: hsl(var(--console-line) / 0.76);
+    --zc-glass-border-hover: hsl(var(--console-primary-line) / 0.86);
+    --zc-glass-highlight: inset 0 1px 0 hsl(var(--console-on-primary) / 0.78);
+    --zc-glass-sheen: linear-gradient(
+      130deg,
+      hsl(var(--console-on-primary) / 0.42) 0%,
+      transparent 44%,
+      hsl(var(--console-on-primary) / 0.16) 100%
+    );
+    --zc-glass-blur: 18px;
+    --zc-glass-blur-sm: 14px;
     --zc-aurora-canvas:
-      radial-gradient(ellipse 68% 52% at 10% -6%, color-mix(in srgb, var(--console-aurora-2) 72%, transparent), transparent 64%),
-      radial-gradient(ellipse 62% 48% at 92% -4%, color-mix(in srgb, var(--console-aurora-1) 66%, transparent), transparent 62%),
-      radial-gradient(ellipse 56% 52% at 82% 92%, color-mix(in srgb, var(--console-aurora-4) 56%, transparent), transparent 64%),
-      radial-gradient(ellipse 58% 46% at 16% 88%, color-mix(in srgb, var(--console-aurora-3) 50%, transparent), transparent 62%);
+      radial-gradient(ellipse 70% 54% at 10% -6%, color-mix(in srgb, var(--console-aurora-2) 86%, transparent), transparent 64%),
+      radial-gradient(ellipse 64% 50% at 92% -4%, color-mix(in srgb, var(--console-aurora-1) 80%, transparent), transparent 62%),
+      radial-gradient(ellipse 58% 54% at 82% 92%, color-mix(in srgb, var(--console-aurora-4) 70%, transparent), transparent 64%),
+      radial-gradient(ellipse 60% 48% at 16% 88%, color-mix(in srgb, var(--console-aurora-3) 64%, transparent), transparent 62%);
     --zc-hero-sheen:
       linear-gradient(
         135deg,
-        color-mix(in srgb, var(--console-aurora-2) 34%, transparent) 0%,
-        color-mix(in srgb, var(--console-aurora-1) 24%, transparent) 52%,
-        color-mix(in srgb, var(--console-aurora-4) 28%, transparent) 100%
+        color-mix(in srgb, var(--console-aurora-2) 44%, transparent) 0%,
+        color-mix(in srgb, var(--console-aurora-1) 30%, transparent) 52%,
+        color-mix(in srgb, var(--console-aurora-4) 36%, transparent) 100%
       );
   }
 
   .dark, [data-theme="dark"] {
-    --zc-glass-bg: hsl(var(--console-surface) / 0.74);
-    --zc-glass-bg-strong: hsl(var(--console-surface) / 0.84);
-    --zc-glass-bg-subtle: hsl(var(--console-sunken) / 0.64);
-    --zc-glass-border: hsl(var(--console-line) / 0.85);
-    --zc-glass-border-hover: hsl(var(--console-primary-line) / 0.92);
-    --zc-glass-highlight: inset 0 1px 0 hsl(var(--console-ink) / 0.08);
+    --zc-glass-bg: hsl(var(--console-surface) / 0.68);
+    --zc-glass-bg-strong: hsl(var(--console-surface) / 0.8);
+    --zc-glass-bg-subtle: hsl(var(--console-sunken) / 0.58);
+    --zc-glass-border: hsl(var(--console-line) / 0.88);
+    --zc-glass-border-hover: hsl(var(--console-primary-line) / 0.94);
+    --zc-glass-highlight: inset 0 1px 0 hsl(var(--console-ink) / 0.12);
+    --zc-glass-sheen: linear-gradient(
+      130deg,
+      hsl(var(--console-ink) / 0.06) 0%,
+      transparent 44%,
+      hsl(var(--console-ink) / 0.025) 100%
+    );
     --zc-aurora-canvas:
-      radial-gradient(ellipse 68% 52% at 10% -6%, color-mix(in srgb, var(--console-aurora-2) 48%, transparent), transparent 64%),
-      radial-gradient(ellipse 62% 48% at 92% -4%, color-mix(in srgb, var(--console-aurora-1) 42%, transparent), transparent 62%),
-      radial-gradient(ellipse 56% 52% at 82% 92%, color-mix(in srgb, var(--console-aurora-4) 38%, transparent), transparent 64%),
-      radial-gradient(ellipse 58% 46% at 16% 88%, color-mix(in srgb, var(--console-aurora-3) 34%, transparent), transparent 62%);
+      radial-gradient(ellipse 70% 54% at 10% -6%, color-mix(in srgb, var(--console-aurora-2) 64%, transparent), transparent 64%),
+      radial-gradient(ellipse 64% 50% at 92% -4%, color-mix(in srgb, var(--console-aurora-1) 56%, transparent), transparent 62%),
+      radial-gradient(ellipse 58% 54% at 82% 92%, color-mix(in srgb, var(--console-aurora-4) 52%, transparent), transparent 64%),
+      radial-gradient(ellipse 60% 48% at 16% 88%, color-mix(in srgb, var(--console-aurora-3) 44%, transparent), transparent 62%);
     --zc-hero-sheen:
       linear-gradient(
         135deg,
-        color-mix(in srgb, var(--console-aurora-2) 28%, transparent) 0%,
-        color-mix(in srgb, var(--console-aurora-1) 20%, transparent) 52%,
-        color-mix(in srgb, var(--console-aurora-4) 24%, transparent) 100%
+        color-mix(in srgb, var(--console-aurora-2) 38%, transparent) 0%,
+        color-mix(in srgb, var(--console-aurora-1) 28%, transparent) 52%,
+        color-mix(in srgb, var(--console-aurora-4) 32%, transparent) 100%
       );
   }
 
   @media (prefers-color-scheme: dark) {
     [data-theme="system"] {
-      --zc-glass-bg: hsl(var(--console-surface) / 0.74);
-      --zc-glass-bg-strong: hsl(var(--console-surface) / 0.84);
-      --zc-glass-bg-subtle: hsl(var(--console-sunken) / 0.64);
-      --zc-glass-border: hsl(var(--console-line) / 0.85);
-      --zc-glass-border-hover: hsl(var(--console-primary-line) / 0.92);
-      --zc-glass-highlight: inset 0 1px 0 hsl(var(--console-ink) / 0.08);
+      --zc-glass-bg: hsl(var(--console-surface) / 0.68);
+      --zc-glass-bg-strong: hsl(var(--console-surface) / 0.8);
+      --zc-glass-bg-subtle: hsl(var(--console-sunken) / 0.58);
+      --zc-glass-border: hsl(var(--console-line) / 0.88);
+      --zc-glass-border-hover: hsl(var(--console-primary-line) / 0.94);
+      --zc-glass-highlight: inset 0 1px 0 hsl(var(--console-ink) / 0.12);
+      --zc-glass-sheen: linear-gradient(
+        130deg,
+        hsl(var(--console-ink) / 0.06) 0%,
+        transparent 44%,
+        hsl(var(--console-ink) / 0.025) 100%
+      );
       --zc-aurora-canvas:
-        radial-gradient(ellipse 68% 52% at 10% -6%, color-mix(in srgb, var(--console-aurora-2) 48%, transparent), transparent 64%),
-        radial-gradient(ellipse 62% 48% at 92% -4%, color-mix(in srgb, var(--console-aurora-1) 42%, transparent), transparent 62%),
-        radial-gradient(ellipse 56% 52% at 82% 92%, color-mix(in srgb, var(--console-aurora-4) 38%, transparent), transparent 64%),
-        radial-gradient(ellipse 58% 46% at 16% 88%, color-mix(in srgb, var(--console-aurora-3) 34%, transparent), transparent 62%);
+        radial-gradient(ellipse 70% 54% at 10% -6%, color-mix(in srgb, var(--console-aurora-2) 64%, transparent), transparent 64%),
+        radial-gradient(ellipse 64% 50% at 92% -4%, color-mix(in srgb, var(--console-aurora-1) 56%, transparent), transparent 62%),
+        radial-gradient(ellipse 58% 54% at 82% 92%, color-mix(in srgb, var(--console-aurora-4) 52%, transparent), transparent 64%),
+        radial-gradient(ellipse 60% 48% at 16% 88%, color-mix(in srgb, var(--console-aurora-3) 44%, transparent), transparent 62%);
       --zc-hero-sheen:
         linear-gradient(
           135deg,
-          color-mix(in srgb, var(--console-aurora-2) 28%, transparent) 0%,
-          color-mix(in srgb, var(--console-aurora-1) 20%, transparent) 52%,
-          color-mix(in srgb, var(--console-aurora-4) 24%, transparent) 100%
+          color-mix(in srgb, var(--console-aurora-2) 38%, transparent) 0%,
+          color-mix(in srgb, var(--console-aurora-1) 28%, transparent) 52%,
+          color-mix(in srgb, var(--console-aurora-4) 32%, transparent) 100%
         );
+    }
+  }
+
+  /* stylelint-disable-next-line console/media-queries -- prefers-reduced-transparency accessibility fallback */
+  @media (prefers-reduced-transparency: reduce) {
+    :root, .light, .dark, [data-theme="light"], [data-theme="dark"], [data-theme="system"] {
+      --zc-glass-bg: hsl(var(--console-surface));
+      --zc-glass-bg-strong: hsl(var(--console-surface));
+      --zc-glass-bg-subtle: hsl(var(--console-sunken));
+      --zc-glass-sheen: none;
+      --zc-glass-blur: 0px;
+      --zc-glass-blur-sm: 0px;
     }
   }
 }
