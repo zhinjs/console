@@ -960,7 +960,7 @@ function EndpointWorkspace({ target, mode = 'account', onSelectionChange, onBack
     : null
 
   return (
-    <MessageDiagnosticsProvider>
+    <MessageDiagnosticsProvider onOpenAiTrace={() => setAiTraceOpen(true)}>
     <div className={cn('sandbox-container im-layout', `im-layout--${mode}`, `is-${pane}-pane`)}>
       {mode === 'account' ? (
         <ConversationSidebar

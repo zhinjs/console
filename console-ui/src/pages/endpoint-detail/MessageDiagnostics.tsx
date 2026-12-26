@@ -1,7 +1,7 @@
 import { StatusState } from '../../components/StatusState'
 import { useI18n } from '../../i18n'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Check, Code, Copy, RefreshCw, Stethoscope } from 'lucide-react'
+import { Check, Code, Copy, RefreshCw, Sparkles, Stethoscope } from 'lucide-react'
 import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@zhin.js/ui'
 import { apiFetch } from '../../utils/auth'
 import { hasConsolePermission } from '../../utils/console-access.mjs'
@@ -15,10 +15,15 @@ import { createDiagnosticRequestGate, diagnosticTarget, conversationDiagnosticTa
   readMessageDiagnostics, diagnosticLabel, diagnosticAdvice, DIAGNOSTIC_RETENTION, type MessageDiagnostic } from './message-diagnostics.mjs'
 
 const DiagnosticScope = createContext<string | undefined>(undefined)
+const DiagnosticAiTraceOpener = createContext<(() => void) | undefined>(undefined)
 /** One connection subscription per conversation view, rather than per message row. */
-export function MessageDiagnosticsProvider({ children }: { children: ReactNode }) {
+export function MessageDiagnosticsProvider({ children, onOpenAiTrace }: { children: ReactNode; onOpenAiTrace?: () => void }) {
   const scope = useInboxCacheScope()
-  return <DiagnosticScope.Provider value={scope}>{children}</DiagnosticScope.Provider>
+  return (
+    <DiagnosticScope.Provider value={scope}>
+      <DiagnosticAiTraceOpener.Provider value={onOpenAiTrace}>{children}</DiagnosticAiTraceOpener.Provider>
+    </DiagnosticScope.Provider>
+  )
 }
 
 function ConversationLabel({ conversation }: { conversation: DiagnosticConversation }) {
@@ -28,13 +33,15 @@ function ConversationLabel({ conversation }: { conversation: DiagnosticConversat
 }
 
 /** A user-initiated, read-only query. No message body or replay enters this request. */
-export function MessageDiagnosticsAction({ message, endpoint, selection, open: controlledOpen, onOpenChange }: {
+export function MessageDiagnosticsAction({ message, endpoint, selection, open: controlledOpen, onOpenChange, onOpenAiTrace }: {
   message?: ChatRow; endpoint?: { id: string; adapter: string }; selection?: SidebarSelection | null
   /** Controlled: the dialog is opened from a menu, and no trigger button is drawn. */
-  open?: boolean; onOpenChange?: (open: boolean) => void
+  open?: boolean; onOpenChange?: (open: boolean) => void; onOpenAiTrace?: () => void
 }) {
   const i18n = useI18n()
   const scope = useContext(DiagnosticScope)
+  const contextOpenAiTrace = useContext(DiagnosticAiTraceOpener)
+  const openAiTrace = onOpenAiTrace ?? contextOpenAiTrace
   const target = message ? diagnosticTarget(message, i18n.locale) : conversationDiagnosticTarget(endpoint, selection, i18n.locale)
   const reason = 'reason' in target ? target.reason : undefined
   const identity = JSON.stringify([scope, 'conversation' in target ? diagnosticConversationKey(target.conversation) : null, 'messageId' in target ? target.messageId : null, message?.id])
@@ -120,6 +127,22 @@ export function MessageDiagnosticsAction({ message, endpoint, selection, open: c
               <details><summary className="cursor-pointer text-muted-foreground">{i18n.t("实际目标身份")}</summary><pre className="whitespace-pre-wrap break-all">{JSON.stringify(delivery.conversation, null, 2)}</pre></details>
             </div>)}</div>
             {diagnosticAdvice(record, i18n.locale).map(advice => <p key={advice} className="text-xs leading-relaxed text-muted-foreground">{advice}</p>)}
+            {record.route === 'agent' && openAiTrace ? (
+              <div>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    close()
+                    openAiTrace()
+                  }}
+                >
+                  <Sparkles className="h-3.5 w-3.5 mr-1.5" aria-hidden />
+                  {i18n.t("查看 AI 执行记录与判定")}
+                </Button>
+              </div>
+            ) : null}
             <nav aria-label={i18n.t("对应问题的处理方法")} className="space-y-1 border-t pt-2 text-xs">
               <p className="font-medium">{i18n.t("查看处理方法")}</p>
               {diagnosticHelpLinks(record, i18n.locale).map(link => <a key={link.id} href={link.href} target="_blank" rel="noopener noreferrer" className="block underline underline-offset-2">{link.label}</a>)}

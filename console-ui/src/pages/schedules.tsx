@@ -13,6 +13,7 @@ import {
   Copy,
   Cpu,
   FileText,
+  FlaskConical,
   Globe,
   Loader2,
   Pause,
@@ -24,6 +25,7 @@ import {
   RefreshCw,
   Search,
   Send,
+  ShieldCheck,
   Sparkles,
   Timer,
   Trash2,
@@ -45,6 +47,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  ErrorAlert,
   Input,
   PageHeader,
   PageShell,
@@ -64,6 +67,7 @@ import { receiptBlocksActions } from '../components/action-receipt-model.mjs'
 import { outcomeFromScheduleWrite } from '../components/apply-outcome-model.mjs'
 import { EmptyState } from '../components/EmptyState'
 import { PageTabs } from '../components/PageTabs'
+import { StatusState } from '../components/StatusState'
 import { CONSOLE_REST, CONSOLE_RPC, ENDPOINT_RPC } from '../contracts/zhin-console'
 import { requestConsole } from '../utils/console-rpc'
 import { hasConsolePermission } from '../utils/console-access.mjs'
@@ -95,6 +99,7 @@ import { ScheduleExecutions } from './ScheduleExecutions'
 import { ScheduleReadFailure } from './ScheduleReadFailure'
 import { executionQuery, readExecutionPage } from './schedule-executions-model.mjs'
 import { scheduleAddApplied, scheduleRemoveApplied, scheduleRunApplied, scheduleToggleApplied, scheduleUpdateApplied } from './schedule-write-model.mjs'
+import { buildScheduleDryRunRequest, explainScheduleDryRunError, readScheduleDryRunResult, type ScheduleDryRunResult } from './schedule-dry-run-model.mjs'
 import './schedules.css'
 
 const CRON_PRESETS = [
@@ -1008,6 +1013,44 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
     receipt.confirm()
   }
 
+  const [dryRunJob, setDryRunJob] = useState<PersistentCron | null>(null)
+  const [dryRunState, setDryRunState] = useState<{
+    loading: boolean
+    result: ScheduleDryRunResult | null
+    error: string | null
+  }>({ loading: false, result: null, error: null })
+  const dryRunRequestIdRef = useRef(0)
+
+  const closeDryRunDialog = () => {
+    dryRunRequestIdRef.current += 1
+    setDryRunJob(null)
+    setDryRunState({ loading: false, result: null, error: null })
+  }
+
+  const handleDryRun = async (job: PersistentCron) => {
+    if (!isInboxCacheScopeActive(connectionScope) || !persistentAvailable || readOnly) return
+    const reqId = ++dryRunRequestIdRef.current
+    setDryRunJob(job)
+    setDryRunState({ loading: true, result: null, error: null })
+    try {
+      const raw = await requestConsole<unknown>(buildScheduleDryRunRequest(job.id))
+      if (dryRunRequestIdRef.current !== reqId) return
+      const parsed = readScheduleDryRunResult(raw, i18n.locale)
+      if (!parsed.ok) {
+        setDryRunState({ loading: false, result: null, error: parsed.error })
+      } else {
+        setDryRunState({ loading: false, result: parsed.result, error: null })
+      }
+    } catch (caught) {
+      if (dryRunRequestIdRef.current !== reqId) return
+      setDryRunState({
+        loading: false,
+        result: null,
+        error: explainScheduleDryRunError(caught, i18n.locale),
+      })
+    }
+  }
+
   const handleDelete = (job: PersistentCron) => {
     if (!writesAllowed) return
     receipt.prepare({
@@ -1379,6 +1422,26 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
 
                               {!readOnly && persistentAvailable && (
                                 <div className="console-cron-actions">
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        className="console-cron-icon-btn rounded-full p-0"
+                                        title={i18n.t("试运行")}
+                                        aria-label={i18n.t("试运行")}
+                                        disabled={actionBusy || (dryRunState.loading && dryRunJob?.id === job.id)}
+                                        onClick={() => void handleDryRun(job)}
+                                      >
+                                        {dryRunState.loading && dryRunJob?.id === job.id
+                                          ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                                          : <FlaskConical className="h-4 w-4" aria-hidden="true" />}
+                                      </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent>{i18n.t("试运行")}</TooltipContent>
+                                  </Tooltip>
+
                                   <Tooltip>
                                     <TooltipTrigger asChild>
                                       <Button
@@ -2645,6 +2708,114 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
           </DialogContent>
         </Dialog>
       )}
+
+      <Dialog open={dryRunJob !== null} onOpenChange={(open) => { if (!open) closeDryRunDialog() }}>
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex flex-wrap items-center gap-2">
+              <span>{i18n.t("试运行预览")}</span>
+              {dryRunJob ? (
+                <span className="text-sm font-normal text-muted-foreground">
+                  · {jobName(dryRunJob)}
+                </span>
+              ) : null}
+            </DialogTitle>
+            <DialogDescription>
+              {i18n.t("模拟执行一次定时任务，用于检查输出内容与工具配置。")}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="secondary" className="inline-flex items-center gap-1">
+                <FlaskConical className="h-3 w-3" aria-hidden="true" />
+                {i18n.t("仅预览，未发送到目标群")}
+              </Badge>
+              {dryRunState.result?.durationMs !== undefined ? (
+                <Badge variant="outline" className="tabular-nums">
+                  {(dryRunState.result.durationMs / 1000).toFixed(1)}s
+                </Badge>
+              ) : null}
+            </div>
+
+            {dryRunState.loading ? (
+              <StatusState kind="loading" compact title={i18n.t("正在试运行定时任务…")} />
+            ) : dryRunState.error ? (
+              <ErrorAlert
+                error={dryRunState.error}
+                onRetry={dryRunJob ? () => void handleDryRun(dryRunJob) : undefined}
+              />
+            ) : dryRunState.result ? (
+              <div className="space-y-4">
+                <div className="space-y-1.5">
+                  <div className="text-xs font-medium text-muted-foreground">
+                    {i18n.t("预览输出内容")}
+                  </div>
+                  {dryRunState.result.text ? (
+                    <div className="rounded-[var(--console-radius-3,12px)] bg-muted/45 p-3.5 text-sm leading-relaxed whitespace-pre-wrap break-words text-foreground">
+                      {dryRunState.result.text}
+                    </div>
+                  ) : (
+                    <div className="rounded-[var(--console-radius-3,12px)] bg-muted/35 p-3.5 text-xs text-muted-foreground">
+                      {dryRunState.result.skipped
+                        ? i18n.t("本次试运行已跳过发送。")
+                        : i18n.t("本次试运行未生成发送内容。")}
+                      {dryRunState.result.reason ? ` ${dryRunState.result.reason}` : ''}
+                    </div>
+                  )}
+                </div>
+
+                {dryRunState.result.tools.length > 0 ? (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                      <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{i18n.t("解析到的工具")}</span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {dryRunState.result.tools.map((tool) => (
+                        <Badge key={tool} variant="outline" className="font-mono text-xs">
+                          {tool}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+
+                {dryRunState.result.unattendedApproval.length > 0 ? (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                      <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{i18n.t("无人值守审批说明")}</span>
+                    </div>
+                    <ul className="rounded-[var(--console-radius-3,12px)] border border-border/60 bg-card/60 p-3 space-y-1 text-xs text-foreground">
+                      {dryRunState.result.unattendedApproval.map((note, idx) => (
+                        <li key={idx} className="break-words">{note}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+
+          <DialogFooter>
+            {dryRunJob ? (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={dryRunState.loading}
+                onClick={() => void handleDryRun(dryRunJob)}
+              >
+                <RefreshCw className={dryRunState.loading ? 'h-3.5 w-3.5 mr-1.5 animate-spin' : 'h-3.5 w-3.5 mr-1.5'} aria-hidden="true" />
+                {i18n.t("重新试运行")}
+              </Button>
+            ) : null}
+            <Button type="button" onClick={closeDryRunDialog}>
+              {i18n.t("关闭")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
     </PageShell>
   )

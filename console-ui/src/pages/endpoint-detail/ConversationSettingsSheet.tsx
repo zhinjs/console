@@ -153,7 +153,19 @@ export function ConversationSettingsSheet({
           </div>
         </SheetContent>
       </Sheet>
-      {diagnosticsOpen ? <MessageDiagnosticsAction endpoint={endpoint} selection={selection} open onOpenChange={value => { if (!value) setDiagnosticsOpen(false) }} /> : null}
+      {diagnosticsOpen ? (
+        <MessageDiagnosticsAction
+          endpoint={endpoint}
+          selection={selection}
+          open
+          onOpenChange={value => { if (!value) setDiagnosticsOpen(false) }}
+          onOpenAiTrace={() => {
+            setDiagnosticsOpen(false)
+            setOpen(false)
+            onOpenAiTrace()
+          }}
+        />
+      ) : null}
     </>
   )
 }
