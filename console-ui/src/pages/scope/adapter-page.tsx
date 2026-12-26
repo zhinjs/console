@@ -21,7 +21,7 @@ import { AdapterAccountCards, RefreshOnAccountChange } from './adapter-account-c
 import { useEndpointsAndLogin } from './login-tasks'
 import { accountStateSignature, platformLabel } from './scope-overview-model.mjs'
 import { ScopeFeaturesPanel, ScopeRecordsPanel } from './scope-panels'
-import { ManagedAccountEditor, ManagedAccountsProvider, useManagedAccounts } from './adapter-accounts'
+import { ManagedAccountEditor, ManagedAccountsProvider, ManagedAccountsStatus, useManagedAccounts } from './adapter-accounts'
 import { adapterAccountsView } from './adapter-accounts-model.mjs'
 
 /**
@@ -209,6 +209,7 @@ function ConnectionManagement({ adapter, refreshKey }: { adapter: string; refres
       </header>
       {hasConsolePermission('endpoint.manage', access) ? (
         <div className="console-adapter-console">
+          {view.hostAccounts && managed ? <ManagedAccountsStatus accounts={managed} /> : null}
           {view.hostAccounts ? <ManagedAccountEditor /> : null}
           <AdapterConsolePage adapterKey={adapter} embedded refreshKey={refreshKey} toolbar={toolbar} hostAccounts={view.hostAccounts} />
         </div>
