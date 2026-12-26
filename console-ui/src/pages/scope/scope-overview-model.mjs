@@ -170,3 +170,16 @@ export function accountStateSignature(accounts = []) {
     .sort()
     .join('\u0000')
 }
+
+/**
+ * What to do with a request to start `endpoint`, given the adapter's account directory
+ * (`useManagedAccounts()`): wait for its first read, start the account,
+ * say it is already switched on (the page's list was old), or that it cannot be started here.
+ */
+export function accountStartStep(managed, endpoint) {
+  if (!managed || managed.state === 'loading') return 'wait'
+  const row = managed.state === 'ready' ? managed.rows.find(item => item.endpointId === endpoint) : undefined
+  if (!row || !row.can.toggle) return 'unavailable'
+  if (row.enabled) return 'enabled'
+  return row.disabled ? 'unavailable' : 'start'
+}

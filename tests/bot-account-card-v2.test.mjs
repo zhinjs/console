@@ -312,6 +312,22 @@ test('BotAccountCard renders all 6 states cleanly in both dashboard and workbenc
   assert.match(stoppedHtml, /启动账号/)
 })
 
+test('「启动账号」 on a stopped account starts it or opens the page that can, never the chat', () => {
+  const BotAccountCard = compileBotAccountCard('zh-CN')
+  const endpoint = { name: 'sandbox-two', adapter: 'sandbox', connected: false, status: 'offline', transportState: 'stopped' }
+  const render = (props) => renderToStaticMarkup(React.createElement(BotAccountCard, { variant: 'workbench', endpoint, ...props }))
+
+  const linked = render()
+  assert.match(linked, /<a href="\/scope\/sandbox\/sandbox-two\?tab=access">(?:(?!<\/a>).)*启动账号/)
+  assert.doesNotMatch(linked, /href="\/chat/)
+  // A card that opens the account's chat (the adapter page) still does not send 「启动账号」 there.
+  assert.match(render({ detailHref: '/scope/sandbox/sandbox-two?tab=chat' }), /<a href="\/scope\/sandbox\/sandbox-two\?tab=access">(?:(?!<\/a>).)*启动账号/)
+
+  const button = render({ onStart: () => {} })
+  assert.match(button, /<button(?![^>]*disabled)[^>]*>(?:(?!<\/button>).)*启动账号/)
+  assert.match(render({ onStart: () => {}, startDisabled: true }), /<button[^>]*disabled=""[^>]*>(?:(?!<\/button>).)*启动账号/)
+})
+
 test('BotAccountCard translates cleanly to English with zero leftover CJK copy', () => {
   const BotAccountCardEn = compileBotAccountCard('en')
   const samples = [
