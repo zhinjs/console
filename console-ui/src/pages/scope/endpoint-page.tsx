@@ -25,15 +25,16 @@ import { ScopeFeaturesPanel, ScopeRecordsPanel, useEndpointInfo } from './scope-
 export function EndpointObjectPage({ scope }: { scope: Scope & { level: 'endpoint' } }) {
   const access = useConsoleAccess()
   const canManage = hasConsolePermission('endpoint.manage', access)
-  const [refreshKey, setRefreshKey] = useState(0)
+  // The account controller re-reads itself after every change. A new `refreshKey` would also drop its
+  // pending migration consent and the result notice, so start / stop must not change it.
   return (
-    <ManagedAccountsProvider adapter={scope.adapter!} refreshKey={refreshKey} enabled={canManage}>
-      <EndpointObjectPageContent scope={scope} onBumpRefresh={() => setRefreshKey(value => value + 1)} />
+    <ManagedAccountsProvider adapter={scope.adapter!} refreshKey={0} enabled={canManage}>
+      <EndpointObjectPageContent scope={scope} />
     </ManagedAccountsProvider>
   )
 }
 
-function EndpointObjectPageContent({ scope, onBumpRefresh }: { scope: Scope & { level: 'endpoint' }; onBumpRefresh: () => void }) {
+function EndpointObjectPageContent({ scope }: { scope: Scope & { level: 'endpoint' } }) {
   const i18n = useI18n()
   const adapter = scope.adapter!
   const endpoint = scope.endpoint!
@@ -55,36 +56,37 @@ function EndpointObjectPageContent({ scope, onBumpRefresh }: { scope: Scope & { 
 
   const triggerStart = useCallback(() => {
     if (!row || !row.can.toggle || row.disabled) return
-    void row.start().then(() => { data.refresh(); onBumpRefresh() })
-  }, [row, data, onBumpRefresh])
+    void row.start().then(data.refresh)
+  }, [row, data])
 
   const triggerStop = useCallback(() => {
     if (!row || !row.can.toggle || row.disabled) return
     setRestarting(false)
-    void row.stop().then(() => { data.refresh(); onBumpRefresh() })
-  }, [row, data, onBumpRefresh])
+    void row.stop().then(data.refresh)
+  }, [row, data])
 
   const triggerRestart = useCallback(() => {
     if (!row || !row.can.toggle || row.disabled) return
     if (!row.enabled) {
-      void row.start().then(() => { data.refresh(); onBumpRefresh() })
+      void row.start().then(data.refresh)
       return
     }
     setRestarting(true)
     void row.stop()
-  }, [row, data, onBumpRefresh])
+  }, [row, data])
 
   useEffect(() => {
     if (!restarting) return
-    if (!row || managed?.blocked || managed?.migration) {
+    if (!row || managed?.blocked) {
       setRestarting(false)
       return
     }
-    if (!row.enabled && !row.disabled && !row.busy.toggle) {
-      setRestarting(false)
-      void row.start().then(() => { data.refresh(); onBumpRefresh() })
-    }
-  }, [restarting, row, managed?.blocked, managed?.migration, data, onBumpRefresh])
+    // The stop is running, or waits for the migration consent.
+    if (row.disabled || row.busy.toggle) return
+    setRestarting(false)
+    // Still enabled: the stop failed or its consent was cancelled.
+    if (!row.enabled) void row.start().then(data.refresh)
+  }, [restarting, row, managed?.blocked, data])
 
   // endpoint.list decides whether the Host runs the account at all; endpoint.info adds its details,
   // and is not asked for an account the Host does not run.
