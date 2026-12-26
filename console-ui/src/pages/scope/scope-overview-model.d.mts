@@ -45,3 +45,4 @@ export function onboardingTarget(platform: OnboardingPlatform, registeredPaths: 
 export function platformLabel(adapter: string): string
 
 export function accountStateSignature(accounts?: readonly ScopeEndpoint[]): string
+export function accountStartStep(managed: { readonly state: string; readonly rows: readonly { readonly endpointId: string; readonly enabled: boolean; readonly disabled: boolean; readonly can: { readonly toggle: boolean } }[] } | undefined, endpoint: string): 'wait' | 'start' | 'unavailable'
