@@ -227,7 +227,8 @@ export const scopeMessages = Object.freeze({
   "正在启动…": "Starting…",
   "正在启动账号「{0}」…": "Starting account “{0}”…",
   "没能在这里启动账号「{0}」": "Could not start account “{0}” here",
-  "账号没有启动。请到它的「接入」页签查看状态并启动。": "The account was not started. Open its Access tab to check its state and start it.",
+  "账号「{0}」已经是启用状态，列表已刷新。": "Account “{0}” is already switched on; the list was refreshed.",
+  "账号没有启动。请到它的「接入」页签查看状态，或在连接管理里启动。": "The account was not started. Check its state on its Access tab, or start it in the connection management.",
   // ADR 0069 P3: single source of truth (accounts in DB, env vars in .env, import-and-clear).
   "检测到 zhin.config.yml 中有与数据库不同的账号配置": "Account settings in zhin.config.yml differ from the database",
   "账号配置统一保存在数据库中，环境变量保存在 .env；点击「导入到账号管理」后会自动从 zhin.config.yml 清理已导入的条目。": "Accounts are stored in the database and environment variables live in .env. Importing an account automatically clears its entry from zhin.config.yml.",
