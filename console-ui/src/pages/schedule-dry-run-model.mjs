@@ -62,6 +62,8 @@ export function readScheduleDryRunResult(data, locale = 'zh-CN') {
     return { ok: false, unsupported: true, error: unsupportedMessage }
   }
   const hasDryRunSignal = data.dryRun === true
+    || data.previewOnly === true
+    || data.deliveryPreview !== undefined
     || data.responseText !== undefined
     || data.text !== undefined
     || data.preview !== undefined
@@ -69,6 +71,7 @@ export function readScheduleDryRunResult(data, locale = 'zh-CN') {
     || data.rendered !== undefined
     || data.resolvedTools !== undefined
     || data.tools !== undefined
+    || data.toolCalls !== undefined
     || data.unattendedApproval !== undefined
     || data.approval !== undefined
     || data.approvalNotes !== undefined
@@ -86,7 +89,7 @@ export function readScheduleDryRunResult(data, locale = 'zh-CN') {
     ?? nonEmptyString(data.message)
     ?? ''
 
-  const tools = extractStringList(data.resolvedTools ?? data.tools)
+  const tools = extractStringList(data.resolvedTools ?? data.tools ?? data.toolCalls)
   const unattendedApproval = extractApprovalNotes(
     data.unattendedApproval ?? data.approval ?? data.approvalNotes,
     locale,
@@ -95,7 +98,7 @@ export function readScheduleDryRunResult(data, locale = 'zh-CN') {
   const durationMs = typeof rawDuration === 'number' && Number.isFinite(rawDuration) && rawDuration >= 0
     ? rawDuration
     : undefined
-  const skipped = data.skipped === true
+  const skipped = data.skipped === true || data.status === 'skipped'
   const reason = nonEmptyString(data.reason)?.trim()
 
   return {

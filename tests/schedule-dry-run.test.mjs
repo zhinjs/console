@@ -49,6 +49,26 @@ test('readScheduleDryRunResult parses responseText, resolvedTools, and unattende
   })
 })
 
+test('readScheduleDryRunResult supports zhin#1785 response shape with toolCalls, previewOnly, status, and deliveryPreview', () => {
+  const parsed = readScheduleDryRunResult({
+    ok: true,
+    dryRun: true,
+    previewOnly: true,
+    text: '今日早报：一切平稳。',
+    status: 'completed',
+    toolCalls: ['weather', 'calendar_today'],
+    unattendedApproval: { status: 'approved', reason: '只读工具无需人工确认' },
+    deliveryPreview: { channel: 'im', target: { platform: 'icqq', sceneId: 'group:123456' }, wouldSend: false },
+  }, 'zh-CN')
+  assert.equal(parsed.ok, true)
+  assert.deepEqual(parsed.result, {
+    text: '今日早报：一切平稳。',
+    tools: ['weather', 'calendar_today'],
+    unattendedApproval: ['自动审批通过', '只读工具无需人工确认'],
+    skipped: false,
+  })
+})
+
 test('readScheduleDryRunResult flags older Host responses without dryRun preview fields as unsupported', () => {
   const legacy = readScheduleDryRunResult({ success: true, id: 'job-1', runId: 'run-1' }, 'zh-CN')
   assert.equal(legacy.ok, false)
