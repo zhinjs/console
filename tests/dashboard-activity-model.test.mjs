@@ -130,6 +130,6 @@ test('the home page renders bounded recent run activity and links to /logs', asy
   const reads = await readFile(new URL('../console-ui/src/bootstrap/home-reads.ts', import.meta.url), 'utf8')
   assert.match(reads, /const RECENT_LOGS_LIMIT\s*=\s*5/)
   assert.match(reads, /pageSize=\$\{RECENT_LOGS_LIMIT\}/)
-  assert.match(page, /recentLogs\.map\(\(entry\)/)
+  assert.match(page, /(?:visibleRecentLogs|recentLogs)\.map\(\(entry\)/)
   assert.match(page, /to="\/logs"[\s\S]*?i18n\.t\('查看全部日志'\)/)
 })

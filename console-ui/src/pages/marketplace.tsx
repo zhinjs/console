@@ -8,9 +8,8 @@ import {
 } from './marketplace-view-model.mjs'
 import { useEffect, useId, useState, useCallback, useRef } from 'react'
 import { tabPanelProps, tabTriggerProps } from '../utils/tab-panel-link.mjs'
-import {
-  Search, Package, Download, ExternalLink, RefreshCw, Copy, Check, Settings, CheckCircle2, ToggleLeft,
-} from 'lucide-react'
+import { Search, Package, Download, ExternalLink, RefreshCw, Copy, Check, Settings, CheckCircle2, ToggleLeft } from 'lucide-react'
+import { MarkdownContent } from '@zhin.js/client'
 import { Chip, Alert, AlertDescription, Badge, Button, Card, CardContent, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, InlineCode, Input, PageHeader, PageShell, SelectField, Separator, Skeleton, Tabs, TabsList, TabsTrigger } from '@zhin.js/ui'
 import { StatusState } from '../components/StatusState'
 import { apiFetch } from '../utils/auth'
@@ -647,9 +646,9 @@ function MarketplaceSession({ scope, embedded = false }: { scope?: string; embed
                 <div {...tabPanelProps(detailTabsId, detailTab)}>
                   {detailTab === 'readme' && (
                     detail.readme ? (
-                      <pre className="whitespace-pre-wrap text-xs text-muted-foreground leading-relaxed bg-muted rounded-md p-3 overflow-x-auto max-h-64 overflow-y-auto">
-                        {detail.readme}
-                      </pre>
+                      <div className="console-marketplace-readme bg-muted rounded-md p-4 overflow-x-auto max-h-80 overflow-y-auto">
+                        <MarkdownContent text={detail.readme} />
+                      </div>
                     ) : <StatusState compact kind="empty" title={i18n.t("暂无 README")} description={i18n.t("包没有发布 README，可在 npm 或源码页查看说明。")} />
                   )}
 
