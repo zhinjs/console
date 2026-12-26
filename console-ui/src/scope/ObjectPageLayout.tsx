@@ -37,6 +37,8 @@ export interface ObjectPageLayoutProps {
   readonly flushTabs?: readonly ScopeTab[]
   /** Optional side column (children list) shown from 1440px; below that it stacks under the header. */
   readonly aside?: ReactNode
+  /** Status of the header's actions, above the open tab; shown even on a tab the principal cannot use. */
+  readonly notice?: ReactNode
 }
 
 /** Current tab from `?tab=`; selecting another tab replaces the history entry (no back-button trail). */
@@ -82,7 +84,7 @@ function IdentityCopy({ scope }: { scope: Scope }) {
  * and explain the missing permission. Only the open tab is mounted.
  */
 export function ObjectPageLayout({
-  scope, title, description, icon: Icon, platform, status, actions, names, panels, badges, flushTabs = [], aside,
+  scope, title, description, icon: Icon, platform, status, actions, names, panels, badges, flushTabs = [], aside, notice,
 }: ObjectPageLayoutProps) {
   const i18n = useI18n()
   const access = useConsoleAccess()
@@ -97,6 +99,7 @@ export function ObjectPageLayout({
     >
       {isFlushTab ? (
         <div className="console-object-flush-stage">
+          {notice ? <div>{notice}</div> : null}
           {scopeTabAllowed(tab, scope, access)
             ? panels[tab] ?? <StatusState kind="empty" title={i18n.t('这一页签还没有内容')} />
             : <StatusState kind="forbidden" permissions={SCOPE_TAB_PERMISSIONS[tab]} />}
@@ -140,6 +143,7 @@ export function ObjectPageLayout({
                   })}
                 </TabsList>
               </div>
+              {notice ? <div className="console-object-panel">{notice}</div> : null}
               {tabs.map(id => (
                 <TabsContent key={id} value={id} className={cn('console-object-panel', flushTabs.includes(id) && 'is-flush')}>
                   {scopeTabAllowed(id, scope, access)
