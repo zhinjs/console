@@ -138,6 +138,8 @@ function EndpointObjectPageContent({ scope }: { scope: Scope & { level: 'endpoin
     </>
   )
   const managedStatus = managed?.state === 'ready' ? <ManagedAccountsStatus accounts={managed} /> : null
+  // Start / stop are offered on every tab: what the account change waits for, or how it ended, must show there too.
+  const changeStatus = managed?.migration || managed?.notice || managed?.blocked ? managedStatus : null
   const onRestart = canToggle && row && !row.disabled ? triggerRestart : undefined
   const onStartAccount = canToggle && row && !row.disabled ? (row.enabled ? triggerRestart : triggerStart) : undefined
 
@@ -153,11 +155,11 @@ function EndpointObjectPageContent({ scope }: { scope: Scope & { level: 'endpoin
       badges={{ access: waiting || undefined }}
       panels={{
         overview: <>{managedStatus}<EndpointOverview scope={scope} endpointInfo={endpointInfo} unlisted={listed.kind === 'unlisted'} onOpenTab={selectTab} onRestart={onRestart} restarting={lifecycleBusy} /></>,
-        chat: <AccountChatPanel scope={scope} onStartAccount={onStartAccount} startingAccount={lifecycleBusy} />,
+        chat: <>{changeStatus ? <div>{changeStatus}</div> : null}<AccountChatPanel scope={scope} onStartAccount={onStartAccount} startingAccount={lifecycleBusy} /></>,
         access: <>{managedStatus}<EndpointAccessPanel scope={scope} data={data} onRestart={onRestart} restarting={lifecycleBusy} /></>,
-        features: <ScopeFeaturesPanel scope={scope} />,
-        roles: <ChatRolesPanel scope={scope} />,
-        records: <ScopeRecordsPanel scope={scope} />,
+        features: <>{changeStatus}<ScopeFeaturesPanel scope={scope} /></>,
+        roles: <>{changeStatus}<ChatRolesPanel scope={scope} /></>,
+        records: <>{changeStatus}<ScopeRecordsPanel scope={scope} /></>,
       }}
     />
   )

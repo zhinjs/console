@@ -80,9 +80,11 @@ function mount(options) {
   }
   const settle = async () => { for (let i = 0; i < 6; i++) { render(); await new Promise(resolve => setImmediate(resolve)) } render() }
   const button = label => elements(layout.props.actions).find(node => node.type === 'Button' && text(node.props.children) === label)
+  /** Tabs on which the account status (consent, notice) is drawn. */
+  const statusTabs = () => Object.keys(layout.props.panels).filter(id => elements(layout.props.panels[id]).some(node => node.type === 'status'))
   render()
   return {
-    accounts, settle, button,
+    accounts, settle, button, statusTabs,
     async click(label) { button(label).props.onClick(); await settle() },
     async confirm() { assert.ok(accounts.state.migration, 'the consent is shown'); void accounts.state.migration.confirm(); await settle() },
     async cancel() { assert.ok(accounts.state.migration, 'the consent is shown'); accounts.state.migration.cancel(); await settle() },
@@ -96,6 +98,17 @@ test('停止 keeps the migration consent until it is answered, then stops the ac
   await page.confirm()
   assert.deepEqual(page.accounts.requests, ['stop +migrate'])
   assert.ok(page.button('启动'))
+})
+
+test('the consent and the result show on every tab, since every tab offers 停止 / 启动', async () => {
+  const every = ['overview', 'chat', 'access', 'features', 'roles', 'records']
+  const page = mount({ needsMigration: true, enabled: true })
+  assert.deepEqual(page.statusTabs(), ['overview', 'access'], 'the standing migration hint stays on 概览 and 接入')
+  await page.click('停止')
+  assert.deepEqual(page.statusTabs(), every)
+  await page.confirm()
+  assert.ok(page.accounts.state.notice)
+  assert.deepEqual(page.statusTabs(), every)
 })
 
 test('启动 keeps the migration consent until it is answered, then starts the account', async () => {
