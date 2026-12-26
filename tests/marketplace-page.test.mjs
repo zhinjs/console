@@ -51,7 +51,9 @@ function fixture({ search = async () => json({ success: true, data: [], total: 0
       usePackageAction: () => ({ receipt: { state: { phase: 'idle' } }, planning: false, busy: false, needs: [], operation: null, reset() {},
         prepare: async (operation, subject) => { prepared.push({ operation, subject }) }, ...action }),
     },
-    './plugins.css': {}, '@zhin.js/ui': { PageHeader: 'page-header', PageShell: 'main', Card: 'card', CardContent: 'card-content', Badge: 'badge', Button: 'button', Input: 'input', SelectField: 'select-field', Alert: 'alert', AlertDescription: 'alert-description', Skeleton: 'skeleton', Separator: 'hr', Tabs: 'tabs', TabsList: 'tabs-list', TabsTrigger: 'tabs-trigger', Dialog: 'dialog', DialogContent: 'dialog-content', DialogHeader: 'dialog-header', DialogFooter: 'dialog-footer', DialogTitle: 'dialog-title', DialogDescription: 'dialog-description', DialogClose: 'dialog-close' }, '../components/StatusState': { StatusState: 'status-state' },
+    './plugins.css': {},
+    '@zhin.js/client': { MarkdownContent: 'markdown-content' },
+    '@zhin.js/ui': { PageHeader: 'page-header', PageShell: 'main', Card: 'card', CardContent: 'card-content', Badge: 'badge', Button: 'button', Input: 'input', SelectField: 'select-field', Alert: 'alert', AlertDescription: 'alert-description', Skeleton: 'skeleton', Separator: 'hr', Tabs: 'tabs', TabsList: 'tabs-list', TabsTrigger: 'tabs-trigger', Dialog: 'dialog', DialogContent: 'dialog-content', DialogHeader: 'dialog-header', DialogFooter: 'dialog-footer', DialogTitle: 'dialog-title', DialogDescription: 'dialog-description', DialogClose: 'dialog-close' }, '../components/StatusState': { StatusState: 'status-state' },
     '../utils/auth': { apiFetch: async path => {
       calls.push(path)
       if (path.startsWith('/pub/marketplace/search')) return search(path)
@@ -342,6 +344,32 @@ test('details of an already installed package link to its settings and its updat
   assert.ok(label(tree).includes('此 Host 已安装 1.0.0。'))
   assert.equal(links(tree).find(link => label(link).includes('去配置')).props.to, '/features/global/alpha-main')
   assert.equal(links(tree).find(link => label(link) === '插件详情').props.to, '/plugins/alpha-main')
+})
+
+test('plugin detail renders README via MarkdownContent and keeps empty fallback', async () => {
+  const f = fixture({
+    search: async () => json({ success: true, data: [plugin('alpha')], total: 1 }),
+    detail: async () => json({ success: true, data: { name: 'alpha', version: '1.0.0', description: '', license: '', author: '', homepage: '', repository: '',
+      keywords: [], engines: {}, peerDependencies: {}, downloads: { weekly: 0, monthly: 0 }, readme: '# Alpha\n\nInstall with `pnpm add alpha`.', versions: ['1.0.0'], lastPublish: '' } }),
+  })
+  let tree = await f.load()
+  cardFor(tree, 'alpha').props.onClick(); await settle()
+  tree = f.render()
+  const md = elements(tree).find(item => item.type === 'markdown-content')
+  assert.ok(md, 'README is rendered with MarkdownContent')
+  assert.equal(md.props.text, '# Alpha\n\nInstall with `pnpm add alpha`.')
+  assert.equal(elements(tree).some(item => item.type === 'pre'), false, 'raw <pre> is no longer used for README')
+
+  const emptyFixture = fixture({
+    search: async () => json({ success: true, data: [plugin('beta')], total: 1 }),
+    detail: async () => json({ success: true, data: { name: 'beta', version: '1.0.0', description: '', license: '', author: '', homepage: '', repository: '',
+      keywords: [], engines: {}, peerDependencies: {}, downloads: { weekly: 0, monthly: 0 }, readme: '', versions: ['1.0.0'], lastPublish: '' } }),
+  })
+  let emptyTree = await emptyFixture.load()
+  cardFor(emptyTree, 'beta').props.onClick(); await settle()
+  emptyTree = emptyFixture.render()
+  assert.equal(elements(emptyTree).some(item => item.type === 'markdown-content'), false)
+  assert.ok(elements(emptyTree).some(item => item.type === 'status-state' && item.props.title === '暂无 README'))
 })
 
 async function checkWithFixture(options) {

@@ -148,3 +148,44 @@ test('最近运行动态: an unread list reads 暂时读不到, only a list read
   const fetcher = page.slice(page.indexOf('async function fetchRecentLogs'), page.indexOf('function formatLogTime'))
   assert.doesNotMatch(fetcher, /return \[\]/, 'a failed /api/logs read is not an empty list')
 })
+
+test('recentLogs errors-only filter, /logs deep links, and permission-gated BotAccountCard quick actions', async () => {
+  const { isRecentLogErrorOrWarn, filterRecentLogs, recentLogHref } = await import('../console-ui/src/pages/dashboard-overview-model.mjs')
+  const { englishMessages } = await import('../console-ui/src/i18n/messages.en.mjs')
+
+  const sample = [
+    { id: '1', level: 'info', source: 'core', message: 'booted', timestamp: '2026-12-26T00:00:00Z' },
+    { id: '2', level: 'warn', source: 'adapter:qq', message: 'slow', timestamp: '2026-12-26T00:00:01Z' },
+    { id: '3', level: 'WARNING', source: 'agent', message: 'retry', timestamp: '2026-12-26T00:00:02Z' },
+    { id: '4', level: 'error', source: 'icqq', message: 'disconnected', timestamp: '2026-12-26T00:00:03Z' },
+    { id: '5', level: 'fatal', source: '', message: 'crash', timestamp: '2026-12-26T00:00:04Z' },
+  ]
+  assert.equal(isRecentLogErrorOrWarn(sample[0]), false)
+  assert.equal(isRecentLogErrorOrWarn(sample[1]), true)
+  assert.equal(isRecentLogErrorOrWarn(sample[2]), true)
+  assert.equal(isRecentLogErrorOrWarn(sample[3]), true)
+  assert.equal(isRecentLogErrorOrWarn(sample[4]), true)
+
+  assert.equal(filterRecentLogs(sample, false).length, 5)
+  assert.deepEqual(filterRecentLogs(sample, true).map(item => item.id), ['2', '3', '4', '5'])
+  assert.equal(filterRecentLogs(null, true), null)
+
+  assert.equal(recentLogHref(sample[0]), '/logs?source=core')
+  assert.equal(recentLogHref(sample[1]), '/logs?source=adapter%3Aqq&level=warn')
+  assert.equal(recentLogHref(sample[2]), '/logs?source=agent&level=warn')
+  assert.equal(recentLogHref(sample[3]), '/logs?source=icqq&level=error')
+  assert.equal(recentLogHref(sample[4]), '/logs?level=error')
+  assert.equal(recentLogHref({ level: 'info', source: '' }), '/logs')
+
+  const page = readFileSync(new URL('../console-ui/src/pages/dashboard.tsx', import.meta.url), 'utf8')
+  assert.match(page, /i18n\.t\('仅错误'\)/)
+  assert.match(page, /aria-pressed=\{recentLogsErrorsOnly\}/)
+  assert.match(page, /to=\{recentLogHref\(entry\)\}/)
+  assert.match(page, /const canManageAccounts = hasConsolePermission\('endpoint\.manage', access\)/)
+  assert.match(page, /onStart=\{canManageAccounts \?/)
+  assert.match(page, /onRetry=\{canManageAccounts \?/)
+
+  for (const key of ['仅错误', '最近动态中没有警告或错误日志', '正在重启账号「{0}」…', '没能在这里重启账号「{0}」', '账号没有重启。请到它的「接入」页签查看状态，或在连接管理里操作。']) {
+    assert.ok(Object.hasOwn(englishMessages, key), `Missing English i18n entry for ${key}`)
+  }
+})

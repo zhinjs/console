@@ -51,3 +51,33 @@ export function recentActivityNotice(recentLogs, logReadError = null, t = (text)
   if (logReadError) return logReadError
   return recentLogs == null ? t('暂时读不到运行动态') : t('暂无近期运行记录')
 }
+
+function normalizeRecentLogLevel(level) {
+  const normalized = String(level ?? '').trim().toLowerCase()
+  if (normalized === 'warning') return 'warn'
+  if (normalized === 'fatal') return 'error'
+  return normalized
+}
+
+/** Whether a recent log entry is a warning or error (shown when 「仅错误」 is active). */
+export function isRecentLogErrorOrWarn(entry) {
+  const level = normalizeRecentLogLevel(entry?.level)
+  return level === 'warn' || level === 'error'
+}
+
+/** Filters recent logs to warn/error entries when `errorsOnly` is enabled. */
+export function filterRecentLogs(entries, errorsOnly) {
+  if (!Array.isArray(entries) || !errorsOnly) return entries
+  return entries.filter(isRecentLogErrorOrWarn)
+}
+
+/** Builds a `/logs` deep link pre-filtered by source (and warn/error level when applicable). */
+export function recentLogHref(entry) {
+  const params = new URLSearchParams()
+  const source = typeof entry?.source === 'string' ? entry.source.trim() : ''
+  if (source) params.set('source', source)
+  const level = normalizeRecentLogLevel(entry?.level)
+  if (level === 'warn' || level === 'error') params.set('level', level)
+  const query = params.toString()
+  return query ? `/logs?${query}` : '/logs'
+}

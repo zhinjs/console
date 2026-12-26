@@ -79,8 +79,9 @@ import { useInboxCacheScope } from '../utils/useInboxCacheScope'
 import { ATTENTION_PATH, DASHBOARD_ATTENTION_LIMIT, attentionInstanceNotice } from './attention/attention-model.mjs'
 import { AttentionSummaryList } from './attention/AttentionSummaryList'
 import { startAttention, useAttention } from './attention/use-attention'
-import { endpointStatusLabel, endpointStatusTone, recentActivityNotice } from './dashboard-overview-model.mjs'
+import { endpointStatusLabel, endpointStatusTone, filterRecentLogs, isRecentLogErrorOrWarn, recentActivityNotice, recentLogHref } from './dashboard-overview-model.mjs'
 import { startEndpointsAndLogin, useEndpointsAndLogin, useLoginTaskTypeLabel, WaitingLoginBadge } from './scope/login-tasks'
+import { StartAccount, type AccountActionMode, type StartDecision } from './scope/start-account'
 import { mcpDashboardDetail, summarizeMcp, type McpSummary } from './introspection/mcp-status-model.mjs'
 import './attention/attention.css'
 import './dashboard.css'
@@ -414,6 +415,7 @@ export default function HomePage() {
   const canReinstall = developerMode && canRestart && hasConsolePermission('plugin.manage', access)
   const canViewStatus = hasConsolePermission('status.view', access)
   const accountsAllowed = hasConsolePermission('endpoint.view', access)
+  const canManageAccounts = hasConsolePermission('endpoint.manage', access)
   const routes = useSyncExternalStore(app.subscribe, () => app.getRoutes(), () => app.getRoutes())
   const workbenchRevision = useSyncExternalStore(subscribeAdapterWorkbenches, getAdapterWorkbenchRevision, getAdapterWorkbenchRevision)
   const accountLoginHref = useCallback(
@@ -452,6 +454,13 @@ export default function HomePage() {
   const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(first?.at ?? null)
   const [attentionDrawerOpen, setAttentionDrawerOpen] = useState(false)
   const [detailsExpanded, setDetailsExpanded] = useState(developerMode)
+  const [recentLogsErrorsOnly, setRecentLogsErrorsOnly] = useState(false)
+  const [accountAction, setAccountAction] = useState<{ adapter: string; endpoint: string; mode: AccountActionMode; attempt: number; decision: StartDecision | null } | null>(null)
+  const [accountActionBusy, setAccountActionBusy] = useState(false)
+  const triggerAccountAction = useCallback((adapter: string, endpoint: string, mode: AccountActionMode) => {
+    setAccountActionBusy(true)
+    setAccountAction((previous) => ({ adapter, endpoint, mode, attempt: (previous?.attempt ?? 0) + 1, decision: null }))
+  }, [])
   const requestRef = useRef(0)
   const requestAbortRef = useRef<AbortController | null>(null)
 
@@ -641,6 +650,14 @@ export default function HomePage() {
 
   const uptimeText = systemStatus ? formatUptime(systemStatus.uptime, i18n.locale) : null
   const accountRows = accounts.endpoints
+  const visibleRecentLogs = useMemo(
+    () => filterRecentLogs(recentLogs, recentLogsErrorsOnly),
+    [recentLogs, recentLogsErrorsOnly],
+  )
+  const recentErrorCount = useMemo(
+    () => (recentLogs ? recentLogs.filter(isRecentLogErrorOrWarn).length : 0),
+    [recentLogs],
+  )
 
   const statusHeadline = !hostAvailable
     ? i18n.t('连接异常')
@@ -876,6 +893,19 @@ export default function HomePage() {
                 </h2>
               </div>
 
+              {accountAction ? (
+                <StartAccount
+                  key={accountAction.attempt}
+                  adapter={accountAction.adapter}
+                  endpoint={accountAction.endpoint}
+                  mode={accountAction.mode}
+                  refresh={accounts.refresh}
+                  onBusyChange={setAccountActionBusy}
+                  decision={accountAction.decision}
+                  onDecide={(decision) => setAccountAction((previous) => (previous ? { ...previous, decision } : null))}
+                />
+              ) : null}
+
               {accountRows.length > 0 ? (
                 <div className={accountRows.length === 1 ? 'grid grid-cols-1 gap-4' : 'grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))]'}>
                   {accountRows.map((endpoint) => {
@@ -901,6 +931,9 @@ export default function HomePage() {
                         hasPendingLoginTask={hasTask}
                         verifyHref={verifyHref}
                         editHref={adapterManageHref(endpoint.adapter, endpoint.name)}
+                        onStart={canManageAccounts ? () => triggerAccountAction(endpoint.adapter, endpoint.name, 'start') : undefined}
+                        onRetry={canManageAccounts ? () => triggerAccountAction(endpoint.adapter, endpoint.name, 'restart') : undefined}
+                        startDisabled={accountActionBusy}
                         statusLabelOverride={
                           tone === 'ok' || tone === 'warn' || tone === 'progress' || cardEndpoint.lastError || cardEndpoint.startFailure
                             ? undefined
@@ -962,60 +995,84 @@ export default function HomePage() {
               >
                 {i18n.t('最近运行动态')}
               </h2>
-              <Link
-                to="/logs"
-                className="inline-flex items-center gap-1 rounded-md text-xs font-medium text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
-              >
-                {i18n.t('查看全部日志')}
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </Link>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-pressed={recentLogsErrorsOnly}
+                  onClick={() => setRecentLogsErrorsOnly((prev) => !prev)}
+                  className={cn(
+                    'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60',
+                    recentLogsErrorsOnly
+                      ? 'border-danger/30 bg-danger-bg text-danger'
+                      : 'border-border bg-transparent text-muted-foreground hover:bg-sunken hover:text-foreground',
+                  )}
+                >
+                  <span>{i18n.t('仅错误')}</span>
+                  {recentErrorCount > 0 ? (
+                    <span className="tabular-nums opacity-80">{recentErrorCount}</span>
+                  ) : null}
+                </button>
+                <Link
+                  to="/logs"
+                  className="inline-flex items-center gap-1 rounded-md text-xs font-medium text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                >
+                  {i18n.t('查看全部日志')}
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </div>
             </div>
 
             {!recentLogs || recentLogs.length === 0 ? (
               <p className="mt-3 text-xs text-muted-foreground">
                 {recentActivityNotice(recentLogs, optional.logReadError, (text) => i18n.t(text))}
               </p>
+            ) : !visibleRecentLogs || visibleRecentLogs.length === 0 ? (
+              <p className="mt-3 text-xs text-muted-foreground">
+                {i18n.t('最近动态中没有警告或错误日志')}
+              </p>
             ) : (
               <ul className="mt-3 divide-y divide-border">
-                {recentLogs.map((entry) => {
+                {visibleRecentLogs.map((entry) => {
                   const style = getRecentLogStyle(entry.level)
                   return (
-                    <li
-                      key={entry.id}
-                      className="console-recent-log-row -mx-2 flex items-center gap-2.5 px-2 py-2 first:pt-1 last:pb-1"
-                    >
-                      <span
-                        className={cn('h-1.5 w-1.5 shrink-0 rounded-full', style.dot)}
-                        aria-hidden="true"
-                      />
-                      <span
-                        className={cn(
-                          'shrink-0 rounded px-1.5 py-0.5 font-mono text-[11px] font-medium uppercase leading-none',
-                          style.pill,
-                        )}
+                    <li key={entry.id}>
+                      <Link
+                        to={recentLogHref(entry)}
+                        className="console-recent-log-row -mx-2 flex items-center gap-2.5 px-2 py-2 first:pt-1 last:pb-1 text-inherit no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
                       >
-                        {entry.level}
-                      </span>
-                      {entry.source ? (
                         <span
-                          className="max-w-[104px] shrink-0 truncate rounded bg-sunken px-1.5 py-0.5 font-mono text-[11px] leading-none text-muted-foreground"
-                          title={entry.source}
+                          className={cn('h-1.5 w-1.5 shrink-0 rounded-full', style.dot)}
+                          aria-hidden="true"
+                        />
+                        <span
+                          className={cn(
+                            'shrink-0 rounded px-1.5 py-0.5 font-mono text-[11px] font-medium uppercase leading-none',
+                            style.pill,
+                          )}
                         >
-                          {entry.source}
+                          {entry.level}
                         </span>
-                      ) : null}
-                      <span
-                        className="min-w-0 flex-1 truncate text-xs text-foreground/90"
-                        title={entry.message}
-                      >
-                        {entry.message}
-                      </span>
-                      <time
-                        dateTime={entry.timestamp}
-                        className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground"
-                      >
-                        {formatLogTime(entry.timestamp)}
-                      </time>
+                        {entry.source ? (
+                          <span
+                            className="max-w-[104px] shrink-0 truncate rounded bg-sunken px-1.5 py-0.5 font-mono text-[11px] leading-none text-muted-foreground"
+                            title={entry.source}
+                          >
+                            {entry.source}
+                          </span>
+                        ) : null}
+                        <span
+                          className="min-w-0 flex-1 truncate text-xs text-foreground/90"
+                          title={entry.message}
+                        >
+                          {entry.message}
+                        </span>
+                        <time
+                          dateTime={entry.timestamp}
+                          className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground"
+                        >
+                          {formatLogTime(entry.timestamp)}
+                        </time>
+                      </Link>
                     </li>
                   )
                 })}
