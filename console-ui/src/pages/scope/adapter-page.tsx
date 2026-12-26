@@ -169,10 +169,15 @@ function ConnectionManagement({ adapter, refreshKey }: { adapter: string; refres
   const view = adapterAccountsView(managed)
   // Deep-link `?edit=<endpoint>` (e.g. from the account page's 「编辑账号」 button) opens that account's editor directly.
   const editParam = searchParams.get('edit')
+  // Once per link: `edit()` re-renders with a new `managed` before the router (a transition) drops the
+  // parameter, so without this the effect opens the editor again and again until React gives up (#185).
+  const openedEdit = useRef<string | null>(null)
   useEffect(() => {
-    if (!editParam || managed?.state !== 'ready') return
+    if (!editParam) { openedEdit.current = null; return }
+    if (openedEdit.current === editParam || managed?.state !== 'ready') return
     const target = managed.rows.find(row => row.endpointId === editParam)
     if (!target || !target.can.edit || target.disabled) return
+    openedEdit.current = editParam
     target.edit()
     setSearchParams(previous => {
       const next = new URLSearchParams(previous)
