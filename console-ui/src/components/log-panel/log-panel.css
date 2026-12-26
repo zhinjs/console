@@ -26,6 +26,16 @@
 
   .console-log-panel.is-resizing { user-select: none; }
 
+  .console-log-panel .console-log-panel-workbench {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    background-image: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+
   @keyframes console-log-panel-in {
     from { opacity: 0; transform: translateY(1.5rem); }
     to { opacity: 1; transform: none; }

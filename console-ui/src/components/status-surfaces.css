@@ -34,6 +34,13 @@
   /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with card elevation */
   box-shadow: var(--zc-glass-highlight), var(--console-card-elevation);
 }
+:where(.console-card, .console-sheet-content, .console-drawer-panel) .console-receipt {
+  background-color: hsl(var(--console-sunken));
+  background-image: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
 .console-receipt--succeeded { border-color: hsl(var(--success) / 0.45); }
 .console-receipt--partial, .console-receipt--unknown, .console-receipt--confirming { border-color: hsl(var(--warning) / 0.55); }
 .console-receipt--failed, .console-receipt--mismatch { border-color: hsl(var(--destructive) / 0.4); }
