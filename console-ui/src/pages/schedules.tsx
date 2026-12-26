@@ -69,7 +69,9 @@ import { requestConsole } from '../utils/console-rpc'
 import { hasConsolePermission } from '../utils/console-access.mjs'
 import { useConsoleAccess } from '../hooks/use-console-access'
 import { useDeveloperMode } from '../hooks/useDeveloperMode'
+import { featureDisabledState } from '../utils/feature-disabled.mjs'
 import { relativeUntil } from './cron-schedule.mjs'
+import { scheduleAiGuide } from './schedule-ai-guide.mjs'
 import { buildDeliveryTarget, readTargetFields, targetSceneKind } from './schedule-delivery-target.mjs'
 import {
   VISUAL_FREQUENCIES,
@@ -520,6 +522,8 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
     return () => window.clearInterval(timer)
   }, [])
   const [persistentAvailable, setPersistentAvailable] = useState(false)
+  // Why the Host has no schedule engine; undefined until the status read answers.
+  const [scheduleOff, setScheduleOff] = useState<{ reason: string } | null | undefined>(undefined)
   const [jobStates, setJobStates] = useState<Map<string, AssistantJob['state']>>(() => new Map())
   const [cronValidation, setCronValidation] = useState<{ expression: string; valid: boolean; error?: string } | null>(null)
   const [copiedId, setCopiedId] = useState<string | null>(null)
@@ -572,9 +576,13 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
       setError(null)
       // Run status lives in the schedule status API; without it the list simply shows no enrichment.
       void apiFetch((CONSOLE_REST as Record<string, string>).SCHEDULES ?? '/api/schedules', { signal: controller.signal, cache: 'no-store' })
-        .then(async (res) => (res.ok ? validateAssistantJobs(await res.json(), i18n.locale).jobs : []))
-        .catch(() => [] as AssistantJob[])
-        .then((jobs) => { if (current()) setJobStates(new Map(jobs.map((job) => [job.id, job.state]))) })
+        .then(async (res) => (res.ok ? validateAssistantJobs(await res.json(), i18n.locale) : null))
+        .catch(() => null)
+        .then((status) => {
+          if (!current()) return
+          setJobStates(new Map((status?.jobs ?? []).map((job) => [job.id, job.state])))
+          setScheduleOff(featureDisabledState(status, i18n.locale))
+        })
     } catch (err) {
       if (current()) setError(err)
     } finally {
@@ -1094,6 +1102,13 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
 
   if (!isInboxCacheScopeActive(connectionScope)) return null
 
+  const aiGuide = scheduleAiGuide(scheduleOff, i18n.locale)
+  const aiGuideAction = !readOnly && !persistentAvailable && aiGuide.action ? (
+    <Button size="sm" asChild>
+      <Link to={aiGuide.action.to}>{aiGuide.action.label}</Link>
+    </Button>
+  ) : undefined
+
   return (
     <PageShell className="console-resource-page console-schedule-page">
       {/* Header */}
@@ -1259,10 +1274,10 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
             <ScheduleReadFailure error={error} onRetry={() => { setError(null); setLoading(true); void fetchCrons() }} />
           ) : (
             <>
-              {!readOnly && !persistentAvailable && (
+              {!readOnly && !persistentAvailable && (persistentCrons.length > 0 || memoryCrons.length > 0) && (
                 <Alert>
                   <AlertDescription>
-                    {i18n.t("未启用持久化 AI 调度，暂不可增改任务；插件任务仍可查看。")}
+                    {i18n.t("定时任务由 AI 执行，现在还不能新建或修改；插件自带的任务仍可查看。")}
                   </AlertDescription>
                 </Alert>
               )}
@@ -1276,7 +1291,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                       ? i18n.t("当前身份只能查看实例中已存在的任务")
                       : persistentAvailable
                         ? i18n.t("设定好执行时间与内容，到点后机器人会自动执行并发送到指定聊天。")
-                        : i18n.t("启用持久化 AI 调度后可在这里创建并管理定时任务。")
+                        : aiGuide.description
                   }
                   action={
                     !readOnly && persistentAvailable ? (
@@ -1284,7 +1299,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                         <Plus className="h-4 w-4" aria-hidden="true" />
                         <span>{i18n.t("新建定时任务")}</span>
                       </Button>
-                    ) : undefined
+                    ) : aiGuideAction
                   }
                   footer={
                     !readOnly && persistentAvailable ? (
@@ -1318,8 +1333,9 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                   <EmptyState
                     compact
                     icon={Clock}
-                    title={i18n.t("暂无持久化定时任务")}
-                    description={readOnly ? i18n.t("当前身份只能查看实例中已存在的任务") : persistentAvailable ? i18n.t("点击「新建任务」添加一个定时 AI 任务") : i18n.t("启用持久化 AI 调度后可在这里管理任务")}
+                    title={i18n.t("暂无 AI 定时任务")}
+                    description={readOnly ? i18n.t("当前身份只能查看实例中已存在的任务") : persistentAvailable ? i18n.t("点击「新建任务」添加一个定时 AI 任务") : aiGuide.description}
+                    action={aiGuideAction}
                   />
                 ) : visiblePersistentCrons.length === 0 ? (
                   <EmptyState compact icon={Search} title={i18n.t("没有匹配的任务")} />
