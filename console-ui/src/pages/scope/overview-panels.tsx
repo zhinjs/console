@@ -9,6 +9,8 @@ import { readEndpointError } from '../../components/endpoint-error-model.mjs'
 import { StatusState } from '../../components/StatusState'
 import { adapterHref, adapterManageHref, conversationHref, endpointHref } from '../../console-routes.mjs'
 import { getAdapterWorkbenchRevision, hasCustomAdapterWorkbench, subscribeAdapterWorkbenches } from '../../plugin-pages.mjs'
+import { useConsoleAccess } from '../../hooks/use-console-access'
+import { hasConsolePermission } from '../../utils/console-access.mjs'
 import { app } from '../../utils/console-client'
 import { endpointLifecycleLabel, endpointTransportText } from '../endpoint-presentation.mjs'
 import { ConversationKindBadge } from '../features/conversation-list'
@@ -22,6 +24,7 @@ import {
   overviewTotals, platformLabel, type AccountFilter,
 } from './scope-overview-model.mjs'
 import { WaitingLoginBadge, useEndpointsAndLogin, useLoginTaskTypeLabel, type EndpointsAndLogin } from './login-tasks'
+import { StartAccount, type StartDecision } from './start-account'
 import './scope-pages.css'
 
 /** Scrolls a section of this page into view and focuses its first control (an empty list's next step). */
@@ -120,6 +123,13 @@ export function GlobalOverview() {
   const totals = overviewTotals(adapters)
   const [filter, setFilter] = useState<AccountFilter>('all')
   const [query, setQuery] = useState('')
+  const canManage = hasConsolePermission('endpoint.manage', useConsoleAccess())
+  const [starting, setStarting] = useState<{ adapter: string; endpoint: string; attempt: number; decision: StartDecision | null } | null>(null)
+  const [startBusy, setStartBusy] = useState(false)
+  const startAccount = (adapter: string, endpoint: string) => {
+    setStartBusy(true)
+    setStarting(previous => ({ adapter, endpoint, attempt: (previous?.attempt ?? 0) + 1, decision: null }))
+  }
   const counts = accountCounts(data.endpoints, data.tasks)
   const accounts = filterAccounts(data.endpoints, { filter, query, tasks: data.tasks })
   const refresh = <Button variant="secondary" size="sm" onClick={data.refresh} disabled={data.loading}><RefreshCw className={data.loading ? 'animate-spin' : ''} />{i18n.t('刷新')}</Button>
@@ -149,6 +159,8 @@ export function GlobalOverview() {
               </label>
             </div>
           ) : null}
+          {starting ? <StartAccount key={starting.attempt} adapter={starting.adapter} endpoint={starting.endpoint} refresh={data.refresh} onBusyChange={setStartBusy}
+            decision={starting.decision} onDecide={decision => setStarting(previous => previous && { ...previous, decision })} /> : null}
           {accounts.length ? (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
               {accounts.map((endpoint) => {
@@ -166,6 +178,8 @@ export function GlobalOverview() {
                     hasPendingLoginTask={hasTask}
                     verifyHref={verifyHref}
                     editHref={adapterManageHref(endpoint.adapter, endpoint.name)}
+                    onStart={canManage ? () => startAccount(endpoint.adapter, endpoint.name) : undefined}
+                    startDisabled={startBusy}
                   />
                 )
               })}

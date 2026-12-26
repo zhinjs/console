@@ -2,7 +2,7 @@ import { createContext, useContext, type ReactNode } from 'react'
 import { Pencil, Trash2 } from 'lucide-react'
 import { AdapterAccountEditor, AdapterAccountsProvider, useAdapterAccounts, type AdapterAccountRow, type AdapterAccounts } from '@zhin.js/client'
 import { useI18n } from '../../i18n'
-import { Alert, AlertDescription, AlertTitle, Badge, Button, Switch, useConfirm } from '@zhin.js/ui'
+import { Alert, AlertDescription, AlertTitle, Badge, Button, ConfirmDialog, Switch, useConfirm } from '@zhin.js/ui'
 
 /**
  * The headless account API of `@zhin.js/client` (`AdapterAccountsProvider` / `useAdapterAccounts` /
@@ -89,7 +89,11 @@ export function ManagedAccountControls({ row }: { row: HeadlessAccountRow }) {
   )
 }
 
-/** Account-operation status above the table: result notice, migration prompt and confirmation, blocked. */
+/**
+ * Account-operation status: result notice, migration prompt and confirmation, blocked. Every page that
+ * renders the accounts itself (`hostAccounts`) must show it: an operation that needs a migration waits
+ * for the confirmation here, and the SDK page no longer draws one.
+ */
 export function ManagedAccountsStatus({ accounts }: { accounts: HeadlessAccounts }) {
   const i18n = useI18n()
   const { migration, notice } = accounts
@@ -112,16 +116,17 @@ export function ManagedAccountsStatus({ accounts }: { accounts: HeadlessAccounts
         </Alert>
       ) : null}
       {migration ? (
-        <Alert variant="warning" role="alertdialog" aria-label={i18n.t('确认迁移')} className="console-account-notice">
-          <AlertTitle>{i18n.t('确认迁移以下账号并执行本次操作？身份和历史将保留。')}</AlertTitle>
-          <AlertDescription>
-            <p className="font-mono text-xs">{migration.ids.join('、')}</p>
-            <span className="mt-2 flex flex-wrap gap-2">
-              <Button size="sm" disabled={migration.busy} onClick={() => void migration.confirm()}>{i18n.t('确认迁移')}</Button>
-              <Button size="sm" variant="secondary" disabled={migration.busy} onClick={migration.cancel}>{i18n.t('取消')}</Button>
-            </span>
-          </AlertDescription>
-        </Alert>
+        // A modal, not an inline prompt: the operation may come from the add or edit dialog, which covers the page.
+        <ConfirmDialog
+          open
+          onOpenChange={open => { if (!open && !migration.busy) migration.cancel() }}
+          title={i18n.t('确认迁移')}
+          description={i18n.t('确认迁移以下账号并执行本次操作？身份和历史将保留。')}
+          confirmLabel={i18n.t('确认迁移')}
+          onConfirm={async () => { await migration.confirm() }}
+        >
+          <p className="font-mono text-xs">{migration.ids.join('、')}</p>
+        </ConfirmDialog>
       ) : accounts.needsMigration ? (
         <Alert variant="warning" className="console-account-notice">
           <AlertTitle>{i18n.t('首次修改前需迁移账号，保留身份和历史。')}</AlertTitle>

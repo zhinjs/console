@@ -114,6 +114,8 @@ export interface BotAccountCardProps {
   onRestart?: () => void
   onRetry?: () => void
   onStart?: () => void
+  /** 「启动账号」 is waiting for a start in progress. */
+  startDisabled?: boolean
   onVerify?: () => void
   onOpenChat?: () => void
   onDelete?: () => void
@@ -165,6 +167,7 @@ export function BotAccountCard({
   onRestart,
   onRetry,
   onStart,
+  startDisabled = false,
   onVerify,
   onOpenChat,
   onDelete,
@@ -221,7 +224,7 @@ export function BotAccountCard({
   const detailHref =
     detailHrefProp ??
     hrefProp ??
-    (endpoint.adapter === 'sandbox' ? '/chat' : endpointHref(endpoint.adapter, endpoint.name))
+    endpointHref(endpoint.adapter, endpoint.name)
   const chatHref =
     chatHrefProp ??
     (endpoint.adapter === 'sandbox' ? '/chat' : endpointHref(endpoint.adapter, endpoint.name, 'chat'))
@@ -229,6 +232,8 @@ export function BotAccountCard({
     verifyHrefProp ??
     hrefProp ??
     endpointHref(endpoint.adapter, endpoint.name, 'access')
+  // Where a stopped account can be started when the card itself cannot start it.
+  const startHref = endpointHref(endpoint.adapter, endpoint.name, 'access')
   const editHref = editHrefProp ?? adapterManageHref(endpoint.adapter, endpoint.name)
 
   const telemetryCells = state === 'online' ? buildOnlineTelemetryCells(endpoint) : []
@@ -579,13 +584,13 @@ export function BotAccountCard({
               </>
             ) : state === 'stopped' ? (
               startHandler ? (
-                <Button type="button" size="sm" variant="secondary" onClick={startHandler}>
+                <Button type="button" size="sm" variant="secondary" disabled={startDisabled} onClick={startHandler}>
                   <Play className="h-3.5 w-3.5" aria-hidden="true" />
                   {i18n.t('启动账号')}
                 </Button>
               ) : (
                 <Button asChild size="sm" variant="secondary">
-                  <Link to={detailHref}>
+                  <Link to={startHref}>
                     <Play className="h-3.5 w-3.5" aria-hidden="true" />
                     {i18n.t('启动账号')}
                   </Link>
