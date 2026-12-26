@@ -483,7 +483,7 @@ function CronPageSession({ connectionScope }: { connectionScope: string }) {
           <Badge variant="secondary">{visiblePersistentCrons.length}</Badge>
         </div>
         {persistentCrons.length === 0 ? (
-          <StatusState kind="empty" illustration="tasks" title={i18n.t("暂无持久化定时任务")}
+          <StatusState kind="empty" illustration="tasks" title={i18n.t("暂无 AI 定时任务")}
             description={readOnly ? i18n.t("当前身份只能查看实例中已存在的任务") : persistentAvailable ? i18n.t("新建一个定时 AI 任务，它会按计划自动运行。") : aiGuide.description}
             action={!readOnly && persistentAvailable ? { label: i18n.t("新建定时任务"), icon: Plus, onSelect: () => setAddDialogOpen(true) } : undefined}
             actions={!readOnly && !persistentAvailable && aiGuide.action ? <Button size="sm" asChild><Link to={aiGuide.action.to}>{aiGuide.action.label}</Link></Button> : undefined} />

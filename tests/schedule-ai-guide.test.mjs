@@ -20,7 +20,7 @@ test('without AI the guide leads to the AI page; an older Host without a reason 
 
 test('with AI installed but assistant.enabled off, the guide opens that setting instead of the AI page', () => {
   const guide = scheduleAiGuide(off('assistant-disabled'))
-  assert.match(guide.description, /AI 已接入.*「助手任务」/u)
+  assert.match(guide.description, /定时任务还没有开启.*「助手任务」/u)
   assert.deepEqual(guide.action, { label: '去开启', to: ASSISTANT_SETTINGS_HREF })
   // The link selects the 「助手任务」 form on the settings page.
   const catalog = buildSettingsCatalog({}, ['assistant'], { assistant: ['assistant'] })
@@ -39,9 +39,10 @@ test('no button until the reason is known; English copy is complete', () => {
 test('both schedule pages use the guide, only for people who may write, and drop the internal wording', () => {
   for (const page of ['pages/schedules.tsx', 'pages/cron.tsx']) {
     const source = read(page)
-    assert.doesNotMatch(source, /持久化 AI 调度/u, page)
+    assert.doesNotMatch(source, /持久化 AI 调度|暂无持久化/u, page)
     assert.match(source, /!readOnly && !persistentAvailable && aiGuide\.action \? [(\s]*<Button size="sm" asChild>\s*<Link to=\{aiGuide\.action\.to\}>\{aiGuide\.action\.label\}<\/Link>/u, page)
   }
+  assert.match(read('pages/schedules.tsx'), /setScheduleOff\(featureDisabledState\(status, i18n\.locale\)\)/u)
   // 「还没有定时任务」 and the 「AI 定时任务」 section beside plugin tasks both carry the button.
   assert.equal(read('pages/schedules.tsx').match(/(?:: |action=\{)aiGuideAction\b/gu).length, 2)
 })

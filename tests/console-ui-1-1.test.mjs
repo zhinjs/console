@@ -122,7 +122,7 @@ test('empty states with a clear scene carry the library illustration and their n
     'console-ui/src/pages/workrooms.tsx': [/<EmptyState illustration="record" title=\{i18n\.t\("选择一条协作记录"\)\}/],
     'console-ui/src/pages/logs/LogWorkbench.tsx': [/<EmptyState illustration="logs" title=\{i18n\.t\("当前筛选没有日志"\)\}/],
     'console-ui/src/pages/access/audit.tsx': [/<StatusState kind="empty" illustration="logs"/],
-    'console-ui/src/pages/cron.tsx': [/<StatusState kind="empty" illustration="tasks" title=\{i18n\.t\("暂无持久化定时任务"\)\}/, /action=\{[^}]*label: i18n\.t\("新建定时任务"\)/],
+    'console-ui/src/pages/cron.tsx': [/<StatusState kind="empty" illustration="tasks" title=\{i18n\.t\("暂无 AI 定时任务"\)\}/, /action=\{[^}]*label: i18n\.t\("新建定时任务"\)/],
     'console-ui/src/pages/TaskOverview.tsx': [/<StatusState kind="empty" illustration="tasks" title=\{i18n\.t\("还没有任务"\)\}/],
     'console-ui/src/pages/assistant-jobs.tsx': [/<StatusState kind="empty" illustration="tasks" title=\{i18n\.t\("暂无任务"\)\}/],
     'console-ui/src/pages/dashboard.tsx': [/recentActivityNotice\(recentLogs, optional\.logReadError/, /i18n\.t\('还没有连接渠道'\)/],

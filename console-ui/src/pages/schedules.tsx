@@ -1333,7 +1333,7 @@ function SchedulesPageSession({ connectionScope }: { connectionScope: string }) 
                   <EmptyState
                     compact
                     icon={Clock}
-                    title={i18n.t("暂无持久化定时任务")}
+                    title={i18n.t("暂无 AI 定时任务")}
                     description={readOnly ? i18n.t("当前身份只能查看实例中已存在的任务") : persistentAvailable ? i18n.t("点击「新建任务」添加一个定时 AI 任务") : aiGuide.description}
                     action={aiGuideAction}
                   />
