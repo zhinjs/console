@@ -601,7 +601,7 @@
   }
 }
 
-/* Crisp elevated card, list, and 100% opaque overlay surfaces */
+/* Crisp elevated card, list, and liquid-glass overlay surfaces */
 .console-card,
 .console-list-group,
 .console-dialog,
@@ -611,19 +611,38 @@
   border: var(--console-border-hairline) solid hsl(var(--console-line));
 }
 
+.console-list-group {
+  border-color: var(--zc-glass-border);
+  background-color: var(--zc-glass-bg);
+  background-image: var(--zc-glass-sheen);
+  -webkit-backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
+  backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
+}
+
 .console-dialog,
 .console-sheet-content,
-.console-drawer-panel {
-  background: hsl(var(--console-surface));
+.console-drawer-panel,
+.console-command-center {
+  border-color: var(--zc-glass-border);
+  background-color: var(--zc-glass-bg-strong);
+  background-image: var(--zc-glass-sheen);
+  -webkit-backdrop-filter: blur(var(--zc-glass-blur)) saturate(145%);
+  backdrop-filter: blur(var(--zc-glass-blur)) saturate(145%);
   color: hsl(var(--console-ink));
-  box-shadow: var(--console-dialog-elevation);
+  /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with dialog elevation */
+  box-shadow: var(--zc-glass-highlight), var(--console-dialog-elevation);
   overscroll-behavior: contain;
 }
 
 .console-popover {
-  background: hsl(var(--console-surface));
+  border-color: var(--zc-glass-border);
+  background-color: var(--zc-glass-bg-strong);
+  background-image: var(--zc-glass-sheen);
+  -webkit-backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
+  backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
   color: hsl(var(--console-ink));
-  box-shadow: var(--console-popover-elevation);
+  /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with popover elevation */
+  box-shadow: var(--zc-glass-highlight), var(--console-popover-elevation);
 }
 
 .console-dialog-overlay,
@@ -672,7 +691,7 @@
 }
 
 /* Guard per xiaxia-design renew.md: never create a backdrop-filter containing block around fixed overlays. */
-:where(.console-card):has(.console-drawer-panel, [role="dialog"]) {
+:where(.console-card, .console-glass-card, .console-stat-card, .console-record-card):has(.console-drawer-panel, .console-drawer-overlay, .console-sheet-content, [role="dialog"], [role="alertdialog"]) {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
@@ -734,9 +753,10 @@
   display: inline-flex;
   align-items: center;
   border-radius: var(--console-radius-full);
-  background: var(--zc-glass-bg-strong);
-  -webkit-backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(130%);
-  backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(130%);
+  background-color: var(--zc-glass-bg-strong);
+  background-image: var(--zc-glass-sheen);
+  -webkit-backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
+  backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
   border: var(--console-border-hairline) solid var(--zc-glass-border);
   /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with elevation-1 */
   box-shadow: var(--zc-glass-highlight), var(--console-elevation-1);
@@ -747,9 +767,10 @@
 :where(.console-record-card) {
   border-radius: var(--console-card-radius);
   border: var(--console-border-hairline) solid var(--zc-glass-border);
-  background: var(--zc-glass-bg);
-  -webkit-backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(125%);
-  backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(125%);
+  background-color: var(--zc-glass-bg);
+  background-image: var(--zc-glass-sheen);
+  -webkit-backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
+  backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
   /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with card elevation */
   box-shadow: var(--zc-glass-highlight), var(--console-card-elevation);
 }
@@ -846,9 +867,11 @@ button.console-stat-card:hover {
 }
 
 .console-segmented {
-  border: var(--console-border-hairline) solid hsl(var(--console-line));
+  border: var(--console-border-hairline) solid var(--zc-glass-border);
   border-radius: var(--console-radius-3);
-  background: hsl(var(--console-surface));
+  background-color: var(--zc-glass-bg-subtle);
+  -webkit-backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(140%);
+  backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(140%);
 }
 
 .console-segment {
@@ -857,9 +880,18 @@ button.console-stat-card:hover {
 }
 
 .console-nav-icon,
-.console-tabbar,
 .console-chip {
   border: var(--console-border-hairline) solid hsl(var(--console-line));
+}
+
+.console-tabbar {
+  border: var(--console-border-hairline) solid var(--zc-glass-border);
+  background-color: var(--zc-glass-bg-strong);
+  background-image: var(--zc-glass-sheen);
+  -webkit-backdrop-filter: blur(var(--zc-glass-blur)) saturate(145%);
+  backdrop-filter: blur(var(--zc-glass-blur)) saturate(145%);
+  /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with float elevation */
+  box-shadow: var(--zc-glass-highlight), var(--console-float-elevation);
 }
 
 /* One selected state everywhere: the sidebar's (soft tint, brand text, light primary line). Solid
@@ -1252,5 +1284,29 @@ button.console-stat-card:hover {
     [data-slot="stat-grid"][data-columns="4"] > .console-stat-grid {
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
+  }
+}
+
+/* stylelint-disable-next-line console/media-queries -- prefers-reduced-transparency accessibility fallback */
+@media (prefers-reduced-transparency: reduce) {
+  :where(.console-card),
+  .console-glass-card,
+  .console-glass-pill,
+  :where(.console-stat-card),
+  :where(.console-record-card),
+  .console-dialog,
+  .console-sheet-content,
+  .console-drawer-panel,
+  .console-popover,
+  .console-command-center,
+  .console-tabbar,
+  .console-segmented,
+  .console-list-group {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  :where(.console-card) table tbody {
+    background-color: hsl(var(--console-surface));
   }
 }

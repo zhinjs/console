@@ -53,9 +53,10 @@
     min-width: 0;
     border: var(--console-border-hairline) solid var(--zc-glass-border);
     border-radius: var(--console-card-radius);
-    background: var(--zc-glass-bg);
-    -webkit-backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(130%);
-    backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(130%);
+    background-color: var(--zc-glass-bg);
+    background-image: var(--zc-glass-sheen);
+    -webkit-backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
+    backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
     padding: var(--console-space-4);
     /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with card elevation */
     box-shadow: var(--zc-glass-highlight), var(--console-card-elevation);
@@ -375,6 +376,22 @@
 
     .console-session-directory.is-open > #session-directory {
       margin-top: var(--console-space-4);
+    }
+  }
+
+  /* stylelint-disable-next-line console/media-queries -- prefers-reduced-transparency accessibility fallback */
+  @media (prefers-reduced-transparency: reduce) {
+    .console-session-directory,
+    .console-session-reading {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+
+    .console-session-reading [role='tabpanel'] .conversation-trace-toolbar,
+    .console-session-reading-head {
+      background: hsl(var(--console-surface));
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
     }
   }
 }

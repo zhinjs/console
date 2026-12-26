@@ -147,8 +147,8 @@
     width: min(17rem, 86vw);
     margin: 0;
     border-radius: 0;
-    border-right: var(--console-border-hairline) solid hsl(var(--console-line));
-    background: hsl(var(--console-surface));
+    border-right: var(--console-border-hairline) solid var(--zc-glass-border);
+    background: var(--zc-glass-bg-strong);
     transform: translateX(-100%);
     box-shadow: none;
     transition: transform var(--console-motion-slow) var(--console-ease-out), box-shadow var(--console-motion-slow) var(--console-ease-out);
@@ -857,6 +857,16 @@
     .console-nav-collapse,
     .console-nav-more-chevron,
     .console-nav-group-chevron { transition: none; }
+  }
+
+  /* stylelint-disable-next-line console/media-queries -- prefers-reduced-transparency accessibility fallback */
+  @media (prefers-reduced-transparency: reduce) {
+    .console-sidebar,
+    .console-topbar,
+    .console-nav-scrim {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
   }
 }
 

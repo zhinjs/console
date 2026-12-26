@@ -85,8 +85,9 @@
   }
 
   .console-aihub-disclosure {
+    border: var(--console-border-hairline) solid var(--zc-glass-border);
     border-radius: var(--console-radius-3);
-    background: hsl(var(--console-sunken));
+    background: var(--zc-glass-bg-subtle);
   }
 
   .console-aihub-disclosure-summary {
@@ -179,8 +180,9 @@
     justify-content: space-between;
     gap: var(--console-space-3);
     padding: var(--console-space-3) var(--console-space-4);
+    border: var(--console-border-hairline) solid var(--zc-glass-border);
     border-radius: var(--console-radius-3);
-    background: hsl(var(--console-sunken));
+    background: var(--zc-glass-bg-subtle);
   }
 
   .console-aihub-status-dot {
@@ -215,8 +217,9 @@
     display: inline-flex;
     align-items: center;
     padding: var(--console-space-1);
+    border: var(--console-border-hairline) solid var(--zc-glass-border);
     border-radius: var(--console-radius-3);
-    background: hsl(var(--console-sunken));
+    background: var(--zc-glass-bg-subtle);
     gap: var(--console-space-1);
   }
 
@@ -255,6 +258,13 @@
   @container console (width < 40rem) {
     .console-aihub-activation {
       padding: var(--console-space-4);
+    }
+  }
+
+  /* stylelint-disable-next-line console/media-queries -- prefers-reduced-transparency accessibility fallback */
+  @media (prefers-reduced-transparency: reduce) {
+    .console-aihub-activation-badge {
+      background-image: none;
     }
   }
 }

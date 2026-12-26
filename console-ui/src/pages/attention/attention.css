@@ -200,8 +200,9 @@
     height: var(--console-size-icon-button);
     flex-shrink: 0;
     place-items: center;
+    border: var(--console-border-hairline) solid var(--zc-glass-border);
     border-radius: var(--console-radius-full);
-    background: hsl(var(--console-surface));
+    background: var(--zc-glass-bg-subtle);
     color: hsl(var(--console-ink));
     box-shadow: var(--console-elevation-1);
   }

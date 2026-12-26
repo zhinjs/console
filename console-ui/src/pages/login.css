@@ -43,7 +43,7 @@
     border-radius: var(--console-radius-full);
     background: var(--zc-glass-bg-subtle);
   }
-  .console-login-modes > button { justify-content: center; gap: var(--console-space-2); }
+  .console-login-modes > button { justify-content: center; gap: var(--console-space-2); border-radius: var(--console-radius-full); }
   .console-login-modes svg { width: 15px; height: 15px; }
   .console-login-field { display: grid; gap: var(--console-space-1); min-width: 0; font-size: var(--console-text-label); font-weight: var(--console-weight-medium); }
   .console-login-field small { color: hsl(var(--muted-foreground)); font-size: var(--console-text-label); font-weight: var(--console-weight-regular); line-height: 1.5; }
@@ -62,9 +62,19 @@
   .console-login-help p { margin: var(--console-space-3) 0 0; line-height: 1.8; }
   @media (width < 48rem) {
     .console-login { padding: var(--console-space-4); }
-    .console-login-panel { padding: var(--console-space-4);
-    box-shadow: var(--console-card-elevation);
+    .console-login-panel {
+      padding: var(--console-space-4);
+      /* stylelint-disable-next-line console/scale-values -- liquid glass specular rim layered with card elevation */
+      box-shadow: var(--console-card-elevation), var(--zc-glass-highlight);
+    }
   }
+
+  /* stylelint-disable-next-line console/media-queries -- prefers-reduced-transparency accessibility fallback */
+  @media (prefers-reduced-transparency: reduce) {
+    .console-login-panel {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
   }
 }
 

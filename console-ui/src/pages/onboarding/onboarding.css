@@ -21,13 +21,13 @@
     height: 6px;
     overflow: hidden;
     border-radius: var(--console-radius-full);
-    background: var(--console-sunken);
+    background: hsl(var(--console-sunken));
   }
 
   .console-onboarding-progress-fill {
     height: 100%;
     border-radius: var(--console-radius-full);
-    background: var(--console-signal-success-fill);
+    background: hsl(var(--console-signal-success-fill));
     transition: width var(--console-motion-base) var(--console-ease-out);
   }
 
@@ -75,21 +75,21 @@
   }
 
   .console-onboarding-step-index {
-    color: var(--console-muted);
+    color: hsl(var(--console-muted));
     font-size: var(--console-text-label);
     font-weight: var(--console-weight-medium);
   }
 
   .console-onboarding-item-title {
     margin: 0;
-    color: var(--console-ink);
+    color: hsl(var(--console-ink));
     font-size: var(--console-text-body);
     font-weight: var(--console-weight-strong);
   }
 
   .console-onboarding-item-desc {
     margin: var(--console-space-1) 0 0;
-    color: var(--console-muted);
+    color: hsl(var(--console-muted));
     font-size: var(--console-text-label);
     line-height: 1.5;
   }
@@ -130,7 +130,7 @@
 
   .console-onboarding-status-note {
     margin: 0;
-    color: var(--console-muted);
+    color: hsl(var(--console-muted));
     font-size: var(--console-text-label);
   }
 
@@ -160,6 +160,13 @@
 
     .console-onboarding-item-actions {
       width: 100%;
+    }
+  }
+
+  /* stylelint-disable-next-line console/media-queries -- prefers-reduced-transparency accessibility fallback */
+  @media (prefers-reduced-transparency: reduce) {
+    .console-onboarding-item[data-current='true'] {
+      background-image: none;
     }
   }
 }

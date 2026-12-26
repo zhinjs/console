@@ -230,7 +230,7 @@ a.im-link-card:hover { border-color: hsl(var(--console-primary-line)); }
 .im-music-card-cover { position: relative; display: grid; place-items: center; width: 64px; height: 64px; flex-shrink: 0; overflow: hidden; border-radius: var(--console-radius-2); background: linear-gradient(135deg, hsl(var(--primary) / 0.85), hsl(var(--primary) / 0.45)); }
 .im-music-card-glyph { width: 28px; height: 28px; color: hsl(var(--primary-foreground)); }
 .im-music-card-cover .im-share-card-cover { position: absolute; inset: 0; }
-.im-music-card-play { z-index: 1; position: absolute; inset: auto var(--console-space-1) var(--console-space-1) auto; display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: var(--console-radius-full); background: hsl(0 0% 0% / 0.55); color: hsl(0 0% 100%); cursor: pointer; backdrop-filter: blur(4px); transition: background-color var(--console-motion-fast) var(--console-ease-out); }
+.im-music-card-play { z-index: 1; position: absolute; inset: auto var(--console-space-1) var(--console-space-1) auto; display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: var(--console-radius-full); background: hsl(0 0% 0% / 0.55); color: hsl(0 0% 100%); cursor: pointer; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); transition: background-color var(--console-motion-fast) var(--console-ease-out); }
 .im-music-card-play:hover { background: hsl(var(--primary)); }
 .im-music-card-play:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 1px; }
 .im-music-card-body { display: flex; flex-direction: column; justify-content: center; gap: var(--console-space-1); min-width: 0; flex: 1; }
@@ -519,4 +519,12 @@ a.im-link-card:hover { border-color: hsl(var(--console-primary-line)); }
   .im-message-avatar-col, .im-message-avatar-spacer { flex-basis: 32px; width: 32px; }
   .im-message-avatar { width: 32px; height: 32px; }
   .im-message-row .im-message-main { max-width: calc(100% - 80px); }
+}
+
+/* stylelint-disable-next-line console/media-queries -- prefers-reduced-transparency accessibility fallback */
+@media (prefers-reduced-transparency: reduce) {
+  .im-music-card-play {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }

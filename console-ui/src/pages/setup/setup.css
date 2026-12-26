@@ -50,4 +50,11 @@
   .console-setup-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--console-space-2); }
   .console-setup-restart, .console-setup-blocked { display: grid; gap: var(--console-space-3); font-size: var(--console-text-label); }
   .console-choice-card[data-disabled] { opacity: .7; }
+
+  /* stylelint-disable-next-line console/media-queries -- prefers-reduced-transparency accessibility fallback */
+  @media (prefers-reduced-transparency: reduce) {
+    .console-setup-steps li[data-state='current'] {
+      background-image: none;
+    }
+  }
 }

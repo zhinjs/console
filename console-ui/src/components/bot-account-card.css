@@ -519,4 +519,16 @@
     align-items: center;
     gap: var(--console-space-2);
   }
+
+  /* stylelint-disable-next-line console/media-queries -- prefers-reduced-transparency accessibility fallback */
+  @media (prefers-reduced-transparency: reduce) {
+    .console-bot-card {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+
+    .console-bot-card[data-state="online"] {
+      background-image: none;
+    }
+  }
 }

@@ -11,7 +11,22 @@
    * the docked log panel too. [data-slot] outranks the library rule whichever stylesheet loads first.
    */
   .console-toaster[data-slot="toaster"] { bottom: calc(1.5rem + var(--zc-log-panel-reserve, 0px) + var(--zc-tabbar-reserve, 0px)); }
-  .console-notice { display: flex; align-items: flex-start; gap: var(--console-space-3); padding: var(--console-space-4); border: var(--console-border-hairline) solid var(--console-border-default); border-radius: var(--console-radius-4); background: hsl(var(--console-raised)); color: hsl(var(--console-ink)); box-shadow: var(--console-elevation-3); pointer-events: auto; }
+  .console-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--console-space-3);
+    padding: var(--console-space-4);
+    border: var(--console-border-hairline) solid var(--zc-glass-border);
+    border-radius: var(--console-radius-4);
+    background-color: var(--zc-glass-bg-strong);
+    background-image: var(--zc-glass-sheen);
+    -webkit-backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
+    backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
+    color: hsl(var(--console-ink));
+    /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with elevation-3 */
+    box-shadow: var(--zc-glass-highlight), var(--console-elevation-3);
+    pointer-events: auto;
+  }
   .console-notice-icon { display: grid; place-items: center; flex: none; width: 2rem; height: 2rem; border-radius: var(--console-radius-full); background: hsl(var(--console-sunken)); color: hsl(var(--console-ink)); }
   .console-notice-icon svg { width: 1.125rem; height: 1.125rem; }
   .console-notice-success .console-notice-icon { background: hsl(var(--console-ok-bg)); color: hsl(var(--success)); }
@@ -32,6 +47,14 @@
   @media (prefers-reduced-motion: no-preference) {
     .console-notice { animation: console-notice-in var(--console-motion-base) var(--console-ease-out) both; }
     .console-notice[data-state="closing"] { animation: console-notice-out var(--console-motion-exit) var(--console-ease-exit) both; }
+  }
+
+  /* stylelint-disable-next-line console/media-queries -- prefers-reduced-transparency accessibility fallback */
+  @media (prefers-reduced-transparency: reduce) {
+    .console-notice {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
   }
 }
 
