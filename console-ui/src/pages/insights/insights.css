@@ -35,7 +35,16 @@
 .console-task-overview-sub { display: block; margin-top: var(--console-space-1); color: hsl(var(--muted-foreground)); font-size: var(--console-text-label); overflow-wrap: anywhere; }
 .console-task-overview-cards { display: none; }
 /* Plugin housekeeping, folded under the main list (zhinjs/zhin#1250). */
-.console-task-overview-internal { border: var(--console-border-hairline) solid var(--console-border-default, hsl(var(--border))); border-radius: var(--console-radius-2); background: hsl(var(--card)); }
+.console-task-overview-internal {
+  border: var(--console-border-hairline) solid var(--zc-glass-border);
+  border-radius: var(--console-radius-2);
+  background-color: var(--zc-glass-bg);
+  background-image: var(--zc-glass-sheen);
+  -webkit-backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
+  backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
+  /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with card elevation */
+  box-shadow: var(--zc-glass-highlight), var(--console-card-elevation);
+}
 .console-task-overview-internal > summary { cursor: pointer; padding: var(--console-space-3) var(--console-space-4); font-size: var(--console-text-body); font-weight: var(--console-weight-strong); }
 .console-task-overview-internal[open] > summary { border-bottom: var(--console-border-hairline) solid var(--console-border-default, hsl(var(--border))); }
 .console-task-overview-internal > .console-task-overview-table { border: 0; border-radius: 0; box-shadow: none; }
@@ -48,10 +57,20 @@
 }
 .console-task-overview-card {
   display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--console-space-1) var(--console-space-3);
-  border: var(--console-border-hairline) solid var(--console-border-default); border-radius: var(--console-card-radius);
-  background: hsl(var(--card)); padding: var(--console-space-3); font-size: var(--console-text-label);
-    box-shadow: var(--console-card-elevation);
-  }
+  border: var(--console-border-hairline) solid var(--zc-glass-border); border-radius: var(--console-card-radius);
+  background-color: var(--zc-glass-bg); background-image: var(--zc-glass-sheen);
+  -webkit-backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%); backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
+  padding: var(--console-space-3); font-size: var(--console-text-label);
+  /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with card elevation */
+  box-shadow: var(--zc-glass-highlight), var(--console-card-elevation);
+}
+.console-task-overview-internal .console-task-overview-card {
+  background-color: hsl(var(--console-sunken));
+  background-image: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
 .console-task-overview-card h3 { grid-column: 1 / -1; font-weight: var(--console-weight-strong); overflow-wrap: anywhere; }
 .console-task-overview-card dt { color: hsl(var(--muted-foreground)); font-size: var(--console-text-label); }
 .console-task-overview-card dd { min-width: 0; overflow-wrap: anywhere; }
@@ -70,4 +89,13 @@
 /* ---- 机器人状态：三项指标（Agent / 工具 / MCP），聊天账号在线情况在「能力链路」里 ---- */
 @media (width >= 40rem) {
   .console-agent-workbench .console-agent-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* stylelint-disable-next-line console/media-queries -- prefers-reduced-transparency accessibility fallback */
+@media (prefers-reduced-transparency: reduce) {
+  .console-task-overview-internal,
+  .console-task-overview-card {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }

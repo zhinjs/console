@@ -13,14 +13,28 @@
     display: flex;
     flex-direction: column;
     min-height: 0;
-    background: hsl(var(--background));
+    background-color: var(--zc-glass-bg-overlay);
     color: hsl(var(--foreground));
-    border-top: var(--console-border-hairline) solid hsl(var(--border));
+    border-top: var(--console-border-hairline) solid var(--zc-glass-border);
+    -webkit-backdrop-filter: blur(var(--zc-glass-blur)) saturate(145%);
+    backdrop-filter: blur(var(--zc-glass-blur)) saturate(145%);
+    /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with float elevation */
+    box-shadow: var(--zc-glass-highlight), var(--console-float-elevation);
     outline: none;
     animation: console-log-panel-in var(--console-motion-base) var(--console-ease-out) both;
   }
 
   .console-log-panel.is-resizing { user-select: none; }
+
+  .console-log-panel .console-log-panel-workbench {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    background-image: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
 
   @keyframes console-log-panel-in {
     from { opacity: 0; transform: translateY(1.5rem); }
@@ -326,6 +340,14 @@
     .console-log-panel.is-sheet,
     .console-log-panel-scrim { animation: none; }
     .console-log-panel-resize::after { transition: none; }
+  }
+
+  /* stylelint-disable-next-line console/media-queries -- prefers-reduced-transparency accessibility fallback */
+  @media (prefers-reduced-transparency: reduce) {
+    .console-log-panel {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
   }
 
 /* The panel takes focus on open only to move the keyboard into it; it is not a control, so no ring around the whole panel. */

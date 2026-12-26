@@ -21,13 +21,13 @@
     height: 6px;
     overflow: hidden;
     border-radius: var(--console-radius-full);
-    background: var(--console-sunken);
+    background: hsl(var(--console-sunken));
   }
 
   .console-onboarding-progress-fill {
     height: 100%;
     border-radius: var(--console-radius-full);
-    background: var(--console-signal-success-fill);
+    background: hsl(var(--console-signal-success-fill));
     transition: width var(--console-motion-base) var(--console-ease-out);
   }
 
@@ -41,14 +41,19 @@
 
   .console-onboarding-item {
     padding: var(--console-space-4);
-    border: var(--console-border-hairline) solid transparent;
+    border: var(--console-border-hairline) solid var(--zc-glass-border);
     border-radius: var(--console-radius-3);
-    background: hsl(var(--console-sunken));
-    transition: border-color var(--console-motion-fast) var(--console-ease-out);
+    background: var(--zc-glass-bg-subtle);
+    transition:
+      border-color var(--console-motion-fast) var(--console-ease-out),
+      background-color var(--console-motion-fast) var(--console-ease-out),
+      transform var(--console-motion-fast) var(--console-ease-out);
   }
 
   .console-onboarding-item[data-current='true'] {
-    border-color: hsl(var(--primary) / 0.45);
+    border-color: hsl(var(--console-primary-line));
+    background-color: var(--zc-glass-bg-strong);
+    background-image: var(--zc-hero-sheen);
   }
 
   .console-onboarding-item-main {
@@ -70,21 +75,21 @@
   }
 
   .console-onboarding-step-index {
-    color: var(--console-muted);
+    color: hsl(var(--console-muted));
     font-size: var(--console-text-label);
     font-weight: var(--console-weight-medium);
   }
 
   .console-onboarding-item-title {
     margin: 0;
-    color: var(--console-ink);
+    color: hsl(var(--console-ink));
     font-size: var(--console-text-body);
     font-weight: var(--console-weight-strong);
   }
 
   .console-onboarding-item-desc {
     margin: var(--console-space-1) 0 0;
-    color: var(--console-muted);
+    color: hsl(var(--console-muted));
     font-size: var(--console-text-label);
     line-height: 1.5;
   }
@@ -125,7 +130,7 @@
 
   .console-onboarding-status-note {
     margin: 0;
-    color: var(--console-muted);
+    color: hsl(var(--console-muted));
     font-size: var(--console-text-label);
   }
 
@@ -155,6 +160,13 @@
 
     .console-onboarding-item-actions {
       width: 100%;
+    }
+  }
+
+  /* stylelint-disable-next-line console/media-queries -- prefers-reduced-transparency accessibility fallback */
+  @media (prefers-reduced-transparency: reduce) {
+    .console-onboarding-item[data-current='true'] {
+      background-image: none;
     }
   }
 }

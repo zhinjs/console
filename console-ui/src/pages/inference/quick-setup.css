@@ -50,8 +50,8 @@
     gap: var(--console-space-1);
     padding: var(--console-space-2) var(--console-space-3);
     border-radius: var(--console-radius-2);
-    border: var(--console-border-hairline) solid hsl(var(--border));
-    background: hsl(var(--background));
+    border: var(--console-border-hairline) solid var(--zc-glass-border);
+    background-color: var(--zc-glass-bg-subtle);
     color: hsl(var(--foreground));
     text-align: left;
     cursor: pointer;
@@ -62,7 +62,7 @@
 
   .console-quick-setup-provider:hover:not(:disabled) {
     border-color: hsl(var(--primary) / 0.45);
-    background: hsl(var(--muted) / 0.45);
+    background-color: hsl(var(--muted) / 0.45);
   }
 
   .console-quick-setup-provider:focus-visible {
@@ -72,7 +72,7 @@
 
   .console-quick-setup-provider[aria-pressed='true'] {
     border-color: hsl(var(--console-primary-line) / 0.55);
-    background: hsl(var(--console-primary-soft));
+    background-color: hsl(var(--console-primary-soft));
     color: hsl(var(--console-brand-text));
   }
 

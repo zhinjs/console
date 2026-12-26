@@ -5,8 +5,11 @@
 
   .console-resource-list {
     overflow: hidden;
-    border-block: var(--console-border-hairline) solid var(--console-border-default);
-    background: hsl(var(--card));
+    border-block: var(--console-border-hairline) solid var(--zc-glass-border);
+    background-color: var(--zc-glass-bg);
+    background-image: var(--zc-glass-sheen);
+    -webkit-backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
+    backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
   }
 
   .console-resource-list.console-endpoint-list {
@@ -16,13 +19,18 @@
     overflow: visible;
     border: 0;
     background: transparent;
+    background-image: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
   }
 
   /* One panel; the rows inside are flat and split by hairlines. */
   .console-resource-list.console-schedule-list {
-    border: var(--console-border-hairline) solid hsl(var(--console-line));
+    border: var(--console-border-hairline) solid var(--zc-glass-border);
     border-radius: var(--console-card-radius);
-    box-shadow: var(--console-card-elevation);
+    /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with card elevation */
+    box-shadow: var(--zc-glass-highlight), var(--console-card-elevation);
   }
 
   .console-resource-list:empty {
@@ -132,10 +140,14 @@
     justify-content: space-between;
     gap: var(--console-space-3) var(--console-space-4);
     padding: var(--console-space-3) var(--console-space-3);
-    border: var(--console-border-hairline) solid var(--console-border-default);
+    border: var(--console-border-hairline) solid var(--zc-glass-border);
     border-radius: var(--console-card-radius);
-    background: hsl(var(--card));
-    box-shadow: var(--console-card-elevation);
+    background-color: var(--zc-glass-bg);
+    background-image: var(--zc-glass-sheen);
+    -webkit-backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
+    backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
+    /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with card elevation */
+    box-shadow: var(--zc-glass-highlight), var(--console-card-elevation);
   }
 
   .console-endpoints-filter-group {
@@ -233,10 +245,14 @@
     flex-direction: column;
     gap: var(--console-space-3);
     padding: var(--console-space-4);
-    border: var(--console-border-hairline) solid var(--console-border-default);
+    border: var(--console-border-hairline) solid var(--zc-glass-border);
     border-radius: var(--console-card-radius);
-    background: hsl(var(--card));
-    box-shadow: var(--console-card-elevation);
+    background-color: var(--zc-glass-bg);
+    background-image: var(--zc-glass-sheen);
+    -webkit-backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
+    backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
+    /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with card elevation */
+    box-shadow: var(--zc-glass-highlight), var(--console-card-elevation);
   }
 
   .console-login-task-header {
@@ -302,10 +318,14 @@
     flex-direction: column;
     gap: var(--console-space-4);
     padding: var(--console-space-4);
-    border: var(--console-border-hairline) solid var(--console-border-default);
+    border: var(--console-border-hairline) solid var(--zc-glass-border);
     border-radius: var(--console-card-radius);
-    background: hsl(var(--card));
-    box-shadow: var(--console-card-elevation);
+    background-color: var(--zc-glass-bg);
+    background-image: var(--zc-glass-sheen);
+    -webkit-backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
+    backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
+    /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with card elevation */
+    box-shadow: var(--zc-glass-highlight), var(--console-card-elevation);
   }
 
   .console-onboarding-head {
@@ -320,18 +340,27 @@
     flex-direction: column;
     justify-content: space-between;
     padding: var(--console-space-4);
-    border: var(--console-border-hairline) solid hsl(var(--console-line));
+    border: var(--console-border-hairline) solid var(--zc-glass-border);
     border-radius: var(--console-card-radius);
-    background: hsl(var(--console-surface));
-    box-shadow: var(--console-card-elevation);
+    background-color: var(--zc-glass-bg);
+    background-image: var(--zc-glass-sheen);
+    -webkit-backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
+    backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
+    /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with card elevation */
+    box-shadow: var(--zc-glass-highlight), var(--console-card-elevation);
     color: inherit;
     text-decoration: none;
     transition: border-color var(--console-motion-fast) var(--console-ease-out), background-color var(--console-motion-fast) var(--console-ease-out);
   }
 
+  .console-onboarding-launcher .console-onboarding-card {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
   .console-onboarding-card:hover {
     border-color: hsl(var(--primary) / 0.45);
-    background: hsl(var(--muted) / 0.35);
+    background-color: hsl(var(--muted) / 0.35);
   }
 
   .console-endpoint-card--add {
@@ -379,10 +408,14 @@
 
   .console-task-use-cases,
   .console-task-setup {
-    border: var(--console-border-hairline) solid var(--console-border-default);
+    border: var(--console-border-hairline) solid var(--zc-glass-border);
     border-radius: var(--console-card-radius);
-    background: hsl(var(--card));
-    box-shadow: var(--console-card-elevation);
+    background-color: var(--zc-glass-bg);
+    background-image: var(--zc-glass-sheen);
+    -webkit-backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
+    backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
+    /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with card elevation */
+    box-shadow: var(--zc-glass-highlight), var(--console-card-elevation);
   }
 
   .console-task-use-cases .console-disclosure-card {
@@ -398,16 +431,21 @@
   }
 
   .console-task-row {
-    border: var(--console-border-hairline) solid var(--console-border-default);
+    border: var(--console-border-hairline) solid var(--zc-glass-border);
     border-radius: var(--console-card-radius);
-    background: hsl(var(--card));
-    box-shadow: var(--console-card-elevation);
+    background-color: var(--zc-glass-bg);
+    background-image: var(--zc-glass-sheen);
+    -webkit-backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
+    backdrop-filter: blur(var(--zc-glass-blur-sm)) saturate(145%);
+    /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with card elevation */
+    box-shadow: var(--zc-glass-highlight), var(--console-card-elevation);
     transition: border-color var(--console-motion-fast) var(--console-ease-out), box-shadow var(--console-motion-fast) var(--console-ease-out);
   }
 
   .console-task-row:hover {
     border-color: hsl(var(--console-primary-line));
-    box-shadow: var(--console-card-elevation);
+    /* stylelint-disable-next-line console/scale-values -- glass specular rim layered with card elevation */
+    box-shadow: var(--zc-glass-highlight), var(--console-card-elevation);
   }
 
   .console-task-row-content {
@@ -416,5 +454,20 @@
 
   .console-task-form {
     box-shadow: var(--console-card-elevation);
+  }
+
+  /* stylelint-disable-next-line console/media-queries -- prefers-reduced-transparency accessibility fallback */
+  @media (prefers-reduced-transparency: reduce) {
+    .console-resource-list,
+    .console-endpoints-toolbar,
+    .console-login-task-card,
+    .console-onboarding-launcher,
+    .console-onboarding-card,
+    .console-task-use-cases,
+    .console-task-setup,
+    .console-task-row {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
   }
 }
