@@ -1,4 +1,5 @@
 import type * as React from "react"
+import { useRef } from "react"
 import * as Radix from "radix-ui"
 import { cn } from "@zhin.js/ui"
 import { X } from "lucide-react"
@@ -26,12 +27,21 @@ export function SlideOverDrawer({
   widthClassName,
 }: SlideOverDrawerProps): React.ReactElement | null {
   const i18n = useI18n()
+  const openerRef = useRef<Element | null>(null)
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="console-drawer-overlay" />
         <DialogPrimitive.Content
+          onOpenAutoFocus={() => { openerRef.current = document.activeElement }}
+          onCloseAutoFocus={(event) => {
+            // Radix only returns the focus to a Dialog.Trigger; opened by state, it would end on <body>.
+            const opener = openerRef.current
+            if (!(opener instanceof HTMLElement) || !opener.isConnected || document.activeElement !== document.body) return
+            event.preventDefault()
+            opener.focus()
+          }}
           className={cn(
             "console-drawer-panel fixed inset-x-0 bottom-0 top-auto z-50 flex h-auto max-h-[90dvh] w-full max-w-[100vw] flex-col overflow-hidden rounded-t-[var(--console-radius-7,28px)] border-0 bg-card shadow-[var(--console-dialog-elevation)] sm:inset-y-3 sm:right-3 sm:left-auto sm:h-[calc(100dvh-1.5rem)] sm:max-h-none sm:max-w-lg sm:rounded-[var(--console-radius-7,28px)] sm:border-0",
             widthClassName,
