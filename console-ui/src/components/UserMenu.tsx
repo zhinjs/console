@@ -73,7 +73,7 @@ export function UserMenu({ accountLabel, accountHref, onSignOut }: { accountLabe
           <DropdownMenuRadioGroup value={mode} onValueChange={value => setMode(value as ThemeMode)}>
             {modes.map(item => <DropdownMenuRadioItem key={item.id} value={item.id}><item.icon aria-hidden="true" />{item.label}</DropdownMenuRadioItem>)}
           </DropdownMenuRadioGroup>
-          <DropdownMenuItem onSelect={() => { window.setTimeout(() => setAppearanceOpen(true), 0) }}>
+          <DropdownMenuItem onSelect={() => setAppearanceOpen(true)}>
             <Palette aria-hidden="true" />{i18n.t('外观与配色…')}
             <span className="console-user-menu-hint" aria-hidden="true">{theme === 'dark' ? <Moon /> : <Sun />}</span>
           </DropdownMenuItem>
