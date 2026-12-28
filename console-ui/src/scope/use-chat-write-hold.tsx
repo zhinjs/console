@@ -72,7 +72,9 @@ export function useChatWriteHold<Plan extends { readonly since: number }>(page: 
       if (!result.settled) setValue(current => current === value ? { ...value, text: result.text } : current)
       else {
         setValue(current => current === value ? null : current)
-        toast.info(result.text)
+        // Roles left behind show nowhere else on the page: that notice stays until it is dismissed.
+        if (result.incomplete) toast.toast({ description: result.text, variant: 'warning', duration: 0 })
+        else toast.info(result.text)
         onSettled()
       }
     } catch {

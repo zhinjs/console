@@ -35,6 +35,8 @@ test('only an answer that says so means the write did not run', () => {
   assert.equal(chatWriteUnknown(error({ httpStatus: 502, transport: 'refused' })), true)
   assert.equal(chatWriteUnknown(error({ serverCode: 'target-owner', httpStatus: 409 })), false)
   assert.equal(chatWriteUnknown(error({ serverCode: 'instance_unavailable', httpStatus: 503, requestOutcome: 'not-dispatched' })), false)
+  assert.equal(chatWriteUnknown(error({ httpStatus: 500 })), true, 'a merge that failed half way')
+  assert.equal(chatWriteUnknown(error({ httpStatus: 404 })), false)
   let malformed
   try { readBindCode({}) } catch (caught) { malformed = caught }
   assert.equal(chatWriteUnknown(malformed), true, 'a success without the code: it may exist')
@@ -77,6 +79,7 @@ test('「核对」 a merge is applied only once the merged person is gone', () =
   const partial = members(loaded, moved([role('admin')]), later)
   assert.deepEqual(flags(partial), NOT)
   assert.match(partial.text, /没有全部移过去/)
+  assert.equal(partial.incomplete, true)
   assert.deepEqual(flags(members(loaded, moved([role('owner'), role('owner', '')]), soon)), APPLIED, 'the higher role stays')
   const linked = { ...merge, from: readPrincipal({ ...person('cp_bob', [other]), consoleLink: { consoleUserId: 'u' } }) }
   assert.deepEqual(flags(members(linked, moved([]), soon)), WAIT)
@@ -111,7 +114,7 @@ test('「核对」 a block, an unblock and the global owner', () => {
   const owner = level => ({ principal: { ...person('cp_ann', [qq], 'Ann'), roles: [{ level, key: level === 'global' ? '' : 'qq', role: 'owner' }] } })
   assert.deepEqual(flags(ownerWriteCheck(owner('global'), { principalId: 'cp_ann', name: 'Ann', since }, 'zh-CN', soon)), APPLIED)
   assert.deepEqual(flags(ownerWriteCheck(owner('adapter'), { principalId: 'cp_ann', name: 'Ann', since }, 'zh-CN', soon)), WAIT)
-  const changed = ownerWriteCheck({}, { principalId: 'cp_ann', name: 'Ann', since }, 'zh-CN', soon)
+  const changed = ownerWriteCheck({}, { principalId: 'cp_ann', name: 'Ann', since }, 'zh-CN', later)
   assert.deepEqual(flags(changed), NOT)
   assert.match(changed.text, /无法判断/)
   assert.deepEqual(flags(ownerWriteCheck({ principal: person('cp_ann', [qq], 'Ann') }, { principalId: 'cp_ann', name: 'Ann', since }, 'zh-CN', later)), NOT)

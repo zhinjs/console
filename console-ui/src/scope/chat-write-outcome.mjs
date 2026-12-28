@@ -1,4 +1,5 @@
 import { translate } from '../i18n/locale.mjs'
+import { serverCodeOf } from '../components/status-state-model.mjs'
 import { TOKEN_CREATE_SETTLE_MS, tokenCreateUnknown } from '../pages/access/token-create-outcome.mjs'
 import { principalName, readIdentityMe, readPrincipals, settlePrincipalLists } from './chat-identity-model.mjs'
 import { blockKey, settleBlockLists } from './chat-blocks-model.mjs'
@@ -8,15 +9,19 @@ import { blockKey, settleBlockLists } from './chat-blocks-model.mjs'
  * the Host may have applied them. A merge or split moves role grants and an owner grant is a
  * permission, so the page locks further writes of that kind and offers only 「核对」 (a read).
  *
- * Each check returns `{ applied, settled, text }`. `settled` unlocks; not applied sooner than
+ * Each check returns `{ applied, settled, text, incomplete? }` (`incomplete`: only a part was applied). `settled` unlocks; not applied sooner than
  * `CHAT_WRITE_SETTLE_MS` after the failure is not settled (the instance may still be applying it).
  * A reply that cannot decide (no list, or the adapter concerned did not answer) throws.
  */
 export const CHAT_WRITE_SETTLE_MS = TOKEN_CREATE_SETTLE_MS
 
-/** Whether a failed write may have been applied anyway (same rules as issuing a token). */
+/**
+ * Whether a failed write may have been applied anyway: the rules of issuing a token, plus a 500
+ * without a code. The Host merges and splits in several steps without a transaction, and answers a
+ * failure in the middle that way.
+ */
 export function chatWriteUnknown(error) {
-  return tokenCreateUnknown(error)
+  return tokenCreateUnknown(error) || (Number(error?.details?.httpStatus) === 500 && !serverCodeOf(error))
 }
 
 const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -49,6 +54,12 @@ function absent(plan, text, locale, now) {
   return notApplied(text)
 }
 
+/** Like `absent`, for a write that was applied in part and will not finish any more. */
+function partly(plan, text, locale, now) {
+  const result = absent(plan, text, locale, now)
+  return result.settled ? { ...result, incomplete: true } : result
+}
+
 /** 「核对」 a rename / split / merge from `Promise.allSettled` over `listPlan.requests` (`principalsListPlan`). */
 export function memberWriteCheck(listPlan, results, plan, locale = 'zh-CN', now = Date.now()) {
   const replies = requireList(results, 'principals')
@@ -79,7 +90,7 @@ export function memberWriteCheck(listPlan, results, plan, locale = 'zh-CN', now 
       // The Host moves the identity first, then the roles of its adapter when nobody else stays there.
       const stays = plan.principal.identities.some(item => item.adapter === plan.identity.adapter && !sameIdentity(item, plan.identity))
       const moving = stays ? [] : plan.principal.roles.filter(role => role.level !== 'global' && role.key.split('/')[0] === plan.identity.adapter)
-      if (!holdsRoles(holder, moving)) return absent(plan, translate(locale, '核对结果：{0} 已从「{1}」拆出，但聊天角色没有全部移过去。请核对两个人的角色。', [identity, name]), locale, now)
+      if (!holdsRoles(holder, moving)) return partly(plan, translate(locale, '核对结果：{0} 已从「{1}」拆出，但聊天角色没有全部移过去。请核对两个人的角色。', [identity, name]), locale, now)
       return applied(translate(locale, '核对结果：{0} 已不在「{1}」名下，拆分已经生效。', [identity, name]))
     }
     return absent(plan, translate(locale, '核对结果：{0} 仍在「{1}」名下，拆分没有生效，可以重新拆分。', [identity, name]), locale, now)
@@ -93,7 +104,7 @@ export function memberWriteCheck(listPlan, results, plan, locale = 'zh-CN', now 
   if (into && plan.from.identities.some(identity => holds(into, identity))) {
     // The Host moves the identities first (a person without any is not listed), then roles and the Console link.
     if (!holdsRoles(into, plan.from.roles) || (plan.from.consoleLink && !into.consoleLink)) {
-      return absent(plan, translate(locale, '核对结果：「{0}」的身份已在「{1}」名下，但聊天角色或 Console 链接没有全部移过去。请核对「{1}」的角色。', [principalName(plan.from), name]), locale, now)
+      return partly(plan, translate(locale, '核对结果：「{0}」的身份已在「{1}」名下，但聊天角色或 Console 链接没有全部移过去。请核对「{1}」的角色。', [principalName(plan.from), name]), locale, now)
     }
     return applied(translate(locale, '核对结果：「{0}」的身份已在「{1}」名下，归并已经生效。', [principalName(plan.from), name]))
   }
@@ -121,7 +132,7 @@ export function ownerWriteCheck(payload, plan, locale = 'zh-CN', now = Date.now(
   // `me` always says something about the caller; without a person it is a bare object.
   if (!isRecord(payload)) throw new TypeError('The identity reply is not readable')
   const { principal } = readIdentityMe(payload)
-  if (principal?.id !== plan.principalId) return notApplied(translate(locale, '核对结果：你链接的聊天身份已经变了，无法判断「{0}」是否已是全局 owner。请在聊天角色里查看。', [plan.name]))
+  if (principal?.id !== plan.principalId) return absent(plan, translate(locale, '核对结果：你链接的聊天身份已经变了，无法判断「{0}」是否已是全局 owner。请在聊天角色里查看。', [plan.name]), locale, now)
   if (principal.roles.some(role => role.role === 'owner' && role.level === 'global')) {
     return applied(translate(locale, '核对结果：「{0}」已是全局 owner，设置已经生效。', [principalName(principal)]))
   }

@@ -17,7 +17,7 @@ export interface BlockWritePlan extends Since {
   readonly label: string
 }
 export interface OwnerWritePlan extends Since { readonly principalId: string; readonly name: string }
-export interface ChatWriteCheck { readonly applied: boolean; readonly settled: boolean; readonly text: string }
+export interface ChatWriteCheck { readonly applied: boolean; readonly settled: boolean; readonly text: string; readonly incomplete?: boolean }
 
 export declare function memberWriteCheck(listPlan: PrincipalsListPlan, results: readonly PromiseSettledResult<unknown>[], plan: MemberWritePlan, locale?: string, now?: number): ChatWriteCheck
 export declare function blockWriteCheck(requests: readonly { key?: string }[], results: readonly PromiseSettledResult<unknown>[], adapters: readonly string[], plan: BlockWritePlan, locale?: string, now?: number): ChatWriteCheck
