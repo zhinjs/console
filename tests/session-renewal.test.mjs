@@ -29,13 +29,19 @@ async function signedIn(t, { persistent = true } = {}) {
     const items = new Map()
     return { getItem: key => items.get(key) ?? null, setItem: (key, value) => items.set(key, value), removeItem: key => items.delete(key) }
   }
-  const events = []
+  const events = [], passwordTokens = []
   let answerPassword
+  const window = Object.assign(new EventTarget(), { location: { origin: 'https://console.invalid' } })
+  window.addEventListener('zhin:auth-required', event => events.push(event.type))
   const browser = {
     localStorage: storage(), sessionStorage: storage(),
-    window: { location: { origin: 'https://console.invalid' }, dispatchEvent: event => { events.push(event.type); return true } },
+    window,
     // Every request but the password change meets the revoked session.
-    fetch: url => String(url).endsWith('/auth/password') ? new Promise(resolve => { answerPassword = resolve }) : Promise.resolve(unauthorized()),
+    fetch: (url, init) => {
+      if (!String(url).endsWith('/auth/password')) return Promise.resolve(unauthorized())
+      passwordTokens.push(init.headers.get('authorization'))
+      return new Promise(resolve => { answerPassword = resolve })
+    },
   }
   for (const [name, value] of Object.entries(browser)) {
     const previous = Object.getOwnPropertyDescriptor(globalThis, name)
@@ -57,7 +63,7 @@ async function signedIn(t, { persistent = true } = {}) {
   auth.setApiBase('https://host.invalid')
   auth.setToken('old', persistent)
   t.after(() => client.resetConsoleClient())
-  return { auth, api, events, answerPassword: reply => answerPassword(reply), transport: client.getConsoleTransport() }
+  return { auth, api, events, passwordTokens, answerPassword: reply => answerPassword(reply), transport: client.getConsoleTransport() }
 }
 
 const readers = {
@@ -102,6 +108,7 @@ test('another tab that met the 401 first cleared the shared credential: the new 
   const s = await signedIn(t)
   const change = s.api.changeOwnPassword('old-password', 'new-password-1')
   localStorage.removeItem('zhin_api_token')
+  await settle()
   s.answerPassword(changed())
   await change
   assert.equal(s.auth.getToken(), 'new')
@@ -112,6 +119,7 @@ test('signing out, or signing in elsewhere, while the password changes is not un
   const s = await signedIn(t)
   let change = s.api.changeOwnPassword('old-password', 'new-password-1')
   s.auth.notifyAuthRequired()
+  await settle()
   s.answerPassword(changed())
   await change
   assert.equal(s.auth.getToken(), null)
@@ -119,7 +127,35 @@ test('signing out, or signing in elsewhere, while the password changes is not un
   s.auth.setToken('old')
   change = s.api.changeOwnPassword('old-password', 'new-password-1')
   s.auth.setToken('someone-else')
+  await settle()
   s.answerPassword(changed())
   await change
   assert.equal(s.auth.getToken(), 'someone-else')
+})
+
+test('a second change waits for the first and is sent with the session it got', async t => {
+  const s = await signedIn(t)
+  const first = s.api.changeOwnPassword('old-password', 'new-password-1')
+  const second = s.api.changeOwnPassword('old-password', 'new-password-2')
+  await settle()
+  assert.deepEqual(s.passwordTokens, ['Bearer old'])
+  s.answerPassword(changed())
+  assert.equal((await first).ok, true)
+  await settle()
+  assert.deepEqual(s.passwordTokens, ['Bearer old', 'Bearer new'])
+  s.answerPassword(unauthorized())
+  assert.equal((await second).code, 'unauthorized')
+  assert.equal(s.auth.getToken(), 'new')
+  assert.deepEqual(s.events, [])
+})
+
+test('an SDK REST helper that signs out by itself leaves no credential behind the login page', async t => {
+  const s = await signedIn(t)
+  const { apiFetch } = await import('../node_modules/@zhin.js/client/dist/console-utils/remoteApi.js')
+  const change = s.api.changeOwnPassword('old-password', 'new-password-1')
+  await apiFetch('/api/x')
+  assert.deepEqual(s.events, ['zhin:auth-required'])
+  s.answerPassword(changed())
+  await change
+  assert.equal(s.auth.getToken(), null)
 })

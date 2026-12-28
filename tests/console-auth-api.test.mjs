@@ -22,8 +22,8 @@ function harness(routes, { apiBase = 'http://host', token = 'session-1', healthy
     stripApiBaseUrlFromQuery() {},
     // The real ones, including 401s that arrive meanwhile: tests/session-renewal.test.mjs.
     endRejectedSession: async ({ apiBase, token }) => { if (state.apiBase === apiBase && state.token === token) auth.notifyAuthRequired() },
-    renewSession: async (_context, request, issuedToken) => {
-      const result = await request()
+    renewSession: async (request, issuedToken) => {
+      const result = await request(auth.captureApiRequestContext())
       if (issuedToken(result)) state.token = issuedToken(result)
       return result
     },

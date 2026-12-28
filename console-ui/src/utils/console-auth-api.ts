@@ -176,8 +176,7 @@ export async function signOut(me: ConsoleMe | null): Promise<void> {
 
 /** `POST /auth/password`. A session caller gets a new session token, which replaces the old one. */
 export async function changeOwnPassword(currentPassword: string, newPassword: string): Promise<AuthResult<ConsolePasswordChanged>> {
-  const context = captureApiRequestContext()
-  return renewSession(context, async () => {
+  return renewSession(async context => {
     const result = await sessionCall<ConsolePasswordChanged>(R.PASSWORD, {
       method: 'POST', body: { currentPassword, newPassword }, expireOn401: false,
     }, context)
