@@ -152,20 +152,25 @@ const HASHED_SESSION_KEY = /^[a-z][a-z-]*:v\d+:[0-9a-f]{16,}$/u
 const text = value => (typeof value === 'string' && value.trim() ? value.trim() : '')
 const record = value => !!value && typeof value === 'object' && !Array.isArray(value)
 
+/** The Host's internal endpoint identity (`<plugin>\0<feature>\0<name>`): never an account id. */
+const accountId = value => { const id = text(value); return id.includes('\0') ? '' : id }
+
 /**
  * Where a trace-archive session row came from, read from the fields the Host records about it:
  * `origin` (a turn's `ToolInvocationOrigin`: `{ kind: 'im', platform, endpoint, scope, sceneId,
- * conversation? }`), else top-level `platform` / `endpoint`. Returns
+ * conversation? }`), else top-level `platform` / `endpoint`. The adapter and the account are
+ * `origin.platform` / `origin.endpoint`: `origin.conversation.endpoint.id` is the Host's internal
+ * endpoint identity, which matches no account (#64 `session-origin-followup`). Returns
  * `{ im: false }` for a non-IM origin (schedule, HTTP, …), `{ im: true, adapter, endpoint?, kind?, id?, name? }`
- * for an IM one, or null when the row says nothing (today's Hosts, zhinjs/zhin#1250).
+ * for an IM one, or null when the row says nothing (older traces and Hosts).
  */
 export function sessionRowOrigin(row) {
   const origin = record(row?.origin) ? row.origin : null
   if (origin && text(origin.kind) && origin.kind !== 'im') return { im: false }
   const conversation = record(origin?.conversation) ? origin.conversation : null
-  const adapter = text(conversation?.endpoint?.adapter) || text(origin?.platform) || text(row?.platform) || text(row?.adapter)
+  const adapter = text(origin?.platform) || text(conversation?.endpoint?.adapter) || text(row?.platform) || text(row?.adapter)
   if (!adapter) return null
-  const endpoint = text(conversation?.endpoint?.id) || text(origin?.endpoint) || text(row?.endpoint) || text(row?.endpoint_id)
+  const endpoint = accountId(origin?.endpoint) || accountId(conversation?.endpoint?.id) || accountId(row?.endpoint) || accountId(row?.endpoint_id)
   let kind = IM_KINDS.has(conversation?.kind) ? conversation.kind : IM_KINDS.has(origin?.scope) ? origin.scope : ''
   let id = text(conversation?.id)
   if (!id && kind) {
@@ -175,6 +180,12 @@ export function sessionRowOrigin(row) {
   if (!id) kind = ''
   const name = text(conversation?.name)
   return { im: true, adapter, ...(endpoint ? { endpoint } : {}), ...(kind ? { kind, id } : {}), ...(name ? { name } : {}) }
+}
+
+/** Origins of a row: its latest chat's, then those of the other chats a multi-chat session lists (`conversations`). */
+function sessionRowOrigins(row) {
+  const chats = Array.isArray(row?.conversations) ? row.conversations : []
+  return [sessionRowOrigin(row), ...chats.map(sessionRowOrigin)].filter(Boolean)
 }
 
 /** `in` / `out` of the scope, or `unknown` when the row does not say enough to tell. */
@@ -198,10 +209,14 @@ function originInScope(origin, scope, level) {
 export function sessionRowInScope(row, scope) {
   const level = scopeLevel(scope)
   const key = typeof row?.session_key === 'string' ? row.session_key : ''
-  const origin = sessionRowOrigin(row)
+  const origins = sessionRowOrigins(row)
   const hashed = HASHED_SESSION_KEY.test(key)
-  if (level === 'global') return origin?.im || hashed || sessionConversationScope(key) ? 'in' : 'out'
-  if (origin) return originInScope(origin, scope, level)
+  if (level === 'global') return origins.some(origin => origin.im) || hashed || sessionConversationScope(key) ? 'in' : 'out'
+  if (origins.length) {
+    // One session may hold several chats: it belongs to the scope when any of them does.
+    const verdicts = origins.map(origin => originInScope(origin, scope, level))
+    return verdicts.includes('in') ? 'in' : verdicts.includes('unknown') ? 'unknown' : 'out'
+  }
   if (sessionConversationScope(key)) return sessionKeyInScope(key, scope) ? 'in' : 'out'
   return hashed ? 'unknown' : 'out'
 }
@@ -233,7 +248,10 @@ export function scopeSessionRecords(body, scope, limit = 8) {
   }
   matched.sort((a, b) => b.last_started_at - a.last_started_at)
   const view = row => {
-    const origin = sessionRowOrigin(row)
+    // The chat that placed the row here (a multi-chat session's latest chat may be elsewhere).
+    const origins = sessionRowOrigins(row)
+    const level = scopeLevel(scope)
+    const origin = (level === 'global' ? undefined : origins.find(value => originInScope(value, scope, level) === 'in')) ?? origins[0]
     const im = origin?.im ? origin : null
     const conversation = im?.endpoint && im.kind
       ? { level: 'conversation', adapter: im.adapter, endpoint: im.endpoint, kind: im.kind, id: im.id }
@@ -243,4 +261,34 @@ export function scopeSessionRecords(body, scope, limit = 8) {
   }
   const state = matched.length ? 'matched' : unattributed ? 'unattributed' : 'empty'
   return { state, rows: matched.slice(0, Math.max(0, limit)).map(view), total: matched.length, unattributed }
+}
+
+/** Address key of an IM origin (`platform:endpoint:kind:id`), '' when it does not name one chat exactly. */
+function originAddressKey(origin) {
+  if (!origin?.im || !origin.endpoint || !origin.kind) return ''
+  const key = formatConversationSessionKey({ adapter: origin.adapter, endpointKey: origin.endpoint, kind: origin.kind, id: origin.id })
+  const parsed = parseConversationSessionKey(key)
+  // An account id holding `:` cannot be written as a key: reading it would open another chat.
+  return parsed && parsed.adapter === origin.adapter && parsed.endpointKey === origin.endpoint && parsed.kind === origin.kind && parsed.id === origin.id ? key : ''
+}
+
+/**
+ * The chats a session's turns came from, by the origins the Host recorded: the session row's
+ * (`origin`, and `conversations` when there are several, most recent first), then its turns'
+ * (`/trace-archive/turns`, newest first). One entry per chat: `{ key, adapter, endpoint, kind, id, name }`,
+ * `key` being the address key its history is read by. Empty without a recorded origin.
+ */
+export function sessionChats(row, turns = []) {
+  const chats = new Map()
+  for (const source of [...(Array.isArray(row?.conversations) ? row.conversations : []), row, ...turns]) {
+    const origin = sessionRowOrigin(source)
+    const key = originAddressKey(origin)
+    if (!key) continue
+    const label = text(source.scene_label) || (origin.kind === 'private' ? text(source.principal?.display_name) : '')
+    const name = origin.name || (label === origin.id ? '' : label)
+    const known = chats.get(key)
+    if (!known) chats.set(key, { key, adapter: origin.adapter, endpoint: origin.endpoint, kind: origin.kind, id: origin.id, name })
+    else if (!known.name && name) known.name = name
+  }
+  return [...chats.values()]
 }

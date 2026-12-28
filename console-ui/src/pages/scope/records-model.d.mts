@@ -40,3 +40,14 @@ export interface ScopeSessionRecords {
   readonly unattributed: number
 }
 export declare function scopeSessionRecords(body: unknown, scope: Scope, limit?: number): ScopeSessionRecords
+/** One chat a session's turns came from; `key` is the address key its history is read by. */
+export interface SessionChat {
+  readonly key: string
+  readonly adapter: string
+  readonly endpoint: string
+  readonly kind: 'private' | 'group' | 'channel'
+  readonly id: string
+  /** '' when the record kept no name. */
+  readonly name: string
+}
+export declare function sessionChats(row: unknown, turns?: readonly unknown[]): SessionChat[]

@@ -2734,7 +2734,7 @@ export const englishMessages = Object.freeze({
   "当前模型不可用": "Current model unavailable",
   "重新读取会话模型": "Reload session model",
   "已保存，下一回合生效。": "Saved. Takes effect on the next turn.",
-  "请使用关联此会话的个人身份登录。": "Sign in with the personal identity linked to this session.",
+  "要修改这个会话使用的模型，请用关联它的个人身份登录。": "To change the model this session uses, sign in with the personal identity linked to it.",
   "断开 {0}？": "Disconnect {0}?",
   "在途模型请求将取消；账号和模型配置保留。": "In-flight model requests are cancelled; the account and model configuration are kept.",
   "请先在模型中删除或调整该账号关联的模型，再删除账号。": "Delete or reassign the models linked to this account under Models before deleting the account.",
