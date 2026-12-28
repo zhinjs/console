@@ -3,8 +3,8 @@
  * Every call resolves to an `AuthResult`; nothing here throws on HTTP errors.
  */
 import {
-  captureApiRequestContext, clearRuntimeToken, getApiBase, getToken, isTokenPersistent, normalizeApiBase, notifyAuthRequired,
-  probeHealth, setApiBase, setToken, stripApiBaseUrlFromQuery, type ApiRequestContext,
+  captureApiRequestContext, clearRuntimeToken, endRejectedSession, isTokenPersistent, normalizeApiBase, notifyAuthRequired,
+  probeHealth, renewSession, setApiBase, setToken, stripApiBaseUrlFromQuery, type ApiRequestContext,
 } from './auth'
 import {
   CONSOLE_AUTH_ROUTES as R, ONBOARDING_RPC, authUrl, invalidReplyResult, readAuthResponse, readMe, unreachableResult,
@@ -52,9 +52,8 @@ async function call<T>(apiBase: string, route: string, options: CallOptions = {}
   try { body = await response.json() } catch { body = undefined }
   const result = readAuthResponse<T>({ status: response.status, body, retryAfter: response.headers.get('retry-after') })
   // Only the credential that made the request may be expired by its answer.
-  if (!result.ok && result.status === 401 && options.expireOn401 && options.token
-    && getApiBase() === normalizeApiBase(apiBase) && getToken() === options.token) {
-    notifyAuthRequired()
+  if (!result.ok && result.status === 401 && options.expireOn401 && options.token) {
+    await endRejectedSession({ apiBase: normalizeApiBase(apiBase), token: options.token })
   }
   return result
 }
@@ -177,17 +176,12 @@ export async function signOut(me: ConsoleMe | null): Promise<void> {
 
 /** `POST /auth/password`. A session caller gets a new session token, which replaces the old one. */
 export async function changeOwnPassword(currentPassword: string, newPassword: string): Promise<AuthResult<ConsolePasswordChanged>> {
-  const context = captureApiRequestContext()
-  const result = await sessionCall<ConsolePasswordChanged>(R.PASSWORD, {
-    method: 'POST', body: { currentPassword, newPassword }, expireOn401: false,
-  }, context)
-  if (result.ok && result.data?.changed !== true) return invalidReplyResult(result.status)
-  if (result.ok && typeof result.data?.token === 'string' && result.data.token
-    && getApiBase() === context.apiBase && getToken() === context.token) {
-    // Keep the storage the person chose at sign-in (persistent vs. this browser session).
-    setToken(result.data.token, isTokenPersistent())
-  }
-  return result
+  return renewSession(async context => {
+    const result = await sessionCall<ConsolePasswordChanged>(R.PASSWORD, {
+      method: 'POST', body: { currentPassword, newPassword }, expireOn401: false,
+    }, context)
+    return result.ok && result.data?.changed !== true ? invalidReplyResult(result.status) : result
+  }, result => result.ok && typeof result.data?.token === 'string' && result.data.token ? result.data.token : null)
 }
 
 export async function listOwnTokens(): Promise<AuthResult<readonly ConsoleApiTokenView[]>> {

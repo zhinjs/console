@@ -15,11 +15,18 @@ function harness(routes, { apiBase = 'http://host', token = 'session-1', healthy
   const calls = { requests: [], me: [], expired: 0, legacy: 0, rpc: [] }
   const auth = {
     captureApiRequestContext: () => ({ apiBase: state.apiBase, token: state.token }),
-    clearRuntimeToken() {}, getApiBase: () => state.apiBase, getToken: () => state.token, isTokenPersistent: () => state.persistent,
+    clearRuntimeToken() {}, isTokenPersistent: () => state.persistent,
     normalizeApiBase: value => value.trim().replace(/\/+$/, ''), notifyAuthRequired() { calls.expired++; state.token = null },
     probeHealth: async () => healthy ? { ok: true } : { ok: false, message: 'down' },
     setApiBase: value => { state.apiBase = value }, setToken: (value, persistent) => { state.token = value; state.persistent = persistent },
     stripApiBaseUrlFromQuery() {},
+    // The real ones, including 401s that arrive meanwhile: tests/session-renewal.test.mjs.
+    endRejectedSession: async ({ apiBase, token }) => { if (state.apiBase === apiBase && state.token === token) auth.notifyAuthRequired() },
+    renewSession: async (request, issuedToken) => {
+      const result = await request(auth.captureApiRequestContext())
+      if (issuedToken(result)) state.token = issuedToken(result)
+      return result
+    },
   }
   const session = { setConsoleMe: me => calls.me.push(me), setLegacySession: () => { calls.legacy++ } }
   const rpc = { requestConsole: async request => { calls.rpc.push(request); return undefined } }

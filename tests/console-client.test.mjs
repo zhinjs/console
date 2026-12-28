@@ -26,8 +26,11 @@ function fixture() {
     },
   }
   const auth = {
-    getApiBase: () => session.apiBase, getToken: () => session.token,
-    notifyAuthRequired: () => { cleared.push('auth-required'); session = { ...session, token: null } },
+    getApiBase: () => session.apiBase,
+    endRejectedSession: async ({ apiBase, token }) => {
+      if (!token || session.apiBase !== apiBase || session.token !== token) return
+      cleared.push('auth-required'); session = { ...session, token: null }
+    },
     observeHostGatewayReply: response => observed.push(response.status),
   }
   const observed = []

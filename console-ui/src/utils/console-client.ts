@@ -4,7 +4,7 @@ import {
   type ConsoleClient,
   type ConsoleTransport,
 } from '@zhin.js/client'
-import { getApiBase, getToken, notifyAuthRequired, observeHostGatewayReply } from './auth'
+import { endRejectedSession, getApiBase, observeHostGatewayReply } from './auth'
 import { capturingFetch } from './rpc-reply-capture.mjs'
 import { isEventStreamUrl, reportEventStreamReply } from './event-stream-status.mjs'
 
@@ -43,9 +43,7 @@ const transportFetch: typeof fetch = async (input, init) => {
   }
   if (stream) reportEventStreamReply({ status: response.status, contentType: response.headers?.get?.('content-type') ?? null }, url)
   observeHostGatewayReply(response)
-  if (response.status === 401 && token && getApiBase() === apiBase && getToken() === token) {
-    notifyAuthRequired()
-  }
+  if (response.status === 401) await endRejectedSession({ apiBase, token })
   return response
 }
 
