@@ -227,7 +227,7 @@ test('no iamRequest call reads a listing past that check', () => {
 test('own account: a missing list is a failed read, an unanswered revoke is unknown', async () => {
   const realFetch = globalThis.fetch
   const api = load('utils/console-auth-api.ts', {
-    './auth': { captureApiRequestContext: () => ({ apiBase: 'http://h', token: 't' }), getApiBase: () => 'http://h', getToken: () => 't', normalizeApiBase: String, notifyAuthRequired() {} },
+    './auth': { captureApiRequestContext: () => ({ apiBase: 'http://h', token: 't' }), isTokenPersistent: () => true, normalizeApiBase: String, notifyAuthRequired() {}, endRejectedSession: async () => {}, renewSession: (_context, request) => request() },
     './console-auth-model.mjs': authModel, './console-session.mjs': {}, './console-rpc': {},
   })
   try {

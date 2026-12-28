@@ -182,7 +182,47 @@ export function reconcileAuthWithApiBase(incomingApiBase: string | null): {
   return { authed: false, loginApiBase: stored }
 }
 
+/** Set while the Host is replacing the current session (own password change); see `renewSession`. */
+let renewal: { readonly context: ApiRequestContext; readonly settled: Promise<unknown> } | null = null
+
+/**
+ * Runs `request`, which makes the Host revoke the session in `context` and issue a new one, and stores the
+ * new token it resolves to (null: none issued). The Host revokes first, so other requests may be answered 401
+ * before the new token arrives: `endRejectedSession` holds those until this settles.
+ */
+export async function renewSession<T>(
+  context: ApiRequestContext, request: () => Promise<T>, issuedToken: (result: T) => string | null,
+): Promise<T> {
+  // Keep the storage the person chose at sign-in (persistent vs. this browser session).
+  const persistent = isTokenPersistent()
+  const running = request().then(result => {
+    const token = issuedToken(result)
+    // `renewal` is dropped when this tab signs out meanwhile. A missing token alone is another tab sharing
+    // the storage that already met a 401.
+    const current = getToken()
+    if (token && renewal === own && getApiBase() === context.apiBase && (current === context.token || current === null)) {
+      setToken(token, persistent)
+    }
+    return result
+  }).finally(() => { if (renewal === own) renewal = null })
+  const own = { context, settled: running.catch(() => undefined) }
+  renewal = own
+  return running
+}
+
+/**
+ * The one reaction to a 401 on a request sent with `context`: sign out, unless that credential is no longer
+ * the current one. While the Host is replacing it, waits for the outcome first, so callers must await this
+ * before handing the reply on (the SDK reacts to a 401 by itself).
+ */
+export async function endRejectedSession({ apiBase, token }: ApiRequestContext): Promise<void> {
+  const isCurrent = () => token !== null && getApiBase() === apiBase && getToken() === token
+  if (renewal && renewal.context.apiBase === apiBase && renewal.context.token === token) await renewal.settled
+  if (isCurrent()) notifyAuthRequired()
+}
+
 export function notifyAuthRequired(): void {
+  renewal = null
   // 预置的 runtime token 过期后同样要失效，否则 getToken() 永远优先命中它，造成 401 死循环；
   // 重新登录（verifyAndStoreCredentials 成功）会再次写入新的 token。
   clearRuntimeToken()
@@ -406,9 +446,7 @@ export async function apiFetch(
 
   const res = await fetch(url, { ...init, headers })
   // An old connection's response must not invalidate a newer Host or credential.
-  if (res.status === 401 && belongsToHost && token && getApiBase() === apiBase && getToken() === token) {
-    notifyAuthRequired()
-  }
+  if (res.status === 401 && belongsToHost) await endRejectedSession({ apiBase, token })
   if (belongsToHost) observeHostGatewayReply(res)
   return res
 }
