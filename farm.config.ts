@@ -62,6 +62,7 @@ export default defineConfig({
     // builds (cold and warm) and `farm start` pass with the socket present.
     persistentCache: true,
     define: buildEnv,
+    runtime: { plugins: [path.join(siteRoot, "scripts/farm-runtime-dynamic-import.mjs")] },
     partialBundling: {
       // Every page uses its own handful of these. One file each keeps 首页 from asking for a hundred small
       // ones. (`enforceTargetConcurrentRequests` merges style sheets out of order and breaks the layout.)
