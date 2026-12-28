@@ -29,12 +29,12 @@ async function failure(t, request = { type: 'feature.set-enabled' }) {
 
 const submitting = { phase: 'submitting', plan: { title: 'x' } }
 
-test('the published SDK keeps the Host code but loses lockedBy, requestOutcome, the status and Retry-After (what the Console has to work around)', async () => {
-  // Since @zhin.js/client 1.1.32 the SDK reads `code` / `errors` / `missingEnv` into `details`; the rest still needs the capture.
+test('the published SDK keeps the Host code and the status but loses lockedBy, requestOutcome and Retry-After (what the Console has to work around)', async () => {
+  // The SDK reads `code` / `errors` / `missingEnv` (since 1.1.32) and the HTTP status (since 1.5.27) into `details`; the rest still needs the capture.
   const plain = new ConsoleTransport({ fetch: async () => json(503, { success: false, code: 'instance_unavailable', requestOutcome: 'not-dispatched', lockedBy: 'adapter', error: '不可用' }, { 'retry-after': '7' }) })
   const error = await plain.sendRequest({ type: 'feature.set-enabled' }).catch(caught => caught)
   assert.ok(error instanceof ConsoleTransportError)
-  assert.deepEqual([error.code, error.message, error.details], ['SERVER_ERROR', '不可用', { serverCode: 'instance_unavailable' }])
+  assert.deepEqual([error.code, error.message, error.details], ['SERVER_ERROR', '不可用', { httpStatus: 503, serverCode: 'instance_unavailable' }])
 })
 
 test('a timeout, a network failure and an unreadable reply are 结果未知 / 断连, never 未执行', async () => {
