@@ -4,7 +4,7 @@ import {
   type ConsoleClient,
   type ConsoleTransport,
 } from '@zhin.js/client'
-import { captureApiRequestContext, clearRuntimeToken, clearToken, getApiBase, getToken, observeHostGatewayReply } from './auth'
+import { captureApiRequestContext, getApiBase, getToken, notifyAuthRequired, observeHostGatewayReply } from './auth'
 import { capturingFetch } from './rpc-reply-capture.mjs'
 import { isEventStreamUrl, reportEventStreamReply } from './event-stream-status.mjs'
 
@@ -20,8 +20,9 @@ function runtimeEnv(): 'development' | 'production' {
 }
 
 /**
- * The transport raises `zhin:auth-required` on a 401 but leaves the credential in place.
- * Drop a rejected credential first (as `apiFetch` does) so the next load does not retry it.
+ * A 401 ends the session here, as in `apiFetch`: drop the rejected credential and raise `zhin:auth-required`
+ * together. The SDK's own 401 reaction ignores a credential that is no longer the current one, so clearing
+ * it without the event would leave the page signed in until the next 401; it also misses a 401 without JSON.
  * Its 502 / 503 / 504 `instance_*` replies reach the 实例不可用 banner like `apiFetch`'s do. RPC replies are
  * also recorded (`capturingFetch`) so `requestConsole` keeps the Host's code and Retry-After the SDK drops.
  */
@@ -40,8 +41,7 @@ const transportFetch: typeof fetch = async (input, init) => {
   if (stream) reportEventStreamReply({ status: response.status, contentType: response.headers?.get?.('content-type') ?? null }, url)
   observeHostGatewayReply(response)
   if (response.status === 401 && token && getApiBase() === apiBase && getToken() === token) {
-    clearRuntimeToken()
-    clearToken()
+    notifyAuthRequired()
   }
   return response
 }
