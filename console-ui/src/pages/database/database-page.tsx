@@ -35,7 +35,7 @@ export default function DatabasePage() {
   const readOnly = !hasConsolePermission('ops.database.write')
   const canSchema = hasConsolePermission('ops.database.schema')
   const {
-    info, tables, loaded, loading, error,
+    info, tables, loaded, loading, error, errorCause,
     loadInfo, loadTables, dropTable,
     select, insert, update, remove,
     kvGet, kvSet, kvDelete, kvEntries,
@@ -99,7 +99,7 @@ export default function DatabasePage() {
       />
 
       {error && (
-        <OpsLoadState error={error} resource={i18n.t("数据库信息")} permissions={['ops.database.read']} onRetry={refreshAll} />
+        <OpsLoadState error={error} cause={errorCause} resource={i18n.t("数据库信息")} permissions={['ops.database.read']} onRetry={refreshAll} />
       )}
 
       <DdlCheckNotice controller={dropCheck} />

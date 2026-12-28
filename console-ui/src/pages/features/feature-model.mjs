@@ -8,9 +8,17 @@ import {
   parseFeatureConversationKey, unescapeFeatureConversationId,
 } from '@zhin.js/console'
 import { translate } from '../../i18n/locale.mjs'
+import { serverCodeOf } from '../../components/status-state-model.mjs'
 
-/** How a failed `feature.*` call should be read. */
+/** How a failed `feature.*` call should be read: by the Host's code and HTTP status, else (text only) by its words. */
 export function classifyFeatureRpcError(error) {
+  const code = serverCodeOf(error)
+  // `unmapped` is a 403 too: the Host has no permission registered for an RPC it does not know.
+  if (code === 'unknown_rpc' || code === 'unmapped' || code === 'unsupported') return 'unsupported'
+  const status = Number(error?.details?.httpStatus)
+  // A 401 is an ended session, not a missing permission: it stays a failure that can be retried.
+  if (status === 401) return 'error'
+  if (status === 403 || code === 'forbidden' || code === 'permission_denied') return 'forbidden'
   const message = error instanceof Error ? error.message : String(error ?? '')
   if (/unknown rpc type|unknown request type|not supported|unsupported rpc/i.test(message)) return 'unsupported'
   if (/\bHTTP 40[13]\b|forbidden|permission denied|\bnot allowed to\b|scope does not allow/i.test(message)) return 'forbidden'

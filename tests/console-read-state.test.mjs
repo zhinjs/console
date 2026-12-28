@@ -10,3 +10,7 @@ test('read failure preserves cached data, and successful retry clears errors',()
  const prior=successfulRead([{name:'fixture'}]);const failed=failedRead(pendingRead(prior),'forbidden');assert.equal(failed.data,prior.data);assert.equal(failed.loaded,true);
  const restored=successfulRead([{name:'restored'}]);assert.equal(restored.error,null);assert.equal(restored.data[0].name,'restored');
 });
+test('a failed read keeps the failure as thrown until the next read',()=>{
+ const cause=Object.assign(new Error('refused'),{details:{httpStatus:403}});const failed=failedRead(createReadState([]),cause.message,cause);
+ assert.equal(failed.error,'refused');assert.match(readErrorSummary(failed.cause,'文件列表'),/当前身份无权/);assert.equal(pendingRead(failed).cause,undefined);
+});
