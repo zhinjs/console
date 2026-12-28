@@ -417,10 +417,10 @@ test('package manifest targets the released Zhin contract generation', () => {
   const manifest = JSON.parse(sourceText(join(ROOT, 'package.json')))
   // One SDK generation (zhin 1.11): the tilde ranges keep npm from resolving the unrelated client 2.x line
   // or a later minor that has not been checked against this Console.
-  // client 1.5.26 pins @zhin.js/console 3.2.5 (the former console-protocol, console-contract and contract)
+  // client 1.5.27 pins @zhin.js/console 3.2.5 (the former console-protocol, console-contract and contract)
   // and @zhin.js/ui 1.3.6 (the former console-ui): one version of each in the lockfile.
   // @zhin.js/console and @zhin.js/ai both pin @zhin.js/kernel (which absorbed plugin-runtime and brings logger), so ai moves with them.
-  assert.equal(manifest.dependencies['@zhin.js/client'], '~1.5.26')
+  assert.equal(manifest.dependencies['@zhin.js/client'], '~1.5.27')
   assert.equal(manifest.dependencies['@zhin.js/console'], '~3.2.5')
   assert.equal(manifest.dependencies['@zhin.js/ai'], '~1.9.28')
   // The component library (ADR 0063 P1a), published as @zhin.js/ui since 1.3.3.

@@ -1,7 +1,8 @@
+import { readFailureKind } from '../console-ui/src/utils/read-error.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-// The published SDK the site is locked to (@zhin.js/client ~1.1.32): its real transport and error classes.
+// The published SDK the site is locked to (@zhin.js/client ~1.5.27): its real transport and error classes.
 import { ConsoleTransport } from '../node_modules/@zhin.js/client/dist/transport/console-transport.js'
 import { ConsoleTransportError, MessageError } from '../node_modules/@zhin.js/client/dist/transport/types.js'
 import { capturingFetch, requestWithCapture } from '../console-ui/src/utils/rpc-reply-capture.mjs'
@@ -29,12 +30,20 @@ async function failure(t, request = { type: 'feature.set-enabled' }) {
 
 const submitting = { phase: 'submitting', plan: { title: 'x' } }
 
-test('the published SDK keeps the Host code but loses lockedBy, requestOutcome, the status and Retry-After (what the Console has to work around)', async () => {
-  // Since @zhin.js/client 1.1.32 the SDK reads `code` / `errors` / `missingEnv` into `details`; the rest still needs the capture.
+test('the published SDK keeps the Host code and the status but loses lockedBy, requestOutcome and Retry-After (what the Console has to work around)', async () => {
+  // The SDK reads `code` / `errors` / `missingEnv` (since 1.1.32) and the HTTP status (since 1.5.27) into `details`; the rest still needs the capture.
   const plain = new ConsoleTransport({ fetch: async () => json(503, { success: false, code: 'instance_unavailable', requestOutcome: 'not-dispatched', lockedBy: 'adapter', error: '不可用' }, { 'retry-after': '7' }) })
   const error = await plain.sendRequest({ type: 'feature.set-enabled' }).catch(caught => caught)
   assert.ok(error instanceof ConsoleTransportError)
-  assert.deepEqual([error.code, error.message, error.details], ['SERVER_ERROR', '不可用', { serverCode: 'instance_unavailable' }])
+  assert.deepEqual([error.code, error.message, error.details], ['SERVER_ERROR', '不可用', { httpStatus: 503, serverCode: 'instance_unavailable' }])
+})
+
+test('a refused read that skips the capture (database, files, .env) is 无权限, also when a proxy answers with a page', async () => {
+  const denied = await new ConsoleTransport({ fetch: async () => new Response('<html>Forbidden</html>', { status: 403 }) })
+    .sendRequest({ type: 'files.read' }).catch(caught => caught)
+  assert.ok(denied instanceof MessageError)
+  assert.equal(denied.details.httpStatus, 403)
+  assert.equal(readFailureKind(denied), 'forbidden')
 })
 
 test('a timeout, a network failure and an unreadable reply are 结果未知 / 断连, never 未执行', async () => {
