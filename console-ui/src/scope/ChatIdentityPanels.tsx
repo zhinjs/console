@@ -15,6 +15,8 @@ import {
   promoteGlobalOwnerRequest, readBindCode, startBindCodePolling, readIdentityMe, readPrincipals, readRecentIdentities, readSimulatedSendersOmitted, recentIdentitiesRequest, principalsListRequest,
   type BindLinkSnapshot, type ChatGrantCandidate, type ChatIdentityMe, type ChatIdentityView, type ChatPrincipalView,
 } from './chat-identity-model.mjs'
+import { chatWriteUnknown, ownerWriteCheck, type OwnerWritePlan } from './chat-write-outcome.mjs'
+import { useChatWriteHold } from './use-chat-write-hold'
 import type { ScopeRef } from './scope-tree.mjs'
 import './chat-roles.css'
 
@@ -76,6 +78,12 @@ export function MyChatIdentitySection({ highlight = false }: { highlight?: boole
   const [now, setNow] = useState(() => Date.now())
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  /** A bind code that may exist but whose text never arrived. */
+  const [codeLost, setCodeLost] = useState<unknown>(null)
+  const ownerWrite = useChatWriteHold<OwnerWritePlan>('chat-global-owner', {
+    check: async plan => ownerWriteCheck(await requestConsole<unknown>({ type: CHAT_PRINCIPALS_RPC.ME }), plan, i18n.locale),
+    onSettled: refresh,
+  })
   const [confirmOwner, setConfirmOwner] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const sectionRef = useRef<HTMLDivElement>(null)
@@ -104,22 +112,24 @@ export function MyChatIdentitySection({ highlight = false }: { highlight?: boole
   }, [highlight, state.status])
   if (state.status === 'unsupported') return null
   const createCode = async () => {
-    setBusy(true); setError(null); setNotice(null)
+    setBusy(true); setError(null); setNotice(null); setCodeLost(null)
     try {
       setCode(readBindCode(await requestConsole<unknown>({ type: CHAT_PRINCIPALS_RPC.BIND_CODE_CREATE })))
       setNow(Date.now())
     } catch (failure) {
+      // Nothing to verify: a code is shown once, and a new one replaces it. Only the user asks for it.
+      if (chatWriteUnknown(failure)) { setCodeLost(failure); refresh(); return }
       setError(statusFromError(failure).message || i18n.t('生成绑定码失败'))
     } finally { setBusy(false) }
   }
   const promote = async () => {
-    if (!me?.principal) return
+    const principal = me?.principal
+    if (!principal) return
     setBusy(true); setError(null)
     try {
-      await requestConsole<unknown>(promoteGlobalOwnerRequest(me.principal))
+      const done = await ownerWrite.send({ principalId: principal.id, name: principalName(principal) }, () => requestConsole<unknown>(promoteGlobalOwnerRequest(principal)))
       setConfirmOwner(false)
-      setNotice(i18n.t('已设为全局 owner。'))
-      refresh()
+      if (done) setNotice(i18n.t('已设为全局 owner。'))
     } catch (failure) {
       setError(statusFromError(failure).message || i18n.t('设置失败'))
     } finally { setBusy(false) }
@@ -130,6 +140,7 @@ export function MyChatIdentitySection({ highlight = false }: { highlight?: boole
       <ObjectSection title={i18n.t('我的聊天身份')}
         description={i18n.t('链接到你 Console 账号的「人」：它在各平台的身份与聊天角色。链接不带来任何权限，只用于 Sandbox「以我的聊天身份发言」、个人推理主体与显示授予者。')}
         actions={<Button variant="secondary" size="sm" onClick={refresh} disabled={state.status === 'loading'}><RefreshCw className={state.status === 'loading' ? 'animate-spin' : ''} />{i18n.t('刷新')}</Button>}>
+        {ownerWrite.notice}
         {state.status === 'forbidden' ? <StatusState kind="forbidden" permissions={[CHAT_IDENTITY_SELF_PERMISSION]} />
           : state.status === 'failed' ? <StatusState error={state.error} onRetry={refresh} />
           : state.status === 'loading' ? <StatusState kind="loading" />
@@ -158,7 +169,7 @@ export function MyChatIdentitySection({ highlight = false }: { highlight?: boole
                 <div className="console-chat-me-owner" role="note">
                   <Crown aria-hidden="true" />
                   <span>{i18n.t('还没有聊天主人（全局 owner）。你持有全局 iam.manage，可以把这个人设为全局 owner。')}</span>
-                  <Button size="sm" onClick={() => setConfirmOwner(true)} disabled={busy || !speaks}
+                  <Button size="sm" onClick={() => setConfirmOwner(true)} disabled={busy || ownerWrite.held || !speaks}
                     title={speaks ? undefined : i18n.t(CHAT_ROLE_COPY.noSpeakingIdentity)}>{i18n.t('设为全局 owner')}</Button>
                 </div>
               ) : null}
@@ -180,6 +191,8 @@ export function MyChatIdentitySection({ highlight = false }: { highlight?: boole
                   </Button>
                 )}
               </div>
+              {codeLost ? <StatusState compact kind="unknown" error={codeLost}
+                description={i18n.t('绑定码可能已经生成，但内容没有收到，也无法再次查看。可以重新生成，之前的码会作废。')} /> : null}
               {notice ? <p role="status" className="console-chat-me-notice">{notice}</p> : null}
               {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
             </Card>

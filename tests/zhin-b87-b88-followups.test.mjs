@@ -81,6 +81,7 @@ test('recent speakers keep simulatedSender and simulatedSendersOmitted; older Ho
 function renderPicker({ recent = [], principals = [], omitted = [] } = {}, locale = 'zh-CN') {
   const ready = { status: 'ready', recent, principals, simulatedOmitted: omitted }
   const { GrantIdentityPicker } = component('scope/ChatIdentityPanels.tsx', {
+      './use-chat-write-hold': { useChatWriteHold: () => ({ held: false, send: async () => true, notice: null }) },
     react: {
       ...React,
       // The picker reads its candidates in an effect; render it as if that read had answered.
@@ -147,7 +148,7 @@ test('a member whose identities are simulated senders reads 「模拟发送者�
   assert.match(page, /isSimulatedOnly\(principal\) \? i18n\.t\(CHAT_ROLE_COPY\.simulatedSender\) : i18n\.t\('90 天内没有发言'\)/)
   const panels = source('scope/ChatIdentityPanels.tsx')
   assert.match(panels, /identity\.simulatedSender \? <em>\{i18n\.t\(CHAT_ROLE_COPY\.simulatedSender\)\}<\/em>/, 'the identity chip says so too')
-  assert.match(panels, /disabled=\{busy \|\| !speaks\}/, '「设为全局 owner」 is disabled without an identity that speaks')
+  assert.match(panels, /disabled=\{busy \|\| ownerWrite\.held \|\| !speaks\}/, '「设为全局 owner」 is disabled without an identity that speaks')
   // The disabled button says what is missing: no identity that speaks (none at all, or only simulated senders).
   assert.match(panels, /title=\{speaks \? undefined : i18n\.t\(CHAT_ROLE_COPY\.noSpeakingIdentity\)\}/)
   assert.doesNotMatch(panels, /title=\{speaks \? undefined : i18n\.t\(CHAT_ROLE_COPY\.simulatedSender\)\}/)

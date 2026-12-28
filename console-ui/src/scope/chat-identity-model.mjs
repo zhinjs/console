@@ -115,7 +115,10 @@ export function readIdentityMe(payload) {
 
 /** `chat-identities.bind-code.create` reply. */
 export function readBindCode(payload) {
-  if (!isRecord(payload) || !text(payload.code) || !time(payload.expiresAt)) throw new Error('Malformed bind code reply')
+  if (!isRecord(payload) || !text(payload.code) || !time(payload.expiresAt)) {
+    // The Host answered success: the code may exist, its text did not arrive.
+    throw Object.assign(new Error('Malformed bind code reply'), { details: { transport: 'invalid-response' } })
+  }
   return Object.freeze({ code: payload.code, expiresAt: payload.expiresAt })
 }
 

@@ -444,6 +444,33 @@ const chatPeople = [
   { id: 'cp_trusted4helper5z6a7b8c9d2e', displayName: '运维值班', identities: [{ adapter: 'icqq', userId: '10003', linkMethod: 'implicit', lastSeenAt: Date.now() - 50 * MINUTE }],
     roles: [chatRoles[3]] },
 ]
+/** Chat-people writes; `null`: answered by its own branch below (applied there only without UI_PREVIEW_CHAT_WRITE). */
+let ownerGranted = false
+const chatWrites = new Map([
+  ['chat-principals.rename', body => { const person = chatPeople.find(item => item.id === body.principalId); if (person) person.displayName = body.displayName || undefined; return 'saved' }],
+  ['chat-principals.split', body => {
+    const person = chatPeople.find(item => item.identities.some(identity => identity.adapter === body.adapter && identity.userId === body.userId))
+    if (!person || person.identities.length < 2) return 'unchanged'
+    const index = person.identities.findIndex(identity => identity.adapter === body.adapter && identity.userId === body.userId)
+    chatPeople.push({ id: `cp_split${Date.now().toString(36)}`, identities: person.identities.splice(index, 1), roles: [] })
+    return 'saved'
+  }],
+  ['chat-principals.merge', body => {
+    const into = chatPeople.find(item => item.id === body.into?.principalId), from = chatPeople.find(item => item.id === body.from?.principalId)
+    if (!into || !from || into === from) return 'unchanged'
+    into.identities.push(...from.identities); into.roles.push(...from.roles)
+    chatPeople.splice(chatPeople.indexOf(from), 1)
+    return 'saved'
+  }],
+  ['chat-blocks.add', process.env.UI_PREVIEW_CHAT_WRITE ? body => { chatBlocks.unshift({ level: body.level, key: body.key ?? '', adapter: body.adapter, userId: body.userId, blockedAt: Date.now() }); return 'saved' } : null],
+  ['chat-blocks.remove', process.env.UI_PREVIEW_CHAT_WRITE ? body => {
+    const index = chatBlocks.findIndex(entry => entry.key === (body.key ?? '') && entry.adapter === body.adapter && entry.userId === body.userId)
+    if (index >= 0) chatBlocks.splice(index, 1)
+    return 'saved'
+  } : null],
+  ['chat-roles.grant', process.env.UI_PREVIEW_CHAT_WRITE ? () => { ownerGranted = true; return 'saved' } : null],
+  ['chat-identities.bind-code.create', null],
+])
 // 黑名单 (chat-blocks.*). UI_PREVIEW_BLOCKS=legacy: a Host without the RPCs; =empty: nobody blocked.
 const chatBlocks = process.env.UI_PREVIEW_BLOCKS === 'empty' ? [] : [
   { level: 'global', key: '', adapter: 'icqq', userId: '10005', displayName: '新同学', blockedBy: 'user:u-owner', blockedAt: Date.now() - 20 * MINUTE },
@@ -641,7 +668,7 @@ const setupMode = process.env.UI_PREVIEW_SETUP === '1'
 const ALL_PERMISSIONS = ['status.view', 'endpoint.view', 'endpoint.operate', 'endpoint.manage', 'feature.view', 'feature.configure', 'feature.toggle',
   'plugin.manage', 'plugin.perms.read', 'plugin.perms.operate', 'plugin.perms.manage', 'agent.view', 'agent.configure', 'ops.config.read', 'ops.config.write',
   'ops.env.read', 'ops.env.write', 'ops.database.read', 'ops.database.write', 'ops.database.schema', 'ops.schedule.read', 'ops.schedule.write', 'ops.files.read', 'ops.files.write',
-  'ops.restart', 'ops.terminal', 'iam.view', 'iam.manage', 'mcp.access', 'a2a.access']
+  'ops.restart', 'ops.terminal', 'iam.view', 'iam.manage', 'mcp.access', 'a2a.access', 'self.chat-identity']
 const iamRoles = [
   { id: 'r-owner', name: 'owner', description: '所有者：全部权限', builtin: true, permissions: ALL_PERMISSIONS },
   { id: 'r-admin', name: 'admin', description: '管理员：除终端与访问控制管理外的全部权限', builtin: true, permissions: ALL_PERMISSIONS.filter(item => item !== 'ops.terminal' && item !== 'iam.manage' && item !== 'ops.database.schema') },
@@ -1052,6 +1079,14 @@ const server = createServer(async (request, response) => {
       const view = entry => scopedAccess && entry.level === 'global' ? { level: entry.level, key: entry.key, role: entry.role, source: entry.source, redacted: true } : entry
       json(envelope({ roles: chatRoles.filter(entry => keys.includes(entry.key)).map(view) })); return
     }
+    // UI_PREVIEW_CHAT_WRITE=timeout: chat-people writes are applied, then answer 504 (结果未知); =lost: they
+    // answer 504 without being applied. Without it rename / split / merge are applied and answered.
+    if (chatWrites.has(type)) {
+      const mode = process.env.UI_PREVIEW_CHAT_WRITE
+      const status = mode === 'lost' || !chatWrites.get(type) ? undefined : chatWrites.get(type)(body)
+      if (mode) { json({ success: false, code: 'instance_timeout', error: 'The instance did not answer in time' }, 504); return }
+      if (status) { json(envelope({ status })); return }
+    }
     if (type === 'chat-principals.list') {
       const adapter = typeof body.key === 'string' && body.key ? body.key.split('/')[0] : null
       json(envelope({ principals: chatPeople.map(person => ({ ...person, identities: person.identities.filter(identity => !adapter || identity.adapter === adapter) }))
@@ -1077,7 +1112,7 @@ const server = createServer(async (request, response) => {
       // UI_PREVIEW_CHAT_ME=unlinked: a user without a link, no global owner yet (offers 设为全局 owner after binding).
       if (process.env.UI_PREVIEW_CHAT_ME === 'unlinked') { json(envelope({})); return }
       // UI_PREVIEW_CHAT_ME=suggest: the caller's person holds no role yet and there is no global owner (设为全局 owner).
-      if (process.env.UI_PREVIEW_CHAT_ME === 'suggest') { json(envelope({ principal: { ...chatPeople[0], roles: [] }, suggestGlobalOwner: true })); return }
+      if (process.env.UI_PREVIEW_CHAT_ME === 'suggest') { json(envelope({ principal: { ...chatPeople[0], roles: ownerGranted ? [chatRoles[0]] : [] }, suggestGlobalOwner: !ownerGranted })); return }
       json(envelope({ principal: chatPeople[0] })); return
     }
     if (type === 'chat-identities.bind-code.create') { json(envelope({ code: 'K7QH2M9X', expiresAt: Date.now() + 10 * MINUTE })); return }
