@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Ban, ChevronDown, RefreshCw, Search } from 'lucide-react'
 import { useI18n } from '../../i18n'
 import { Badge, Button, Card, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, SelectField } from '@zhin.js/ui'
@@ -13,6 +13,7 @@ import {
   blockKey, blockRefusal, blockRequest, blockScope, blocksListRequests, exemptFromBlock, filterBlocks, settleBlockLists, unblockRequest,
   type ChatBlockIdentity, type ChatBlockView,
 } from '../../scope/chat-blocks-model.mjs'
+import { chatWriteUnknown, type BlockWritePlan } from '../../scope/chat-write-outcome.mjs'
 
 export type ChatBlocksState =
   | { status: 'loading' }
@@ -52,13 +53,17 @@ export function useBlockScopeLabel() {
 }
 
 /** 「黑名单」: whom the bot ignores and where, with 解除. Hidden on a Host without `chat-blocks.*`. */
-export function ChatBlocksSection({ state, principals, scoped, onRefresh, onAdd }: {
+export function ChatBlocksSection({ state, principals, scoped, onRefresh, onAdd, held, notice: heldNotice, onUnknown }: {
   state: ChatBlocksState
   principals: readonly ChatPrincipalView[]
   /** The caller manages only some adapters: global blocks are not in the list. */
   scoped: boolean
   onRefresh: () => void
   onAdd: () => void
+  /** A block / unblock with an unknown outcome is waiting for 「核对」 (`notice`): no further ones until then. */
+  held: boolean
+  notice: ReactNode
+  onUnknown: (plan: BlockWritePlan, error: unknown) => void
 }) {
   const i18n = useI18n()
   const scopeLabel = useBlockScopeLabel()
@@ -80,12 +85,14 @@ export function ChatBlocksSection({ state, principals, scoped, onRefresh, onAdd 
       noticeRef.current?.focus()
       onRefresh()
     } catch (failure) {
+      if (chatWriteUnknown(failure)) { onUnknown({ kind: 'unblock', block, label: `${block.displayName ?? block.userId}（${scopeLabel(block)}）`, since: Date.now() }, failure); return }
       setError(statusFromError(failure).message || i18n.t('操作失败'))
     } finally { setBusy(null) }
   }
   return (
     <ObjectSection title={i18n.t('黑名单')} description={`${i18n.t('机器人不处理这些人的消息：命令、插件和 AI 都不响应。消息仍会记录。')}${scoped ? ` ${i18n.t('你只管理部分适配器，全局拉黑的人不在这里列出。')}` : ''}`}
-      actions={<Button variant="secondary" size="sm" onClick={onAdd} disabled={state.status !== 'ready'}><Ban />{i18n.t('拉黑…')}</Button>}>
+      actions={<Button variant="secondary" size="sm" onClick={onAdd} disabled={held || state.status !== 'ready'}><Ban />{i18n.t('拉黑…')}</Button>}>
+      {heldNotice}
       {state.status === 'failed' ? <StatusState error={state.error} onRetry={onRefresh} permissions={['iam.manage']} />
         : state.status === 'loading' ? <StatusState kind="loading" />
         : !blocks.length ? <StatusState kind="empty" title={i18n.t('没有拉黑任何人')} />
@@ -109,7 +116,7 @@ export function ChatBlocksSection({ state, principals, scoped, onRefresh, onAdd 
                     <Badge variant="outline" size="sm" className="console-chat-block-scope" title={scopeLabel(block)}>{scopeLabel(block)}</Badge>
                     <span className="console-chat-block-time" title={block.blockedBy ? i18n.t('由 {0} 拉黑', [block.blockedBy]) : undefined}>
                       {block.blockedAt ? new Date(block.blockedAt).toLocaleString(i18n.locale) : ''}</span>
-                    <Button variant="secondary" size="sm" disabled={busy !== null} onClick={() => { void unblock(block) }}
+                    <Button variant="secondary" size="sm" disabled={held || busy !== null} onClick={() => { void unblock(block) }}
                       aria-label={i18n.t('解除拉黑 {0}（{1}）', [block.displayName ?? block.userId, scopeLabel(block)])}>
                       {busy === blockKey(block) ? <RefreshCw className="animate-spin" /> : null}{i18n.t('解除')}</Button>
                   </div>
@@ -128,12 +135,13 @@ export function ChatBlocksSection({ state, principals, scoped, onRefresh, onAdd 
 }
 
 /** 「拉黑」: one of a member's identities, or anyone picked from recent speakers or typed by id. `adapters` empty = everywhere. */
-export function BlockDialog({ identities, name, adapters, onClose, onDone }: {
+export function BlockDialog({ identities, name, adapters, onClose, onDone, onUnknown }: {
   identities?: readonly ChatIdentityView[]
   name?: string
   adapters: readonly string[]
   onClose: () => void
   onDone: () => void
+  onUnknown: (plan: BlockWritePlan, error: unknown) => void
 }) {
   const i18n = useI18n()
   const everywhere = adapters.length === 0
@@ -161,6 +169,11 @@ export function BlockDialog({ identities, name, adapters, onClose, onDone }: {
       await requestConsole<unknown>(blockRequest(target, level))
       onDone()
     } catch (failure) {
+      if (chatWriteUnknown(failure)) {
+        const block = { key: level === 'global' ? '' : target.adapter, adapter: target.adapter, userId: target.userId }
+        onUnknown({ kind: 'block', block, label: `${target.adapter} / ${target.userId}`, since: Date.now() }, failure)
+        return
+      }
       const known = blockRefusal(failure)
       setError(known ? i18n.t(known) : statusFromError(failure).message || i18n.t('操作失败'))
     } finally { setBusy(false) }
