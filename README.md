@@ -106,11 +106,11 @@ Console 没有单独的演示构建：公开演示是一台真实 Host，访客�
 
 ### SDK 版本
 
-组件库 1.3.0（当时名为 `@zhin.js/console-ui`）起按「柔光卡片」规范绘制（zhinjs/zhin ADR 0063 D34–D41）：Console 不再定义自己的调色板、`data-palette` 配色与同名的尺寸变量，颜色、字号、圆角、阴影与动效全部来自组件库（`console-ui/src/theme-tokens.css` 只剩几条指向组件库令牌的旧名字）。`@zhin.js/client` 精确依赖 `@zhin.js/ui`，所以两者一起升级（client 1.5.17 依赖 ui 1.3.3 与 console 3.1.0），否则 lockfile 里会有两份组件库。
+组件库 1.3.0（当时名为 `@zhin.js/console-ui`）起按「柔光卡片」规范绘制（zhinjs/zhin ADR 0063 D34–D41）：Console 不再定义自己的调色板、`data-palette` 配色与同名的尺寸变量，颜色、字号、圆角、阴影与动效全部来自组件库（`console-ui/src/theme-tokens.css` 只剩几条指向组件库令牌的旧名字）。`@zhin.js/client` 精确依赖 `@zhin.js/ui`，所以两者一起升级（client 1.5.26 依赖 ui 1.3.6 与 console 3.2.5），否则 lockfile 里会有两份组件库。
 
 **最低支持 `@zhin.js/adapter-sandbox` 1.2.0。** 1.2.0 起 Sandbox 的远程 Entry 自带样式（用 `@zhin.js/ui` 组件），Console 删除了为旧版 Agent playground 保留的 `agent-playground.css` 与 Tailwind 类名清单 `remote-entry-style-contract.ts`；更早的 Sandbox 在本 Console 中会缺少样式，需要先升级。
 
-只使用一代 SDK（zhin 1.11 发布线）：`@zhin.js/client` 1.5.x（≥ 1.5.17）、`@zhin.js/console` 3.1.x、`@zhin.js/ai` 1.9.x、`@zhin.js/ui` 1.3.x（≥ 1.3.3），与 zhin 仓库 `packages/console/*` 当前发布线一致（npm 的 `latest`）。`package.json` 对每个 `@zhin.js/*` 依赖都用 `~` 范围：npm 上还有不属于这条线的 `@zhin.js/client` 2.x，`^` 会把它装进来，并在 lockfile 里产生第二份 console / ui / ai；新的 minor 也要先在 Console 里核对后再升级。`tests/console-contract.test.mjs` 检查这些范围，以及 lockfile 里每个包只有一个版本。
+只使用一代 SDK（zhin 1.11 发布线）：`@zhin.js/client` 1.5.x（≥ 1.5.26）、`@zhin.js/console` 3.2.x、`@zhin.js/ai` 1.9.x（≥ 1.9.28，与 console 共用同一份 kernel、logger，要一起升级）、`@zhin.js/ui` 1.3.x（≥ 1.3.6），与 zhin 仓库 `packages/console/*` 当前发布线一致（npm 的 `latest`）。`package.json` 对每个 `@zhin.js/*` 依赖都用 `~` 范围：npm 上还有不属于这条线的 `@zhin.js/client` 2.x，`^` 会把它装进来，并在 lockfile 里产生第二份 console / ui / ai；新的 minor 也要先在 Console 里核对后再升级。`tests/console-contract.test.mjs` 检查这些范围，以及 lockfile 里每个包只有一个版本。
 
 Console 需要的协议常量、类型与打码规则都直接从已发布的包导入，不再保留本地替身：打码与占位判断（`maskConsoleEnvValue` / `isConsoleEnvMaskPlaceholder`）、聊天成员 RPC 与类型（`CHAT_PRINCIPALS_RPC`、`ConsoleChatPrincipal` 等）、「需要你处理」的 RPC 与类型（`ATTENTION_RPC`、`ConsoleAttentionKind`）、Login Assist 的 RPC 与枚举、全局插件开关的权限判断，以及 `@zhin.js/client` 的 headless 账号 API（`AdapterAccountsProvider` / `useAdapterAccounts` / `AdapterAccountRow`）。AI 与模型页的推理视图类型（`environmentReferences`、`lastCall`、拒绝原因等）定义在 Host 端的 `@zhin.js/agent`，`@zhin.js/console` 没有导出，所以仍在 `console-ui/src/pages/inference/model.d.mts` 里声明。对旧 Host 的检测与降级保持不变：缺少某个 RPC 或字段时，相应入口隐藏或退回旧界面。
 

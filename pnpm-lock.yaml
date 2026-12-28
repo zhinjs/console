@@ -25,17 +25,17 @@ importers:
   .:
     dependencies:
       '@zhin.js/ai':
-        specifier: ~1.9.5
-        version: 1.9.5(ai@7.0.173(zod@4.6.7))(zod@4.6.7)
+        specifier: ~1.9.28
+        version: 1.9.28(ai@7.0.173(zod@4.6.7))(zod@4.6.7)
       '@zhin.js/client':
-        specifier: ~1.5.17
-        version: 1.5.17(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(stylelint@17.16.0(typescript@6.0.3))
+        specifier: ~1.5.26
+        version: 1.5.26(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(stylelint@17.16.0(typescript@6.0.3))
       '@zhin.js/console':
-        specifier: ~3.1.0
-        version: 3.1.0(react@19.2.6)
+        specifier: ~3.2.5
+        version: 3.2.5(react@19.2.6)
       '@zhin.js/ui':
-        specifier: ~1.3.3
-        version: 1.3.3(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(stylelint@17.16.0(typescript@6.0.3))
+        specifier: ~1.3.6
+        version: 1.3.6(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(stylelint@17.16.0(typescript@6.0.3))
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -1327,8 +1327,8 @@ packages:
   '@zeit/schemas@2.36.0':
     resolution: {integrity: sha512-7kjMwcChYEzMKjeex9ZFXkt1AyNov9R5HZtjBKVsmVpw7pa7ZtlCGvCBC2vnnXctaYN+aRI61HjIqeetZW5ROg==}
 
-  '@zhin.js/ai@1.9.5':
-    resolution: {integrity: sha512-mSnHrG06kLABy5KkwHt9oytr0ZA5/REkzPMUz9pNZNudAu1aF6bykX00UEmmghjESxT20NeztXHwJF/aHAer6g==}
+  '@zhin.js/ai@1.9.28':
+    resolution: {integrity: sha512-Pb5clnxUBxbh/jSmMKNZEQGMz1GyUNjF8Tut9U3+9M+enHY1giyUO80OV3QTc8s+dEvk3xSM75ycbALgcYG3ug==}
     engines: {node: '>=22.19.0'}
     peerDependencies:
       '@ai-sdk/anthropic': ^4.0.9
@@ -1357,14 +1357,14 @@ packages:
       zod:
         optional: true
 
-  '@zhin.js/client@1.5.17':
-    resolution: {integrity: sha512-MTqbhRexoBnIE+X4jBa/HHb60EyL1no3tTuIqzULoKEW5c8Me7Igky4mkQaBU8XajRI1qDsAizAcyehGAiknUA==}
+  '@zhin.js/client@1.5.26':
+    resolution: {integrity: sha512-a61RGoUi3s+73oL+Ai/mUFZRcjNpr1g9uyc5ZeA435/N02BBtFrc+r68XUYLSa/p8vT0rIHgOl4+CzqP2lhyuQ==}
     engines: {node: '>=22.19.0'}
     peerDependencies:
       react: '>=18'
 
-  '@zhin.js/console@3.1.0':
-    resolution: {integrity: sha512-CP8iF1DnKyabej4ogRN3g2FP7UkwOwRx5S6OrANuBYBqR4A1MtoM24CU8z3QggBSgXz9m2wIR776iKVl+ulXDg==}
+  '@zhin.js/console@3.2.5':
+    resolution: {integrity: sha512-cvnTaTwjgXQAsvIPIlKPrsPSj5lGkE46sGfKsxtFKIPBCqks6GWWjS7ekIPMWGhgc8mU3E5PeBm4RkfezVLUGQ==}
     engines: {node: '>=22.19.0'}
     peerDependencies:
       react: '>=18'
@@ -1372,20 +1372,16 @@ packages:
       react:
         optional: true
 
-  '@zhin.js/kernel@1.7.3':
-    resolution: {integrity: sha512-GFL1IBj0o62BrmRf1zi2t+IkKF8d6Wd51FdCViVctjJYiyQwVXcUPn1zD1PAkza4XEeb+xQKNJlJUFU25MWBaQ==}
+  '@zhin.js/kernel@1.8.8':
+    resolution: {integrity: sha512-JatMn9uYAzRlEKLrEk7/vDYOZsQdgmucRJHWnJJY/lABVx/mHvlC1D3PVi3Sx/kIDy/nIHNq6+ygEePPQOU1+g==}
     engines: {node: '>=22.19.0'}
 
-  '@zhin.js/logger@1.3.2':
-    resolution: {integrity: sha512-ZCjDLvtJdkDCP8oL+GSkfGwyeEg+p7/+kubGn3dKeuKEp1/8LxwAZSsHRGZwgWwm6/ZybbNWJYIW+POhET24Gg==}
+  '@zhin.js/logger@1.3.4':
+    resolution: {integrity: sha512-8JG/sg7Rp+ynjW8ZwEXay7hNwGhj95Tmb4OFzHj5pBO9s7JqsYK6xuKqVDsTVFrGsRpuSEbz+7y+XwjmTOdk/g==}
     engines: {node: '>=22.19.0'}
 
-  '@zhin.js/plugin-runtime@1.5.1':
-    resolution: {integrity: sha512-2MzgCnqsDO8LssmvCT7QwNUt9dgmBgTIDwQkJOjuyL/8wObVKE544uVeT6i9Nsq9Z6aB43M+C7+e7VGMdL/ZWw==}
-    engines: {node: '>=22.19.0'}
-
-  '@zhin.js/schedule@1.1.5':
-    resolution: {integrity: sha512-f1/7bbLiSeMOBnjHZHlIj4nGY4PU6qQn2SDFBN5DLVtkXDf9+82nzvFhoBFO4/6qYVLr48p+M9i5ey/r2tWhrQ==}
+  '@zhin.js/schedule@1.1.8':
+    resolution: {integrity: sha512-9RgScaXb8BTfWOZumyPaIQPX61OUyab2HdYqHoPZS+vMWF6k9ai+95eGg3BLbnNP+WnOUDVKu3PvlNYly1ny1g==}
     engines: {node: '>=22.19.0'}
     peerDependencies:
       ioredis: '>=5.0.0'
@@ -1393,8 +1389,8 @@ packages:
       ioredis:
         optional: true
 
-  '@zhin.js/ui@1.3.3':
-    resolution: {integrity: sha512-8EvlmKiHkCBIKso1PWPgIrberTI1zAxvbV4bQhnsCuC9lLLhjafnNaFZGPNMM7dJYb2VaAgX2v7Fg4G/EtSINg==}
+  '@zhin.js/ui@1.3.6':
+    resolution: {integrity: sha512-GUvyA6z6r5vINf4tDbwDCZXmR4XL+Kxzrlk06CX9E/ZxPcdk7neq5sgzBadY3G0odw5HuKKNFCi1QnX8rb/uyQ==}
     engines: {node: '>=22.19.0'}
     peerDependencies:
       '@playwright/test': '>=1.50'
@@ -1588,6 +1584,10 @@ packages:
   chalk@5.6.2:
     resolution: {integrity: sha512-7NzBL0rN6fMUW+f7A6Io4h40qQlG+xGmtMxfbnH/K7TAtt8JQWVQK+6g0UXKMeVJoyV5EkkNsErQ8pVD3bLHbA==}
     engines: {node: ^12.17.0 || ^14.13 || >=16.0.0}
+
+  chalk@6.0.1:
+    resolution: {integrity: sha512-/Ce6KNm3vIbWdMlNna6RVIZ/ICQxnJxCicet5LBKK9ZffBkqzDw0xh9EiKSljdRtiIQ1S1z4YgcscUUGzNCWrA==}
+    engines: {node: '>=22'}
 
   chardet@0.7.0:
     resolution: {integrity: sha512-mT8iDcrh03qDGRRmoA2hmBJnxpllMR+0/0qlzjqZES6NdiWDcZkCNAk4rPFZ9Q85r27unkiNNg8ZOiwZXBHwcA==}
@@ -2022,6 +2022,10 @@ packages:
 
   get-east-asian-width@1.6.0:
     resolution: {integrity: sha512-QRbvDIbx6YklUe6RxeTeleMR0yv3cYH6PsPZHcnVn7xv7zO1BHN8r0XETu8n6Ye3Q+ahtSarc3WgtNWmehIBfA==}
+    engines: {node: '>=18'}
+
+  get-east-asian-width@1.7.0:
+    resolution: {integrity: sha512-XjH1AECxf0giL2V1aU8vKyRR2ppRUb5c0EvT7zuJTokQ74bNo52zOtghqdWIqrhUD79fo3x0WfKZdOqxF6LG1Q==}
     engines: {node: '>=18'}
 
   get-intrinsic@1.3.0:
@@ -2949,6 +2953,10 @@ packages:
   string-width@8.2.2:
     resolution: {integrity: sha512-GaPUh5gfdrYzqeVNZvUfT23vYYxXzKYidUcnMtJg/3rxRV63EFZy3k6xfKlmfeJD0176lnUV/Usr3XcwSvFzpg==}
     engines: {node: '>=20'}
+
+  string-width@9.0.0:
+    resolution: {integrity: sha512-2MOboAIRIszVGZVPA2Zqwj0ujd0o+xAZ5y2ft4OcD4kuVQ4phZxq0Sv7YTY8yaDA2CSMXch1EWTkJw+tTJZTzA==}
+    engines: {node: '>=22'}
 
   string_decoder@1.3.0:
     resolution: {integrity: sha512-hkRX8U1WjJFd8LsDJ2yQ/wWWxaopEsABU1XfkM8A+j0+85JAGppt16cr1Whg6KIbb4okU6Mql6BOj+uup/wKeA==}
@@ -4509,11 +4517,10 @@ snapshots:
 
   '@zeit/schemas@2.36.0': {}
 
-  '@zhin.js/ai@1.9.5(ai@7.0.173(zod@4.6.7))(zod@4.6.7)':
+  '@zhin.js/ai@1.9.28(ai@7.0.173(zod@4.6.7))(zod@4.6.7)':
     dependencies:
-      '@zhin.js/kernel': 1.7.3
-      '@zhin.js/logger': 1.3.2
-      '@zhin.js/plugin-runtime': 1.5.1
+      '@zhin.js/kernel': 1.8.8
+      '@zhin.js/logger': 1.3.4
       undici: 8.12.4
     optionalDependencies:
       ai: 7.0.173(zod@4.6.7)
@@ -4521,40 +4528,43 @@ snapshots:
     transitivePeerDependencies:
       - ioredis
 
-  '@zhin.js/client@1.5.17(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(stylelint@17.16.0(typescript@6.0.3))':
+  '@zhin.js/client@1.5.26(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(stylelint@17.16.0(typescript@6.0.3))':
     dependencies:
-      '@zhin.js/console': 3.1.0(react@19.2.6)
-      '@zhin.js/ui': 1.3.3(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(stylelint@17.16.0(typescript@6.0.3))
+      '@zhin.js/console': 3.2.5(react@19.2.6)
+      '@zhin.js/ui': 1.3.6(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(stylelint@17.16.0(typescript@6.0.3))
       react: 19.2.6
     transitivePeerDependencies:
       - '@playwright/test'
       - '@types/react'
       - '@types/react-dom'
       - esbuild
+      - ioredis
       - react-dom
       - stylelint
 
-  '@zhin.js/console@3.1.0(react@19.2.6)':
+  '@zhin.js/console@3.2.5(react@19.2.6)':
+    dependencies:
+      '@zhin.js/kernel': 1.8.8
     optionalDependencies:
       react: 19.2.6
-
-  '@zhin.js/kernel@1.7.3':
-    dependencies:
-      '@zhin.js/logger': 1.3.2
-      '@zhin.js/schedule': 1.1.5
     transitivePeerDependencies:
       - ioredis
 
-  '@zhin.js/logger@1.3.2':
+  '@zhin.js/kernel@1.8.8':
     dependencies:
-      chalk: 5.6.2
-      string-width: 8.2.2
+      '@zhin.js/logger': 1.3.4
+      '@zhin.js/schedule': 1.1.8
+    transitivePeerDependencies:
+      - ioredis
 
-  '@zhin.js/plugin-runtime@1.5.1': {}
+  '@zhin.js/logger@1.3.4':
+    dependencies:
+      chalk: 6.0.1
+      string-width: 9.0.0
 
-  '@zhin.js/schedule@1.1.5': {}
+  '@zhin.js/schedule@1.1.8': {}
 
-  '@zhin.js/ui@1.3.3(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(stylelint@17.16.0(typescript@6.0.3))':
+  '@zhin.js/ui@1.3.6(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(stylelint@17.16.0(typescript@6.0.3))':
     dependencies:
       class-variance-authority: 0.7.1
       clsx: 2.1.1
@@ -4747,6 +4757,8 @@ snapshots:
   chalk@5.0.1: {}
 
   chalk@5.6.2: {}
+
+  chalk@6.0.1: {}
 
   chardet@0.7.0: {}
 
@@ -5142,6 +5154,8 @@ snapshots:
   generator-function@2.0.1: {}
 
   get-east-asian-width@1.6.0: {}
+
+  get-east-asian-width@1.7.0: {}
 
   get-intrinsic@1.3.0:
     dependencies:
@@ -6061,6 +6075,11 @@ snapshots:
   string-width@8.2.2:
     dependencies:
       get-east-asian-width: 1.6.0
+      strip-ansi: 7.2.0
+
+  string-width@9.0.0:
+    dependencies:
+      get-east-asian-width: 1.7.0
       strip-ansi: 7.2.0
 
   string_decoder@1.3.0:
