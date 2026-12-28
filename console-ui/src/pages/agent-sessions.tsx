@@ -79,12 +79,16 @@ export default function AgentSessionsPage() {
   // (`chats` below), under the same Host permission as opening that chat itself.
   // They always open directly on 「执行过程」(trace) so users never land on an empty 「对话」 state.
   const keyOnly = isKeyOnlySessionKey(selectedKey)
-  const [viewChoice, setViewChoice] = useState<{ keyOnly: boolean; sessionKey: string; view: string } | null>(null)
+  const [viewChoice, setViewChoice] = useState<{ keyOnly: boolean; sessionKey: string; view: string; opened: boolean } | null>(null)
   const view = keyOnly
     ? (viewChoice?.sessionKey === selectedKey ? viewChoice.view : 'trace')
     : (viewChoice?.keyOnly === false ? viewChoice.view : 'conversation')
-  const setView = (next: string) => setViewChoice({ keyOnly, sessionKey: selectedKey, view: next })
-  const traces = useConversationTraces(readOnly ? '' : selectedKey, scope, resolved?.conversation)
+  // A key-only session's chat is read once 「对话」 is opened, then stays mounted (loaded pages, scroll).
+  const chatOpened = !keyOnly || view === 'conversation' || (viewChoice?.sessionKey === selectedKey && viewChoice.opened)
+  const setView = (next: string) => setViewChoice({ keyOnly, sessionKey: selectedKey, view: next, opened: next === 'conversation' || chatOpened })
+  // A key-only session is placed by its turns: they are read whenever the Host lets this identity read them.
+  const readTurns = !readOnly || (keyOnly && httpRouteAccess('GET', '/agent/trace-archive/turns', name => hasConsolePermission(name)).allowed)
+  const traces = useConversationTraces(readTurns ? selectedKey : '', scope, resolved?.conversation)
   const [traceSelection, setTraceSelection] = useState<{ identity: string; turnId: string } | null>(null)
   const selected = parseImSessionKey(selectedKey)
   const [history, setHistory] = useState<string[]>(() => loadAgentSessionHistory())
@@ -340,7 +344,7 @@ export default function AgentSessionsPage() {
         title={i18n.t('聊天记录')}
         description={i18n.t(sessionsPageDescription({ canChat: !readOnly, canBranch: canSwitchLeaf }))}
         actions={
-          !personal && sessionSummary && sessionSummary.sessions > 0 ? (
+          sessionSummary && sessionSummary.sessions > 0 ? (
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-card px-2.5 py-1 tabular-nums">
                 <MessagesSquare className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
@@ -470,7 +474,7 @@ export default function AgentSessionsPage() {
                 </div>
                 {personal ? <PersonalSessionPanel key={`${scope}:${selectedKey}`} sessionKey={selectedKey} connectionScope={scope} preferredOwnerId={searchParams.get('personalOwner')} /> : null}
                 <TabsContent value="conversation" forceMount className="data-[state=inactive]:hidden">
-                  {keyOnly && view !== 'conversation' ? null : chat ? (
+                  {!chatOpened ? null : chat ? (
                     <>
                       <div className="console-session-chat-source">
                         {chats.length > 1 ? (
@@ -478,7 +482,7 @@ export default function AgentSessionsPage() {
                             aria-label={i18n.t('选择聊天')}
                             value={chat.key}
                             onValueChange={(key) => setChatChoice({ identity, key })}
-                            options={chats.map(value => ({ value: value.key, label: chatName(value) }))}
+                            options={chats.map(value => ({ value: value.key, label: chats.some(other => other.endpoint !== value.endpoint) ? `${chatName(value)} · ${value.endpoint}` : chatName(value) }))}
                           />
                         ) : null}
                         <p>{chats.length > 1
@@ -502,7 +506,7 @@ export default function AgentSessionsPage() {
                       description={i18n.t('定时任务按计划运行，Console 这里不显示它的对话内容；每一轮的处理过程可在「执行过程」页签查看，任务本身在「定时任务」页。')}
                       action={{ label: i18n.t('查看执行过程'), onSelect: () => setView('trace') }}
                     />
-                  ) : keyOnly && traces.loading ? (
+                  ) : keyOnly && (traces.loading || recentPending) ? (
                     <StatusState kind="loading" compact title={i18n.t('加载中…')} />
                   ) : keyOnly && traces.error ? (
                     <ErrorAlert error={i18n.t(traces.error)} kind={traces.errorKind ?? 'other'} onRetry={() => void traces.refresh()} />

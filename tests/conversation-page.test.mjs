@@ -419,10 +419,12 @@ test('a session that spans several chats lists them first and reads the chosen o
   f.close()
 })
 
-test('the conversation tab does not claim 「没找到」 while the turns load or when they could not be read', () => {
+test('the conversation tab does not claim 「没找到」 while the turns load or when they could not be read', async () => {
   const key = `scene-task:v1:${'9f8e7d6c'.repeat(8)}`
   for (const [state, type] of [[{ loading: true }, 'status-state'], [{ error: 'READ FAILED', errorKind: 'other' }, 'error-alert']]) {
-    const f = fixture(key, null, state); find(f, 'tabs').props.onValueChange('conversation'); f.render()
+    const f = fixture(key, null, state)
+    f.calls.find(call => call.url.endsWith('/trace-archive/sessions')).resolve({ ok: true, json: async () => ({ success: true, data: [] }) })
+    await settle(); f.render(); find(f, 'tabs').props.onValueChange('conversation'); f.render()
     const panel = elements(f.tree).find(node => node.type === 'tabs-content' && node.props.value === 'conversation')
     assert.ok(elements(panel).some(node => node.type === type))
     assert.ok(!elements(panel).some(node => node.type === 'empty-state'))
@@ -444,5 +446,27 @@ test('the header counts sessions by where they came from, and an account filter 
   assert.match(text(find(f, 'page-header').props.actions), /群聊与频道 3 · 私聊 1 · 其他 1/)
   f.setParams({ sessionKey: 'icqq:bot:group:room', adapter: 'icqq', endpoint: 'bot' }); f.render()
   assert.deepEqual(find(f, 'session-picker').props.recent.map(row => row.sessionKey), rows.slice(0, 3).map(row => row.session_key))
+  f.close()
+})
+
+test('a viewer without endpoint.operate still reads the turns that place a key-only session, when the Host allows it', () => {
+  const key = `personal-session:v1:${'d'.repeat(64)}`
+  const viewer = fixture(key, new Set(['endpoint.view', 'agent.view'])); assert.equal(viewer.traceReads.at(-1)[0], key); viewer.close()
+  const denied = fixture(key, new Set(['endpoint.view'])); assert.equal(denied.traceReads.at(-1)[0], ''); denied.close()
+  const address = fixture('icqq:bot:group:room', new Set(['endpoint.view', 'agent.view'])); assert.equal(address.traceReads.at(-1)[0], ''); address.close()
+})
+
+test('「对话」 of a hashed session waits for the session list, and stays mounted once opened', async () => {
+  const key = `scene-task:v1:${'5'.repeat(64)}`
+  const f = fixture(key); find(f, 'tabs').props.onValueChange('conversation'); f.render()
+  assert.ok(find(f, 'status-state')); assert.equal(find(f, 'empty-state'), undefined)
+  f.calls.find(call => call.url.endsWith('/trace-archive/sessions')).resolve({ ok: true, json: async () => ({ success: true, data: [
+    { session_key: key, turns: 1, last_started_at: 1, last_status: 'completed', origin: hostOrigin('group', '20001') }] }) })
+  await settle(); f.render()
+  assert.equal(find(f, 'conversation-history').props.sessionKey, 'icqq:bot:group:20001')
+  find(f, 'tabs').props.onValueChange('trace'); f.render()
+  assert.ok(find(f, 'conversation-history'), 'coming back keeps the loaded pages')
+  f.navigate(`scene-task:v1:${'6'.repeat(64)}`); f.render()
+  assert.equal(find(f, 'conversation-history'), undefined, 'another session is read only when opened')
   f.close()
 })
