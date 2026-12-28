@@ -12,6 +12,14 @@ test('an unknown feature.* RPC is told apart from a denial and from an ordinary 
   assert.equal(classifyFeatureRpcError('Unknown RPC type: feature.get'), 'unsupported')
 })
 
+test('the HTTP status and Host code decide before the text does', () => {
+  const failure = (message, details) => Object.assign(new Error(message), { code: 'SERVER_ERROR', details })
+  assert.equal(classifyFeatureRpcError(failure('Refusé', { httpStatus: 403 })), 'forbidden')
+  assert.equal(classifyFeatureRpcError(failure('Refusé', { serverCode: 'forbidden' })), 'forbidden')
+  assert.equal(classifyFeatureRpcError(failure('RPC "feature.matrix" 未登记权限', { httpStatus: 403, serverCode: 'unmapped' })), 'unsupported')
+  assert.equal(classifyFeatureRpcError(failure('boom', { httpStatus: 500 })), 'error')
+})
+
 test('the capability probe counts any non-"unknown RPC" answer as support', () => {
   assert.equal(featureProbeStatus({ ok: true }), 'available')
   assert.equal(featureProbeStatus({ ok: false, error: new Error('plugin is required') }), 'available')

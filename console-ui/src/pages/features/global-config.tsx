@@ -7,7 +7,7 @@ import { Alert, AlertDescription, Button, Card, PageHeader, PageShell, Skeleton 
 import { StatusState } from '../../components/StatusState'
 import { PluginSettingsSection } from '../../components/PluginSettingsSection'
 import { useConfigSource } from '../../hooks/useConfigSource'
-import { isReadDenied, readErrorSummary } from '../../utils/read-error.mjs'
+import { readErrorSummary } from '../../utils/read-error.mjs'
 import { useInboxCacheScope } from '../../utils/useInboxCacheScope'
 import { isInboxCacheScopeActive } from '../../utils/inbox-cache'
 import { useUnsavedChangesGuard } from '../../utils/useUnsavedChangesGuard'
@@ -59,7 +59,7 @@ function GlobalFeatureConfig({ plugin, connectionScope }: { plugin: string; conn
   const i18n = useI18n()
   const [searchParams] = useSearchParams()
   const access = useConsoleAccess()
-  const { source, format, configKeys, loading, loaded, error, errorOperation, load, snapshot } = useConfigSource()
+  const { source, format, configKeys, loading, loaded, error, errorOperation, readDenied, load, snapshot } = useConfigSource()
   const [dirty, setDirty] = useState(false)
   const leaveConfirmation = useUnsavedChangesGuard(dirty)
   const parsedConfig = useMemo(() => {
@@ -77,7 +77,7 @@ function GlobalFeatureConfig({ plugin, connectionScope }: { plugin: string; conn
   const title = entry ? i18n.t(entry.title) : plugin
 
   // The Host refused the source read (403) although the session allowed it: read-only view instead.
-  const fallback = !loaded && errorOperation === 'read' && isReadDenied(error) && globalConfigView(access, { sourceDenied: true }) === 'feature'
+  const fallback = !loaded && errorOperation === 'read' && readDenied && globalConfigView(access, { sourceDenied: true }) === 'feature'
   if (fallback) return <GlobalConfigFrame plugin={plugin} title={plugin}><GlobalConfigReadOnly plugin={plugin} /></GlobalConfigFrame>
 
   return (

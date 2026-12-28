@@ -12,6 +12,7 @@ export function useDatabaseConsole() {
   return {
     info: infoRead.data, tables: tablesRead.data, loaded: tablesRead.loaded,
     loading: infoRead.loading || tablesRead.loading, error: tablesRead.error || infoRead.error,
+    errorCause: tablesRead.error ? tablesRead.cause : infoRead.cause,
     loadInfo: infoRead.refresh, loadTables: tablesRead.refresh,
     /** Rejects only when the drop fails; a failed list refresh is reported as `refreshError`. */
     dropTable: (table: string) => dropThenRefresh(() => manager.dbDropTable(table), tablesRead.refresh),

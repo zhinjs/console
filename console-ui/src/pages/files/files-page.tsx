@@ -48,7 +48,7 @@ function FileManageSession() {
   const [searchParams, setSearchParams] = useSearchParams()
   const requestedPath = searchParams.get('path') || null
   const fileManager = getConsoleTransport()
-  const { data: snapshot, loaded, loading, error, refresh: loadSnapshot } = useConsoleRead<FileTreeNode[]>(async () => (await fileManager.getFileTree()).tree, [])
+  const { data: snapshot, loaded, loading, error, cause: errorCause, refresh: loadSnapshot } = useConsoleRead<FileTreeNode[]>(async () => (await fileManager.getFileTree()).tree, [])
   // Directories read on their own (`files:tree { path }`) replace the snapshot's cut-off children.
   // An older Host answers the snapshot again instead; then listing stays off for this session.
   const [listings, setListings] = useState<ReadonlyMap<string, FileTreeNode[]>>(() => new Map())
@@ -182,7 +182,7 @@ function FileManageSession() {
     selectFile(path)
   }, [selectFile])
   const retryTree = loading ? undefined : () => void loadTree().catch(() => {})
-  const treeError = error ? readErrorSummary(error, i18n.t("文件列表"), i18n.locale) : null
+  const treeError = error ? readErrorSummary(errorCause ?? error, i18n.t("文件列表"), i18n.locale) : null
 
   const updateDraft = useCallback((draft: FileDraft | null) => {
     if (!selectedFile) return
@@ -205,7 +205,7 @@ function FileManageSession() {
       {selectedFile ? <p className="text-xs text-muted-foreground">{i18n.t("切换页面会保留本标签页内的未保存修改；刷新或关闭标签页前请保存。文件列表刷新不会重新加载编辑内容。")}</p> : null}
 
       {treeError && tree.length > 0 ? (
-        <OpsLoadState compact error={error ?? ''} resource={i18n.t("文件列表")} permissions={['ops.files.read']} onRetry={retryTree} />
+        <OpsLoadState compact error={error ?? ''} cause={errorCause} resource={i18n.t("文件列表")} permissions={['ops.files.read']} onRetry={retryTree} />
       ) : null}
 
       <Card className="overflow-hidden">
@@ -253,7 +253,7 @@ function FileManageSession() {
                       <RefreshCw className="w-4 h-4 animate-spin text-muted-foreground" />
                     </div>
                   ) : treeError && tree.length === 0 ? (
-                    <OpsLoadState compact error={error ?? ''} resource={i18n.t("文件列表")} permissions={['ops.files.read']} onRetry={retryTree} className="mx-2 my-1" />
+                    <OpsLoadState compact error={error ?? ''} cause={errorCause} resource={i18n.t("文件列表")} permissions={['ops.files.read']} onRetry={retryTree} className="mx-2 my-1" />
                   ) : tree.length === 0 && !loaded ? (
                     <EmptyState compact title={i18n.t("等待读取文件列表")} />
                   ) : tree.length === 0 ? (

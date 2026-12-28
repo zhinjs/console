@@ -18,7 +18,7 @@ export function useConsoleRead<T>(reader: () => Promise<T>, initial: T) {
       if (request === sequence.current) setState(successfulRead(value))
       return value
     } catch (err) {
-      if (request === sequence.current) setState(previous => failedRead(previous, err instanceof Error ? err.message : String(err)))
+      if (request === sequence.current) setState(previous => failedRead(previous, err instanceof Error ? err.message : String(err), err))
       throw err
     }
   }, [])
