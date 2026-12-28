@@ -26,7 +26,7 @@ function fixture() {
     },
   }
   const auth = {
-    captureApiRequestContext: () => ({ ...session }), getApiBase: () => session.apiBase, getToken: () => session.token,
+    getApiBase: () => session.apiBase, getToken: () => session.token,
     notifyAuthRequired: () => { cleared.push('auth-required'); session = { ...session, token: null } },
     observeHostGatewayReply: response => observed.push(response.status),
   }
@@ -71,13 +71,17 @@ test('a 401 on a transport request ends the session, but not one that was alread
   assert.deepEqual(f.cleared, [])
 
   f.responses.push({ status: 401 })
-  const stale = fetch('https://host-a.invalid/api/console/request')
+  const stale = fetch('https://host-a.invalid/api/console/request', { headers: { Authorization: 'Bearer token-a' } })
   f.switchSession({ apiBase: 'https://host-b.invalid', token: 'token-b' })
   await stale
   assert.deepEqual(f.cleared, [], 'a late answer from the previous Host must not sign the new session out')
 
   f.responses.push({ status: 401 })
-  await fetch('https://host-b.invalid/api/console/request')
+  await fetch('https://host-b.invalid/api/events', { headers: { Authorization: 'Bearer token-a' } })
+  assert.deepEqual(f.cleared, [], 'a request sent with the previous credential must not end the new session')
+
+  f.responses.push({ status: 401 })
+  await fetch('https://host-b.invalid/api/console/request', { headers: { Authorization: 'Bearer token-b' } })
   assert.deepEqual(f.cleared, ['auth-required'])
 })
 
@@ -110,13 +114,13 @@ async function signedIn(t, reply) {
     createConsoleApp: () => ({}),
     createConsoleClient: options => ({ transport: new ConsoleTransport(options.transportConfig), connect() {} }),
   }
-  const console = load('console-ui/src/utils/console-client.ts', name => ({
+  const session = load('console-ui/src/utils/console-client.ts', name => ({
     '@zhin.js/client': sdk, './auth': auth, './rpc-reply-capture.mjs': replyCapture, './event-stream-status.mjs': eventStreamStatus,
   })[name] ?? assert.fail(name))
   auth.setApiBase('https://host-a.invalid')
   auth.setToken('expired')
-  t.after(() => console.resetConsoleClient())
-  return { auth, events, sent, transport: console.getConsoleTransport() }
+  t.after(() => session.resetConsoleClient())
+  return { auth, events, sent, transport: session.getConsoleTransport() }
 }
 
 test('with the real SDK transport, the first 401 after the session expired asks to sign in, exactly once', async t => {
@@ -134,6 +138,23 @@ test('with the real SDK transport, a 401 whose body is not JSON also asks to sig
   await assert.rejects(transport.sendRequest({ type: 'a' }))
   assert.deepEqual(events, ['zhin:auth-required'])
   assert.equal(auth.getToken(), null)
+})
+
+test('an event stream opened with the previous credential does not end a session renewed during its history read', async t => {
+  let auth
+  const replies = [
+    () => { auth.setToken('renewed'); return Response.json({ success: true, data: { items: [], runtimeId: 'r', latestEventId: 0, hasMore: false } }) },
+    () => Response.json({ success: false, error: 'Unauthorized' }, { status: 401 }),
+  ]
+  const session = await signedIn(t, () => replies.shift()())
+  auth = session.auth
+  t.mock.method(console, 'error', () => {})
+  session.transport.connect()
+  while (replies.length) await new Promise(resolve => setImmediate(resolve))
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(session.sent, ['Bearer expired', 'Bearer expired'])
+  assert.deepEqual(session.events, [])
+  assert.equal(auth.getToken(), 'renewed')
 })
 
 test('every transport reply reaches the instance banner observer (instance_* replies of SDK reads)', async () => {

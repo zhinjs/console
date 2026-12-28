@@ -4,7 +4,7 @@ import {
   type ConsoleClient,
   type ConsoleTransport,
 } from '@zhin.js/client'
-import { captureApiRequestContext, getApiBase, getToken, notifyAuthRequired, observeHostGatewayReply } from './auth'
+import { getApiBase, getToken, notifyAuthRequired, observeHostGatewayReply } from './auth'
 import { capturingFetch } from './rpc-reply-capture.mjs'
 import { isEventStreamUrl, reportEventStreamReply } from './event-stream-status.mjs'
 
@@ -27,7 +27,10 @@ function runtimeEnv(): 'development' | 'production' {
  * also recorded (`capturingFetch`) so `requestConsole` keeps the Host's code and Retry-After the SDK drops.
  */
 const transportFetch: typeof fetch = async (input, init) => {
-  const { apiBase, token } = captureApiRequestContext()
+  const apiBase = getApiBase()
+  // The credential actually sent: the SDK builds the event stream's headers before it awaits the history
+  // read, so the stored credential may already be a newer one here, which this reply must not end.
+  const token = new Headers(init?.headers).get('authorization')?.replace(/^Bearer /u, '') || null
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
   // The live event stream's replies say why the top bar's connection indicator is not connected.
   const stream = isEventStreamUrl(url)
