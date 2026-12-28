@@ -12,11 +12,12 @@ const runtime = dirname(createRequire(farmCore).resolve('@farmfe/runtime/package
 const { ModuleSystem } = await import(pathToFileURL(join(runtime, 'dist/module-system.js')))
 
 /** `dialog.js` has a module that reads `scroll` out of `scroll.js` when it runs, like Radix and react-remove-scroll. */
-function page({ plugins = [dynamicImport] } = {}) {
+function page({ plugins = [dynamicImport], styles = false } = {}) {
   const system = new ModuleSystem()
   const chunks = {
     'dialog.js': () => system.register('dialog', (module, exports, require) => { exports.scroll = require('scroll').value }),
     'scroll.js': () => system.register('scroll', (module, exports) => { exports.value = 'ready' }),
+    'dialog.css': () => {},
   }
   const downloads = {}, requested = []
   system.resourceLoader.load = ({ path }) => {
@@ -32,7 +33,7 @@ function page({ plugins = [dynamicImport] } = {}) {
     return done
   }
   system.setPlugins(plugins)
-  system.setDynamicModuleResourcesMap([{ path: 'dialog.js', type: 0 }, { path: 'scroll.js', type: 0 }], { dialog: [0, 1] })
+  system.setDynamicModuleResourcesMap([{ path: 'dialog.js', type: 0 }, { path: 'scroll.js', type: 0 }, { path: 'dialog.css', type: 1 }], { dialog: styles ? [0, 1, 2] : [0, 1] })
   system.bootstrap()
   return { system, downloads, requested }
 }
@@ -70,6 +71,17 @@ test('a chunk that failed is asked for again by the next import()', async (t) =>
   downloads['scroll.js'].arrive()
   assert.equal((await second).scroll, 'ready')
   assert.deepEqual(requested, ['dialog.js', 'scroll.js', 'scroll.js'])
+})
+
+test('a style sheet that failed does not keep the next import() from running the module', async (t) => {
+  t.mock.method(console, 'error', () => {})
+  const { system, downloads } = page({ styles: true })
+  const first = system.farmDynamicRequire('dialog')
+  downloads['dialog.js'].arrive()
+  downloads['scroll.js'].arrive()
+  downloads['dialog.css'].fail()
+  await assert.rejects(first)
+  assert.equal((await system.farmDynamicRequire('dialog')).scroll, 'ready')
 })
 
 test('a module Farm lists no chunks for runs as before', async () => {
