@@ -1,7 +1,6 @@
 import { useI18n } from '../../i18n'
 import { StatusState } from '../../components/StatusState'
-import { statusFromError } from '../../components/status-state-model.mjs'
-import { readErrorSummary } from '../../utils/read-error.mjs'
+import { readErrorSummary, readFailureKind } from '../../utils/read-error.mjs'
 
 /**
  * Read failure of an instance-served 运维 page (数据库、配置文件、环境变量、项目文件) as one
@@ -22,9 +21,7 @@ export function OpsLoadState({ error, cause, resource, onRetry, permissions, com
 }) {
   const i18n = useI18n()
   const failure = cause ?? error
-  const { kind: read } = statusFromError(failure)
-  // Reading again changes nothing on the Host: 结果未知 (「不要直接重试」) is for writes.
-  const kind = read === 'unknown' ? 'error' : read
+  const kind = readFailureKind(failure)
   const description = ['instance-unavailable', 'database-busy', 'error', 'forbidden'].includes(kind)
     ? readErrorSummary(failure, resource, i18n.locale)
     : undefined

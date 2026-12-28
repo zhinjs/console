@@ -18,6 +18,7 @@ test('the HTTP status and Host code decide before the text does', () => {
   assert.equal(classifyFeatureRpcError(failure('Refusé', { serverCode: 'forbidden' })), 'forbidden')
   assert.equal(classifyFeatureRpcError(failure('RPC "feature.matrix" 未登记权限', { httpStatus: 403, serverCode: 'unmapped' })), 'unsupported')
   assert.equal(classifyFeatureRpcError(failure('boom', { httpStatus: 500 })), 'error')
+  assert.equal(classifyFeatureRpcError(failure('Invalid or missing token', { httpStatus: 401, serverCode: 'unauthorized' })), 'error')
 })
 
 test('the capability probe counts any non-"unknown RPC" answer as support', () => {

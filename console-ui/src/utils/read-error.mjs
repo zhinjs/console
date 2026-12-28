@@ -20,6 +20,16 @@ export function isReadDenied(error) {
  if (!(status > 0) && /\b403\b/.test(String(error ?? ''))) return true
  return /\bforbidden\b|scope does not allow|无权|权限不足|权限不允许|缺少\s*权限|missing permission/i.test(String(error ?? ''))
 }
+/**
+ * The `StatusState` kind of a failed read. Reading again changes nothing on the Host, so 结果未知
+ * (「不要直接重试」, for writes) is a plain failure; a 403 without a readable body (a proxy's page) is
+ * still a refusal; a 401 is an ended session rather than a missing permission.
+ */
+export function readFailureKind(error) {
+ const { kind } = statusFromError(error)
+ if (kind === 'unknown') return isReadDenied(error) ? 'forbidden' : 'error'
+ return kind === 'forbidden' && Number(error?.details?.httpStatus) === 401 ? 'error' : kind
+}
 export function shouldShowMissingEnv({ loaded, exists, dirty, readFailed }) {
  return loaded && exists === false && !dirty && !readFailed
 }
