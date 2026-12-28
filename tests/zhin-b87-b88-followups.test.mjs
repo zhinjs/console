@@ -81,7 +81,7 @@ test('recent speakers keep simulatedSender and simulatedSendersOmitted; older Ho
 function renderPicker({ recent = [], principals = [], omitted = [] } = {}, locale = 'zh-CN') {
   const ready = { status: 'ready', recent, principals, simulatedOmitted: omitted }
   const { GrantIdentityPicker } = component('scope/ChatIdentityPanels.tsx', {
-      './use-chat-write-hold': { useChatWriteHold: () => ({ held: false, hold() {}, notice: null }) },
+      './use-chat-write-hold': { useChatWriteHold: () => ({ held: false, send: async () => true, notice: null }) },
     react: {
       ...React,
       // The picker reads its candidates in an effect; render it as if that read had answered.

@@ -16,8 +16,8 @@ import {
   renameRequest, splitRequest, type ChatIdentityView, type ChatPrincipalView,
 } from '../../scope/chat-identity-model.mjs'
 import { blocksListRequests, blocksOfIdentity, type ChatBlockView } from '../../scope/chat-blocks-model.mjs'
-import { blockWriteCheck, chatWriteUnknown, memberWriteCheck, type BlockWritePlan, type MemberWritePlan } from '../../scope/chat-write-outcome.mjs'
-import { useChatWriteHold } from '../../scope/use-chat-write-hold'
+import { blockWriteCheck, memberWriteCheck, type BlockWritePlan, type MemberWritePlan } from '../../scope/chat-write-outcome.mjs'
+import { useChatWriteHold, type ChatWriteSend } from '../../scope/use-chat-write-hold'
 import { BlockDialog, ChatBlocksSection, useBlockScopeLabel, useChatBlocks } from './ChatBlocks'
 import '../admin-pages.css'
 import '../../scope/chat-roles.css'
@@ -84,8 +84,6 @@ export default function ChatMembersPage() {
     },
     onSettled: refreshBlocks,
   })
-  // The write may have been applied: lock its kind, close its dialog and show the current list.
-  const blockUnknown = (plan: BlockWritePlan, error: unknown) => { setBlocking(null); blockWrite.hold(plan, error); refreshBlocks() }
   return (
     <PageShell>
       <PageHeader title={i18n.t('聊天成员')}
@@ -93,7 +91,7 @@ export default function ChatMembersPage() {
         actions={<Button variant="secondary" size="sm" onClick={refresh} disabled={state.status === 'loading'}><RefreshCw className={state.status === 'loading' ? 'animate-spin' : ''} />{i18n.t('刷新')}</Button>} />
       <MyChatIdentitySection highlight={params.get('me') === '1'} />
       <ChatBlocksSection state={blocks} principals={principals} scoped={!!adapters} onRefresh={refreshBlocks} onAdd={() => setBlocking({})}
-        held={blockWrite.held} notice={blockWrite.notice} onUnknown={blockUnknown} />
+        held={blockWrite.held} notice={blockWrite.notice} send={blockWrite.send} />
       <ObjectSection title={i18n.t('全部成员')} description={i18n.t('有全局 iam.manage 时列出全部成员；只在部分适配器上有 iam.manage 时，只列出这些适配器上的身份，同一个人在其他适配器上的身份只显示数量。')}>
         {memberWrite.notice}
         {state.status === 'unsupported' ? <StatusState kind="unsupported" description={i18n.t('当前 Host 不支持聊天成员管理，升级后可用。')} />
@@ -122,11 +120,10 @@ export default function ChatMembersPage() {
             </>
           )}
       </ObjectSection>
-      {editing ? <EditDialog editing={editing} principals={principals} onClose={() => setEditing(null)} onDone={() => { setEditing(null); load() }}
-        onUnknown={(plan, error) => { setEditing(null); memberWrite.hold(plan, error); load() }} onFailed={load} /> : null}
+      {editing ? <EditDialog editing={editing} principals={principals} onClose={() => setEditing(null)} send={memberWrite.send} /> : null}
       {blocking ? <BlockDialog adapters={managed}
         {...(blocking.principal ? { identities: blocking.principal.identities, name: principalName(blocking.principal) } : {})}
-        onClose={() => setBlocking(null)} onDone={() => { setBlocking(null); refreshBlocks() }} onUnknown={blockUnknown} /> : null}
+        onClose={() => setBlocking(null)} send={blockWrite.send} /> : null}
     </PageShell>
   )
 }
@@ -207,15 +204,11 @@ function BlockedBadge({ scopes }: { scopes: readonly string[] }) {
   return <Badge variant="warning" size="sm" className="console-chat-blocked-badge" title={scopes.join(i18n.t('、'))}>{i18n.t('已拉黑')}</Badge>
 }
 
-function EditDialog({ editing, principals, onClose, onDone, onUnknown, onFailed }: {
+function EditDialog({ editing, principals, onClose, send }: {
   editing: Editing
   principals: readonly ChatPrincipalView[]
   onClose: () => void
-  onDone: () => void
-  /** The write may have been applied: it must not be sent again before 「核对」. */
-  onUnknown: (plan: MemberWritePlan, error: unknown) => void
-  /** Refused: the list may be out of date (e.g. 「没有这个人」). */
-  onFailed: () => void
+  send: ChatWriteSend<MemberWritePlan>
 }) {
   const i18n = useI18n()
   const [name, setName] = useState(editing.kind === 'rename' ? editing.principal.displayName ?? '' : '')
@@ -227,20 +220,16 @@ function EditDialog({ editing, principals, onClose, onDone, onUnknown, onFailed 
   const submit = async () => {
     setBusy(true); setError(null)
     try {
-      await requestConsole<unknown>(editing.kind === 'rename' ? renameRequest(editing.principal.id, name)
+      const { principal } = editing
+      await send(editing.kind === 'rename' ? { kind: 'rename', principal, name }
+        : editing.kind === 'split' ? { kind: 'split', principal, identity: editing.identity }
+        : { kind: 'merge', principal, from: from! },
+      () => requestConsole<unknown>(editing.kind === 'rename' ? renameRequest(principal.id, name)
         : editing.kind === 'split' ? splitRequest(editing.identity)
-        : mergeRequest(editing.principal.id, from!.id))
-      onDone()
+        : mergeRequest(principal.id, from!.id)))
+      // Done, or unknown: then the page holds it and offers 「核对」.
+      onClose()
     } catch (failure) {
-      if (chatWriteUnknown(failure)) {
-        const { principal } = editing
-        const since = Date.now()
-        onUnknown(editing.kind === 'rename' ? { kind: 'rename', principal, name, since }
-          : editing.kind === 'split' ? { kind: 'split', principal, identity: editing.identity, since }
-          : { kind: 'merge', principal, from: from!, since }, failure)
-        return
-      }
-      onFailed()
       setError(statusFromError(failure).message || i18n.t('操作失败'))
     } finally { setBusy(false) }
   }

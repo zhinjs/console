@@ -123,20 +123,14 @@ export function MyChatIdentitySection({ highlight = false }: { highlight?: boole
     } finally { setBusy(false) }
   }
   const promote = async () => {
-    if (!me?.principal) return
+    const principal = me?.principal
+    if (!principal) return
     setBusy(true); setError(null)
     try {
-      await requestConsole<unknown>(promoteGlobalOwnerRequest(me.principal))
+      const done = await ownerWrite.send({ principalId: principal.id, name: principalName(principal) }, () => requestConsole<unknown>(promoteGlobalOwnerRequest(principal)))
       setConfirmOwner(false)
-      setNotice(i18n.t('已设为全局 owner。'))
-      refresh()
+      if (done) setNotice(i18n.t('已设为全局 owner。'))
     } catch (failure) {
-      if (chatWriteUnknown(failure)) {
-        setConfirmOwner(false)
-        ownerWrite.hold({ name: principalName(me.principal), since: Date.now() }, failure)
-        refresh()
-        return
-      }
       setError(statusFromError(failure).message || i18n.t('设置失败'))
     } finally { setBusy(false) }
   }

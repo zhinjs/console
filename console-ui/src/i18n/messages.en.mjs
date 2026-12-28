@@ -3830,4 +3830,7 @@ export const englishMessages = Object.freeze({
   "核对失败：没有读到最新状态，请稍后再核对。": "Check failed: the current state could not be read. Check again later.",
   "请求已发出，但没有收到可信的答复，修改可能已经生效。请先核对，不要直接重新操作。": "The request was sent but no trustworthy reply arrived; the change may have taken effect. Check first; do not repeat it directly.",
   "绑定码可能已经生成，但内容没有收到，也无法再次查看。可以重新生成，之前的码会作废。": "A bind code may have been created, but it did not arrive and cannot be shown again. You can generate a new one; the previous code stops working.",
+  "核对结果：{0} 已从「{1}」拆出，但聊天角色没有全部移过去。请核对两个人的角色。": "Check result: {0} was split from \"{1}\", but not all chat roles moved with it. Check the roles of both people.",
+  "核对结果：「{0}」的身份已在「{1}」名下，但聊天角色或 Console 链接没有全部移过去。请核对「{1}」的角色。": "Check result: the identities of \"{0}\" now belong to \"{1}\", but not all chat roles or the Console link moved. Check the roles of \"{1}\".",
+  "核对结果：你链接的聊天身份已经变了，无法判断「{0}」是否已是全局 owner。请在聊天角色里查看。": "Check result: your linked chat identity has changed, so it is not clear whether \"{0}\" is a global owner. Look at the chat roles.",
 })

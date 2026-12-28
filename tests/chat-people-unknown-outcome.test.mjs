@@ -44,6 +44,8 @@ test('「核对」 a rename compares the name as the Host stores it', () => {
   const rename = name => ({ kind: 'rename', principal: ann, name })
   assert.deepEqual(flags(members(rename(' New '), [person('cp_ann', [qq], 'New')], soon)), APPLIED)
   assert.deepEqual(flags(members(rename('n'.repeat(80)), [person('cp_ann', [qq], 'n'.repeat(64))], soon)), APPLIED)
+  const spaced = `${'n'.repeat(63)} more`
+  assert.deepEqual(flags(members(rename(spaced), [person('cp_ann', [qq], spaced.slice(0, 64))], soon)), APPLIED, 'cut right after a space')
   assert.deepEqual(flags(members(rename(''), [person('cp_ann', [qq])], soon)), APPLIED)
   assert.deepEqual(flags(members(rename('New'), [ann], soon)), WAIT)
   assert.match(members(rename('New'), [ann], soon).text, /25 秒后再核对/)
@@ -55,6 +57,10 @@ test('「核对」 a split looks at who holds the identity', () => {
   const split = { kind: 'split', principal: ann, identity: tg }
   assert.deepEqual(flags(members(split, [person('cp_ann', [qq]), person('cp_new', [tg])], soon)), APPLIED)
   assert.deepEqual(flags(members(split, [ann], soon)), WAIT)
+  const grant = { level: 'endpoint', key: 'tg/bot', role: 'admin' }
+  const holder = { kind: 'split', principal: readPrincipal({ ...person('cp_ann', [qq, tg]), roles: [grant] }), identity: tg }
+  const after = roles => [person('cp_ann', [qq]), { ...person('cp_new', [tg]), roles }]
+  assert.deepEqual([flags(members(holder, after([]), soon)), flags(members(holder, after([]), later)), flags(members(holder, after([grant]), soon))], [WAIT, NOT, APPLIED])
   assert.deepEqual(flags(members(split, [ann], later)), NOT)
 })
 
@@ -62,8 +68,18 @@ test('「核对」 a merge is applied only once the merged person is gone', () =
   const merge = { kind: 'merge', principal: ann, from: bob }
   assert.deepEqual(flags(members(merge, [person('cp_ann', [qq, tg, other])], soon)), APPLIED)
   assert.deepEqual(flags(members(merge, [ann, bob], soon)), WAIT)
-  assert.deepEqual(flags(members(merge, [person('cp_ann', [qq, tg, other]), person('cp_bob', [])], soon)), WAIT, 'still moving')
   assert.deepEqual(flags(members(merge, [ann, bob], later)), NOT)
+  // The Host moves identities first and stops listing the emptied person; roles and the link follow.
+  const role = (name, key = 'qq') => ({ level: key ? 'adapter' : 'global', key, role: name })
+  const loaded = { ...merge, from: readPrincipal({ ...person('cp_bob', [other], 'Bob'), roles: [role('admin'), role('owner', '')] }) }
+  const moved = roles => [{ ...person('cp_ann', [qq, tg, other]), roles }]
+  assert.deepEqual(flags(members(loaded, moved([]), soon)), WAIT, 'roles still moving')
+  const partial = members(loaded, moved([role('admin')]), later)
+  assert.deepEqual(flags(partial), NOT)
+  assert.match(partial.text, /没有全部移过去/)
+  assert.deepEqual(flags(members(loaded, moved([role('owner'), role('owner', '')]), soon)), APPLIED, 'the higher role stays')
+  const linked = { ...merge, from: readPrincipal({ ...person('cp_bob', [other]), consoleLink: { consoleUserId: 'u' } }) }
+  assert.deepEqual(flags(members(linked, moved([]), soon)), WAIT)
   const elsewhere = members(merge, [ann], later)
   assert.deepEqual(flags(elsewhere), NOT)
   assert.doesNotMatch(elsewhere.text, /可以重新/)
@@ -79,8 +95,11 @@ test('a reply that cannot decide keeps the write locked', () => {
   const block = { kind: 'unblock', block: { key: 'qq', ...qq }, label: 'A', since }
   const requests = blocksListRequests(['qq', 'tg'])
   assert.throws(() => blockWriteCheck(requests, [failed, ok({ blocks: [] })], ['qq', 'tg'], block, 'zh-CN', later))
+  const narrowed = blocksListRequests(['qq'])
+  assert.throws(() => blockWriteCheck(narrowed, [ok({ blocks: [] })], ['qq'], { ...block, block: { key: '', ...qq } }, 'zh-CN', later), 'a global block is not in an adapter list')
+  assert.throws(() => blockWriteCheck(narrowed, [ok({ blocks: [] })], ['qq'], { ...block, block: { key: 'tg', ...tg } }, 'zh-CN', later))
   assert.throws(() => blockWriteCheck(blocksListRequests(), [ok({})], [], block, 'zh-CN', later))
-  assert.throws(() => ownerWriteCheck(null, { name: 'Ann', since }))
+  assert.throws(() => ownerWriteCheck(null, { principalId: 'cp_ann', name: 'Ann', since }))
 })
 
 test('「核对」 a block, an unblock and the global owner', () => {
@@ -90,9 +109,12 @@ test('「核对」 a block, an unblock and the global owner', () => {
   assert.deepEqual([check('unblock', [], soon), check('unblock', [row], soon), check('unblock', [row], later)], [APPLIED, WAIT, NOT])
   assert.deepEqual(check('block', [{ ...row, level: 'adapter', key: 'qq' }], later), NOT, 'a block elsewhere is another one')
   const owner = level => ({ principal: { ...person('cp_ann', [qq], 'Ann'), roles: [{ level, key: level === 'global' ? '' : 'qq', role: 'owner' }] } })
-  assert.deepEqual(flags(ownerWriteCheck(owner('global'), { name: 'Ann', since }, 'zh-CN', soon)), APPLIED)
-  assert.deepEqual(flags(ownerWriteCheck(owner('adapter'), { name: 'Ann', since }, 'zh-CN', soon)), WAIT)
-  assert.deepEqual(flags(ownerWriteCheck({}, { name: 'Ann', since }, 'zh-CN', later)), NOT)
+  assert.deepEqual(flags(ownerWriteCheck(owner('global'), { principalId: 'cp_ann', name: 'Ann', since }, 'zh-CN', soon)), APPLIED)
+  assert.deepEqual(flags(ownerWriteCheck(owner('adapter'), { principalId: 'cp_ann', name: 'Ann', since }, 'zh-CN', soon)), WAIT)
+  const changed = ownerWriteCheck({}, { principalId: 'cp_ann', name: 'Ann', since }, 'zh-CN', soon)
+  assert.deepEqual(flags(changed), NOT)
+  assert.match(changed.text, /无法判断/)
+  assert.deepEqual(flags(ownerWriteCheck({ principal: person('cp_ann', [qq], 'Ann') }, { principalId: 'cp_ann', name: 'Ann', since }, 'zh-CN', later)), NOT)
 })
 
 test('every result reads in English', () => {
@@ -104,7 +126,7 @@ test('every result reads in English', () => {
   for (const kind of ['block', 'unblock']) for (const blocks of [[], [{ level: 'global', key: '', ...qq }]]) {
     assert.doesNotMatch(blockWriteCheck(blocksListRequests(), [ok({ blocks })], [], { kind, block: { key: '', ...qq }, label: 'A', since }, 'en', later).text, CJK)
   }
-  assert.doesNotMatch(ownerWriteCheck({}, { name: 'Ann', since }, 'en', later).text, CJK)
+  assert.doesNotMatch(ownerWriteCheck({}, { principalId: 'cp_ann', name: 'Ann', since }, 'en', later).text, CJK)
 })
 
 /** Runs the hook with a persistent fake state; `render()` returns what the page would get. */
@@ -120,6 +142,7 @@ function holdHook(check) {
     '../i18n': { useI18n: () => ({ locale: 'zh-CN', t: (key, values) => translate('zh-CN', key, values) }) },
     '../components/StatusState': { StatusState: 'status-state' },
     '../components/toast': { useToast: () => ({ info: text => toasts.push(text) }) },
+    './chat-write-outcome.mjs': { chatWriteUnknown },
     '../pages/access/use-held-write': { useHeldWrite: () => [held, value => { held = typeof value === 'function' ? value(held) : value }] },
   }
   const module = { exports: {} }
@@ -135,7 +158,16 @@ test('a held write stays locked until a check settles it, and only the read runs
   const hook = holdHook(async plan => { asked.push(plan); return replies.shift()() })
   assert.deepEqual([hook.render().held, hook.render().notice], [false, null])
   const plan = { kind: 'merge' }
-  hook.render().hold(plan, new Error('timed out'))
+  const timeout = Object.assign(new Error('x'), { details: { transport: 'timeout' } })
+  let sent = 0, fail
+  const sending = hook.render().send(plan, () => { sent += 1; return new Promise((_, reject) => { fail = reject }) })
+  // On its way: locked (also after leaving and returning), and a second one is not sent.
+  assert.deepEqual([hook.render().held, hook.render().notice], [true, null])
+  assert.equal(await hook.render().send(plan, async () => { sent += 1 }), false)
+  fail(timeout)
+  assert.equal(await sending, false)
+  assert.equal(await hook.render().send(plan, async () => { sent += 1 }), false, 'nor while unknown')
+  assert.equal(sent, 1)
   const state = () => hook.render().notice.props.children.props
   assert.equal(state().kind, 'unknown')
   assert.equal(state().onRetry, undefined, 'never a retry')
@@ -148,21 +180,23 @@ test('a held write stays locked until a check settles it, and only the read runs
   assert.deepEqual([hook.render().held, hook.settled.length], [true, 0])
   await hook.press()
   assert.deepEqual([hook.render().held, hook.toasts, hook.settled.length], [false, ['生效'], 1])
-  assert.ok(asked.length === 3 && asked.every(item => item === plan))
+  assert.ok(asked.length === 3 && asked.every(item => item.kind === 'merge' && Number.isFinite(item.since)))
+  // Refused or done: unlocked at once.
+  await assert.rejects(hook.render().send(plan, async () => { throw new Error('no') }), /no/)
+  assert.equal(hook.render().held, false)
+  assert.equal(await hook.render().send(plan, async () => {}), true)
+  assert.equal(hook.render().held, false)
 })
 
-test('each write goes to the unknown path before it is shown as a failure, and its buttons lock', () => {
+test('every write goes through the lock, and its buttons are disabled meanwhile', () => {
   const page = source('pages/chat-members/index.tsx'), blocks = source('pages/chat-members/ChatBlocks.tsx'), me = source('scope/ChatIdentityPanels.tsx')
-  for (const [text, writes] of [[page, 1], [blocks, 2], [me, 2]]) {
-    assert.equal(text.match(/\} catch \(failure\) \{\s*(?:\/\/[^\n]*\n\s*)?if \(chatWriteUnknown\(failure\)\)/gu)?.length, writes)
-  }
+  assert.match(page, /await send\([\s\S]{0,260}\(\) => requestConsole<unknown>\(editing\.kind === 'rename' \? renameRequest/u)
+  assert.match(blocks, /send\([^\n]*\(\) => requestConsole<unknown>\(unblockRequest\(block\)\)/u)
+  assert.match(blocks, /send\([^\n]*\(\) => requestConsole<unknown>\(blockRequest\(target, level\)\)/u)
+  assert.match(me, /ownerWrite\.send\([^\n]*\(\) => requestConsole<unknown>\(promoteGlobalOwnerRequest\(principal\)\)/u)
   assert.equal(page.match(/disabled=\{editLocked\}/gu)?.length, 3, '改名, 归并, 拆分')
   assert.match(page, /disabled=\{blockLocked\} onClick=\{onBlock\}/u)
   assert.match(blocks, /disabled=\{held \|\| busy !== null\}/u)
   assert.match(blocks, /disabled=\{held \|\| state\.status !== 'ready'\}/u)
   assert.match(me, /disabled=\{busy \|\| ownerWrite\.held \|\| !speaks\}/u)
-  // The dialog closes and the list is read again.
-  assert.match(page, /onUnknown=\{\(plan, error\) => \{ setEditing\(null\); memberWrite\.hold\(plan, error\); load\(\) \}\}/u)
-  assert.match(page, /setBlocking\(null\); blockWrite\.hold\(plan, error\); refreshBlocks\(\)/u)
-  assert.match(me, /setConfirmOwner\(false\)\s*ownerWrite\.hold\([^\n]*\n\s*refresh\(\)/u)
 })

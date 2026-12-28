@@ -325,7 +325,7 @@ test('「我的聊天身份」 without self.chat-identity is a forbidden state, 
   const requests = []
   const render = permissions => {
     const { MyChatIdentitySection } = component('scope/ChatIdentityPanels.tsx', {
-      './use-chat-write-hold': { useChatWriteHold: () => ({ held: false, hold() {}, notice: null }) },
+      './use-chat-write-hold': { useChatWriteHold: () => ({ held: false, send: async () => true, notice: null }) },
       'lucide-react': new Proxy({}, { get: () => 'i' }),
       '@zhin.js/ui': { Badge: 'span', Button: 'button', Card: 'div', Input: 'input', Dialog: 'dialog', DialogContent: 'div', DialogDescription: 'p', DialogFooter: 'footer', DialogHeader: 'header', DialogTitle: 'h2' }, '../components/StatusState': { StatusState: props => React.createElement('status-state', { kind: props.kind ?? 'error', permissions: props.permissions?.join(',') }) },
       '../utils/console-rpc': { requestConsole: async input => { requests.push(input); return new Promise(() => {}) } },

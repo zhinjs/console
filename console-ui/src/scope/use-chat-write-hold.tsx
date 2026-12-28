@@ -3,20 +3,29 @@ import { useI18n } from '../i18n'
 import { StatusState } from '../components/StatusState'
 import { useToast } from '../components/toast'
 import { useHeldWrite } from '../pages/access/use-held-write'
-import type { ChatWriteCheck } from './chat-write-outcome.mjs'
+import { chatWriteUnknown, type ChatWriteCheck } from './chat-write-outcome.mjs'
 
-interface Hold<Plan> { readonly plan: Plan; readonly error: unknown; readonly text?: string }
+/** `sending`: the request is on its way; else its outcome is unknown. */
+type Hold<Plan> = { readonly sending: true } | { readonly sending: false; readonly plan: Plan; readonly error: unknown; readonly text?: string }
+type Unsent<Plan> = Plan extends unknown ? Omit<Plan, 'since'> : never
+
+/** Sends the write once. False: it may have been applied (now held). Throws when it was refused. */
+export type ChatWriteSend<Plan> = (plan: Unsent<Plan>, write: () => Promise<unknown>) => Promise<boolean>
 
 /**
- * One kind of chat-people write whose outcome is unknown. While held, the page keeps such writes
- * disabled and shows `notice`, whose 「核对当前状态」 runs `check`: a read, never the write again.
- * The hold outlives the page (it belongs to this Host and user).
+ * One kind of chat-people write: one at a time, and locked while its outcome is unknown. Then the page
+ * shows `notice`, whose 「核对当前状态」 runs `check`: a read, never the write again. The lock outlives
+ * the page (it belongs to this Host and user), also while the request is on its way.
  */
-export function useChatWriteHold<Plan extends object>(page: string, { check, onSettled }: {
+export function useChatWriteHold<Plan extends { readonly since: number }>(page: string, { check, onSettled }: {
   check: (plan: Plan) => Promise<ChatWriteCheck>
-  /** Re-reads what the write may have changed. */
+  /** Re-reads what the write may have changed: after every write, whatever came of it, and after a check. */
   onSettled: () => void
-}): { held: boolean; hold: (plan: Plan, error: unknown) => void; notice: ReactNode } {
+}): {
+  held: boolean
+  send: ChatWriteSend<Plan>
+  notice: ReactNode
+} {
   const i18n = useI18n()
   const toast = useToast()
   const [value, setValue] = useHeldWrite<Hold<Plan>>(page)
@@ -29,8 +38,33 @@ export function useChatWriteHold<Plan extends object>(page: string, { check, onS
     const timer = setTimeout(() => { noticeRef.current?.focus(); setFocusNotice(false) })
     return () => clearTimeout(timer)
   }, [focusNotice])
+  const sending = value?.sending === true
+  const wasSending = useRef(false)
+  const settledRef = useRef(onSettled)
+  settledRef.current = onSettled
+  useEffect(() => {
+    if (wasSending.current && !sending) settledRef.current()
+    wasSending.current = sending
+  }, [sending])
+  const send = async (plan: Unsent<Plan>, write: () => Promise<unknown>) => {
+    const marker: Hold<Plan> = { sending: true }
+    let mine = false
+    setValue(current => { if (current) return current; mine = true; return marker })
+    // Another one is on its way or unknown (its buttons are disabled): nothing is sent.
+    if (!mine) return false
+    try {
+      await write()
+      setValue(null)
+      return true
+    } catch (error) {
+      if (!chatWriteUnknown(error)) { setValue(null); throw error }
+      setValue({ sending: false, plan: { ...plan, since: Date.now() } as unknown as Plan, error })
+      setFocusNotice(true)
+      return false
+    }
+  }
   const verify = async () => {
-    if (!value || checking) return
+    if (!value || value.sending || checking) return
     setChecking(true)
     try {
       const result = await check(value.plan)
@@ -49,8 +83,8 @@ export function useChatWriteHold<Plan extends object>(page: string, { check, onS
   }
   return {
     held: value !== null,
-    hold: (plan, error) => { setValue({ plan, error }); setFocusNotice(true) },
-    notice: value ? (
+    send,
+    notice: value && !value.sending ? (
       <div ref={noticeRef} tabIndex={-1}>
         <StatusState compact kind="unknown" error={value.error} onVerify={() => { void verify() }}
           description={value.text ?? i18n.t('请求已发出，但没有收到可信的答复，修改可能已经生效。请先核对，不要直接重新操作。')} />

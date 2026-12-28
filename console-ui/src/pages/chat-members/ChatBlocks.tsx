@@ -13,7 +13,8 @@ import {
   blockKey, blockRefusal, blockRequest, blockScope, blocksListRequests, exemptFromBlock, filterBlocks, settleBlockLists, unblockRequest,
   type ChatBlockIdentity, type ChatBlockView,
 } from '../../scope/chat-blocks-model.mjs'
-import { chatWriteUnknown, type BlockWritePlan } from '../../scope/chat-write-outcome.mjs'
+import type { BlockWritePlan } from '../../scope/chat-write-outcome.mjs'
+import type { ChatWriteSend } from '../../scope/use-chat-write-hold'
 
 export type ChatBlocksState =
   | { status: 'loading' }
@@ -53,17 +54,17 @@ export function useBlockScopeLabel() {
 }
 
 /** 「黑名单」: whom the bot ignores and where, with 解除. Hidden on a Host without `chat-blocks.*`. */
-export function ChatBlocksSection({ state, principals, scoped, onRefresh, onAdd, held, notice: heldNotice, onUnknown }: {
+export function ChatBlocksSection({ state, principals, scoped, onRefresh, onAdd, held, notice: heldNotice, send }: {
   state: ChatBlocksState
   principals: readonly ChatPrincipalView[]
   /** The caller manages only some adapters: global blocks are not in the list. */
   scoped: boolean
   onRefresh: () => void
   onAdd: () => void
-  /** A block / unblock with an unknown outcome is waiting for 「核对」 (`notice`): no further ones until then. */
+  /** A block / unblock is on its way, or its outcome is unknown (`notice`, with 「核对」): no further ones until then. */
   held: boolean
   notice: ReactNode
-  onUnknown: (plan: BlockWritePlan, error: unknown) => void
+  send: ChatWriteSend<BlockWritePlan>
 }) {
   const i18n = useI18n()
   const scopeLabel = useBlockScopeLabel()
@@ -79,13 +80,12 @@ export function ChatBlocksSection({ state, principals, scoped, onRefresh, onAdd,
   const unblock = async (block: ChatBlockView) => {
     setBusy(blockKey(block)); setError(null); setNotice('')
     try {
-      await requestConsole<unknown>(unblockRequest(block))
+      const label = `${block.displayName ?? block.userId}（${scopeLabel(block)}）`
+      if (!await send({ kind: 'unblock', block, label }, () => requestConsole<unknown>(unblockRequest(block)))) return
       setNotice(i18n.t('已解除拉黑 {0}（{1}）', [block.displayName ?? block.userId, scopeLabel(block)]))
       // The pressed button leaves with its row: keep the keyboard position in this section.
       noticeRef.current?.focus()
-      onRefresh()
     } catch (failure) {
-      if (chatWriteUnknown(failure)) { onUnknown({ kind: 'unblock', block, label: `${block.displayName ?? block.userId}（${scopeLabel(block)}）`, since: Date.now() }, failure); return }
       setError(statusFromError(failure).message || i18n.t('操作失败'))
     } finally { setBusy(null) }
   }
@@ -135,13 +135,12 @@ export function ChatBlocksSection({ state, principals, scoped, onRefresh, onAdd,
 }
 
 /** 「拉黑」: one of a member's identities, or anyone picked from recent speakers or typed by id. `adapters` empty = everywhere. */
-export function BlockDialog({ identities, name, adapters, onClose, onDone, onUnknown }: {
+export function BlockDialog({ identities, name, adapters, onClose, send }: {
   identities?: readonly ChatIdentityView[]
   name?: string
   adapters: readonly string[]
   onClose: () => void
-  onDone: () => void
-  onUnknown: (plan: BlockWritePlan, error: unknown) => void
+  send: ChatWriteSend<BlockWritePlan>
 }) {
   const i18n = useI18n()
   const everywhere = adapters.length === 0
@@ -166,14 +165,11 @@ export function BlockDialog({ identities, name, adapters, onClose, onDone, onUnk
     if (!target) return
     setBusy(true); setError(null)
     try {
-      await requestConsole<unknown>(blockRequest(target, level))
-      onDone()
+      const block = { key: level === 'global' ? '' : target.adapter, adapter: target.adapter, userId: target.userId }
+      await send({ kind: 'block', block, label: `${target.adapter} / ${target.userId}` }, () => requestConsole<unknown>(blockRequest(target, level)))
+      // Done, or unknown: then the page holds it and offers 「核对」.
+      onClose()
     } catch (failure) {
-      if (chatWriteUnknown(failure)) {
-        const block = { key: level === 'global' ? '' : target.adapter, adapter: target.adapter, userId: target.userId }
-        onUnknown({ kind: 'block', block, label: `${target.adapter} / ${target.userId}`, since: Date.now() }, failure)
-        return
-      }
       const known = blockRefusal(failure)
       setError(known ? i18n.t(known) : statusFromError(failure).message || i18n.t('操作失败'))
     } finally { setBusy(false) }
