@@ -7,7 +7,7 @@ import { useConversationTraces } from './useConversationTraces'
 import './conversation-trace.css'
 import type { DiagnosticConversation } from './endpoint-detail/types'
 import './agent-sessions.css'
-import { Alert, AlertDescription, Badge, Button, cn, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, EmptyState, ErrorAlert, PageHeader, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from '@zhin.js/ui'
+import { Alert, AlertDescription, Badge, Button, cn, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, EmptyState, ErrorAlert, PageHeader, SelectField, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from '@zhin.js/ui'
 import { SessionMessageDetails } from './SessionMessageDetails'
 import { useInboxCacheScope } from '../utils/useInboxCacheScope'
 import { isInboxCacheScopeActive } from '../utils/inbox-cache'
@@ -19,6 +19,7 @@ import { isLikelySessionKey, parseSessionKeyFromQuery, parseImSessionKey } from 
 import { isKeyOnlySessionKey, scheduleIdOfKey, sessionLabel } from '../utils/session-label.mjs'
 import { loadAgentSessionHistory, pushAgentSessionHistory } from '../utils/agent-session-history'
 import { AgentSessionPicker } from '../components/AgentSessionPicker'
+import { StatusState } from '../components/StatusState'
 import { CONSOLE_REST } from '../contracts/zhin-console'
 import { CONSOLE_PATHS } from '../console-routes.mjs'
 import { featureUnavailableState } from '../utils/feature-disabled.mjs'
@@ -26,10 +27,10 @@ import { hasConsolePermission } from '../utils/console-access.mjs'
 import { httpRouteAccess } from '../utils/http-permission.mjs'
 import { sessionsPageDescription } from './agent-sessions-description.mjs'
 import { permissionLabel } from './access/access-model.mjs'
-import { readRecentSessions, recentSessionsPending, sessionsNeedingGroupNames, summarizeRecentSessions, withGroupNames, type RecentSession, type RecentSessionSummary } from './agent-session-recent.mjs'
+import { readRecentSessions, recentSessionInScope, recentSessionsPending, sessionsNeedingGroupNames, summarizeRecentSessions, withGroupNames, type RecentSession, type RecentSessionSummary } from './agent-session-recent.mjs'
 import { useAmbientGroupCatalog } from './AmbientGroupPicker'
 import { groupNamesFromCatalog } from './ambient-group-picker-model.mjs'
-import { sessionConversationScope, sessionKeyInScope } from './scope/records-model.mjs'
+import { sessionChats, sessionConversationScope, sessionKeyInScope, type SessionChat } from './scope/records-model.mjs'
 import { readScopeFilterParams } from './insights/scope-filter.mjs'
 import { scopeHref, scopeIdentity } from '../scope/scope-tree.mjs'
 import { useDeveloperMode } from '../hooks/useDeveloperMode'
@@ -74,18 +75,22 @@ export default function AgentSessionsPage() {
   const resolved = resolvedConversation?.identity === JSON.stringify([scope, selectedKey]) ? resolvedConversation : null
   const personal = isPersonalSessionKey(selectedKey)
   // Hashed keys (个人会话、群聊 scene-task) and `schedule:<id>` carry no conversation address: their
-  // turns are read by key, their conversation is not shown here (隐私；Host 还没给出会话对应的聊天).
+  // turns are read by key, and their conversation by the chat those turns recorded as their origin
+  // (`chats` below), under the same Host permission as opening that chat itself.
   // They always open directly on 「执行过程」(trace) so users never land on an empty 「对话」 state.
   const keyOnly = isKeyOnlySessionKey(selectedKey)
-  const [viewChoice, setViewChoice] = useState<{ keyOnly: boolean; sessionKey: string; view: string } | null>(null)
+  const [viewChoice, setViewChoice] = useState<{ keyOnly: boolean; sessionKey: string; view: string; opened: boolean } | null>(null)
   const view = keyOnly
     ? (viewChoice?.sessionKey === selectedKey ? viewChoice.view : 'trace')
     : (viewChoice?.keyOnly === false ? viewChoice.view : 'conversation')
-  const setView = (next: string) => setViewChoice({ keyOnly, sessionKey: selectedKey, view: next })
-  const traces = useConversationTraces(readOnly ? '' : selectedKey, scope, resolved?.conversation)
+  // A key-only session's chat is read once 「对话」 is opened, then stays mounted (loaded pages, scroll).
+  const chatOpened = !keyOnly || view === 'conversation' || (viewChoice?.sessionKey === selectedKey && viewChoice.opened)
+  const setView = (next: string) => setViewChoice({ keyOnly, sessionKey: selectedKey, view: next, opened: next === 'conversation' || chatOpened })
+  // A key-only session is placed by its turns: they are read whenever the Host lets this identity read them.
+  const readTurns = !readOnly || (keyOnly && httpRouteAccess('GET', '/agent/trace-archive/turns', name => hasConsolePermission(name)).allowed)
+  const traces = useConversationTraces(readTurns ? selectedKey : '', scope, resolved?.conversation)
   const [traceSelection, setTraceSelection] = useState<{ identity: string; turnId: string } | null>(null)
   const selected = parseImSessionKey(selectedKey)
-  const continueScope = personal ? null : sessionConversationScope(selectedKey)
   const [history, setHistory] = useState<string[]>(() => loadAgentSessionHistory())
   const [recentFailed, setRecentFailed] = useState(false)
   // The recent list is the Agent's trace archive: without an Agent it is off (503), not unreadable (zhinjs/zhin#1250).
@@ -100,7 +105,7 @@ export default function AgentSessionsPage() {
   if (recentStart.key !== recentReadKey) setRecentStart({ key: recentReadKey, at: Date.now() })
   const recentStartedAt = recentStart.key === recentReadKey ? recentStart.at : Date.now()
   const recentPending = recentSessionsPending({ scopeActive: isInboxCacheScopeActive(scope), personal, settled: recentCurrent !== null })
-  const recentRows = recentCurrent ? (scopeFilter ? recentCurrent.rows.filter(row => sessionKeyInScope(row.sessionKey, scopeFilter)) : recentCurrent.rows).slice(0, 12) : null
+  const recentRows = recentCurrent ? (scopeFilter ? recentCurrent.rows.filter(row => recentSessionInScope(row, scopeFilter)) : recentCurrent.rows).slice(0, 12) : null
   const selectedRecentRow = recentCurrent?.rows.find(row => row.sessionKey === selectedKey)
   // Groups whose record kept no name (#64 `session-group-name-missing`) take the name the adapter has
   // now; the group lists are read only when one of the listed groups shows just its number.
@@ -110,6 +115,19 @@ export default function AgentSessionsPage() {
   const recent = recentRows ? withGroupNames(recentRows, groupNames) : null
   const selectedRecent = selectedRecentRow ? withGroupNames([selectedRecentRow], groupNames)[0] : undefined
   const sessionSummary = recentCurrent?.summary ?? null
+  // History of this browser is only keys: a hashed one is placed by the origin its listed row recorded.
+  const historyInScope = (key: string) => {
+    if (!scopeFilter) return true
+    const row = recentCurrent?.rows.find(value => value.sessionKey === key)
+    return row ? recentSessionInScope(row, scopeFilter) : sessionKeyInScope(key, scopeFilter)
+  }
+  // The chats a key-only session's turns came from; several are offered to choose from.
+  const chats = keyOnly ? sessionChats(selectedRecentRow, traces.turns) : []
+  const [chatChoice, setChatChoice] = useState<{ identity: string; key: string } | null>(null)
+  const chat = chats.find(value => chatChoice?.identity === JSON.stringify([scope, selectedKey]) && value.key === chatChoice.key) ?? chats[0]
+  const chatName = (value: SessionChat) => sessionLabel({ sessionKey: value.key, platform: value.adapter, scopeKind: value.kind,
+    sceneLabel: value.name || (value.kind === 'group' ? groupNames?.get(`${value.adapter}:${value.id}`) : undefined) || value.id }, i18n.locale)
+  const continueScope = sessionConversationScope(keyOnly ? chat?.key ?? '' : selectedKey)
   const [loadedTree, setTree] = useState<SessionTree | null>(null)
   const tree =
     isInboxCacheScopeActive(scope) &&
@@ -298,7 +316,7 @@ export default function AgentSessionsPage() {
   useEffect(() => {
     if (sessionKeyFromUrl || switchInFlight.current) return
     if (isInboxCacheScopeActive(scope) && recent === null) return
-    const filteredHistory = scopeFilter ? history.filter(key => sessionKeyInScope(key, scopeFilter)) : history
+    const filteredHistory = scopeFilter ? history.filter(historyInScope) : history
     const candidate =
       recent?.find((row) => isLikelySessionKey(row.sessionKey))?.sessionKey ??
       filteredHistory.find((key) => isLikelySessionKey(key))
@@ -326,11 +344,16 @@ export default function AgentSessionsPage() {
         title={i18n.t('聊天记录')}
         description={i18n.t(sessionsPageDescription({ canChat: !readOnly, canBranch: canSwitchLeaf }))}
         actions={
-          !personal && sessionSummary && sessionSummary.sessions > 0 ? (
+          sessionSummary && sessionSummary.sessions > 0 ? (
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-card px-2.5 py-1 tabular-nums">
                 <MessagesSquare className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
                 {i18n.t('{0} 会话 · {1} 轮', [sessionSummary.sessions, sessionSummary.turns])}
+              </span>
+              <span className="inline-flex items-center rounded-lg border border-border/80 bg-card px-2.5 py-1 tabular-nums">
+                {sessionSummary.others > 0
+                  ? i18n.t('群聊与频道 {0} · 私聊 {1} · 其他 {2}', [sessionSummary.groups, sessionSummary.privates, sessionSummary.others])
+                  : i18n.t('群聊与频道 {0} · 私聊 {1}', [sessionSummary.groups, sessionSummary.privates])}
               </span>
               {sessionSummary.failed > 0 ? (
                 <span className="inline-flex items-center gap-1 rounded-lg border border-destructive/30 bg-destructive/5 px-2.5 py-1 font-medium text-destructive tabular-nums">
@@ -367,7 +390,7 @@ export default function AgentSessionsPage() {
             ) : null}
             <AgentSessionPicker
               value={sessionKey}
-              history={scopeFilter ? history.filter(key => sessionKeyInScope(key, scopeFilter)) : history}
+              history={scopeFilter ? history.filter(historyInScope) : history}
               recent={recent}
               recentLoadingSince={recentPending ? recentStartedAt : null}
               recentUnread={recentFailed || recentAgentOff}
@@ -418,7 +441,7 @@ export default function AgentSessionsPage() {
                   <header className="console-session-heading">
                     <div className="min-w-0">
                       {/* The full key only in the tooltip: a hashed key names no conversation. */}
-                      <h2 title={selectedKey}>{selected ? selectedRecent?.sceneLabel || selected.sceneId : sessionLabel({ ...selectedRecent, sessionKey: selectedKey }, i18n.locale)}</h2>
+                      <h2 title={selectedKey}>{selected ? selectedRecent?.sceneLabel || selected.sceneId : sessionLabel({ ...(selectedRecent ?? (chat ? { platform: chat.adapter, scopeKind: chat.kind, sceneLabel: chat.name || chat.id } : null)), sessionKey: selectedKey }, i18n.locale)}</h2>
                       {selected ? <p>{selected.platform} · {selected.endpointId}</p> : personal ? <p>{i18n.t('个人会话')}</p> : null}
                     </div>
                     {/* A conversation session can be continued in its chat; anything else is history only. */}
@@ -451,22 +474,48 @@ export default function AgentSessionsPage() {
                 </div>
                 {personal ? <PersonalSessionPanel key={`${scope}:${selectedKey}`} sessionKey={selectedKey} connectionScope={scope} preferredOwnerId={searchParams.get('personalOwner')} /> : null}
                 <TabsContent value="conversation" forceMount className="data-[state=inactive]:hidden">
-                  {keyOnly && !personal ? (
+                  {!chatOpened ? null : chat ? (
+                    <>
+                      <div className="console-session-chat-source">
+                        {chats.length > 1 ? (
+                          <SelectField
+                            aria-label={i18n.t('选择聊天')}
+                            value={chat.key}
+                            onValueChange={(key) => setChatChoice({ identity, key })}
+                            options={chats.map(value => ({ value: value.key, label: chats.some(other => other.endpoint !== value.endpoint) ? `${chatName(value)} · ${value.endpoint}` : chatName(value) }))}
+                          />
+                        ) : null}
+                        <p>{chats.length > 1
+                          ? i18n.t('这个会话来自 {0} 段聊天。这里显示所选聊天的完整记录，也包括不属于这个会话的消息。', [chats.length])
+                          : i18n.t('这里显示「{0}」的完整记录，也包括不属于这个会话的消息。', [chatName(chat)])}</p>
+                      </div>
+                      <ConversationHistory
+                        key={`${scope}:${selectedKey}:${chat.key}`}
+                        sessionKey={chat.key}
+                        connectionScope={scope}
+                        turns={traces.turns}
+                        onRefresh={traces.refresh}
+                        onOpenTrace={(turnId) => { setTraceSelection({ identity, turnId }); setView('trace') }}
+                      />
+                    </>
+                  ) : scheduleIdOfKey(selectedKey) ? (
                     <EmptyState
                       compact
                       illustration="messages"
-                      title={scheduleIdOfKey(selectedKey) ? i18n.t('这里不显示定时任务的对话') : i18n.t('这里还不显示这个会话的对话')}
-                      description={scheduleIdOfKey(selectedKey)
-                        ? i18n.t('定时任务按计划运行，Console 这里不显示它的对话内容；每一轮的处理过程可在「执行过程」页签查看，任务本身在「定时任务」页。')
-                        : i18n.t('Console 还不能把这个会话对应到原来的聊天，所以这里暂不显示对话内容。对话本身仍在原来的聊天里，请到它所在的平台查看；每一轮的处理过程可在「执行过程」页签查看。')}
+                      title={i18n.t('这里不显示定时任务的对话')}
+                      description={i18n.t('定时任务按计划运行，Console 这里不显示它的对话内容；每一轮的处理过程可在「执行过程」页签查看，任务本身在「定时任务」页。')}
                       action={{ label: i18n.t('查看执行过程'), onSelect: () => setView('trace') }}
                     />
-                  ) : personal ? (
+                  ) : keyOnly && (traces.loading || recentPending) ? (
+                    <StatusState kind="loading" compact title={i18n.t('加载中…')} />
+                  ) : keyOnly && traces.error ? (
+                    <ErrorAlert error={i18n.t(traces.error)} kind={traces.errorKind ?? 'other'} onRetry={() => void traces.refresh()} />
+                  ) : keyOnly ? (
                     <EmptyState
                       compact
                       illustration="messages"
-                      title={i18n.t('这里不显示个人会话的对话')}
-                      description={i18n.t('为保护隐私，个人会话的对话内容不在这里显示，Console 也还不能把它对应到原来的聊天。对话本身仍在原来的聊天里：请到它所在的平台或沙盒查看；每一轮的处理过程可在「执行过程」页签查看。')}
+                      title={i18n.t('没找到这个会话对应的聊天')}
+                      description={i18n.t('读到的记录里没有写明它来自哪段聊天（较早的记录、较旧的 Host，或当前身份不能读取执行过程）。对话本身仍在原来的聊天里，请到它所在的平台或沙盒查看；每一轮的处理过程可在「执行过程」页签查看。')}
                       action={{ label: i18n.t('查看执行过程'), onSelect: () => setView('trace') }}
                     />
                   ) : <ConversationHistory

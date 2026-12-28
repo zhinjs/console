@@ -8,7 +8,7 @@ import * as personalModels from '../console-ui/src/pages/personal-session-model.
 import * as httpPermission from '../console-ui/src/utils/http-permission.mjs'
 import * as sessionsDescription from '../console-ui/src/pages/agent-sessions-description.mjs'
 import * as accessModel from '../console-ui/src/pages/access/access-model.mjs'
-import { readRecentSessions, recentSessionsPending, sessionsNeedingGroupNames, summarizeRecentSessions, withGroupNames } from '../console-ui/src/pages/agent-session-recent.mjs'
+import { readRecentSessions, recentSessionInScope, recentSessionsPending, sessionsNeedingGroupNames, summarizeRecentSessions, withGroupNames } from '../console-ui/src/pages/agent-session-recent.mjs'
 import * as recordsModel from '../console-ui/src/pages/scope/records-model.mjs'
 import * as scopeTree from '../console-ui/src/scope/scope-tree.mjs'
 import * as scopeFilter from '../console-ui/src/pages/insights/scope-filter.mjs'
@@ -30,7 +30,7 @@ const elements = node => node && typeof node === 'object' ? [node, ...[node.prop
 // Radix Dialog does not mount its content while closed.
 const text = node => typeof node === 'string' ? node : node && typeof node === 'object' ? node.type === 'Dialog' && !node.props.open ? '' : [node.props?.children].flat(Infinity).map(text).join('') : ''
 const settle = () => new Promise(resolve => setImmediate(resolve))
-function fixture(initialKey = 'icqq:bot:group:room', granted = null) {
+function fixture(initialKey = 'icqq:bot:group:room', granted = null, traceState = {}) {
   const slots = [], calls = [], traceReads = []; let cursor = 0, effects = [], scope = 'scope-a', params = new URLSearchParams({ sessionKey: initialKey }), tree
   const same = (a,b) => a && a.length === b.length && a.every((value,index) => Object.is(value,b[index]))
   const hooks = {
@@ -52,12 +52,12 @@ function fixture(initialKey = 'icqq:bot:group:room', granted = null) {
     '../hooks/useDeveloperMode':{useDeveloperMode:()=>[false,()=>{}]},
     '../utils/inbox-cache':{isInboxCacheScopeActive:expected=>expected===scope},
     '../utils/auth':{apiFetch:(url,init={})=>new Promise(resolve=>calls.push({url,init,resolve}))},
-    '@zhin.js/ui': { cn:(...parts)=>parts.filter(Boolean).join(' '), PageHeader:'page-header', ErrorAlert:'error-alert', EmptyState:'empty-state', Alert:'alert', AlertDescription:'alert-description', Badge:'badge', Button:'button', Skeleton:'skeleton', Tabs:'tabs', TabsList:'tabs-list', TabsTrigger:'tabs-trigger', TabsContent:'tabs-content', ...(ui), StatCard:'stat-card', StatGrid:'stat-grid' }, '../components/AgentSessionPicker':{AgentSessionPicker:'session-picker'},
+    '@zhin.js/ui': { cn:(...parts)=>parts.filter(Boolean).join(' '), PageHeader:'page-header', ErrorAlert:'error-alert', SelectField:'select-field', EmptyState:'empty-state', Alert:'alert', AlertDescription:'alert-description', Badge:'badge', Button:'button', Skeleton:'skeleton', Tabs:'tabs', TabsList:'tabs-list', TabsTrigger:'tabs-trigger', TabsContent:'tabs-content', ...(ui), StatCard:'stat-card', StatGrid:'stat-grid' }, '../components/AgentSessionPicker':{AgentSessionPicker:'session-picker'}, '../components/StatusState':{StatusState:'status-state'},
     './SessionMessageDetails':{SessionMessageDetails:'message-details'}, './ConversationHistory':{ConversationHistory:'conversation-history'},
-    './ConversationTrace':{ConversationTrace:'conversation-trace'}, './useConversationTraces':{useConversationTraces:(...args)=>{ traceReads.push(args); return {turns:[],loading:false,error:null,refresh(){}} }},
+    './ConversationTrace':{ConversationTrace:'conversation-trace'}, './useConversationTraces':{useConversationTraces:(...args)=>{ traceReads.push(args); return {turns:[],loading:false,error:null,refresh(){},...traceState} }},
     '@zhin.js/client':{cn:(...parts)=>parts.filter(Boolean).join(' ')}, '../contracts/zhin-console':{CONSOLE_REST:{AGENT_SESSIONS:'/api/agent/sessions'}}, '../utils/feature-disabled.mjs': featureDisabled, '../console-routes.mjs': consoleRoutes,
-    '../utils/console-access.mjs':{hasConsolePermission:name=>!granted||granted.has(name)}, '../utils/http-permission.mjs':httpPermission, './agent-sessions-description.mjs':sessionsDescription, './access/access-model.mjs':accessModel, './agent-session-recent.mjs':{readRecentSessions,recentSessionsPending,summarizeRecentSessions,sessionsNeedingGroupNames,withGroupNames}, './AmbientGroupPicker':{useAmbientGroupCatalog:()=>({loading:false,error:null,catalog:null,retry(){}})}, './ambient-group-picker-model.mjs':{groupNamesFromCatalog:()=>new Map()}, })
-  const f = {calls,traceReads,render(){cursor=0;tree=module.default(); const run=effects;effects=[];run.forEach(fn=>fn());return tree},get tree(){return tree},setScope(value){scope=value},navigate(key){params=new URLSearchParams({sessionKey:key})},close(){slots.forEach(slot=>slot?.cleanup?.())}}
+    '../utils/console-access.mjs':{hasConsolePermission:name=>!granted||granted.has(name)}, '../utils/http-permission.mjs':httpPermission, './agent-sessions-description.mjs':sessionsDescription, './access/access-model.mjs':accessModel, './agent-session-recent.mjs':{readRecentSessions,recentSessionInScope,recentSessionsPending,summarizeRecentSessions,sessionsNeedingGroupNames,withGroupNames}, './AmbientGroupPicker':{useAmbientGroupCatalog:()=>({loading:false,error:null,catalog:null,retry(){}})}, './ambient-group-picker-model.mjs':{groupNamesFromCatalog:()=>new Map()}, })
+  const f = {calls,traceReads,render(){cursor=0;tree=module.default(); const run=effects;effects=[];run.forEach(fn=>fn());return tree},get tree(){return tree},setScope(value){scope=value},navigate(key){params=new URLSearchParams({sessionKey:key})},setParams(value){params=new URLSearchParams(value)},close(){slots.forEach(slot=>slot?.cleanup?.())}}
   f.render();return f
 }
 const find=(f,type)=>elements(f.tree).find(node=>node.type===type)
@@ -258,10 +258,13 @@ test('personal sessions open on the trace tab and explain, without an error, tha
   const panel = elements(f.tree).find(node => node.type === 'tabs-content' && node.props.value === 'conversation')
   assert.equal(elements(panel).find(node => node.type === 'error-alert'), undefined)
   assert.ok(!text(f.tree).includes('聊天记录暂不可用'))
-  const notice = elements(panel).find(node => node.type === 'empty-state')
+  assert.equal(elements(panel).find(node => node.type === 'empty-state'), undefined, 'nothing is drawn behind the trace tab')
+  find(f, 'tabs').props.onValueChange('conversation'); f.render()
+  const opened = elements(f.tree).find(node => node.type === 'tabs-content' && node.props.value === 'conversation')
+  const notice = elements(opened).find(node => node.type === 'empty-state')
   assert.ok(notice, 'the conversation tab carries a neutral notice')
-  assert.equal(notice.props.title, '这里不显示个人会话的对话')
-  assert.match(notice.props.description, /为保护隐私/)
+  assert.equal(notice.props.title, '没找到这个会话对应的聊天')
+  assert.match(notice.props.description, /没有写明它来自哪段聊天/)
   assert.match(notice.props.description, /仍在原来的聊天里/)
   assert.match(notice.props.description, /平台或沙盒/)
   assert.doesNotMatch(`${notice.props.title}${notice.props.description}`, /没有聊天记录|不保存聊天记录/, 'the chat is kept: never claim it is not')
@@ -297,7 +300,7 @@ test('scene-task and schedule sessions are listed, selectable by URL, open on th
   assert.deepEqual(find(f, 'session-picker').props.recent.map(row => row.sessionKey), [scene, 'schedule:job-daily'])
   assert.match(text(find(f, 'page-header').props.actions), /2 会话 · 3 轮/)
   for (const [key, title, copy] of [
-    [scene, '这里还不显示这个会话的对话', /还不能把这个会话对应到原来的聊天.*平台查看.*执行过程/],
+    [scene, '没找到这个会话对应的聊天', /没有写明它来自哪段聊天.*平台或沙盒查看.*执行过程/],
     ['schedule:job-daily', '这里不显示定时任务的对话', /定时任务按计划运行.*执行过程/],
   ]) {
     find(f, 'session-picker').props.onLoad(key); f.render(); f.render()
@@ -305,6 +308,7 @@ test('scene-task and schedule sessions are listed, selectable by URL, open on th
     assert.ok(find(f, 'conversation-trace'))
     assert.ok(f.traceReads.some(args => args[0] === key), 'turns are read by the key')
     assert.equal(find(f, 'conversation-history'), undefined, 'no conversation read for a key without an address')
+    find(f, 'tabs').props.onValueChange('conversation'); f.render()
     const panel = elements(f.tree).find(node => node.type === 'tabs-content' && node.props.value === 'conversation')
     const notice = elements(panel).find(node => node.type === 'empty-state')
     assert.equal(notice.props.title, title)
@@ -374,4 +378,95 @@ test('the page description follows both abilities: chatting (endpoint.operate) a
   assert.equal(description(new Set(['endpoint.operate'])), '按账号和会话查看记录，支持接着聊。')
   assert.equal(description(new Set(['agent.configure'])), '按账号和会话查看记录，支持从其他消息继续。')
   assert.equal(description(new Set(['endpoint.operate', 'agent.configure'])), '按账号和会话查看记录，支持接着聊或从其他消息继续。')
+})
+
+// #64 `session-origin-followup`: a hashed session's turns record the chat they came from, so its
+// conversation is that chat's history. The Host's `conversation.endpoint.id` is an internal identity
+// (`<plugin>\0<feature>\0<name>`); the account is `origin.endpoint`.
+const hostOrigin = (kind, id, name) => ({ kind: 'im', platform: 'icqq', endpoint: 'bot', scope: kind, sceneId: id,
+  conversation: { endpoint: { adapter: 'icqq', id: 'root/icqq\0adapter\0icqq~bot' }, kind, id, ...(name ? { name } : {}) } })
+
+test('a personal session shows the chat its turns came from, read only once 「对话」 is opened', () => {
+  const key = `personal-session:v1:${'a'.repeat(64)}`
+  const turn = { turn_id: 't1', session_key: key, origin: hostOrigin('private', '10001'), principal: { display_name: '小明' } }
+  const f = fixture(key, null, { turns: [turn] }); f.render()
+  assert.equal(find(f, 'tabs').props.value, 'trace')
+  assert.equal(find(f, 'conversation-history'), undefined, 'no chat is read behind the trace tab')
+  find(f, 'tabs').props.onValueChange('conversation'); f.render()
+  const history = find(f, 'conversation-history')
+  assert.equal(history.props.sessionKey, 'icqq:bot:private:10001')
+  assert.deepEqual(history.props.turns, [turn])
+  assert.match(text(f.tree), /这里显示「icqq · 私聊 小明」的完整记录/)
+  assert.equal(find(f, 'select-field'), undefined)
+  assert.ok(elements(f.tree).some(node => node.type === 'a' && text(node) === '在会话中继续聊天'))
+  assert.equal(f.traceReads.at(-1)[2], undefined, 'turns are still read by the key, not narrowed to the chat')
+  assert.ok(!f.calls.some(call => call.url.includes('/trace-archive/sessions')), 'a personal page still queries no session directory')
+  f.close()
+})
+
+test('a session that spans several chats lists them first and reads the chosen one', () => {
+  const key = `personal-session:v1:${'b'.repeat(64)}`
+  const turns = [{ origin: hostOrigin('group', '20001', '发布协调群') }, { origin: hostOrigin('private', '10001') }, { origin: hostOrigin('group', '20001') }]
+  const f = fixture(key, null, { turns }); find(f, 'tabs').props.onValueChange('conversation'); f.render()
+  const select = find(f, 'select-field')
+  assert.deepEqual(select.props.options, [{ value: 'icqq:bot:group:20001', label: 'icqq · 群 发布协调群' }, { value: 'icqq:bot:private:10001', label: 'icqq · 私聊 10001' }])
+  assert.equal(find(f, 'conversation-history').props.sessionKey, 'icqq:bot:group:20001')
+  select.props.onValueChange('icqq:bot:private:10001'); f.render()
+  assert.equal(find(f, 'conversation-history').props.sessionKey, 'icqq:bot:private:10001')
+  f.navigate(`personal-session:v1:${'c'.repeat(64)}`); f.render()
+  find(f, 'tabs').props.onValueChange('conversation'); f.render()
+  assert.equal(find(f, 'select-field').props.value, 'icqq:bot:group:20001', 'the choice belongs to its session')
+  f.close()
+})
+
+test('the conversation tab does not claim 「没找到」 while the turns load or when they could not be read', async () => {
+  const key = `scene-task:v1:${'9f8e7d6c'.repeat(8)}`
+  for (const [state, type] of [[{ loading: true }, 'status-state'], [{ error: 'READ FAILED', errorKind: 'other' }, 'error-alert']]) {
+    const f = fixture(key, null, state)
+    f.calls.find(call => call.url.endsWith('/trace-archive/sessions')).resolve({ ok: true, json: async () => ({ success: true, data: [] }) })
+    await settle(); f.render(); find(f, 'tabs').props.onValueChange('conversation'); f.render()
+    const panel = elements(f.tree).find(node => node.type === 'tabs-content' && node.props.value === 'conversation')
+    assert.ok(elements(panel).some(node => node.type === type))
+    assert.ok(!elements(panel).some(node => node.type === 'empty-state'))
+    f.close()
+  }
+})
+
+test('the header counts sessions by where they came from, and an account filter keeps hashed sessions of that account', async () => {
+  const f = fixture()
+  const rows = [
+    { session_key: `scene-task:v1:${'1'.repeat(64)}`, origin: hostOrigin('group', '20001', '发布协调群'), platform: 'icqq', scope_kind: 'group', scene_label: '发布协调群' },
+    { session_key: `personal-session:v1:${'2'.repeat(64)}`, origin: hostOrigin('group', '20001') },
+    { session_key: `personal-session:v1:${'3'.repeat(64)}`, origin: hostOrigin('private', '10001') },
+    { session_key: `scene-task:v1:${'4'.repeat(64)}`, origin: { ...hostOrigin('group', '9'), endpoint: 'other' } },
+    { session_key: 'schedule:job', origin: { kind: 'schedule', jobId: 'job' } },
+  ].map((row, index) => ({ turns: 1, last_started_at: 10 - index, last_status: 'completed', ...row }))
+  f.calls.find(call => call.url.endsWith('/trace-archive/sessions')).resolve({ ok: true, json: async () => ({ success: true, data: rows }) })
+  await settle(); f.render()
+  assert.match(text(find(f, 'page-header').props.actions), /群聊与频道 3 · 私聊 1 · 其他 1/)
+  f.setParams({ sessionKey: 'icqq:bot:group:room', adapter: 'icqq', endpoint: 'bot' }); f.render()
+  assert.deepEqual(find(f, 'session-picker').props.recent.map(row => row.sessionKey), rows.slice(0, 3).map(row => row.session_key))
+  f.close()
+})
+
+test('a viewer without endpoint.operate still reads the turns that place a key-only session, when the Host allows it', () => {
+  const key = `personal-session:v1:${'d'.repeat(64)}`
+  const viewer = fixture(key, new Set(['endpoint.view', 'agent.view'])); assert.equal(viewer.traceReads.at(-1)[0], key); viewer.close()
+  const denied = fixture(key, new Set(['endpoint.view'])); assert.equal(denied.traceReads.at(-1)[0], ''); denied.close()
+  const address = fixture('icqq:bot:group:room', new Set(['endpoint.view', 'agent.view'])); assert.equal(address.traceReads.at(-1)[0], ''); address.close()
+})
+
+test('「对话」 of a hashed session waits for the session list, and stays mounted once opened', async () => {
+  const key = `scene-task:v1:${'5'.repeat(64)}`
+  const f = fixture(key); find(f, 'tabs').props.onValueChange('conversation'); f.render()
+  assert.ok(find(f, 'status-state')); assert.equal(find(f, 'empty-state'), undefined)
+  f.calls.find(call => call.url.endsWith('/trace-archive/sessions')).resolve({ ok: true, json: async () => ({ success: true, data: [
+    { session_key: key, turns: 1, last_started_at: 1, last_status: 'completed', origin: hostOrigin('group', '20001') }] }) })
+  await settle(); f.render()
+  assert.equal(find(f, 'conversation-history').props.sessionKey, 'icqq:bot:group:20001')
+  find(f, 'tabs').props.onValueChange('trace'); f.render()
+  assert.ok(find(f, 'conversation-history'), 'coming back keeps the loaded pages')
+  f.navigate(`scene-task:v1:${'6'.repeat(64)}`); f.render()
+  assert.equal(find(f, 'conversation-history'), undefined, 'another session is read only when opened')
+  f.close()
 })

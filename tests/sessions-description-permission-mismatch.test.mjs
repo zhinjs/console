@@ -28,5 +28,5 @@ test('the description names each ability the identity has, and says read-only on
 test('the page builds its description from both abilities and keeps readOnly for the trace read', () => {
   const page = readFileSync(new URL('../console-ui/src/pages/agent-sessions.tsx', import.meta.url), 'utf8')
   assert.match(page, /sessionsPageDescription\(\{ canChat: !readOnly, canBranch: canSwitchLeaf \}\)/u)
-  assert.match(page, /useConversationTraces\(readOnly \? '' : selectedKey/u)
+  assert.match(page, /const readTurns = !readOnly \|\|[\s\S]*useConversationTraces\(readTurns \? selectedKey : ''/u)
 })

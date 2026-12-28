@@ -1,6 +1,6 @@
 import { translate } from '../i18n/locale.mjs'
 import { isKeyOnlySessionKey, parseImConversationKey, sessionKind } from '../utils/session-label.mjs'
-import { sessionRowOrigin } from './scope/records-model.mjs'
+import { sessionRowInScope, sessionRowOrigin } from './scope/records-model.mjs'
 /**
  * Every Agent session the picker can open — and so every one the summary counts, so the two agree:
  * legacy `platform:endpoint:scope:sceneId` keys, hashed keys (`personal-session:v1:`,
@@ -28,6 +28,30 @@ function groupOfRow(row) {
   if (origin?.im && origin.kind === 'group' && origin.id) return { adapter: origin.adapter, id: origin.id, name: origin.name ?? '' }
   const parsed = parseImConversationKey(row.session_key)
   return parsed?.kind === 'group' ? { adapter: parsed.platform, id: parsed.id, name: '' } : null
+}
+
+/**
+ * Kind of an archive row: what `sessionKind` reads from the Host's `scope_kind` (or the key), but a row
+ * with an origin and no `scope_kind` is counted by that origin (`origin.scope`, `schedule`, `http` …).
+ */
+function rowKind(row) {
+  const fields = describedFields(row)
+  const origin = row.origin && typeof row.origin === 'object' ? row.origin : null
+  const recorded = fields.scopeKind || !origin ? '' : text(origin.scope) || sessionRowOrigin(row)?.kind || (origin.kind === 'im' ? '' : text(origin.kind))
+  return sessionKind({ sessionKey: row.session_key, ...fields, ...(recorded ? { scopeKind: recorded } : {}) })
+}
+
+/** The recorded origins of a row, as the Host sent them: what places it on an adapter, account or chat. */
+function originFields(row) {
+  return {
+    ...(row.origin && typeof row.origin === 'object' ? { origin: row.origin } : {}),
+    ...(Array.isArray(row.conversations) ? { conversations: row.conversations } : {}),
+  }
+}
+
+/** Whether a listed session belongs to the scope, by its recorded origin first and its key second. */
+export function recentSessionInScope(row, scope) {
+  return sessionRowInScope({ session_key: row.sessionKey, platform: row.platform, origin: row.origin, conversations: row.conversations }, scope) === 'in'
 }
 
 /** No kind yet, or a group: the only rows a group name may be given to. */
@@ -105,7 +129,7 @@ export function readRecentSessions(body, limit = 12) {
     .sort((a, b) => b.last_started_at - a.last_started_at)
     .filter(row => !seen.has(row.session_key) && seen.add(row.session_key))
     .slice(0, limit)
-    .map(row => ({ sessionKey: row.session_key, turns: row.turns, lastAt: row.last_started_at, lastStatus: typeof row.last_status === 'string' ? row.last_status : '', ...withGroupFields(describedFields(row), row) }))
+    .map(row => ({ sessionKey: row.session_key, turns: row.turns, lastAt: row.last_started_at, lastStatus: typeof row.last_status === 'string' ? row.last_status : '', ...withGroupFields(describedFields(row), row), ...originFields(row) }))
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -113,7 +137,7 @@ const FAILED_STATUSES = new Set(['failed', 'error'])
 
 /**
  * Totals over every archived session the picker can list (not just its recent slice).
- * The kinds come from what the rows carry (`scope_kind` / `scopeKind`), else the key's shape
+ * The kinds come from what the rows carry (`scope_kind` / `scopeKind`, else `origin.scope`), else the key's shape
  * (`sessionKind`: `scene-task:` ⇒ group, `personal-session:` ⇒ private): `groups` (group chats and
  * channels), `privates`, and `others` for scheduled tasks, HTTP / A2A sessions and unknown kinds —
  * never silently counted as a group or private chat.
@@ -133,7 +157,7 @@ export function summarizeRecentSessions(body, now = Date.now()) {
     turns += row.turns
     if (now - row.last_started_at <= DAY_MS) active += 1
     if (FAILED_STATUSES.has(String(row.last_status ?? '').toLowerCase())) failed += 1
-    const kind = sessionKind({ sessionKey: row.session_key, ...describedFields(row) })
+    const kind = rowKind(row)
     if (kind === 'group' || kind === 'channel') groups += 1
     else if (kind === 'private') privates += 1
     else others += 1

@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { translate } from '../console-ui/src/i18n/locale.mjs'
 import {
   ASSOCIATION_LABELS, RECORD_SOURCE_COPY, auditEntriesForTarget, auditTargetOf, conversationSessionKey,
-  recordSources, scopeSessionRecords, sessionConversationScope, sessionKeyInScope, sessionRowInScope, sessionRowOrigin, sessionsHref,
+  recordSources, scopeSessionRecords, sessionConversationScope, sessionKeyInScope, sessionRowInScope, sessionChats, sessionRowOrigin, sessionsHref,
 } from '../console-ui/src/pages/scope/records-model.mjs'
 import { readScopeFilterParams, scopeFilterHref } from '../console-ui/src/pages/insights/scope-filter.mjs'
 
@@ -125,6 +125,29 @@ test('records match the recorded origin first, an old-style key second', () => {
   assert.equal(sessionRowInScope(session('schedule:job-1'), icqq), 'out', 'a scheduled task is no IM conversation')
   assert.equal(sessionRowInScope(session(`scene-task:v1:${sha('b')}`), global), 'in')
   assert.equal(sessionRowInScope(session('schedule:job-1'), global), 'out')
+})
+
+// #64 `session-origin-followup`: a real Host's `conversation.endpoint.id` is its internal endpoint identity
+// (`<plugin>\0<feature>\0<name>`). It was compared with the account id, so every session was 「elsewhere」 and
+// the account's 记录 tab said 「还没有聊天记录」.
+test('an account is matched by origin.platform / origin.endpoint, never the internal endpoint identity', () => {
+  const origin = (kind, id, endpoint = 'bot') => ({ kind: 'im', platform: 'icqq', endpoint, scope: kind, sceneId: id,
+    conversation: { endpoint: { adapter: 'icqq', id: `root/icqq\0adapter\0icqq~${endpoint}` }, kind, id } })
+  const row = session(`scene-task:v1:${sha('a')}`, { origin: origin('group', '20001') })
+  assert.equal(sessionRowInScope(row, icqq), 'in')
+  assert.equal(sessionRowInScope(row, { ...icqq, endpoint: 'other' }), 'out')
+  assert.deepEqual(scopeSessionRecords(body([row]), icqq).rows[0].conversation, { level: 'conversation', adapter: 'icqq', endpoint: 'bot', kind: 'group', id: '20001' })
+  const { endpoint: _none, ...nameless } = origin('group', '20001')
+  assert.equal(sessionRowInScope(session('x', { origin: nameless }), icqq), 'unknown', 'the internal identity is no account')
+
+  // A session of several chats belongs to each of them, and opens the one that placed it there.
+  const multi = session(`personal-session:v1:${sha('b')}`, { origin: origin('group', '20001'), conversations: [
+    { origin: origin('group', '20001'), scene_label: '发布协调群', turns: 2, last_started_at: 9 }, { origin: origin('private', '10001'), scene_label: '小明', turns: 1, last_started_at: 8 }] })
+  const chat = { ...icqq, level: 'conversation', kind: 'private', id: '10001' }
+  assert.equal(sessionRowInScope(multi, chat), 'in')
+  assert.deepEqual(scopeSessionRecords(body([multi]), chat).rows[0].conversation, chat)
+  assert.deepEqual(sessionChats(multi).map(value => [value.key, value.name]), [['icqq:bot:group:20001', '发布协调群'], ['icqq:bot:private:10001', '小明']])
+  assert.deepEqual(sessionChats(undefined, [{ origin: origin('group', '1', 'a:b') }, { origin: { kind: 'schedule', jobId: 'x' } }, {}]), [], 'an account id with 「:」 is no readable address')
 })
 
 test('records tell 「truly empty」 apart from 「cannot tell which account」', () => {
