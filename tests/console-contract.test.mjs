@@ -419,7 +419,7 @@ test('package manifest targets the released Zhin contract generation', () => {
   // or a later minor that has not been checked against this Console.
   // client 1.5.26 pins @zhin.js/console 3.2.5 (the former console-protocol, console-contract and contract)
   // and @zhin.js/ui 1.3.6 (the former console-ui): one version of each in the lockfile.
-  // @zhin.js/console and @zhin.js/ai both pin @zhin.js/kernel (which absorbed plugin-runtime) and logger, so ai moves with them.
+  // @zhin.js/console and @zhin.js/ai both pin @zhin.js/kernel (which absorbed plugin-runtime and brings logger), so ai moves with them.
   assert.equal(manifest.dependencies['@zhin.js/client'], '~1.5.26')
   assert.equal(manifest.dependencies['@zhin.js/console'], '~3.2.5')
   assert.equal(manifest.dependencies['@zhin.js/ai'], '~1.9.28')
@@ -433,10 +433,11 @@ test('package manifest targets the released Zhin contract generation', () => {
   }
   assert.equal(Object.keys(manifest.dependencies).some(name => name.startsWith('@zhin.js/client-')), false)
   const lock = sourceText(join(ROOT, 'pnpm-lock.yaml'))
-  for (const name of ['client', 'console', 'ui', 'ai', 'logger', 'kernel']) {
+  for (const name of ['client', 'console', 'ui', 'ai', 'kernel', 'logger', 'schedule']) {
     const versions = new Set([...lock.matchAll(new RegExp(`^  '@zhin\\.js/${name}@([^'(]+)`, 'gm'))].map(match => match[1]))
     assert.equal(versions.size, 1, `@zhin.js/${name} resolves to ${[...versions].join(', ')}`)
   }
+  assert.doesNotMatch(lock, /@zhin\.js\/plugin-runtime@/, 'plugin-runtime was merged into kernel')
   assert.equal(sourceFiles().some(path => /@zhin\.js\/client-sdk|getWebSocketManager|useWebSocket\b/.test(sourceText(path))), false)
   assert.match(manifest.dependencies.zod, /^\^4\./)
 })
