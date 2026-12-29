@@ -73,8 +73,11 @@ interface PlanSaveOptions extends SaveOptions {
   readonly bindings?: ReturnType<typeof resourceBindings>
 }
 
-/** One authenticated connection owns this workspace; a saved receipt belongs to one Host and owner. */
-export function useInferenceManagement(connectionScope?: string, initialOwnerId?: string | null) {
+/**
+ * One authenticated connection owns this workspace; a saved receipt belongs to one Host and owner.
+ * `takeOwners` hands over owners just read elsewhere, for the first load only; later loads read them.
+ */
+export function useInferenceManagement(connectionScope?: string, initialOwnerId?: string | null, takeOwners?: () => Owner[] | undefined) {
   // Request callbacks outlive a render; they read the current language when they report.
   const i18n = useI18n()
   const copy = useRef(i18n)
@@ -138,7 +141,7 @@ export function useInferenceManagement(connectionScope?: string, initialOwnerId?
     }
   }
 
-  async function load(preferredOwner = owner.current) {
+  async function load(preferredOwner = owner.current, known?: Owner[]) {
     if (!connectionActive()) return
     const id = ++epoch.current
     controller.current?.abort()
@@ -149,7 +152,7 @@ export function useInferenceManagement(connectionScope?: string, initialOwnerId?
     setError('')
     setReadError(null)
     try {
-      const available = await inferenceRequest<Owner[]>(apiFetch, {
+      const available = known ?? await inferenceRequest<Owner[]>(apiFetch, {
         path: '/owners',
         signal: abort.signal,
       })
@@ -211,7 +214,7 @@ export function useInferenceManagement(connectionScope?: string, initialOwnerId?
     setReadError(null)
     setBusy(false)
     // Resolve a deep link before requesting the first view. Later reloads retain the selected owner.
-    void load(initialOwnerId ?? '')
+    void load(initialOwnerId ?? '', takeOwners?.())
     return () => {
       alive.current = false
       epoch.current++

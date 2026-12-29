@@ -14,7 +14,8 @@ import { normalizeGroupRecord } from './endpoint-detail/conversation-labels'
 import { pluginRpc } from '../utils/plugin-rpc'
 import { useConsoleRead } from '../hooks/use-console-read'
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, PageHeader, PageShell, RadioGroup, RadioGroupItem, SelectField, Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@zhin.js/ui'
-import { AmbientGroupPicker } from './AmbientGroupPicker'
+import { AmbientGroupPicker, useAmbientGroupCatalog } from './AmbientGroupPicker'
+import { groupNamesFromCatalog } from './ambient-group-picker-model.mjs'
 import { StatusState } from '../components/StatusState'
 import { ScopeFilterBar, useScopeFilter } from './insights/ScopeFilterBar'
 import { ambientGroupKey } from './insights/scope-filter.mjs'
@@ -72,9 +73,11 @@ type PatchResult = ConfigurationApplicationStatus & {
   errors?: Array<{ path: string; message: string }>
 }
 
-async function readAmbientStatus(locale: 'zh-CN' | 'en' = 'zh-CN'): Promise<StatusRead> {
+const requestAmbientStatus = () => pluginRpc<unknown>('root', 'ambient')
+
+async function readAmbientStatus(locale: 'zh-CN' | 'en' = 'zh-CN', request = requestAmbientStatus()): Promise<StatusRead> {
   try {
-    const data = await pluginRpc<unknown>('root', 'ambient')
+    const data = await request
     const status = validateAmbientStatus(data, locale)
     return { denied: false, view: describeAmbientStatus(status, locale), status }
   } catch (error) {
@@ -87,16 +90,16 @@ async function readAmbientStatus(locale: 'zh-CN' | 'en' = 'zh-CN'): Promise<Stat
  * Which mode the interjection judge runs in and whether this caller can change it, decided only on
  * evidence (`ambientJudgeState`): a failed read is never taken for an older instance. Never throws.
  */
-async function readJudgeSettings(): Promise<JudgeSettings> {
+async function readJudgeSettings(statusRequest: Promise<unknown>): Promise<JudgeSettings> {
   const [judgeRead, status] = await Promise.all([
     inferenceRequest<unknown>(apiFetch, { path: '/ambient-judge' }).then(data => ({ judge: readAmbientJudgeView(data), error: null as unknown }), (error: unknown) => ({ judge: null, error })),
-    pluginRpc<unknown>('root', 'ambient').then(data => validateAmbientStatus(data)).catch(() => null),
+    statusRequest.then(data => validateAmbientStatus(data)).catch(() => null),
   ])
   return ambientJudgeState({ judge: judgeRead.judge, judgeMissing: isMissingRoute(judgeRead.error), status })
 }
 
-async function readAmbientSettingsFromHost(): Promise<SettingsRead> {
-  const [configSource, judge] = await Promise.all([requestConsole<ConfigSource>({ type: 'config:get-source' }), readJudgeSettings()])
+async function readAmbientSettingsFromHost(statusRequest = requestAmbientStatus()): Promise<SettingsRead> {
+  const [configSource, judge] = await Promise.all([requestConsole<ConfigSource>({ type: 'config:get-source' }), readJudgeSettings(statusRequest)])
   const configDocument: unknown = parseConfigSource(configSource.source)
   const settings = readAmbientSettings(configDocument, judge.state === 'merged' ? { judgeMode: judge.mode } : {})
   return { settings, revision: configSource.revision, application: { application: configSource.application, applicationError: configSource.applicationError }, judge }
@@ -126,11 +129,19 @@ export default function AmbientEngagementPage({ embedded = false, compact = fals
 function AmbientEngagementSession({ embedded = false, compact = false, compareChoices }: AmbientEngagementPageProps = {}) {
   const i18n = useI18n()
   // Labels are rendered into the view at read time: read in the current interface language.
-  const statusRead = useConsoleRead<StatusRead | null>(() => readAmbientStatus(i18n.locale), null)
+  // Opening, refreshing and reconnecting start both reads in the same tick: the settings read then uses
+  // the status request just sent. A later settings read (after a save) always sends its own.
+  const sentStatus = useRef<Promise<unknown> | null>(null)
+  const statusRead = useConsoleRead<StatusRead | null>(() => {
+    const request = requestAmbientStatus()
+    sentStatus.current = request
+    queueMicrotask(() => { if (sentStatus.current === request) sentStatus.current = null })
+    return readAmbientStatus(i18n.locale, request)
+  }, null)
   const configurationReadEpoch = useRef(0)
   const settingsRead = useConsoleRead<SettingsRead | null>(async () => {
     const readEpoch = ++configurationReadEpoch.current
-    return { ...await readAmbientSettingsFromHost(), readEpoch }
+    return { ...await readAmbientSettingsFromHost(sentStatus.current ?? undefined), readEpoch }
   }, null)
   const refreshAll = () => {
     void statusRead.refresh().catch(() => {})
@@ -281,7 +292,7 @@ function useAmbientGroupNames(groups: string[]): { names: Map<string, string> | 
           if (group.group_id && group.name) next.set(`${list!.adapter}:${group.group_id}`, group.name)
         }
       }
-      if (active) setNames(next)
+      if (active) setNames((previous) => new Map([...(previous ?? []), ...next]))
     })().catch(() => { if (active) setFailed(true) })
     return () => { active = false }
   }, [platforms])
@@ -741,7 +752,25 @@ function AmbientCompactForm({
   ]
 
   const recentFive = recent.slice(0, 5)
-  const { names } = useAmbientGroupNames(recentFive.map((entry) => entry.group))
+  // The picker's group lists also name the groups in the records.
+  const [pickerOpened, setPickerOpened] = useState(false)
+  const readsCatalog = behavior !== 'off' && (groupScope === 'some' || pickerOpened)
+  const catalogRead = useAmbientGroupCatalog(readsCatalog)
+  const { catalog } = catalogRead
+  const catalogNames = useRef(new Map<string, string>())
+  // Kept while the lists are read again, so shown names do not turn back into ids.
+  if (catalog) catalogNames.current = new Map([...catalogNames.current, ...groupNamesFromCatalog(catalog)])
+  // Turning it back on shows the picker again: read the lists anew, an account may have connected since.
+  const chooseBehavior = (next: AmbientBehavior) => {
+    if (behavior === 'off' && next !== 'off') catalogRead.invalidate()
+    setBehavior(next)
+  }
+  const awaitingCatalog = readsCatalog && !catalog && !catalogRead.error
+  // A platform the lists do not cover (offline when they were read, or its read failed) is read apart.
+  const uncovered = awaitingCatalog ? [] : recentFive.map((entry) => entry.group)
+    .filter((group) => !catalog?.sections.some((section) => group.startsWith(`${section.adapter}:`)))
+  const separate = useAmbientGroupNames(uncovered)
+  const names = new Map([...(separate.names ?? []), ...catalogNames.current])
 
   const save = async () => {
     if (!isInboxCacheScopeActive(scope) || !canWrite || problems.length > 0) return
@@ -822,7 +851,7 @@ function AmbientCompactForm({
                   aria-checked={selected}
                   disabled={disabled}
                   className="console-aihub-segment"
-                  onClick={() => setBehavior(option.value)}
+                  onClick={() => chooseBehavior(option.value)}
                 >
                   {i18n.t(option.label)}
                 </button>
@@ -893,6 +922,8 @@ function AmbientCompactForm({
                 groups={groups}
                 onChange={setGroups}
                 readOnly={!canWrite}
+                read={catalogRead}
+                onOpen={() => setPickerOpened(true)}
               />
             </div>
           ) : null}

@@ -37,9 +37,13 @@ export interface AmbientGroupPickerProps {
   groups: string[]
   onChange: (groups: string[]) => void
   readOnly?: boolean
+  /** The group lists when the parent reads them (it also needs them); otherwise the picker reads them. */
+  read?: AmbientGroupCatalogRead
+  /** The list was opened: with 「所有群」 the group lists are needed only from then on. */
+  onOpen?: () => void
 }
 
-export interface AmbientGroupPickerViewProps extends AmbientGroupPickerProps {
+export interface AmbientGroupPickerViewProps extends Omit<AmbientGroupPickerProps, 'onOpen'> {
   read: AmbientGroupCatalogRead
   defaultOpen?: boolean
   onOpenChange?: (open: boolean) => void
@@ -60,7 +64,7 @@ function errorText(error: unknown): string {
  * Group lists of every connected account, read only while the picker is shown (or, with `enabled`
  * false, not at all until it turns true). One account failing does not hide the others.
  */
-export function useAmbientGroupCatalog(enabled = true): AmbientGroupCatalogRead {
+export function useAmbientGroupCatalog(enabled = true): AmbientGroupCatalogRead & { invalidate: () => void } {
   const i18n = useI18n()
   const scope = useInboxCacheScope()
   // What a read belongs to: a list read for another connection (or language) is never shown.
@@ -71,6 +75,8 @@ export function useAmbientGroupCatalog(enabled = true): AmbientGroupCatalogRead 
   const [state, setState] = useState<Omit<AmbientGroupCatalogRead, 'retry'> & { readFor: string }>({ loading: true, error: null, catalog: null, readFor: '' })
   const load = useCallback(async () => {
     const request = ++sequence.current
+    // A read that fails or is cancelled leaves nothing finished, so the next `enabled` reads again.
+    finished.current = ''
     const current = () => request === sequence.current && isInboxCacheScopeActive(scope)
     setState({ loading: true, error: null, catalog: null, readFor: readKey })
     try {
@@ -92,7 +98,9 @@ export function useAmbientGroupCatalog(enabled = true): AmbientGroupCatalogRead 
     return () => { sequence.current += 1 }
   }, [load, enabled, readKey])
   const { readFor, ...read } = state
-  return { ...(readFor === readKey ? read : { loading: enabled, error: null, catalog: null }), retry: () => { void load() } }
+  return { ...(readFor === readKey ? read : { loading: enabled, error: null, catalog: null }), retry: () => { void load() },
+    /** The next time `enabled` turns true the lists are read again. */
+    invalidate: () => { finished.current = '' } }
 }
 
 /** Why a selected group is not in the group lists (shown next to 「不在群列表中」). */
@@ -112,18 +120,20 @@ export function AmbientGroupPicker({
   groups,
   onChange,
   readOnly = false,
+  read: parentRead,
+  onOpen,
 }: AmbientGroupPickerProps) {
   const [openedOnce, setOpenedOnce] = useState(groupScope === 'some')
-  const read = useAmbientGroupCatalog(groupScope === 'some' || openedOnce)
+  const ownRead = useAmbientGroupCatalog(!parentRead && (groupScope === 'some' || openedOnce))
   return (
     <AmbientGroupPickerView
       groupScope={groupScope}
       onScopeChange={onScopeChange}
       groups={groups}
       onChange={onChange}
-      read={read}
+      read={parentRead ?? ownRead}
       readOnly={readOnly}
-      onOpenChange={(nextOpen) => { if (nextOpen) setOpenedOnce(true) }}
+      onOpenChange={(nextOpen) => { if (nextOpen) { setOpenedOnce(true); onOpen?.() } }}
     />
   )
 }

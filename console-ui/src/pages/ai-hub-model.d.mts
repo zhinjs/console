@@ -1,3 +1,5 @@
+import type { Owner } from './inference/model.mjs'
+
 export type AgentAvailability = 'installed' | 'not-installed'
 
 export type AiHubViewId =
@@ -19,7 +21,7 @@ export function probeAgentAvailability(
   fetchFn: typeof globalThis.fetch,
   signal?: AbortSignal,
   locale?: 'zh-CN' | 'en',
-  options?: { requireAnswer?: boolean },
+  options?: { requireAnswer?: boolean; onOwners?: (owners: Owner[]) => void },
 ): Promise<AgentAvailability>
 
 export function resolveAiHubView(params: URLSearchParams): AiHubViewId

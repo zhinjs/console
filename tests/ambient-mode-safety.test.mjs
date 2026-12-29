@@ -78,6 +78,7 @@ async function ambientPage({ config, judge, ambient, apply = 'committed' }) {
     './endpoint-detail/conversation-labels': { normalizeGroupRecord: raw => raw },
     './ambient-engagement-model.mjs': ambientModel,
     './AmbientGroupPicker': { AmbientGroupPicker: 'ambient-group-picker' },
+    './ambient-group-picker-model.mjs': {},
     '../utils/auth': { apiFetch },
     '../console-routes.mjs': { CONSOLE_PATHS: { ai: '/features/ai' } },
     './inference/model.mjs': inferenceModel,

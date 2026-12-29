@@ -54,6 +54,7 @@ import {
   purposeProfileChoices,
   quickSetupDrivers,
   supportsPurposeFallbacks,
+  type Owner,
   type ProbeResult,
   type Purposes,
   type Targets,
@@ -73,6 +74,8 @@ import {
 
 export interface OneScreenConfigProps {
   connectionScope?: string
+  /** Owners the page already read on opening (see `useInferenceManagement`). */
+  takeOwners?: () => Owner[] | undefined
   onOpenAdvanced: (extra?: { tab?: string; account?: string; purpose?: string }) => void
 }
 
@@ -81,10 +84,10 @@ interface ProbeOutcome {
   text: string
 }
 
-export function OneScreenConfig({ connectionScope, onOpenAdvanced }: OneScreenConfigProps): ReactElement {
+export function OneScreenConfig({ connectionScope, takeOwners, onOpenAdvanced }: OneScreenConfigProps): ReactElement {
   const i18n = useI18n()
   const toast = useToast()
-  const m = useInferenceManagement(connectionScope)
+  const m = useInferenceManagement(connectionScope, undefined, takeOwners)
   const { confirm, ConfirmDialog } = useConfirm()
 
   const [targets, setTargets] = useState<Targets | null>(null)

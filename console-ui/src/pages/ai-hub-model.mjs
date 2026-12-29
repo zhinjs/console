@@ -28,9 +28,10 @@ export function classifyAgentAvailability(reply, locale = 'zh-CN') {
 /**
  * Probe `/api/agent/inference/owners` to detect whether `@zhin.js/agent` is installed on this Host.
  * With `requireAnswer` only the agent's own answer counts: after an install that did not succeed, a
- * stopped instance, a refusal or a lost connection proves nothing.
+ * stopped instance, a refusal or a lost connection proves nothing. `onOwners` receives the owners a
+ * successful answer listed, so the page need not read them again.
  */
-export async function probeAgentAvailability(fetchFn, signal, locale = 'zh-CN', { requireAnswer = false } = {}) {
+export async function probeAgentAvailability(fetchFn, signal, locale = 'zh-CN', { requireAnswer = false, onOwners } = {}) {
   let response
   let body
   try {
@@ -44,7 +45,9 @@ export async function probeAgentAvailability(fetchFn, signal, locale = 'zh-CN', 
     return requireAnswer ? 'not-installed' : 'installed'
   }
   if (requireAnswer && !response.ok) return 'not-installed'
-  return classifyAgentAvailability({ status: response.status, body }, locale)
+  const availability = classifyAgentAvailability({ status: response.status, body }, locale)
+  if (availability === 'installed' && response.ok && body?.success === true && Array.isArray(body.data)) onOwners?.(body.data)
+  return availability
 }
 
 const LEGACY_INFERENCE_TABS = new Set(['profiles', 'accounts', 'services', 'purposes', 'sessions'])

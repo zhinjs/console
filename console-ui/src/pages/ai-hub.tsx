@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactElement } from 'react'
+import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -40,6 +40,7 @@ import {
   type AgentAvailability,
   type AiHubViewId,
 } from './ai-hub-model.mjs'
+import type { Owner } from './inference/model.mjs'
 import { OneScreenConfig } from './inference/OneScreenConfig'
 import { ModelPolicySettings } from './ModelPolicySettings'
 import PersonalModelsPage from './personal-models'
@@ -78,6 +79,13 @@ export default function AiHubPage(): ReactElement {
   // nothing a probe could read, and an unknown outcome is settled by the receipt's own check.
   const installing = install.inFlight || installPhase === 'unknown'
   const attempted = install.operation !== null
+  // The owners the probe just read, taken once by the view that opens on its result.
+  const probedOwners = useRef<{ scope: typeof scope; owners: Owner[] } | null>(null)
+  const takeOwners = () => {
+    const probed = probedOwners.current
+    probedOwners.current = null
+    return probed && probed.scope === scope ? probed.owners : undefined
+  }
 
   useEffect(() => {
     if (!scopeActive) {
@@ -88,11 +96,19 @@ export default function AiHubPage(): ReactElement {
     if (installing) return
     const controller = new AbortController()
     setAvailability('checking')
-    void probeAgentAvailability(apiFetch, controller.signal, i18n.locale, { requireAnswer: attempted && installPhase !== 'succeeded' }).then((result) => {
+    void probeAgentAvailability(apiFetch, controller.signal, i18n.locale, {
+      requireAnswer: attempted && installPhase !== 'succeeded',
+      onOwners: (owners) => { if (!controller.signal.aborted) probedOwners.current = { scope, owners } },
+    }).then((result) => {
       if (!controller.signal.aborted) setAvailability(result)
     })
     return () => controller.abort()
   }, [scope, scopeActive, probeEpoch, i18n.locale, installing]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Child effects run first: a view opened later (e.g. from 用量) reads the owners itself.
+  useEffect(() => {
+    if (availability === 'installed') probedOwners.current = null
+  }, [availability])
 
   // The receipt keeps the page from reloading into the restarted instance; once AI is there, let it.
   // `operation` outlives a receipt the user closed, and `reset` clears it.
@@ -322,6 +338,7 @@ export default function AiHubPage(): ReactElement {
             <OneScreenConfig
               key={scope}
               connectionScope={scope!}
+              takeOwners={takeOwners}
               onOpenAdvanced={(extra) => navigateView('advanced', extra)}
             />
           )
@@ -335,7 +352,7 @@ export default function AiHubPage(): ReactElement {
               {i18n.t('连接身份已变化，请登录当前 Host 后重新读取配置。')}
             </Card>
           ) : (
-            <ModelPolicySettings key={scope} connectionScope={scope!} />
+            <ModelPolicySettings key={scope} connectionScope={scope!} takeOwners={takeOwners} />
           )
         ) : null}
 

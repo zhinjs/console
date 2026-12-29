@@ -33,7 +33,13 @@ export function pageRuntime() {
         instance = { type: node.type, slots: [], live: true }; instances.set(id, instance)
       }
       current = instance; cursor = 0
-      return visit(node.type(node.props), `${id}/child`, seen)
+      // As in React, the effects of the children run before those of their parent.
+      const earlier = effects; effects = []
+      const output = node.type(node.props), own = effects
+      effects = earlier
+      const child = visit(output, `${id}/child`, seen)
+      effects.push(...own)
+      return child
     }
     return { ...node, props: { ...node.props, children: visit(node.props.children, `${id}/children`, seen) } }
   }
