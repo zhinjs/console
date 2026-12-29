@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactElement } from 'react'
+import { useEffect, useRef, useState, type ReactElement } from 'react'
 import {
   CheckCircle2,
   FlaskConical,
@@ -92,6 +92,13 @@ export function OneScreenConfig({ connectionScope, takeOwners, onOpenAdvanced }:
 
   const [targets, setTargets] = useState<Targets | null>(null)
   const [judgeRead, setJudgeRead] = useState<{ judge: AmbientJudgeView | null; error: unknown } | null>(null)
+  // The 群聊插话 card reads the judge as it opens, in the same tick as the read below (child effects run
+  // first): that read uses the request just sent. Any later one sends its own.
+  const sentJudge = useRef<Promise<unknown> | null>(null)
+  const shareJudge = (request: Promise<unknown>) => {
+    sentJudge.current = request
+    queueMicrotask(() => { if (sentJudge.current === request) sentJudge.current = null })
+  }
   const [addModalOpen, setAddModalOpen] = useState(false)
   const [probingId, setProbingId] = useState<string | null>(null)
   const [probeResults, setProbeResults] = useState<Record<string, ProbeOutcome>>({})
@@ -108,7 +115,7 @@ export function OneScreenConfig({ connectionScope, takeOwners, onOpenAdvanced }:
     void m.request<Targets>('/targets')
       .then((next) => { if (!cancelled && m.active()) setTargets(next) })
       .catch(() => { if (!cancelled && m.active()) setTargets(null) })
-    void m.request<unknown>('/ambient-judge')
+    void (sentJudge.current ?? m.request<unknown>('/ambient-judge'))
       .then((data) => { if (!cancelled && m.active()) setJudgeRead({ judge: readAmbientJudgeView(data), error: null }) })
       .catch((error: unknown) => { if (!cancelled && m.active()) setJudgeRead({ judge: null, error }) })
     return () => { cancelled = true }
@@ -791,7 +798,7 @@ export function OneScreenConfig({ connectionScope, takeOwners, onOpenAdvanced }:
       </Card>
 
       {/* Card 3: 群聊插话 (compact 3-setting card) */}
-      <AmbientEngagementPage embedded compact compareChoices={compareChoices} />
+      <AmbientEngagementPage embedded compact compareChoices={compareChoices} onJudgeRequest={shareJudge} />
 
       {/* + 添加模型 Dialog (QuickSetupCard) */}
       <Dialog open={addModalOpen} onOpenChange={setAddModalOpen}>

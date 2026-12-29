@@ -90,16 +90,18 @@ async function readAmbientStatus(locale: 'zh-CN' | 'en' = 'zh-CN', request = req
  * Which mode the interjection judge runs in and whether this caller can change it, decided only on
  * evidence (`ambientJudgeState`): a failed read is never taken for an older instance. Never throws.
  */
-async function readJudgeSettings(statusRequest: Promise<unknown>): Promise<JudgeSettings> {
+async function readJudgeSettings(statusRequest: Promise<unknown>, onJudgeRequest?: (request: Promise<unknown>) => void): Promise<JudgeSettings> {
+  const judgeRequest = inferenceRequest<unknown>(apiFetch, { path: '/ambient-judge' })
+  onJudgeRequest?.(judgeRequest)
   const [judgeRead, status] = await Promise.all([
-    inferenceRequest<unknown>(apiFetch, { path: '/ambient-judge' }).then(data => ({ judge: readAmbientJudgeView(data), error: null as unknown }), (error: unknown) => ({ judge: null, error })),
+    judgeRequest.then(data => ({ judge: readAmbientJudgeView(data), error: null as unknown }), (error: unknown) => ({ judge: null, error })),
     statusRequest.then(data => validateAmbientStatus(data)).catch(() => null),
   ])
   return ambientJudgeState({ judge: judgeRead.judge, judgeMissing: isMissingRoute(judgeRead.error), status })
 }
 
-async function readAmbientSettingsFromHost(statusRequest = requestAmbientStatus()): Promise<SettingsRead> {
-  const [configSource, judge] = await Promise.all([requestConsole<ConfigSource>({ type: 'config:get-source' }), readJudgeSettings(statusRequest)])
+async function readAmbientSettingsFromHost(statusRequest = requestAmbientStatus(), onJudgeRequest?: (request: Promise<unknown>) => void): Promise<SettingsRead> {
+  const [configSource, judge] = await Promise.all([requestConsole<ConfigSource>({ type: 'config:get-source' }), readJudgeSettings(statusRequest, onJudgeRequest)])
   const configDocument: unknown = parseConfigSource(configSource.source)
   const settings = readAmbientSettings(configDocument, judge.state === 'merged' ? { judgeMode: judge.mode } : {})
   return { settings, revision: configSource.revision, application: { application: configSource.application, applicationError: configSource.applicationError }, judge }
@@ -113,9 +115,11 @@ export interface AmbientEngagementPageProps {
   embedded?: boolean
   compact?: boolean
   compareChoices?: ReadonlyArray<{ value: string; label: string }>
+  /** Told of each read of the interjection judge as it is sent, so a parent that needs it too can share it. */
+  onJudgeRequest?: (request: Promise<unknown>) => void
 }
 
-export default function AmbientEngagementPage({ embedded = false, compact = false, compareChoices }: AmbientEngagementPageProps = {}) {
+export default function AmbientEngagementPage({ embedded = false, compact = false, compareChoices, onJudgeRequest }: AmbientEngagementPageProps = {}) {
   const i18n = useI18n()
   const scope = useInboxCacheScope()
   if (!scope || !isInboxCacheScopeActive(scope)) {
@@ -123,10 +127,10 @@ export default function AmbientEngagementPage({ embedded = false, compact = fals
       ? <StatusState kind="disconnected" description={i18n.t("连接已断开或登录状态已失效，请重新登录后继续。")} />
       : <ConnectionRequiredState title={i18n.t("群聊插话")} />
   }
-  return <AmbientEngagementSession key={scope} embedded={embedded} compact={compact} compareChoices={compareChoices} />
+  return <AmbientEngagementSession key={scope} embedded={embedded} compact={compact} compareChoices={compareChoices} onJudgeRequest={onJudgeRequest} />
 }
 
-function AmbientEngagementSession({ embedded = false, compact = false, compareChoices }: AmbientEngagementPageProps = {}) {
+function AmbientEngagementSession({ embedded = false, compact = false, compareChoices, onJudgeRequest }: AmbientEngagementPageProps = {}) {
   const i18n = useI18n()
   // Labels are rendered into the view at read time: read in the current interface language.
   // Opening, refreshing and reconnecting start both reads in the same tick: the settings read then uses
@@ -141,7 +145,7 @@ function AmbientEngagementSession({ embedded = false, compact = false, compareCh
   const configurationReadEpoch = useRef(0)
   const settingsRead = useConsoleRead<SettingsRead | null>(async () => {
     const readEpoch = ++configurationReadEpoch.current
-    return { ...await readAmbientSettingsFromHost(sentStatus.current ?? undefined), readEpoch }
+    return { ...await readAmbientSettingsFromHost(sentStatus.current ?? undefined, onJudgeRequest), readEpoch }
   }, null)
   const refreshAll = () => {
     void statusRead.refresh().catch(() => {})
@@ -163,6 +167,28 @@ function AmbientEngagementSession({ embedded = false, compact = false, compareCh
   // 从会话对象页进入时带 adapter / endpoint / conversation：设置区预选这个群。
   const scopeFilter = useScopeFilter()
   const focusGroup = ambientGroupKey(scopeFilter.scope)
+  // The settings' group picker and the records show names from one read of the group lists. The form
+  // reports whether its picker needs them; until it has mounted, the settings just read tell.
+  const [formReadsCatalog, setFormReadsCatalog] = useState<boolean | null>(null)
+  const saved = settingsRead.data?.settings
+  const savedReadsCatalog = saved ? saved.behavior !== 'off' && saved.groupScope === 'some' : false
+  const readsCatalog = saved ? formReadsCatalog ?? savedReadsCatalog : false
+  const groupNames = useCatalogGroupNames(
+    statusRead.data && !statusRead.data.denied ? statusRead.data.view.recent.map((entry) => entry.group) : [],
+    readsCatalog,
+    !settingsRead.loaded && !settingsRead.error,
+  )
+  // A new revision opens a new form: its picker reads the lists anew, an account may have connected since.
+  const revision = settingsRead.data?.revision
+  const formRevision = useRef(revision)
+  useEffect(() => {
+    if (revision === undefined) return
+    if (formRevision.current !== undefined && formRevision.current !== revision) {
+      if (readsCatalog && savedReadsCatalog) groupNames.catalogRead.retry()
+      else groupNames.catalogRead.invalidate()
+    }
+    formRevision.current = revision
+  }, [revision]) // eslint-disable-line react-hooks/exhaustive-deps
   const headerActions = (
     <Button variant="secondary" size="sm" onClick={refreshAll} disabled={loading}>
       <RefreshCw className={loading ? 'animate-spin' : ''} />{i18n.t("刷新")}
@@ -188,12 +214,14 @@ function AmbientEngagementSession({ embedded = false, compact = false, compareCh
           ? i18n.t("下方设置会预选群 {0}；状态与最近记录仍显示全部群。", [focusGroup])
           : i18n.t("群聊插话只按群设置，这个范围不是群聊，设置不会预选。")}
       />
-      <AmbientStatusSection read={statusRead} onRetry={() => { void statusRead.refresh().catch(() => {}) }} />
+      <AmbientStatusSection read={statusRead} groupNames={groupNames} onRetry={() => { void statusRead.refresh().catch(() => {}) }} />
       <AmbientSettingsSection
         focusGroup={focusGroup}
         read={settingsRead}
         onReload={() => settingsRead.refresh()}
         currentReadEpoch={() => configurationReadEpoch.current}
+        catalogRead={groupNames.catalogRead}
+        onReadsCatalog={setFormReadsCatalog}
       />
     </>
   )
@@ -202,7 +230,7 @@ function AmbientEngagementSession({ embedded = false, compact = false, compareCh
 
 type StatusReadState = ReturnType<typeof useConsoleRead<StatusRead | null>>
 
-function AmbientStatusSection({ read, onRetry }: { read: StatusReadState; onRetry: () => void }) {
+function AmbientStatusSection({ read, groupNames, onRetry }: { read: StatusReadState; groupNames: GroupNames; onRetry: () => void }) {
   const i18n = useI18n()
   if (read.loading && !read.loaded) return <StatusState kind="loading" onRetry={onRetry} placeholder={<Skeleton className="h-40 w-full" />} />
   const failure = read.error ? describeReadFailure(read.error, i18n.t("群聊插话状态"), i18n.locale) : null
@@ -230,7 +258,7 @@ function AmbientStatusSection({ read, onRetry }: { read: StatusReadState; onRetr
       </div>
       <AmbientJudgeStatus status={read.data.status} />
       {view.hasActivity
-        ? <AmbientRecentActivity recent={view.recent} />
+        ? <AmbientRecentActivity recent={view.recent} groupNames={groupNames} />
         : <StatusState kind="empty" compact title={i18n.t("最近 24 小时还没有记录。")} description={i18n.t("开启插话后，群内触发判断的记录会显示在这里。")} />}
     </CardContent>
   </Card>
@@ -299,9 +327,34 @@ function useAmbientGroupNames(groups: string[]): { names: Map<string, string> | 
   return { names, failed }
 }
 
-function AmbientRecentActivity({ recent }: { recent: AmbientStatusView['recent'] }) {
+type GroupNames = { names: Map<string, string>; failed: boolean }
+
+/**
+ * Names for the groups in the records, taken from the group picker's lists when it reads them
+ * (`readsCatalog`), so both need one read. `waiting`: not known yet whether the picker will.
+ */
+function useCatalogGroupNames(groups: string[], readsCatalog: boolean, waiting = false): GroupNames & { catalogRead: ReturnType<typeof useAmbientGroupCatalog> } {
+  const catalogRead = useAmbientGroupCatalog(readsCatalog)
+  const { catalog } = catalogRead
+  const catalogNames = useRef(new Map<string, string>())
+  // Kept while the lists are read again, so shown names do not turn back into ids.
+  if (catalog) catalogNames.current = new Map([...catalogNames.current, ...groupNamesFromCatalog(catalog)])
+  const awaitingCatalog = waiting || (readsCatalog && !catalog && !catalogRead.error)
+  // A platform the lists do not cover (offline when they were read, or its read failed) is read apart.
+  const covered = (group: string) => Boolean(catalog?.sections.some((section) => group.startsWith(`${section.adapter}:`)))
+  const uncovered = awaitingCatalog ? [] : groups.filter((group) => !covered(group))
+  const separate = useAmbientGroupNames(uncovered)
+  return {
+    catalogRead,
+    names: new Map([...(separate.names ?? []), ...catalogNames.current]),
+    failed: (uncovered.length > 0 && separate.failed)
+      || groups.some((group) => covered(group) && catalog?.failures.some((failure) => group.startsWith(`${failure.adapter}:`))),
+  }
+}
+
+function AmbientRecentActivity({ recent, groupNames }: { recent: AmbientStatusView['recent']; groupNames: GroupNames }) {
   const i18n = useI18n()
-  const { names, failed: namesFailed } = useAmbientGroupNames(recent.map((entry) => entry.group))
+  const { names, failed: namesFailed } = groupNames
   const groups = summarizeRecentByGroup(recent, i18n.locale)
   return <div className="space-y-3">
     <h3 className="text-sm font-medium">{i18n.t("最近的记录")}</h3>
@@ -341,7 +394,10 @@ type AmbientSaveFeedback =
   | { kind: 'saved'; outcome: ApplyOutcome; mismatch: ReadBackMismatch | null; unverified: boolean }
   | { kind: 'failed'; text: string }
 
-function AmbientSettingsSection({ read, onReload, currentReadEpoch, focusGroup }: { read: SettingsReadState; onReload: () => Promise<SettingsRead | null>; currentReadEpoch: () => number; focusGroup: string | null }) {
+/** The group lists as the page reads them for the picker and the records; the form reports when its picker needs them. */
+type SharedCatalog = { catalogRead?: ReturnType<typeof useAmbientGroupCatalog>; onReadsCatalog?: (reads: boolean) => void }
+
+function AmbientSettingsSection({ read, onReload, currentReadEpoch, focusGroup, catalogRead, onReadsCatalog }: { read: SettingsReadState; onReload: () => Promise<SettingsRead | null>; currentReadEpoch: () => number; focusGroup: string | null } & SharedCatalog) {
   const i18n = useI18n()
   const [lastSave, setLastSave] = useState<AmbientSaveFeedback | null>(null)
   if (read.loading && !read.loaded) return <StatusState kind="loading" onRetry={() => { void onReload().catch(() => {}) }} placeholder={<Skeleton className="h-56 w-full" />} />
@@ -358,7 +414,7 @@ function AmbientSettingsSection({ read, onReload, currentReadEpoch, focusGroup }
   }
   if (!read.data) return null
   return <AmbientSettingsForm key={read.data.revision} initial={read.data} onReload={onReload} currentReadEpoch={currentReadEpoch} focusGroup={focusGroup}
-    lastSave={lastSave} onSaved={setLastSave} />
+    lastSave={lastSave} onSaved={setLastSave} catalogRead={catalogRead} onReadsCatalog={onReadsCatalog} />
 }
 
 /** Permission names as a list in the UI language (「、」 in Chinese, 「, 」 in English). */
@@ -372,10 +428,10 @@ function settingsDeniedText(t: (message: string, values?: readonly unknown[]) =>
   return t("当前身份不能查看群聊插话设置。")
 }
 
-function AmbientSettingsForm({ initial, onReload, currentReadEpoch, focusGroup = null, lastSave = null, onSaved }: {
+function AmbientSettingsForm({ initial, onReload, currentReadEpoch, focusGroup = null, lastSave = null, onSaved, catalogRead, onReadsCatalog }: {
   initial: SettingsRead; onReload: () => Promise<SettingsRead | null>; currentReadEpoch?: () => number; focusGroup?: string | null
   lastSave?: AmbientSaveFeedback | null; onSaved?: (feedback: AmbientSaveFeedback | null) => void
-}) {
+} & SharedCatalog) {
   const scope = useInboxCacheScope()
   const i18n = useI18n()
   const access = useConsoleAccess()
@@ -432,10 +488,18 @@ function AmbientSettingsForm({ initial, onReload, currentReadEpoch, focusGroup =
   const problems = [...validateAmbientSettings(draft, i18n.locale), ...(blockedText ? [blockedText] : []), ...(modeDeniedText ? [modeDeniedText] : [])]
   const choiceSelectable = (value: AmbientBehavior) => value === 'off' || ambientModePlan({ ...draft, behavior: value }, initial.settings, judge).blocked === null
   const showsGroupOptions = behavior !== 'off'
+  const [pickerOpened, setPickerOpened] = useState(false)
+  const readsCatalog = showsGroupOptions && (groupScope === 'some' || pickerOpened)
+  useEffect(() => { onReadsCatalog?.(readsCatalog) }, [readsCatalog]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Turning it back on shows the picker again: read the lists anew, an account may have connected since.
+  const chooseBehavior = (next: AmbientBehavior) => {
+    if (behavior === 'off' && next !== 'off') catalogRead?.invalidate()
+    setBehavior(next)
+  }
   const focusIncluded = focusGroup ? behavior !== 'off' && (groupScope === 'all' || groups.includes(focusGroup)) : false
   const includeFocusGroup = () => {
     if (!focusGroup) return
-    if (behavior === 'off') setBehavior('watch')
+    if (behavior === 'off') chooseBehavior('watch')
     if (groupScope === 'all') return
     setGroups(previous => previous.includes(focusGroup) ? previous : [...previous, focusGroup])
   }
@@ -538,7 +602,7 @@ function AmbientSettingsForm({ initial, onReload, currentReadEpoch, focusGroup =
           name="ambient-behavior"
           disabled={!canWrite}
           value={behavior}
-          onValueChange={value => setBehavior(value as AmbientBehavior)}
+          onValueChange={value => chooseBehavior(value as AmbientBehavior)}
           className="grid grid-cols-1 gap-2.5 sm:grid-cols-3"
         >
           {BEHAVIOR_CHOICES.map((choice) => {
@@ -566,6 +630,8 @@ function AmbientSettingsForm({ initial, onReload, currentReadEpoch, focusGroup =
           groups={groups}
           onChange={setGroups}
           readOnly={!canWrite}
+          read={catalogRead}
+          onOpen={() => setPickerOpened(true)}
         />
       </fieldset>}
 
@@ -755,22 +821,12 @@ function AmbientCompactForm({
   // The picker's group lists also name the groups in the records.
   const [pickerOpened, setPickerOpened] = useState(false)
   const readsCatalog = behavior !== 'off' && (groupScope === 'some' || pickerOpened)
-  const catalogRead = useAmbientGroupCatalog(readsCatalog)
-  const { catalog } = catalogRead
-  const catalogNames = useRef(new Map<string, string>())
-  // Kept while the lists are read again, so shown names do not turn back into ids.
-  if (catalog) catalogNames.current = new Map([...catalogNames.current, ...groupNamesFromCatalog(catalog)])
+  const { catalogRead, names } = useCatalogGroupNames(recentFive.map((entry) => entry.group), readsCatalog)
   // Turning it back on shows the picker again: read the lists anew, an account may have connected since.
   const chooseBehavior = (next: AmbientBehavior) => {
     if (behavior === 'off' && next !== 'off') catalogRead.invalidate()
     setBehavior(next)
   }
-  const awaitingCatalog = readsCatalog && !catalog && !catalogRead.error
-  // A platform the lists do not cover (offline when they were read, or its read failed) is read apart.
-  const uncovered = awaitingCatalog ? [] : recentFive.map((entry) => entry.group)
-    .filter((group) => !catalog?.sections.some((section) => group.startsWith(`${section.adapter}:`)))
-  const separate = useAmbientGroupNames(uncovered)
-  const names = new Map([...(separate.names ?? []), ...catalogNames.current])
 
   const save = async () => {
     if (!isInboxCacheScopeActive(scope) || !canWrite || problems.length > 0) return
