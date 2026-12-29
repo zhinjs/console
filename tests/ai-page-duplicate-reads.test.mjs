@@ -16,6 +16,7 @@ import * as judgeModel from '../console-ui/src/pages/inference/ambient-judge-mod
 import * as hubModel from '../console-ui/src/pages/ai-hub-model.mjs'
 
 const require = createRequire(import.meta.url)
+globalThis.document ??= { addEventListener() {}, removeEventListener() {} }
 const anything = () => new Proxy({ __esModule: true }, { get: (_target, name) => name === '__esModule' ? true : typeof name === 'string' ? name.toLowerCase() : undefined })
 
 async function compile(path, mocks) {
@@ -39,13 +40,14 @@ const text = node => Array.isArray(node) ? node.map(text).join('') : node && typ
 const flush = async runtime => { for (let i = 0; i < 6; i++) { await new Promise(resolve => setImmediate(resolve)); await runtime.settle() } }
 
 /** The 群聊插话 card of /ai with its real reads and its real group picker. */
-async function ambientCard({ conversations, mode = 'active' }) {
+async function ambientCard({ conversations, mode = 'active', host = {} }) {
   const runtime = pageRuntime()
   const reads = []
   const requestConsole = async request => {
     reads.push(request.endpointKey ? `${request.type} ${request.adapter}/${request.endpointKey}` : request.type)
     if (request.type === 'config:get-source') return { revision: 'r1', source: `ai:\n  trigger:\n    ambient:\n      mode: ${mode}\n      conversations: ${JSON.stringify(conversations)}\n      maxPerHour: 4\n` }
-    if (request.type === 'endpoint.list') return { endpoints: [{ adapter: 'icqq', name: 'a', connected: true }, { adapter: 'kook', name: 'b', connected: true }] }
+    if (request.type === 'endpoint.list') return { endpoints: [{ adapter: 'icqq', name: 'a', connected: !host.offline }, { adapter: 'kook', name: 'b', connected: true }] }
+    if (request.type === 'endpoint.groups' && host.groupsFail) throw new Error('timeout')
     if (request.type === 'endpoint.groups') return { groups: [{ group_id: 20001, name: '产品试验群' }] }
     throw new Error(request.type)
   }
@@ -72,7 +74,7 @@ async function ambientCard({ conversations, mode = 'active' }) {
     './endpoint-detail/conversation-labels': { normalizeGroupRecord: raw => raw },
     '../utils/plugin-rpc': { pluginRpc: async (owner, action) => {
       reads.push(`plugin.${owner}.${action}`)
-      return { enabled: true, mode, groups: 1, last24h: { spoke: 0, watched: 1, stayed_quiet: 0, skipped: 0 }, recent: [{ at: 1, group: 'icqq:20001', outcome: 'watched' }], updatedAt: 1 }
+      return { enabled: true, mode, groups: 1, last24h: { spoke: 0, watched: 1, stayed_quiet: 0, skipped: 0 }, recent: host.noRecords ? [] : [{ at: 1, group: 'icqq:20001', outcome: 'watched' }], updatedAt: 1 }
     } },
     '../hooks/use-console-read': consoleRead, './AmbientGroupPicker': picker,
     '../utils/auth': { apiFetch: async () => Response.json({ success: false }, { status: 404 }) },
@@ -83,7 +85,8 @@ async function ambientCard({ conversations, mode = 'active' }) {
   runtime.mount(() => ({ type: page.default, props: { embedded: true, compact: true } }))
   await flush(runtime)
   const button = label => nodes(runtime.value).find(node => node.type === 'button' && (node.props['aria-label'] === label || text(node) === label))
-  return { runtime, reads, button, count: read => reads.filter(item => item === read).length }
+  const recordText = () => nodes(runtime.value).filter(node => node.type === 'li').map(text).join('\n')
+  return { runtime, reads, button, recordText, count: read => reads.filter(item => item === read).length }
 }
 
 test('opening the 群聊插话 card reads the status, the accounts and each group list once', async () => {
@@ -106,6 +109,37 @@ test('without a group picker the records read only the lists of their own platfo
     assert.deepEqual(reads.filter(item => item.startsWith('endpoint.')), ['endpoint.list', 'endpoint.groups icqq/a'])
     assert.ok(nodes(runtime.value).filter(node => node.type === 'li').map(text).some(item => item.includes('产品试验群')))
   } finally { runtime.unmount() }
+})
+
+test('an account that connects after the card opened still gets its groups named', async () => {
+  const host = { offline: true, noRecords: true }
+  const { runtime, reads, button, recordText } = await ambientCard({ conversations: ['icqq:20001'], host })
+  try {
+    assert.ok(!reads.includes('endpoint.groups icqq/a'))
+    host.offline = host.noRecords = false
+    button('刷新').props.onClick()
+    await flush(runtime)
+    assert.equal(reads.filter(item => item === 'endpoint.groups icqq/a').length, 1)
+    assert.match(recordText(), /产品试验群/)
+  } finally { runtime.unmount() }
+})
+
+test('opening the picker with 所有群 reads the lists once, and a failed read keeps the names shown', async () => {
+  for (const groupsFail of [false, true]) {
+    const host = {}
+    const { runtime, reads, recordText } = await ambientCard({ conversations: ['*'], host })
+    try {
+      assert.deepEqual(reads.filter(item => item.startsWith('endpoint.')), ['endpoint.list', 'endpoint.groups icqq/a'])
+      assert.match(recordText(), /产品试验群/)
+      host.groupsFail = groupsFail
+      reads.length = 0
+      nodes(runtime.value).find(node => node.props?.role === 'combobox').props.onFocus()
+      await flush(runtime)
+      if (!groupsFail) assert.deepEqual([...reads].sort(), ['endpoint.groups icqq/a', 'endpoint.groups kook/b', 'endpoint.list'])
+      else assert.ok(reads.includes('endpoint.groups icqq/a'))
+      assert.match(recordText(), /产品试验群/)
+    } finally { runtime.unmount() }
+  }
 })
 
 /** The AI hub with the real probe and the real inference reads behind its 配置 view. */

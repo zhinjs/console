@@ -96,7 +96,7 @@ export default function AiHubPage(): ReactElement {
     if (installing) return
     const controller = new AbortController()
     setAvailability('checking')
-    void probeAgentAvailability(apiFetch, controller.signal, i18n.locale, { 
+    void probeAgentAvailability(apiFetch, controller.signal, i18n.locale, {
       requireAnswer: attempted && installPhase !== 'succeeded',
       onOwners: (owners) => { if (!controller.signal.aborted) probedOwners.current = { scope, owners } },
     }).then((result) => {

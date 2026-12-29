@@ -292,7 +292,7 @@ function useAmbientGroupNames(groups: string[]): { names: Map<string, string> | 
           if (group.group_id && group.name) next.set(`${list!.adapter}:${group.group_id}`, group.name)
         }
       }
-      if (active) setNames(next)
+      if (active) setNames((previous) => new Map([...(previous ?? []), ...next]))
     })().catch(() => { if (active) setFailed(true) })
     return () => { active = false }
   }, [platforms])
@@ -752,12 +752,20 @@ function AmbientCompactForm({
   ]
 
   const recentFive = recent.slice(0, 5)
-  // The picker's group lists also name the groups in the records: only without them are the names read apart.
+  // The picker's group lists also name the groups in the records.
   const [pickerOpened, setPickerOpened] = useState(false)
   const readsCatalog = behavior !== 'off' && (groupScope === 'some' || pickerOpened)
   const catalogRead = useAmbientGroupCatalog(readsCatalog)
-  const separate = useAmbientGroupNames(readsCatalog || catalogRead.catalog ? [] : recentFive.map((entry) => entry.group))
-  const names = catalogRead.catalog ? groupNamesFromCatalog(catalogRead.catalog) : separate.names
+  const { catalog } = catalogRead
+  const catalogNames = useRef(new Map<string, string>())
+  // Kept while the lists are read again, so shown names do not turn back into ids.
+  if (catalog) catalogNames.current = new Map([...catalogNames.current, ...groupNamesFromCatalog(catalog)])
+  const awaitingCatalog = readsCatalog && !catalog && !catalogRead.error
+  // A platform the lists do not cover (offline when they were read, or its read failed) is read apart.
+  const uncovered = awaitingCatalog ? [] : recentFive.map((entry) => entry.group)
+    .filter((group) => !catalog?.sections.some((section) => group.startsWith(`${section.adapter}:`)))
+  const separate = useAmbientGroupNames(uncovered)
+  const names = new Map([...(separate.names ?? []), ...catalogNames.current])
 
   const save = async () => {
     if (!isInboxCacheScopeActive(scope) || !canWrite || problems.length > 0) return
