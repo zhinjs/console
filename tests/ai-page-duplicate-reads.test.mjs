@@ -142,6 +142,26 @@ test('opening the picker with 所有群 reads the lists once, and a failed read 
   }
 })
 
+test('关闭 and back on reads the lists once more; names from the earlier lists stay when that fails', async () => {
+  for (const groupsFail of [false, true]) {
+    const host = {}
+    const { runtime, reads, button, recordText } = await ambientCard({ conversations: ['icqq:20001'], host })
+    try {
+      button('关闭').props.onClick()
+      await flush(runtime)
+      reads.length = 0
+      host.groupsFail = groupsFail
+      button('主动插话').props.onClick()
+      runtime.render()
+      assert.match(recordText(), /产品试验群/, 'while reading')
+      await flush(runtime)
+      if (!groupsFail) assert.deepEqual([...reads].sort(), ['endpoint.groups icqq/a', 'endpoint.groups kook/b', 'endpoint.list'])
+      else assert.ok(reads.includes('endpoint.groups icqq/a'))
+      assert.match(recordText(), /产品试验群/)
+    } finally { runtime.unmount() }
+  }
+})
+
 /** The AI hub with the real probe and the real inference reads behind its 配置 view. */
 async function aiHub(query = '') {
   const runtime = pageRuntime()

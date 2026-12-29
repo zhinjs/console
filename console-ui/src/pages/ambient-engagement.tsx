@@ -760,6 +760,11 @@ function AmbientCompactForm({
   const catalogNames = useRef(new Map<string, string>())
   // Kept while the lists are read again, so shown names do not turn back into ids.
   if (catalog) catalogNames.current = new Map([...catalogNames.current, ...groupNamesFromCatalog(catalog)])
+  // Turning it back on shows the picker again: read the lists anew, an account may have connected since.
+  const chooseBehavior = (next: AmbientBehavior) => {
+    if (behavior === 'off' && next !== 'off' && catalog) catalogRead.retry()
+    setBehavior(next)
+  }
   const awaitingCatalog = readsCatalog && !catalog && !catalogRead.error
   // A platform the lists do not cover (offline when they were read, or its read failed) is read apart.
   const uncovered = awaitingCatalog ? [] : recentFive.map((entry) => entry.group)
@@ -846,7 +851,7 @@ function AmbientCompactForm({
                   aria-checked={selected}
                   disabled={disabled}
                   className="console-aihub-segment"
-                  onClick={() => setBehavior(option.value)}
+                  onClick={() => chooseBehavior(option.value)}
                 >
                   {i18n.t(option.label)}
                 </button>
