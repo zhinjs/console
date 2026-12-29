@@ -12,13 +12,13 @@ import { Accounts } from './Accounts'
 import { Purposes } from './Purposes'
 import { PersonalSessions } from './PersonalSessions'
 import { QuickSetupCard } from './QuickSetupCard'
-import { quickSetupDrivers } from './model.mjs'
+import { quickSetupDrivers, type Owner } from './model.mjs'
 import { inferenceFocusAccount, inferenceFocusPurpose, inferencePurposeParams, inferenceTabParams, resolveInferenceTab } from './models-entry.mjs'
 import { planWarningText, type PlanWarning } from './ambient-judge-model.mjs'
 
-export function InferenceWorkspace({ connectionScope }: { connectionScope?: string }) {
+export function InferenceWorkspace({ connectionScope, takeOwners }: { connectionScope?: string; takeOwners?: () => Owner[] | undefined }) {
   const i18n = useI18n()
-  const m = useInferenceManagement(connectionScope),
+  const m = useInferenceManagement(connectionScope, undefined, takeOwners),
     [importing, setImporting] = useState<InferenceSource | null>(null),
     [source, setSource] = useState(''),
     // Deprecated forms the last import used, converted by the Host (ADR 0066): shown until dismissed.

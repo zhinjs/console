@@ -37,9 +37,13 @@ export interface AmbientGroupPickerProps {
   groups: string[]
   onChange: (groups: string[]) => void
   readOnly?: boolean
+  /** The group lists when the parent reads them (it also needs them); otherwise the picker reads them. */
+  read?: AmbientGroupCatalogRead
+  /** The list was opened: with 「所有群」 the group lists are needed only from then on. */
+  onOpen?: () => void
 }
 
-export interface AmbientGroupPickerViewProps extends AmbientGroupPickerProps {
+export interface AmbientGroupPickerViewProps extends Omit<AmbientGroupPickerProps, 'onOpen'> {
   read: AmbientGroupCatalogRead
   defaultOpen?: boolean
   onOpenChange?: (open: boolean) => void
@@ -112,18 +116,20 @@ export function AmbientGroupPicker({
   groups,
   onChange,
   readOnly = false,
+  read: parentRead,
+  onOpen,
 }: AmbientGroupPickerProps) {
   const [openedOnce, setOpenedOnce] = useState(groupScope === 'some')
-  const read = useAmbientGroupCatalog(groupScope === 'some' || openedOnce)
+  const ownRead = useAmbientGroupCatalog(!parentRead && (groupScope === 'some' || openedOnce))
   return (
     <AmbientGroupPickerView
       groupScope={groupScope}
       onScopeChange={onScopeChange}
       groups={groups}
       onChange={onChange}
-      read={read}
+      read={parentRead ?? ownRead}
       readOnly={readOnly}
-      onOpenChange={(nextOpen) => { if (nextOpen) setOpenedOnce(true) }}
+      onOpenChange={(nextOpen) => { if (nextOpen) { setOpenedOnce(true); onOpen?.() } }}
     />
   )
 }
