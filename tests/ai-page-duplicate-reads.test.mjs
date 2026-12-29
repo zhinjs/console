@@ -46,7 +46,7 @@ async function ambientPage({ runtime, reads, conversations = [], mode = 'active'
   const requestConsole = async request => {
     reads.push(request.endpointKey ? `${request.type} ${request.adapter}/${request.endpointKey}` : request.type)
     if (request.type === 'config:get-source') { await host.configGate; if (host.configFails) throw new Error('timeout') }
-    if (request.type === 'config:get-source') return { revision: 'r1', source: `ai:\n  trigger:\n    ambient:\n      mode: ${mode}\n      conversations: ${JSON.stringify(conversations)}\n      maxPerHour: 4\n` }
+    if (request.type === 'config:get-source') return { revision: host.revision ?? 'r1', source: `ai:\n  trigger:\n    ambient:\n      mode: ${mode}\n      conversations: ${JSON.stringify(host.conversations ?? conversations)}\n      maxPerHour: 4\n` }
     if (request.type === 'endpoint.list' && host.listFails) throw new Error('timeout')
     if (request.type === 'endpoint.list') return { endpoints: [{ adapter: 'icqq', name: 'a', connected: !host.offline }, { adapter: 'kook', name: 'b', connected: true }] }
     if (request.type === 'endpoint.groups' && host.groupsFail) throw new Error('timeout')
@@ -87,7 +87,7 @@ async function ambientPage({ runtime, reads, conversations = [], mode = 'active'
   return page.default
 }
 
-/** The compact card of /ai, or with `props` empty the page /features/ai/ambient. */
+/** The compact card of /ai, or without `compact` the page /features/ai/ambient. */
 async function ambientCard({ props = { embedded: true, compact: true }, ...options }) {
   const runtime = pageRuntime()
   const reads = []
@@ -192,7 +192,8 @@ test('关闭 and back on reads the lists again after a read of the accounts fail
   } finally { runtime.unmount() }
 })
 
-const standalone = options => ambientCard({ ...options, props: {} })
+// Embedded only moves 刷新 from the page header into the content, where the test can reach it.
+const standalone = options => ambientCard({ ...options, props: { embedded: true } })
 const endpointReads = reads => reads.filter(item => item.startsWith('endpoint.')).sort()
 const tableText = runtime => nodes(runtime.value).filter(node => node.type === 'tablecell').map(text).join('\n')
 
@@ -233,6 +234,31 @@ test('/features/ai/ambient: 关闭 and back on reads the lists once more and kee
     assert.deepEqual(endpointReads(reads), ['endpoint.groups icqq/a', 'endpoint.groups kook/b', 'endpoint.list'])
     assert.match(tableText(runtime), /产品试验群/)
   } finally { runtime.unmount() }
+})
+
+test('/features/ai/ambient reads the lists once more when the configuration changed', async () => {
+  const all = ['endpoint.groups icqq/a', 'endpoint.groups kook/b', 'endpoint.list']
+  const cases = [
+    { from: ['icqq:20001'], to: ['icqq:20001'], expected: all },
+    { from: [], to: ['icqq:20001'], expected: all },
+    { from: ['icqq:20001'], to: ['*'], expected: [] },
+  ]
+  for (const { from, to, expected } of cases) {
+    const host = {}
+    const { runtime, reads, button } = await standalone({ conversations: from, host })
+    try {
+      Object.assign(host, { revision: 'r2', conversations: to })
+      reads.length = 0
+      button('刷新').props.onClick()
+      await flush(runtime)
+      assert.deepEqual(endpointReads(reads), expected)
+      assert.match(tableText(runtime), /产品试验群/)
+      reads.length = 0
+      button('刷新').props.onClick()
+      await flush(runtime)
+      assert.deepEqual(endpointReads(reads), [], 'the same revision keeps the lists')
+    } finally { runtime.unmount() }
+  }
 })
 
 test('/features/ai/ambient says when names could not be read, until a retry reads them', async () => {

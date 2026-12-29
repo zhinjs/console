@@ -171,11 +171,24 @@ function AmbientEngagementSession({ embedded = false, compact = false, compareCh
   // reports whether its picker needs them; until it has mounted, the settings just read tell.
   const [formReadsCatalog, setFormReadsCatalog] = useState<boolean | null>(null)
   const saved = settingsRead.data?.settings
+  const savedReadsCatalog = saved ? saved.behavior !== 'off' && saved.groupScope === 'some' : false
+  const readsCatalog = saved ? formReadsCatalog ?? savedReadsCatalog : false
   const groupNames = useCatalogGroupNames(
     statusRead.data && !statusRead.data.denied ? statusRead.data.view.recent.map((entry) => entry.group) : [],
-    saved ? formReadsCatalog ?? (saved.behavior !== 'off' && saved.groupScope === 'some') : false,
+    readsCatalog,
     !settingsRead.loaded && !settingsRead.error,
   )
+  // A new revision opens a new form: its picker reads the lists anew, an account may have connected since.
+  const revision = settingsRead.data?.revision
+  const formRevision = useRef(revision)
+  useEffect(() => {
+    if (revision === undefined) return
+    if (formRevision.current !== undefined && formRevision.current !== revision) {
+      if (readsCatalog && savedReadsCatalog) groupNames.catalogRead.retry()
+      else groupNames.catalogRead.invalidate()
+    }
+    formRevision.current = revision
+  }, [revision]) // eslint-disable-line react-hooks/exhaustive-deps
   const headerActions = (
     <Button variant="secondary" size="sm" onClick={refreshAll} disabled={loading}>
       <RefreshCw className={loading ? 'animate-spin' : ''} />{i18n.t("刷新")}
