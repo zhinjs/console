@@ -64,7 +64,7 @@ function errorText(error: unknown): string {
  * Group lists of every connected account, read only while the picker is shown (or, with `enabled`
  * false, not at all until it turns true). One account failing does not hide the others.
  */
-export function useAmbientGroupCatalog(enabled = true): AmbientGroupCatalogRead {
+export function useAmbientGroupCatalog(enabled = true): AmbientGroupCatalogRead & { invalidate: () => void } {
   const i18n = useI18n()
   const scope = useInboxCacheScope()
   // What a read belongs to: a list read for another connection (or language) is never shown.
@@ -75,6 +75,8 @@ export function useAmbientGroupCatalog(enabled = true): AmbientGroupCatalogRead 
   const [state, setState] = useState<Omit<AmbientGroupCatalogRead, 'retry'> & { readFor: string }>({ loading: true, error: null, catalog: null, readFor: '' })
   const load = useCallback(async () => {
     const request = ++sequence.current
+    // A read that fails or is cancelled leaves nothing finished, so the next `enabled` reads again.
+    finished.current = ''
     const current = () => request === sequence.current && isInboxCacheScopeActive(scope)
     setState({ loading: true, error: null, catalog: null, readFor: readKey })
     try {
@@ -96,7 +98,9 @@ export function useAmbientGroupCatalog(enabled = true): AmbientGroupCatalogRead 
     return () => { sequence.current += 1 }
   }, [load, enabled, readKey])
   const { readFor, ...read } = state
-  return { ...(readFor === readKey ? read : { loading: enabled, error: null, catalog: null }), retry: () => { void load() } }
+  return { ...(readFor === readKey ? read : { loading: enabled, error: null, catalog: null }), retry: () => { void load() },
+    /** The next time `enabled` turns true the lists are read again. */
+    invalidate: () => { finished.current = '' } }
 }
 
 /** Why a selected group is not in the group lists (shown next to 「不在群列表中」). */

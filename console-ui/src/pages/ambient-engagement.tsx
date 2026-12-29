@@ -762,7 +762,7 @@ function AmbientCompactForm({
   if (catalog) catalogNames.current = new Map([...catalogNames.current, ...groupNamesFromCatalog(catalog)])
   // Turning it back on shows the picker again: read the lists anew, an account may have connected since.
   const chooseBehavior = (next: AmbientBehavior) => {
-    if (behavior === 'off' && next !== 'off' && catalog) catalogRead.retry()
+    if (behavior === 'off' && next !== 'off') catalogRead.invalidate()
     setBehavior(next)
   }
   const awaitingCatalog = readsCatalog && !catalog && !catalogRead.error

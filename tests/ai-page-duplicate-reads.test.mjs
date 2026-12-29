@@ -46,6 +46,7 @@ async function ambientCard({ conversations, mode = 'active', host = {} }) {
   const requestConsole = async request => {
     reads.push(request.endpointKey ? `${request.type} ${request.adapter}/${request.endpointKey}` : request.type)
     if (request.type === 'config:get-source') return { revision: 'r1', source: `ai:\n  trigger:\n    ambient:\n      mode: ${mode}\n      conversations: ${JSON.stringify(conversations)}\n      maxPerHour: 4\n` }
+    if (request.type === 'endpoint.list' && host.listFails) throw new Error('timeout')
     if (request.type === 'endpoint.list') return { endpoints: [{ adapter: 'icqq', name: 'a', connected: !host.offline }, { adapter: 'kook', name: 'b', connected: true }] }
     if (request.type === 'endpoint.groups' && host.groupsFail) throw new Error('timeout')
     if (request.type === 'endpoint.groups') return { groups: [{ group_id: 20001, name: '产品试验群' }] }
@@ -160,6 +161,25 @@ test('关闭 and back on reads the lists once more; names from the earlier lists
       assert.match(recordText(), /产品试验群/)
     } finally { runtime.unmount() }
   }
+})
+
+test('关闭 and back on reads the lists again after a read of the accounts failed', async () => {
+  const host = {}
+  const { runtime, reads, button } = await ambientCard({ conversations: ['icqq:20001'], host })
+  const offAndOn = async () => {
+    button('关闭').props.onClick()
+    await flush(runtime)
+    reads.length = 0
+    button('主动插话').props.onClick()
+    await flush(runtime)
+  }
+  try {
+    host.listFails = true
+    await offAndOn()
+    host.listFails = false
+    await offAndOn()
+    assert.deepEqual([...reads].sort(), ['endpoint.groups icqq/a', 'endpoint.groups kook/b', 'endpoint.list'])
+  } finally { runtime.unmount() }
 })
 
 /** The AI hub with the real probe and the real inference reads behind its 配置 view. */
