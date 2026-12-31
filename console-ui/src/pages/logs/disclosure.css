@@ -71,7 +71,7 @@
  .console-log-toolbar { padding: var(--console-space-2); }
  .console-log-toolbar > div:first-child { flex-basis: 100%; }
  .console-log-toolbar [role=combobox] { flex: 1; width: auto; min-width: 6rem; }
- .console-log-toolbar-actions { width: 100%; justify-content: flex-end; }
+ .console-log-toolbar-actions { width: 100%; flex-wrap: wrap; justify-content: safe flex-end; }
  .console-log-pagination { grid-template-columns: 1fr 1fr; gap: var(--console-space-2) var(--console-space-2); padding: var(--console-space-2); }
  .console-log-page-summary { grid-row: 1; grid-column: 1 / -1; }
  .console-log-pagination [role="combobox"] { grid-row: 2; grid-column: 1 / -1; width: 100%; }
