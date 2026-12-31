@@ -220,7 +220,7 @@ export function LogWorkbench({ state, actions, endRef }: LogWorkbenchProps) {
               <Download />
               {i18n.t("导出日志")}
             </Button>
-            <Button variant="secondary" size="sm" aria-expanded={sourcesOpen} aria-controls="log-source-directory" onClick={() => setSourcesOpen(open => !open)}><Filter />{state.source ? i18n.t("来源：{0}", [state.source]) : i18n.t("来源筛选")}</Button>
+            <Button variant="secondary" size="sm" className="max-w-full" title={state.source || undefined} aria-expanded={sourcesOpen} aria-controls="log-source-directory" onClick={() => setSourcesOpen(open => !open)}><Filter /><span className="min-w-0 truncate leading-normal">{state.source ? i18n.t("来源：{0}", [state.source]) : i18n.t("来源筛选")}</span></Button>
             {!state.readOnly ? <DropdownMenu>
               <DropdownMenuTrigger asChild><Button variant="ghost" size="sm" disabled={!state.canManage} aria-label={i18n.t("日志维护操作")}><MoreHorizontal />{i18n.t("维护")}</Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end">

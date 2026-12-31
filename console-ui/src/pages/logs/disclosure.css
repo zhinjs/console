@@ -22,6 +22,7 @@
 }
 .console-log-sticky-head { border-top-left-radius: var(--console-radius-3); border-top-right-radius: var(--console-radius-3); }
 @media (width >= 48rem) {
+ .console-log-toolbar-actions { justify-content: safe flex-end; }
  .console-log-sticky-head {
    position: sticky;
    top: 0;
@@ -46,6 +47,7 @@
 .console-log-health strong { font-size: var(--log-caption); margin: 0; line-height: 1.4; }
 .console-log-toolbar { padding: var(--console-space-3) var(--console-space-3); gap: var(--console-space-2); flex-wrap: wrap; }
 .console-log-toolbar input, .console-log-toolbar button:not([role="checkbox"]) { min-height: var(--log-control); height: var(--log-control); font-size: var(--log-caption); }
+.console-log-toolbar-actions { min-width: 0; flex-wrap: wrap; }
 .console-log-autoscroll { font-size: var(--log-caption); min-height: var(--log-control); }
 .console-log-stream > header { min-height: 0; padding: var(--console-space-3) var(--console-space-4); }
 .console-log-stream > header h2 { font-size: var(--console-text-section); line-height: 1.4; }
@@ -71,7 +73,7 @@
  .console-log-toolbar { padding: var(--console-space-2); }
  .console-log-toolbar > div:first-child { flex-basis: 100%; }
  .console-log-toolbar [role=combobox] { flex: 1; width: auto; min-width: 6rem; }
- .console-log-toolbar-actions { width: 100%; flex-wrap: wrap; justify-content: safe flex-end; }
+ .console-log-toolbar-actions { width: 100%; justify-content: safe flex-end; }
  .console-log-pagination { grid-template-columns: 1fr 1fr; gap: var(--console-space-2) var(--console-space-2); padding: var(--console-space-2); }
  .console-log-page-summary { grid-row: 1; grid-column: 1 / -1; }
  .console-log-pagination [role="combobox"] { grid-row: 2; grid-column: 1 / -1; width: 100%; }
