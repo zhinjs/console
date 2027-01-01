@@ -6,6 +6,8 @@ import { Alert, AlertDescription, Badge, Button, ConfirmDialog } from '@zhin.js/
 import { CodeEditor } from './code-editor'
 import { getFileIcon } from './file-icons'
 import { getLanguage } from './language'
+import { ApplyFeedback, type ApplyOutcome } from '../../components/ApplyFeedback'
+import { outcomeFromFileSave } from '../../components/apply-outcome-model.mjs'
 import { readErrorSummary } from '../../utils/read-error.mjs'
 
 export function FileEditor({
@@ -32,6 +34,9 @@ export function FileEditor({
   const [saving, setSaving] = useState(false)
   const [discardOpen, setDiscardOpen] = useState(false)
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string; details?: string } | null>(null)
+
+  // What the save did to the running instance, when the Host has something to say (`at`: one panel per save).
+  const [applied, setApplied] = useState<{ outcome: ApplyOutcome; at: number } | null>(null)
 
   const [loaded, setLoaded] = useState(Boolean(draft))
   const readFileRef = useRef(readFile)
@@ -74,12 +79,13 @@ export function FileEditor({
     saveInFlight.current = true
     setSaving(true)
     setMessage(null)
+    setApplied(null)
     try {
-      await saveFile(filePath, content)
+      const outcome = outcomeFromFileSave(await saveFile(filePath, content), filePath)
       onDraftChange(null)
       setOriginalContent(content)
-      setMessage({ type: 'success', text: i18n.t("已保存") })
-
+      if (outcome) setApplied({ outcome, at: Date.now() })
+      else setMessage({ type: 'success', text: i18n.t("已保存") })
     } catch (err) {
       setMessage({ type: 'error', text: i18n.t("保存失败，未保存修改已保留。请重试。"), details: err instanceof Error ? err.message : String(err) })
     } finally {
@@ -161,6 +167,8 @@ export function FileEditor({
           <AlertDescription>{message.text}{message.details ? <details className="mt-2"><summary className="cursor-pointer">{i18n.t("技术详情")}</summary><pre className="mt-2 whitespace-pre-wrap break-words text-xs">{message.details}</pre></details> : null}</AlertDescription>
         </Alert>
       )}
+
+      {applied && <ApplyFeedback key={applied.at} outcome={applied.outcome} className="mx-4 mt-2" />}
 
       <div className="flex-1 min-h-0">
         <CodeEditor

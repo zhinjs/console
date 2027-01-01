@@ -1,5 +1,5 @@
 export type ApplyOutcomeKind = 'applied' | 'next-message' | 'restart' | 'failed'
-export type ApplyBasis = 'application' | 'restart-flag' | 'apply-table' | 'gateway-transaction' | 'unchanged' | 'env-file' | 'restart' | 'per-request' | 'scheduler' | 'chat-roles'
+export type ApplyBasis = 'application' | 'restart-flag' | 'apply-table' | 'gateway-transaction' | 'file-check' | 'unchanged' | 'env-file' | 'restart' | 'per-request' | 'scheduler' | 'chat-roles'
 
 export interface ApplyOutcome {
   readonly kind: ApplyOutcomeKind
@@ -57,6 +57,7 @@ export function outcomeFromConfigSave(result: unknown, revision?: string): Apply
 export function outcomeFromFeatureWrite(result: unknown, level: string): ApplyOutcome | null
 export function outcomeFromPluginSwitch(result: unknown): ApplyOutcome | null
 export function outcomeFromEnvSave(): ApplyOutcome
+export function outcomeFromFileSave(result: unknown, filePath: string): ApplyOutcome | null
 export function applyOutcomeCopy(value: ApplyOutcome | null | undefined): Readonly<{ title: string; description: string }> | null
 export function applyOutcomeTone(value: ApplyOutcome | null | undefined): 'success' | 'warning' | 'destructive' | 'muted'
 export function secretLikeKey(key: unknown): boolean
