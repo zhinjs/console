@@ -38,6 +38,7 @@ export const APPLY_BASIS_COPY = Object.freeze({
   'restart-flag': 'Host 返回的 restartRequired',
   'apply-table': '功能覆盖不需要重启，从下一条消息开始按新设置处理',
   'gateway-transaction': '网关启停事务已重启实例',
+  'file-check': 'Host 保存后重新校验的结果',
   unchanged: '内容没有变化',
   'env-file': '实例只在启动时读取 .env，运行中会继续使用旧值',
   restart: '实例已重启',
@@ -127,6 +128,21 @@ export function outcomeFromPluginSwitch(result) {
   if (result.status !== 'saved' && result.success !== true) return null
   if (result.restartRequired === true) return outcome('applied', 'gateway-transaction')
   return outcome('failed', 'gateway-transaction', { unconfirmed: true, reason: '网关没有报告实例已为这次修改重启，请在「实例」页核对。' })
+}
+
+/**
+ * `files:save` (项目文件): the Host says whether the running instance has to restart to use the file.
+ * Null = nothing to say beyond 已保存: a watching instance reloads by itself, the file is read when it
+ * is used, or the Host is too old to tell.
+ */
+export function outcomeFromFileSave(result, filePath) {
+  if (!isRecord(result)) return null
+  if (result.applicationError === 'invalid') {
+    return outcome('failed', 'file-check', { reason: '文件内容没有通过校验，重启后也无法生效。请先改正再重启。' })
+  }
+  if (result.restartRequired !== true) return null
+  return outcome('restart', 'restart-flag', /(?:^|\/)package\.json$/u.test(filePath)
+    ? { reason: '如果改了依赖，请先安装依赖再重启。' } : {})
 }
 
 /** `env:save`: dotenv files are read when the instance starts (the page's documented contract). */

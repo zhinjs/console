@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
   APPLY_BASIS_COPY, APPLY_BASIS_SOURCE, APPLY_OUTCOME_COPY, IDLE_RESTART, MASKED_VALUE, RESTART_TIMEOUT_MS, applyOutcomeCopy, applyOutcomeTone,
-  APPLY_NOTE_COPY, canonicalJson, outcomeFromAccessWrite, outcomeFromChatRoleWrite, outcomeFromScheduleWrite, recordReadBack, runReadBack, outcomeFromConfigSave, outcomeFromEnvSave, outcomeFromFeatureWrite, outcomeFromPluginSwitch, readBackMismatch,
+  APPLY_NOTE_COPY, canonicalJson, outcomeFromAccessWrite, outcomeFromChatRoleWrite, outcomeFromScheduleWrite, recordReadBack, runReadBack, outcomeFromConfigSave, outcomeFromEnvSave, outcomeFromFeatureWrite, outcomeFromFileSave, outcomeFromPluginSwitch, readBackMismatch,
   restartElapsedSeconds, restartInProgress, restartObservedBack, restartReducer, schemaSecretAt,
 } from '../console-ui/src/components/apply-outcome-model.mjs'
 import { createRestartTracker } from '../console-ui/src/components/restart-tracker.mjs'
@@ -76,10 +76,22 @@ test('feature overrides apply on the next message (features.md 生效方式); th
   assert.deepEqual(outcomeFromEnvSave(), { kind: 'restart', basis: 'env-file' })
 })
 
+test('a file save only speaks up when the Host says so', () => {
+  const save = (result, path = 'zhin.config.yml') => outcomeFromFileSave(result, path)
+  assert.deepEqual(save({ success: true, restartRequired: true }), { kind: 'restart', basis: 'restart-flag' })
+  // Reloaded by itself, read on use, or an older Host without the flag: 已保存 is all there is to say.
+  for (const result of [{ success: true, restartRequired: false }, { success: true }, undefined]) assert.equal(save(result), null)
+  const invalid = save({ success: true, restartRequired: false, applicationError: 'invalid' })
+  assert.equal(invalid.kind, 'failed')
+  assert.ok(!invalid.unconfirmed)
+  assert.match(save({ restartRequired: true }, 'plugins/a/package.json').reason, /安装依赖/)
+})
+
 test('every outcome, basis and reason has copy, English and a tone', () => {
   for (const copy of Object.values(APPLY_OUTCOME_COPY)) for (const text of [copy.title, copy.description]) assert.ok(Object.hasOwn(englishMessages, text), text)
   for (const text of Object.values(APPLY_BASIS_COPY)) assert.ok(Object.hasOwn(englishMessages, text), text)
   const reasons = [
+    outcomeFromFileSave({ applicationError: 'invalid' }, 'zhin.config.yml'), outcomeFromFileSave({ restartRequired: true }, 'package.json'),
     outcomeFromConfigSave({ revision: 'r2', applicationError: 'unconfirmed' }), outcomeFromConfigSave({ revision: 'r2', applicationError: 'invalid' }),
     outcomeFromConfigSave({ revision: 'r2', applicationError: 'superseded' }), outcomeFromConfigSave({ revision: 'r2', restartRequired: false }),
     outcomeFromConfigSave({ revision: 'r2', application: application([['x', 'blocked']]) }), outcomeFromConfigSave({ revision: 'r2', application: application([['x', 'failed']]) }),

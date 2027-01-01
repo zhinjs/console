@@ -5,6 +5,7 @@ import { createRequire } from 'node:module'
 import ts from 'typescript'
 import { createFileDraftSessions } from '../console-ui/src/pages/files/draft-session.mjs'
 import * as fileTreeModel from '../console-ui/src/pages/files/file-tree-model.mjs'
+import { outcomeFromFileSave } from '../console-ui/src/components/apply-outcome-model.mjs'
 import { localeModule, isLocaleImport } from './locale-fixture.mjs'
 
 const require = createRequire(import.meta.url)
@@ -77,6 +78,7 @@ function fixture(initialQuery = '', treeRead = { data: [], loaded: true, error: 
     './file-tree.css': {}, './file-icons': { getFileIcon: () => null }, './language': { getLanguage: () => 'text' },
     './file-editor': { FileEditor: 'file-editor' }, './tree-node': { TreeNode: 'tree-node' },
     './code-editor': { CodeEditor: 'code-editor' },
+    '../../components/ApplyFeedback': { ApplyFeedback: 'apply-feedback' }, '../../components/apply-outcome-model.mjs': { outcomeFromFileSave },
     '../../components/StatusState': { StatusState: 'status-state' }, '../ops/load-state': { OpsLoadState: 'aside' },
     '../../components/connection-required': { ConnectionRequiredState: 'connection-required' },
     'lucide-react': new Proxy({}, { get: () => 'i' }),
@@ -270,6 +272,33 @@ test('a failed file read shows the error with retry instead of an empty editor, 
   await retry.props.onClick(); await f.r.settle()
   assert.equal(attempts, 2)
   assert.equal(find(f.r, 'code-editor').props.value, 'loaded text')
+})
+
+test('saving says a restart is needed when the Host reports it, and only then', async () => {
+  const f = fixture()
+  let reply = { success: true, restartRequired: true }
+  const props = { filePath: 'zhin.config.yml', readOnly: false, onClose() {}, onDraftChange() {},
+    readFile: async () => 'a: 1', saveFile: async () => { if (reply instanceof Error) throw reply; return reply } }
+  f.r.mount(() => f.editor.FileEditor(props)); await f.r.settle()
+  const save = async value => {
+    find(f.r, 'code-editor').props.onChange(value); f.r.render()
+    elements(f.r.value).find(item => item.type === 'button' && text(item).includes('保存')).props.onClick()
+    await f.r.settle()
+  }
+  await save('a: 2')
+  assert.equal(find(f.r, 'apply-feedback').props.outcome.kind, 'restart')
+  assert.doesNotMatch(text(f.r.value), /已保存/)
+  reply = { success: true, restartRequired: false }
+  await save('a: 3')
+  assert.equal(find(f.r, 'apply-feedback'), undefined)
+  assert.match(text(f.r.value), /已保存/)
+  reply = { success: true, restartRequired: false, applicationError: 'invalid' }
+  await save('a: [')
+  assert.equal(find(f.r, 'apply-feedback').props.outcome.kind, 'failed')
+  reply = new Error('save denied')
+  await save('a: 5')
+  assert.equal(find(f.r, 'apply-feedback'), undefined, 'a failed save has no outcome')
+  assert.match(text(f.r.value), /保存失败/)
 })
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
