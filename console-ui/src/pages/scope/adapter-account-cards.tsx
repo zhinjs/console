@@ -109,7 +109,7 @@ export function AdapterAccountCards({ scope, data }: { scope: Scope; data: Endpo
       <ConfigDriftProvider adapter={adapter} onChanged={() => { data.refresh(); void managed?.refresh() }}>
         {hosted ? <ManagedAccountsStatus accounts={hosted} /> : null}
         {data.error && !data.loaded ? <StatusState error={data.error} onRetry={data.refresh} />
-          : !data.loaded ? <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3"><Skeleton className="h-40" /><Skeleton className="h-40" /></div>
+          : !data.loaded ? <StatusState kind="loading" placeholder={<div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3"><Skeleton className="h-40" /><Skeleton className="h-40" /></div>} />
           : empty ? (
             <Card className="overflow-hidden p-0">
               <StatusState kind="empty" compact className="m-3" title={i18n.t('这个适配器还没有账号')} description={i18n.t('在「设置」里的连接管理添加第一个账号。')}
