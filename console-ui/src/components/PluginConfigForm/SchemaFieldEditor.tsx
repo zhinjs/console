@@ -1,5 +1,5 @@
 import { translate } from '../../i18n/locale.mjs'
-import { useI18n, localizeSchemaField } from '../../i18n'
+import { useI18n, localizeSchemaField, schemaFieldTitle } from '../../i18n'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Plus, Trash2, Undo2 } from 'lucide-react'
 import { ConversationScopeEditor } from './ConversationScopeEditor'
@@ -222,14 +222,14 @@ export function SchemaFieldEditor({ name, field: sourceField, value: rawValue, o
   const secret = field.secret || field.component === 'password'
   const constUnion = field.type === 'union' && !!field.list?.length && field.list.every(branch => branch.type === 'const')
   const options = field.options ?? field.enum?.map(option => ({ label: String(option), value: option }))
-    ?? (constUnion ? field.list!.map(branch => { const localized = localizeSchemaField(branch, i18n.locale), constant = Object.hasOwn(localized, 'value') ? localized.value : localized.default; return { label: localized.title ?? JSON.stringify(constant), value: constant } }) : undefined)
+    ?? (constUnion ? field.list!.map(branch => { const localized = localizeSchemaField(branch, i18n.locale), constant = Object.hasOwn(localized, 'value') ? localized.value : localized.default; return { label: schemaFieldTitle(localized) ?? JSON.stringify(constant), value: constant } }) : undefined)
   const optionIndex = options?.findIndex(option => JSON.stringify(option.value) === JSON.stringify(value)) ?? -1
   const preservedOption = !!options?.length && value !== undefined && optionIndex < 0
   const environmentOption = allowEnvironmentReferences && typeof value === 'string' && value.includes('${')
   const preservedLabel = environmentOption ? i18n.t("环境变量引用（原样保留）") : i18n.t("现有值不在选项中（原样保留）")
   const nested = { name, field: secret ? { ...field, secret: true } : field, value, onChange, allowEnvironmentReferences, useDeclaredDefaults, path, drafts, onValidityChange, reservedKeys, developerMode }
   const presentation = formatSchemaFieldPresentation(name, field, developerMode, label)
-  const title = milliseconds && !field.secret ? secondsFieldTitle(presentation.title) : presentation.title
+  const title = milliseconds && !field.secret && !options?.length ? secondsFieldTitle(presentation.title) : presentation.title
   const choices = conversationScope ? undefined : multiChoiceOptions(field, i18n.locale)
   const sequence = !conversationScope && !choices && (field.type === 'list' || field.type === 'tuple')
   const canAppend = sequence && (field.type === 'list' || !!field.inner) && (value === undefined || Array.isArray(value))

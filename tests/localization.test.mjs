@@ -77,6 +77,12 @@ test('schema texts follow the documented order: interface language, schema text,
   const options=[{value:'text',label:'text'},{value:'image',label:'图片'}]
   assert.deepEqual(localizeSchemaField({type:'string',options,'x-i18n':{en:labels}},'zh-CN').options.map(o=>o.label),['Text','图片'])
   assert.deepEqual(localizeSchemaField({type:'string',options,'x-i18n':{'zh-CN':{enumLabels:{text:'文字'}},en:labels}},'zh-CN').options.map(o=>o.label),['文字','图片'])
+  // Blank translations count as missing; a non-string label from the Host is kept.
+  const blank=localizeSchemaField({type:'string',title:'标题',description:'说明','x-i18n':{'zh-CN':{title:'',description:' '}}},'zh-CN')
+  assert.deepEqual([blank.title,blank.description],['标题','说明'])
+  const numeric={type:'number',options:[{value:5,label:5}]}
+  assert.strictEqual(localizeSchemaField(numeric,'zh-CN'),numeric)
+  assert.equal(taskParameterFields({type:'object',properties:{maxCount:{type:'integer','x-i18n':{en:{title:'Max count'}}}}}).fields.maxCount.key,'Max count')
   const plain={type:'string',title:'原文',options:[{value:'a',label:'a'}]}
   assert.strictEqual(localizeSchemaField(plain,'zh-CN'),plain); assert.strictEqual(localizeSchemaField(plain,'en'),plain)
 })

@@ -65,7 +65,10 @@ export function translate(locale, message, values = [], context) {
 }
 
 const isRecord = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
-const firstText = (...values) => values.find(value => typeof value === 'string')
+const firstText = (...values) => values.find(value => typeof value === 'string' && value.trim())
+
+/** Title of a localized field where no description-derived title applies: its own, then the English one. */
+export function schemaFieldTitle(field) { return firstText(field?.title, field?.['x-i18n']?.en?.title) }
 
 /**
  * Presentation only. Field names, validation, defaults and option values retain their identity.
@@ -77,15 +80,15 @@ export function localizeSchemaField(field, locale) {
   if (!field) return field
   const copy = isRecord(field['x-i18n']?.[locale]) ? field['x-i18n'][locale] : {}
   const english = isRecord(field['x-i18n']?.en) ? field['x-i18n'].en : {}
-  const title = firstText(copy.title, field.title)
-  const description = firstText(copy.description, field.description, english.description)
+  const title = firstText(copy.title) ?? field.title
+  const description = firstText(copy.description, field.description, english.description) ?? field.description
   const source = field.options ?? (Array.isArray(field.enum) ? field.enum.map(value => ({ value, label: String(value) })) : undefined)
   let relabelled = false
   const options = Array.isArray(source) ? source.map(option => {
     const value = String(option.value)
     // A label equal to the value was generated, not authored, so English still reads better.
     const label = firstText(copy.enumLabels?.[value], option['x-i18n']?.[locale]?.title,
-      ...(option.label === value ? [english.enumLabels?.[value], option['x-i18n']?.en?.title] : []), option.label)
+      ...(option.label === value ? [english.enumLabels?.[value], option['x-i18n']?.en?.title] : [])) ?? option.label
     if (label === option.label) return option
     relabelled = true
     return { ...option, label }

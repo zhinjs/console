@@ -9,3 +9,4 @@ export function localizeSchemaField<T>(field: T, locale: Locale): T
 export function englishCatalogReady(): boolean
 export function installEnglishCatalog(messages: Readonly<Record<string, string | { one?: string; other: string }>>): void
 export function loadEnglishCatalog(): Promise<void>
+export function schemaFieldTitle(field: unknown): string | undefined
