@@ -699,6 +699,7 @@ test('onboarding renders 3-step progress card linking to /sandbox, /ai, and popu
     '../../hooks/use-instance-recovery': { useInstanceRecovery: () => {} },
     './adapter-install': { AdapterInstallSection: 'adapter-install' },
     './onboarding-model.mjs': onboardingModel,
+    './onboarding-reads.mjs': await import('../console-ui/src/pages/onboarding/onboarding-reads.mjs'),
     './onboarding.css': {},
     '../admin-pages.css': {},
   }

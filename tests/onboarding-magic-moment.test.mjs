@@ -8,6 +8,7 @@ import { loadEnglishCatalog, translate } from '../console-ui/src/i18n/locale.mjs
 import { CONSOLE_PATHS } from '../console-ui/src/console-routes.mjs'
 import { freshOnboarding } from '../console-ui/src/utils/console-auth-model.mjs'
 import * as onboardingModel from '../console-ui/src/pages/onboarding/onboarding-model.mjs'
+import * as onboardingReads from '../console-ui/src/pages/onboarding/onboarding-reads.mjs'
 
 function text(node) {
   return Array.isArray(node)
@@ -153,6 +154,7 @@ test('OnboardingPage renders live completion badges, popular channel actions, an
     '../../hooks/use-instance-recovery': { useInstanceRecovery: () => {} },
     './adapter-install': { AdapterInstallSection: 'adapter-install' },
     './onboarding-model.mjs': onboardingModel,
+    './onboarding-reads.mjs': onboardingReads,
     './onboarding.css': {},
     '../admin-pages.css': {},
   }
