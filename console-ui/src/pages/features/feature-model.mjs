@@ -566,10 +566,16 @@ export function jsonSchemaToField(schema) {
   if (!isRecord(schema)) return { type: 'any' }
   const base = {}
   if (typeof schema.title === 'string') base.title = schema.title
-  if (typeof schema.description === 'string') base.description = schema.description
+  // Same projection as the Host's Console schema: Chinese description first, English kept beside it.
+  const chinese = schema['x-descriptionZh']
+  if (typeof chinese === 'string') base.description = chinese
+  else if (typeof schema.description === 'string') base.description = schema.description
   if (Object.hasOwn(schema, 'default')) base.default = structuredClone(schema.default)
   if (schema.writeOnly === true || schema.format === 'password' || schema['x-zhin-secret'] === true || schema.secret === true) base.secret = true
   if (isRecord(schema['x-i18n'])) base['x-i18n'] = schema['x-i18n']
+  if (typeof chinese === 'string' && typeof schema.description === 'string') {
+    base['x-i18n'] = { ...base['x-i18n'], en: { description: schema.description, ...base['x-i18n']?.en } }
+  }
   if (Object.hasOwn(schema, 'const')) return { ...base, type: 'const', value: schema.const }
   if (Array.isArray(schema.enum) && schema.enum.length) {
     const first = schema.enum.find(value => value !== null)

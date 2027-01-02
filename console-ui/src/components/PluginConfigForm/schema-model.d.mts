@@ -21,3 +21,4 @@ export function formatSchemaFieldPresentation(
   developerMode?: boolean,
   labelOverride?: string,
 ): { title: string; description: string | undefined; codeKey: string | undefined; keyHint: string | undefined }
+export function secondsFieldTitle(title: string): string

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { formatSchemaFieldPresentation } from '../console-ui/src/components/PluginConfigForm/schema-model.mjs'
+import { formatSchemaFieldPresentation, secondsFieldTitle } from '../console-ui/src/components/PluginConfigForm/schema-model.mjs'
 
 const ROOT = new URL('..', import.meta.url).pathname
 const read = (rel) => readFileSync(join(ROOT, rel), 'utf8')
@@ -37,6 +37,21 @@ test('formatSchemaFieldPresentation derives crisp Chinese titles and hides raw c
   const bare = formatSchemaFieldPresentation('token', { type: 'string' }, true)
   assert.equal(bare.title, 'token')
   assert.equal(bare.codeKey, undefined)
+})
+
+test('an English-only title is used after the schema text, before the raw key', () => {
+  const title = field => formatSchemaFieldPresentation('cooldownMs', { type: 'number', ...field }).title
+  const en = { title: 'Cooldown', description: 'Minimum interval' }
+  assert.equal(title({ 'x-i18n': { en } }), 'Cooldown')
+  assert.equal(title({ description: '冷却时间', 'x-i18n': { en } }), '冷却时间')
+  assert.equal(title({ description: 'Minimum interval', 'x-i18n': { en } }), 'Cooldown')
+  assert.equal(title({ title: '冷却', 'x-i18n': { en } }), '冷却')
+})
+
+test('a field typed in seconds drops the millisecond unit from its title', () => {
+  assert.equal(secondsFieldTitle('请求超时（毫秒）'), '请求超时')
+  assert.equal(secondsFieldTitle('Request timeout (ms)'), 'Request timeout')
+  assert.equal(secondsFieldTitle('冷却时间（秒）'), '冷却时间（秒）')
 })
 
 test('SchemaFieldEditor avoids .console-field input box collision and removes wireframe clutter', () => {

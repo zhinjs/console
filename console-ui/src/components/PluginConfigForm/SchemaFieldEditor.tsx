@@ -5,7 +5,7 @@ import { Plus, Trash2, Undo2 } from 'lucide-react'
 import { ConversationScopeEditor } from './ConversationScopeEditor'
 import { isConversationScopeField } from './conversation-scope-model.mjs'
 import type { SchemaField, SchemaEditorDrafts } from './types.js'
-import { objectFields, initialSchemaValue, matchingSchemaBranches, updateObjectField, updateListItem, numericDraft, isMillisecondField, secondsText, millisecondsFromSecondsText, formatSchemaFieldPresentation } from './schema-model.mjs'
+import { objectFields, initialSchemaValue, matchingSchemaBranches, updateObjectField, updateListItem, numericDraft, isMillisecondField, secondsFieldTitle, secondsText, millisecondsFromSecondsText, formatSchemaFieldPresentation } from './schema-model.mjs'
 import { CodeEditor } from '../../pages/files/code-editor'
 import { numericFieldIssue } from './numeric-validation.mjs'
 import { Button, Checkbox, Input, RadioGroup, RadioGroupItem, Switch, Textarea } from '@zhin.js/ui'
@@ -229,7 +229,7 @@ export function SchemaFieldEditor({ name, field: sourceField, value: rawValue, o
   const preservedLabel = environmentOption ? i18n.t("环境变量引用（原样保留）") : i18n.t("现有值不在选项中（原样保留）")
   const nested = { name, field: secret ? { ...field, secret: true } : field, value, onChange, allowEnvironmentReferences, useDeclaredDefaults, path, drafts, onValidityChange, reservedKeys, developerMode }
   const presentation = formatSchemaFieldPresentation(name, field, developerMode, label)
-  const title = presentation.title
+  const title = milliseconds && !field.secret ? secondsFieldTitle(presentation.title) : presentation.title
   const choices = conversationScope ? undefined : multiChoiceOptions(field, i18n.locale)
   const sequence = !conversationScope && !choices && (field.type === 'list' || field.type === 'tuple')
   const canAppend = sequence && (field.type === 'list' || !!field.inner) && (value === undefined || Array.isArray(value))

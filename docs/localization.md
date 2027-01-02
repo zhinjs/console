@@ -32,7 +32,7 @@
 
 ## Schema 显示扩展
 
-每个 Schema 节点可声明 `x-i18n.en`。`title`、`description` 仅覆盖展示；`enumLabels` 按 `String(option.value)` 匹配，选项重排不会把标签对应到错误值。
+每个 Schema 节点可声明 `x-i18n`，按界面语言（`zh-CN` / `en`）提供译文。每一项独立回退：当前界面语言的译文 → Schema 自身的文字 → `en` 译文 → 字段 key（仅标题）；没有 `title` 时，先从已有的说明首句提取标题，提取不出才用 `en` 标题。`title`、`description` 仅覆盖展示；`enumLabels` 按 `String(option.value)` 匹配，选项重排不会把标签对应到错误值。
 
 ```ts
 {
@@ -68,4 +68,4 @@ React 组件使用 `useI18n()`；类组件可使用 `LocalizedText`。纯模型�
 
 Use the language selector on the sign-in screen or dashboard to choose Simplified Chinese or English. Chinese is the default; browser language is never used to choose automatically. Your preference is saved locally for this Console site and is separate from the Bot language and timezone.
 
-Switching language preserves configuration values and unsaved drafts. User content, machine identifiers, and third-party text without language metadata remain unchanged. Schema authors can provide `x-i18n.en` display metadata as shown above; enum labels are keyed by the string representation of their original values.
+Switching language preserves configuration values and unsaved drafts. User content, machine identifiers, and third-party text without language metadata remain unchanged. Schema authors can provide `x-i18n` display metadata per interface language as shown above; enum labels are keyed by the string representation of their original values.
