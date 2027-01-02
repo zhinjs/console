@@ -414,7 +414,10 @@ test('reads: a missing feature is null, a failure rejects with its cause', async
   assert.equal(onboardingReads.onboardingReadUnavailable(rpcError('HTTP 401', { httpStatus: 401 })), false)
   assert.equal(onboardingReads.onboardingReadUnavailable(rpcError('x', { httpStatus: 403 })), true)
   // The text of a server error does not make it a missing feature or permission.
-  await assert.rejects(read({ success: false, error: 'permission denied, open /data' }, 500))
+  for (const error of ['permission denied, open /data', '未安装', 'not supported', 'boom']) {
+    await assert.rejects(read({ success: false, error }, 500), failure => onboardingReads.onboardingReadFailure(failure).kind === 'error')
+  }
+  await assert.rejects(read({ success: false, code: 'instance_unavailable', error: 'x' }, 503), failure => onboardingReads.onboardingReadFailure(failure).kind === 'instance-unavailable')
   assert.equal(onboardingReads.onboardingReadUnavailable(rpcError('not supported', { httpStatus: 502 })), false)
 })
 

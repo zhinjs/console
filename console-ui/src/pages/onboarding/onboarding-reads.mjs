@@ -50,8 +50,14 @@ export async function readOnboardingAi(fetchFn, path, signal) {
   throw error
 }
 
-/** How to show a failed read: its `StatusState` kind, and whether the Host gave no usable answer. */
+/** The kinds that say more than「读取失败」about a failed read; all of them offer 重试. */
+const FAILURE_KINDS = new Set(['instance-unavailable', 'database-busy', 'disconnected'])
+
+/**
+ * How to show a failed read: its `StatusState` kind, and whether the Host gave no usable answer. The
+ * read was already judged a failure, so a kind guessed from its text (无权限, 未安装) does not apply.
+ */
 export function onboardingReadFailure(error) {
   const { kind } = statusFromError(error)
-  return { kind: readFailureKind(error), noAnswer: kind === 'unknown' || kind === 'disconnected' }
+  return { kind: FAILURE_KINDS.has(kind) ? kind : 'error', noAnswer: kind === 'unknown' || kind === 'disconnected' }
 }
