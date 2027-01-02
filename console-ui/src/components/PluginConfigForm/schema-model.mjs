@@ -151,6 +151,9 @@ export function isMillisecondField(name, field) {
   return (field?.type === 'number' || field?.type === 'integer') && typeof name === 'string' && /[a-z0-9]Ms$/u.test(name)
 }
 
+/** Title of a field typed in seconds: an authored 「（毫秒）」 / "(ms)" suffix would contradict the input. */
+export function secondsFieldTitle(title) { return title.replace(/(\S)\s*[（(]\s*(?:毫秒|ms|milliseconds)\s*[）)]$/iu, '$1') }
+
 /** Milliseconds shown as seconds: `1500` → `'1.5'`; anything else (unset, env reference) passes through as text. */
 export function secondsText(value) {
   if (typeof value !== 'number' || !Number.isFinite(value)) return value === undefined || value === null ? '' : String(value)
@@ -180,6 +183,8 @@ function cleanParentheticalHint(raw) {
  * Derive human-readable Settings presentation from a JSON Schema field.
  * Extracts a concise title from `description` when `title` is absent, deduplicates
  * the helper text, and keeps raw camelCase keys for developer mode / tooltip only.
+ * Expects a field localized by `localizeSchemaField`; its English title is used only when neither
+ * a title nor the description gives one.
  */
 export function formatSchemaFieldPresentation(name, field, developerMode = false, labelOverride) {
   const rawKey = typeof field?.key === 'string' && field.key.trim() ? field.key.trim() : name
@@ -190,14 +195,19 @@ export function formatSchemaFieldPresentation(name, field, developerMode = false
       ? field.title.trim()
       : null
 
-  let title = explicitTitle ?? rawKey
+  const english = field?.['x-i18n']?.en
+  const englishTitle = typeof english?.title === 'string' && english.title.trim() ? english.title.trim() : null
+  // An English description standing in for a missing one must not outrank the English title.
+  const derivable = rawDesc && !(englishTitle && rawDesc === (typeof english.description === 'string' ? english.description.trim() : ''))
+
+  let title = explicitTitle ?? englishTitle ?? rawKey
   let description = rawDesc || undefined
 
   if (explicitTitle) {
     if (rawDesc && stripTrailingPunctuation(rawDesc) === stripTrailingPunctuation(explicitTitle)) {
       description = undefined
     }
-  } else if (rawDesc) {
+  } else if (derivable) {
     const firstSentenceMatch = /^([^。；;\n]+?)(?:[。；;\n]+([\s\S]*))?$/u.exec(rawDesc)
     const firstSentence = (firstSentenceMatch?.[1] ?? rawDesc).trim()
     const restSentence = (firstSentenceMatch?.[2] ?? '').trim()

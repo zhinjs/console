@@ -6,6 +6,7 @@ import {
   mergeFeatureMatrix, overrideDraftSeed, readFeatureDetail, readFeatureList, readFeatureMatrix, readFeatureWriteResult,
   removeOverrideRequest, setEnabledRequest, setOverrideRequest,
 } from '../console-ui/src/pages/features/feature-model.mjs'
+import { featureFieldTitle } from '../console-ui/src/pages/features/feature-field-title.mjs'
 import { preserveFeatureOverrides } from '../console-ui/src/components/PluginConfigForm/feature-overrides-guard.mjs'
 import { configSourceForPlugin } from '../console-ui/src/components/PluginConfigForm/source-model.mjs'
 import { englishMessages } from '../console-ui/src/i18n/messages.en.mjs'
@@ -154,6 +155,19 @@ test('JSON Schema properties become Console field definitions', () => {
   assert.equal(jsonSchemaToField({ $ref: '#/$defs/x' }).type, 'any')
   assert.equal(jsonSchemaToField({ type: 'string', writeOnly: true }).secret, true)
   assert.equal(jsonSchemaToField(null).type, 'any')
+})
+
+test('feature fields are named in the interface language', () => {
+  const row = schema => ({ name: 'cooldownMs', schema })
+  const both = row({ type: 'number', description: 'Cooldown', 'x-i18n': { 'zh-CN': { title: '冷却时间' }, en: { title: 'Cooldown time' } } })
+  assert.equal(featureFieldTitle(both, 'zh-CN'), '冷却时间')
+  assert.equal(featureFieldTitle(both, 'en'), 'Cooldown time')
+  assert.equal(featureFieldTitle(row({ type: 'number' }), 'zh-CN'), 'cooldownMs')
+  // The Host's own bilingual fields keep Chinese in `x-descriptionZh`.
+  const host = row({ type: 'string', description: 'Optional prefix.', 'x-descriptionZh': '命令前缀（可选）' })
+  assert.equal(featureFieldTitle(host, 'zh-CN'), '命令前缀')
+  assert.equal(featureFieldTitle(host, 'en'), 'Optional prefix')
+  assert.equal(featureFieldTitle(row(null), 'zh-CN'), 'cooldownMs')
 })
 
 // ADR 0050 risk: a whole plugin block save (the global Schema form) must never drop `overrides`.

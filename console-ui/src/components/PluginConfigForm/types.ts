@@ -2,9 +2,11 @@
  * PluginConfigForm 类型定义
  */
 
+import type { Locale } from '../../i18n'
+
 export interface SchemaField {
   /** Host-authored display metadata; option values remain unchanged. */
-  'x-i18n'?: Readonly<{ en?: Readonly<{ title?: string; description?: string; enumLabels?: Readonly<Record<string, string>> }> }>
+  'x-i18n'?: Readonly<Partial<Record<Locale, Readonly<{ title?: string; description?: string; enumLabels?: Readonly<Record<string, string>> }>>>>
   key?: string
   type: string
   description?: string

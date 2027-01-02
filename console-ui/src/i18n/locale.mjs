@@ -64,21 +64,40 @@ export function translate(locale, message, values = [], context) {
   return template.replace(/\{(\d+)\}/gu, (placeholder, index) => Number(index) < values.length ? String(values[Number(index)]) : placeholder)
 }
 
-/** Presentation only. Field names, validation, defaults and option values retain their identity. */
+const isRecord = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+const firstText = (...values) => values.find(value => typeof value === 'string' && value.trim())
+
+/** Title of a localized field where no description-derived title applies: its own, then the English one. */
+export function schemaFieldTitle(field) { return firstText(field?.title, field?.['x-i18n']?.en?.title) }
+
+/**
+ * Presentation only. Field names, validation, defaults and option values retain their identity.
+ * Each text falls back on its own: the interface language, the schema's own text, then English.
+ * A missing title stays missing here: the form first derives one from the description
+ * (`formatSchemaFieldPresentation`), which also applies the English title and the key.
+ */
 export function localizeSchemaField(field, locale) {
-  if (!field || locale === DEFAULT_LOCALE) return field
-  const options = field.options ?? (Array.isArray(field.enum) ? field.enum.map(value => ({ value, label: String(value) })) : undefined)
-  const copy = field['x-i18n']?.[locale] ?? (Array.isArray(options) ? {} : undefined)
-  if (!copy || typeof copy !== 'object' || Array.isArray(copy)) return field
+  if (!field) return field
+  const copy = isRecord(field['x-i18n']?.[locale]) ? field['x-i18n'][locale] : {}
+  const english = isRecord(field['x-i18n']?.en) ? field['x-i18n'].en : {}
+  const title = firstText(copy.title) ?? field.title
+  const description = firstText(copy.description, field.description, english.description) ?? field.description
+  const source = field.options ?? (Array.isArray(field.enum) ? field.enum.map(value => ({ value, label: String(value) })) : undefined)
+  let relabelled = false
+  const options = Array.isArray(source) ? source.map(option => {
+    const value = String(option.value)
+    // A label equal to the value was generated, not authored, so English still reads better.
+    const label = firstText(copy.enumLabels?.[value], option['x-i18n']?.[locale]?.title,
+      ...(option.label === value ? [english.enumLabels?.[value], option['x-i18n']?.en?.title] : [])) ?? option.label
+    if (label === option.label) return option
+    relabelled = true
+    return { ...option, label }
+  }) : undefined
+  if (title === field.title && description === field.description && !relabelled) return field
   return {
     ...field,
-    ...(typeof copy.title === 'string' ? { title: copy.title } : {}),
-    ...(typeof copy.description === 'string' ? { description: copy.description } : {}),
-    ...(Array.isArray(options)
-      ? { options: options.map(option => {
-          const label = copy.enumLabels?.[String(option.value)] ?? option['x-i18n']?.[locale]?.title
-          return typeof label === 'string' ? { ...option, label } : option
-        }) }
-      : {}),
+    ...(title === undefined ? {} : { title }),
+    ...(description === undefined ? {} : { description }),
+    ...(relabelled ? { options } : {}),
   }
 }

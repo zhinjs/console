@@ -59,6 +59,36 @@ test('schema localization changes display only and matches enum labels by stable
   assert.equal(localizeSchemaField({type:'string',title:'第三方原文'},'en').title,'第三方原文')
 })
 
+test('schema texts follow the documented order: interface language, schema text, English', () => {
+  // nettools `cooldownSeconds` as published: English description, Chinese only in `x-i18n`.
+  const nettools={type:'integer',key:'cooldownSeconds',default:10,description:'Per-user cooldown in seconds (0 disables).',
+    'x-i18n':{'zh-CN':{title:'冷却时间（秒）',description:'每人冷却秒数（0 为不限制）'},en:{title:'Cooldown (seconds)'}}}
+  const original=structuredClone(nettools), chinese=localizeSchemaField(nettools,'zh-CN')
+  assert.deepEqual([chinese.title,chinese.description,chinese.key,chinese.default],['冷却时间（秒）','每人冷却秒数（0 为不限制）','cooldownSeconds',10])
+  assert.deepEqual(nettools,original)
+  const english=localizeSchemaField(nettools,'en')
+  assert.deepEqual([english.title,english.description],['Cooldown (seconds)','Per-user cooldown in seconds (0 disables).'])
+  // Each text falls back on its own: only the title is translated.
+  const titleOnly=localizeSchemaField({type:'number',description:'原说明','x-i18n':{'zh-CN':{title:'间隔'},en:{title:'Interval',description:'English'}}},'zh-CN')
+  assert.deepEqual([titleOnly.title,titleOnly.description],['间隔','原说明'])
+  assert.equal(localizeSchemaField({type:'number','x-i18n':{en:{description:'English'}}},'zh-CN').description,'English')
+  // Authored labels stay; only labels generated from the value fall back to English.
+  const labels={enumLabels:{text:'Text',image:'Image'}}
+  const options=[{value:'text',label:'text'},{value:'image',label:'图片'}]
+  assert.deepEqual(localizeSchemaField({type:'string',options,'x-i18n':{en:labels}},'zh-CN').options.map(o=>o.label),['Text','图片'])
+  assert.deepEqual(localizeSchemaField({type:'string',options,'x-i18n':{'zh-CN':{enumLabels:{text:'文字'}},en:labels}},'zh-CN').options.map(o=>o.label),['文字','图片'])
+  // Blank translations count as missing; a non-string label from the Host is kept.
+  const blank=localizeSchemaField({type:'string',title:'标题',description:'说明','x-i18n':{'zh-CN':{title:'',description:' '}}},'zh-CN')
+  assert.deepEqual([blank.title,blank.description],['标题','说明'])
+  const numeric={type:'number',options:[{value:5,label:5}]}
+  assert.strictEqual(localizeSchemaField(numeric,'zh-CN'),numeric)
+  assert.equal(taskParameterFields({type:'object',properties:{maxCount:{type:'integer','x-i18n':{en:{title:'Max count'}}}}}).fields.maxCount.key,'Max count')
+  const count={type:'object',properties:{maxCount:{type:'integer',description:'最大次数','x-i18n':{en:{title:'Max count'}}}}}
+  assert.equal(taskParameterFields(count).fields.maxCount.key,'最大次数'); assert.equal(taskParameterSummary(count,{maxCount:3})[0].title,'最大次数')
+  const plain={type:'string',title:'原文',options:[{value:'a',label:'a'}]}
+  assert.strictEqual(localizeSchemaField(plain,'zh-CN'),plain); assert.strictEqual(localizeSchemaField(plain,'en'),plain)
+})
+
 test('task schema titles localize while parameters and mutation identity remain exact', () => {
   const field={type:'string',title:'原名','x-i18n':{en:{title:'Task text'}}}
   const model={type:'object',properties:{text:field},additionalProperties:false}

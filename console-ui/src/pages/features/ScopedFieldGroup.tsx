@@ -11,6 +11,7 @@ import {
   containsEnvironmentReference, containsRedacted, jsonSchemaToField, overrideDraftSeed,
   type FeatureFieldRow, type FeatureOverrideLevel, type FeatureSummary,
 } from './feature-model.mjs'
+import { featureFieldTitle } from './feature-field-title.mjs'
 import { featureValueText } from './feature-scope-model.mjs'
 import { bucketScopedFields, readOnlyEditTarget, sameFieldValue } from './scoped-field-group-model.mjs'
 
@@ -218,7 +219,7 @@ function ReadOnlyFieldList({ fields, editTarget }: {
       </div>
       <dl className="console-scoped-readonly-list">
         {fields.map(field => {
-          const title = jsonSchemaToField(field.schema).title ?? field.name
+          const title = featureFieldTitle(field, i18n.locale)
           return (
             <div key={field.name} className="console-scoped-readonly-row">
               <dt className="console-scoped-readonly-key">

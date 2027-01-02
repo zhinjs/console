@@ -4,7 +4,8 @@ import { useI18n } from '../../i18n'
 import { StatusState } from '../../components/StatusState'
 import { readErrorSummary } from '../../utils/read-error.mjs'
 import { SCOPE_LEVEL_LABELS } from '../../scope/scope-tree.mjs'
-import { featureFieldRows, jsonSchemaToField } from './feature-model.mjs'
+import { featureFieldTitle } from './feature-field-title.mjs'
+import { featureFieldRows } from './feature-model.mjs'
 import { featureValueText } from './feature-scope-model.mjs'
 import { globalConfigDeniedMessage, globalConfigReadOnlyNote, globalConfigUnsupportedMessage } from './global-config-model.mjs'
 import { useGlobalFeatureDetail } from './use-feature-data'
@@ -55,7 +56,7 @@ export function GlobalConfigReadOnly({ plugin }: { plugin: string }) {
                 <span role="columnheader">{i18n.t('来源')}</span>
               </div>
               {rows.map(field => {
-                const title = jsonSchemaToField(field.schema).title ?? field.name
+                const title = featureFieldTitle(field, i18n.locale)
                 return (
                   <div key={field.name} role="rowgroup" className="console-feature-field-group">
                     <div className="console-feature-field" role="row">
