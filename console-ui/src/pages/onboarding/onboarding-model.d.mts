@@ -28,7 +28,13 @@ export interface OnboardingLiveStatus {
   /** Online real channels; `undefined` when the endpoint list is unknown (saved progress is used). */
   onlineChannelCount?: number
   installedAdapters?: readonly string[]
+  /** State of the live AI read while it has no answer; omit to use the saved progress. */
+  aiRead?: OnboardingUnresolved
+  /** Same for the endpoint list, which decides the Sandbox and channel steps. */
+  channelsRead?: OnboardingUnresolved
 }
+
+export type OnboardingUnresolved = 'loading' | 'failed'
 
 export type OnboardingStepId = 'sandbox' | 'ai' | 'channel'
 
@@ -44,6 +50,8 @@ export interface OnboardingStepItem {
   skipped: boolean
   optional: boolean
   liveDetected: boolean
+  /** Whether the step is done is not known: its live read is pending or failed. */
+  unresolved?: OnboardingUnresolved
   /** Sandbox step only: the Sandbox adapter is missing, so there is no page to open yet. */
   needsInstall?: boolean
   onlineChannelCount?: number
@@ -56,6 +64,8 @@ export interface OnboardingProgressSummary {
   progressPercent: number
   allDone: boolean
   nextStepId: OnboardingStepId | null
+  /** `failed` when any step is unresolved by a failed read, else `loading` while one is pending. */
+  unresolved?: OnboardingUnresolved
 }
 
 export function hasConfiguredAiModel(inferencePayload: unknown, bindingsPayload?: unknown): boolean

@@ -9,6 +9,7 @@ import { pageRuntime, nodes } from './helpers/inference-page-runtime.mjs'
 import { localeModule } from './locale-fixture.mjs'
 import { CONSOLE_PATHS } from '../console-ui/src/console-routes.mjs'
 import * as onboardingModel from '../console-ui/src/pages/onboarding/onboarding-model.mjs'
+import * as onboardingReads from '../console-ui/src/pages/onboarding/onboarding-reads.mjs'
 
 // What the Host reports for `npx create-zhin-app bot -y`: the adapter-sandbox plugin makes the
 // gateway auto-detect the `adapters` step as done; AI is not configured.
@@ -98,7 +99,7 @@ async function dashboardProgress(endpoints, hostState, listState = { endpointsLo
   }
 }
 
-async function onboardingPageProgress(endpoints, hostState, requestConsole = async () => endpoints, inspect = async () => {}) {
+async function onboardingPageProgress(endpoints, hostState, requestConsole = async () => endpoints, inspect = async () => {}, apiFetch = noAiFetch) {
   const runtime = pageRuntime()
   const source = await readFile(new URL('../console-ui/src/pages/onboarding/index.tsx', import.meta.url), 'utf8')
   const page = compile(source, {
@@ -117,13 +118,14 @@ async function onboardingPageProgress(endpoints, hostState, requestConsole = asy
     '../../utils/console-access.mjs': { hasConsolePermission: () => true },
     '../../utils/console-session.mjs': { currentOnboarding: () => hostState },
     '../../utils/onboarding-store': { markOnboarding: async () => ({ saved: 'host' }) },
-    '../../utils/auth': { apiFetch: noAiFetch },
+    '../../utils/auth': { apiFetch },
     '../../utils/console-rpc': { requestConsole },
     '../../contracts/zhin-console': { CONSOLE_REST: { INTROSPECTION: '/api/introspection' }, ENDPOINT_RPC: { LIST: 'endpoint.list' } },
     '../../console-routes.mjs': { CONSOLE_PATHS, adapterHref: id => `/scope/${id}` },
     '../../hooks/use-instance-recovery': { useInstanceRecovery: () => {} },
     './adapter-install': { AdapterInstallSection: 'adapter-install', SandboxInstall: 'sandbox-install' },
     './onboarding-model.mjs': onboardingModel,
+    './onboarding-reads.mjs': onboardingReads,
     './onboarding.css': {},
     '../admin-pages.css': {},
   })
@@ -196,7 +198,7 @@ test('model: channel step needs a real channel online once the list is known; sa
   assert.equal(onboardingModel.buildOnboardingSteps(skipped, { onlineChannelCount: 0 }).steps[2].skipped, true)
 })
 
-test('a failed account list falls back to the opened-Sandbox flag on both cards', async () => {
+test('without an account list both cards fall back to the opened-Sandbox flag; on the page a failed read does not count', async () => {
   const storage = () => {
     const value = memoryStorage()
     value.setItem(onboardingModel.SANDBOX_VISITED_STORAGE_KEY, '1')
@@ -208,9 +210,20 @@ test('a failed account list falls back to the opened-Sandbox flag on both cards'
   }))
   assert.equal(dashboard.done[0], true)
   const page = await withWindow(storage(), () => onboardingPageProgress([], sandboxOnlyHostState(), async () => {
-    throw new Error('endpoint.list failed')
+    throw rpcError('Unknown RPC type: endpoint.list', { httpStatus: 400 })
   }))
   assert.equal(page.done[0], true)
+  await withWindow(storage(), () => onboardingPageProgress([], sandboxOnlyHostState(), async () => {
+    throw rpcError('boom', { httpStatus: 500 })
+  }, async runtime => {
+    await settle(runtime)
+    assert.deepEqual(look(runtime).badges, ['状态未知', '可选', '状态未知'])
+    // Installing a channel here does not answer the read: its error and retry stay.
+    nodes(runtime.value).find(n => n.type === 'adapter-install').props.onAdapterReady(['@zhin.js/adapter-qq'])
+    runtime.render()
+    assert.deepEqual(look(runtime).badges, ['状态未知', '可选', '1 个渠道在线'])
+    assert.equal(look(runtime).state.kind, 'error')
+  }))
   const loading = await withWindow(storage(), () => dashboardProgress([], sandboxOnlyHostState(), { endpointsLoaded: false }))
   assert.equal(loading.done[0], false, 'still loading: wait for the Host counter')
 })
@@ -297,4 +310,126 @@ test('model: only Sandbox packages count as a Sandbox-only install', () => {
   assert.equal(onboardingModel.installsOnlySandbox(['@zhin.js/adapter-sandbox@^1.3.0']), true)
   assert.equal(onboardingModel.installsOnlySandbox(['@zhin.js/adapter-sandbox', '@zhin.js/adapter-qq']), false)
   assert.equal(onboardingModel.installsOnlySandbox([]), false)
+})
+
+// The read-failure cases below: everything is really done (3/3), but the Host cannot be read.
+const savedState = (ai, adapters) => ({ version: 1, steps: { database: 'done', owner: 'done', ai, adapters } })
+const qqRow = { adapter: 'qq', status: 'online', connected: true }
+const aiFetch = async () => Response.json({ success: true, data: { profiles: { main: {} } } })
+const rpcError = (message, details) => Object.assign(new Error(message), { details })
+const settle = async runtime => {
+  // Response.json() and AbortSignal need real turns of the event loop, not only microtasks.
+  for (let i = 0; i < 10; i += 1) { await new Promise(resolve => setImmediate(resolve)); await runtime.settle() }
+}
+const flatText = node => (Array.isArray(node) ? node.map(flatText).join('')
+  : node && typeof node === 'object' ? flatText(node.props?.children) : typeof node === 'string' || typeof node === 'number' ? String(node) : '')
+const look = runtime => {
+  const all = nodes(runtime.value)
+  return {
+    header: flatText(nodes(all.find(n => n.type === 'card-header')).find(n => n.type === 'status-badge')),
+    badges: all.filter(n => n.type === 'li' && n.props?.['data-onboarding-step'])
+      .map(li => flatText(nodes(li).find(n => n.type === 'status-badge'))),
+    bar: all.find(n => n.props?.role === 'progressbar').props['aria-valuenow'],
+    state: all.find(n => n.type === 'status-state')?.props,
+    skipAi: all.some(n => n.type === 'button' && flatText(n) === '暂不需要'),
+  }
+}
+
+test('repro: a Host that answers 500 shows unknown steps and a retry, not 0/3 and 已跳过', async () => {
+  let broken = true
+  const list = async () => {
+    if (broken) throw rpcError('boom', { httpStatus: 500 })
+    return [sandboxRow(1), qqRow]
+  }
+  const fetchAi = async () => (broken ? Response.json({ success: false, error: 'boom' }, { status: 500 }) : aiFetch())
+  await withWindow(memoryStorage(), () => onboardingPageProgress([], savedState('skipped', 'pending'), list, async runtime => {
+    await settle(runtime)
+    const failed = look(runtime)
+    assert.deepEqual(failed.badges, ['状态未知', '状态未知', '状态未知'])
+    assert.equal(failed.header, '状态未知')
+    assert.equal(failed.bar, undefined)
+    assert.equal(failed.skipAi, false)
+    assert.equal(failed.state.kind, 'error')
+
+    broken = false
+    failed.state.onRetry()
+    runtime.render()
+    assert.equal(look(runtime).state.kind, 'loading')
+    await settle(runtime)
+    const ready = look(runtime)
+    assert.equal(ready.header, '已完成 3/3')
+    assert.deepEqual(ready.badges, ['已完成', '已完成', '1 个渠道在线'])
+    assert.equal(ready.state, undefined)
+  }, fetchAi))
+})
+
+test('while the Host has not answered the page says it is reading instead of counting 0/3', async () => {
+  const never = () => new Promise(() => {})
+  await withWindow(memoryStorage(), () => onboardingPageProgress([], savedState('skipped', 'pending'), never, async runtime => {
+    await settle(runtime)
+    const view = look(runtime)
+    assert.deepEqual(view.badges, ['正在读取…', '正在读取…', '正在读取…'])
+    assert.equal(view.header, '正在读取…')
+    assert.equal(view.state.kind, 'loading')
+    assert.equal(typeof view.state.onRetry, 'function')
+  }, never))
+})
+
+test('only the step whose read failed is unknown; a lost connection is a retryable read failure', async () => {
+  const offline = async () => { throw new TypeError('Failed to fetch') }
+  await withWindow(memoryStorage(), () => onboardingPageProgress([], savedState('skipped', 'pending'), async () => [sandboxRow(1), qqRow], async runtime => {
+    await settle(runtime)
+    const view = look(runtime)
+    assert.deepEqual(view.badges, ['已完成', '状态未知', '1 个渠道在线'])
+    assert.equal(view.state.kind, 'disconnected')
+    assert.match(view.state.description, /没有收到 Host 的有效答复/)
+  }, offline))
+})
+
+test('a Host without these reads still falls back to the saved progress, without an error', async () => {
+  const storage = memoryStorage()
+  storage.setItem(onboardingModel.SANDBOX_VISITED_STORAGE_KEY, '1')
+  const unknownRpc = async () => { throw rpcError('Unknown RPC type: endpoint.list', { httpStatus: 400 }) }
+  const missing = async () => Response.json({ success: false, error: 'Not found' }, { status: 404 })
+  await withWindow(storage, () => onboardingPageProgress([], savedState('skipped', 'done'), unknownRpc, async runtime => {
+    await settle(runtime)
+    const view = look(runtime)
+    assert.equal(view.header, '已完成 2/3')
+    assert.deepEqual(view.badges, ['已完成', '已跳过', '已完成'])
+    assert.equal(view.state, undefined)
+  }, missing))
+})
+
+test('reads: a missing feature is null, a failure rejects with its cause', async () => {
+  const signal = new AbortController().signal
+  const read = (body, status) => onboardingReads.readOnboardingAi(async () => (typeof body === 'string' ? new Response(body, { status }) : Response.json(body, { status })), '/x', signal)
+  assert.equal(await read({ success: false }, 404), null)
+  assert.equal(await read({ success: false, code: 'forbidden', error: 'forbidden' }, 403), null)
+  assert.equal(await read({ success: true, data: { status: 'disabled', reason: 'agent-not-installed' } }, 200), null)
+  assert.equal(await read({ success: false, error: 'Agent Runtime 尚未就绪' }, 503), null)
+  for (const status of [401, 500, 502, 503]) {
+    await assert.rejects(read({ success: false, error: 'x' }, status), error => error.details.httpStatus === status)
+  }
+  await assert.rejects(read('<html>login</html>', 200), error => onboardingReads.onboardingReadFailure(error).noAnswer)
+  assert.equal(onboardingReads.onboardingReadUnavailable(rpcError('HTTP 401', { httpStatus: 401 })), false)
+  assert.equal(onboardingReads.onboardingReadUnavailable(rpcError('x', { httpStatus: 403 })), true)
+  // The text of a server error does not make it a missing feature or permission.
+  for (const error of ['permission denied, open /data', '未安装', 'not supported', 'boom']) {
+    await assert.rejects(read({ success: false, error }, 500), failure => onboardingReads.onboardingReadFailure(failure).kind === 'error')
+  }
+  await assert.rejects(read({ success: false, code: 'instance_unavailable', error: 'x' }, 503), failure => onboardingReads.onboardingReadFailure(failure).kind === 'instance-unavailable')
+  assert.equal(onboardingReads.onboardingReadUnavailable(rpcError('not supported', { httpStatus: 502 })), false)
+})
+
+test('reads: a Host that never answers is a timed-out read, not an endless one', async t => {
+  const limit = new AbortController()
+  t.mock.method(AbortSignal, 'timeout', () => limit.signal)
+  const hang = (path, { signal }) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)))
+  const pending = onboardingReads.readOnboardingAi(hang, '/x', new AbortController().signal)
+  limit.abort(new DOMException('timed out', 'TimeoutError'))
+  await assert.rejects(pending, error => {
+    assert.equal(error.details.transport, 'timeout')
+    assert.deepEqual(onboardingReads.onboardingReadFailure(error), { kind: 'error', noAnswer: true })
+    return true
+  })
 })

@@ -107,6 +107,9 @@ export function summarizeLiveChannels(endpoints) {
  * - Channel: when the live endpoint list is known (`onlineChannelCount` is a number), a real
  *   channel must be online; the Host's saved `adapters` step also counts a Sandbox-only project,
  *   so it is only the fallback when the list is unknown.
+ * - `aiRead` / `channelsRead`: the live read is still `'loading'` or has `'failed'`. A step it would
+ *   have decided is then `unresolved` (neither done, skipped nor to do) unless something else
+ *   already proves it done; leave them out to fall back to the saved progress.
  */
 export function buildOnboardingSteps(onboardingState, live = {}) {
   const aiConfigured = Boolean(live.aiConfigured)
@@ -124,12 +127,15 @@ export function buildOnboardingSteps(onboardingState, live = {}) {
   const adaptersSaved = onboardingState?.steps?.adapters
 
   const aiDone = aiConfigured || aiSaved === 'done'
-  const aiSkipped = !aiDone && aiSaved === 'skipped'
+  const aiUnresolved = aiDone ? undefined : live.aiRead
+  const aiSkipped = !aiDone && !aiUnresolved && aiSaved === 'skipped'
 
-  const channelDone = channelsKnown ? onlineChannelCount > 0 : adaptersSaved === 'done'
-  const channelSkipped = !channelDone && adaptersSaved === 'skipped'
+  const channelUnresolved = channelsKnown ? undefined : live.channelsRead
+  const channelDone = channelsKnown ? onlineChannelCount > 0 : !channelUnresolved && adaptersSaved === 'done'
+  const channelSkipped = !channelDone && !channelUnresolved && adaptersSaved === 'skipped'
 
   const sandboxDone = sandboxTried || (aiDone && channelDone)
+  const sandboxUnresolved = sandboxDone || (channelsKnown && sandboxMessageCount !== undefined) ? undefined : live.channelsRead
 
   const sandboxNeedsInstall = live.sandboxInstalled === false
 
@@ -149,6 +155,7 @@ export function buildOnboardingSteps(onboardingState, live = {}) {
       to: CONSOLE_PATHS.sandbox,
       cta: sandboxNeedsInstall ? '安装沙盒' : '打开试聊',
       done: sandboxDone,
+      unresolved: sandboxUnresolved,
       needsInstall: sandboxNeedsInstall,
       skipped: false,
       optional: false,
@@ -163,6 +170,7 @@ export function buildOnboardingSteps(onboardingState, live = {}) {
       to: '/ai',
       cta: '前往 AI 中心',
       done: aiDone,
+      unresolved: aiUnresolved,
       skipped: aiSkipped,
       optional: true,
       liveDetected: aiConfigured,
@@ -176,6 +184,7 @@ export function buildOnboardingSteps(onboardingState, live = {}) {
       to: CONSOLE_PATHS.marketplace,
       cta: '浏览更多渠道',
       done: channelDone,
+      unresolved: channelUnresolved,
       skipped: channelSkipped,
       optional: false,
       liveDetected: onlineChannelCount > 0,
@@ -186,7 +195,12 @@ export function buildOnboardingSteps(onboardingState, live = {}) {
   const completedCount = steps.filter(step => step.done).length
   const totalCount = steps.length
   const progressPercent = Math.round((completedCount / totalCount) * 100)
-  const nextStepId = steps.find(step => !step.done && !step.skipped)?.id ?? null
+  // An unresolved step may already be done, so nothing after it can be called the next one.
+  const next = steps.find(step => !step.done && !step.skipped)
+  const nextStepId = next && !next.unresolved ? next.id : null
+  const unresolved = steps.some(step => step.unresolved === 'failed')
+    ? 'failed'
+    : steps.some(step => step.unresolved === 'loading') ? 'loading' : undefined
 
   return {
     steps,
@@ -195,5 +209,6 @@ export function buildOnboardingSteps(onboardingState, live = {}) {
     progressPercent,
     allDone: completedCount === totalCount,
     nextStepId,
+    unresolved,
   }
 }
