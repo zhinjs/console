@@ -83,6 +83,8 @@ test('schema texts follow the documented order: interface language, schema text,
   const numeric={type:'number',options:[{value:5,label:5}]}
   assert.strictEqual(localizeSchemaField(numeric,'zh-CN'),numeric)
   assert.equal(taskParameterFields({type:'object',properties:{maxCount:{type:'integer','x-i18n':{en:{title:'Max count'}}}}}).fields.maxCount.key,'Max count')
+  const count={type:'object',properties:{maxCount:{type:'integer',description:'最大次数','x-i18n':{en:{title:'Max count'}}}}}
+  assert.equal(taskParameterFields(count).fields.maxCount.key,'最大次数'); assert.equal(taskParameterSummary(count,{maxCount:3})[0].title,'最大次数')
   const plain={type:'string',title:'原文',options:[{value:'a',label:'a'}]}
   assert.strictEqual(localizeSchemaField(plain,'zh-CN'),plain); assert.strictEqual(localizeSchemaField(plain,'en'),plain)
 })

@@ -1,5 +1,6 @@
 import { resolveConsoleHttpPermission } from '@zhin.js/console'
-import { translate, localizeSchemaField, schemaFieldTitle } from '../i18n/locale.mjs'
+import { translate, localizeSchemaField } from '../i18n/locale.mjs'
+import { formatSchemaFieldPresentation } from '../components/PluginConfigForm/schema-model.mjs'
 import { validDiagnosticConversation } from './endpoint-detail/message-diagnostics.mjs'
 const string = value => typeof value === 'string' && value.length > 0
 const states = new Set(['scheduled', 'paused', 'running', 'unknown', 'succeeded', 'failed', 'cancelled'])
@@ -74,7 +75,7 @@ export function taskParameterFields(schema, locale = 'zh-CN') {
     const value = localizeSchemaField(original, locale)
     if (!object(value) || !['string', 'integer', 'number', 'boolean'].includes(value.type) || unsupported.some(name => name in value)
       || value.enum !== undefined && (!Array.isArray(value.enum) || !value.enum.every(item => ['string', 'number', 'boolean'].includes(typeof item)))) return { fields: {}, unsupported: translate(locale, "此任务包含尚不支持的嵌套或复合字段，表单未部分保存。") }
-    Object.defineProperty(fields, key, { enumerable: true, value: { ...value, key: schemaFieldTitle(value) ?? key,
+    Object.defineProperty(fields, key, { enumerable: true, value: { ...value, key: formatSchemaFieldPresentation(key, value).title,
       required: Array.isArray(schema.required) && schema.required.includes(key), min: value.minimum, max: value.maximum,
       ...(value.type === 'string' && key === 'text' ? { component: 'textarea' } : {}) } })
   }
@@ -130,7 +131,7 @@ function readableValue(value, locale = 'zh-CN') {
 export function taskParameterSummary(schema, parameters, timezone, locale = 'zh-CN') {
   return Object.entries(parameters ?? {}).map(([key, value]) => {
     const field = localizeSchemaField(object(schema?.properties?.[key]) ? schema.properties[key] : {}, locale)
-    return { key, title: schemaFieldTitle(field) ?? key,
+    return { key, title: formatSchemaFieldPresentation(key, field).title,
       value: field.format === 'date-time' ? taskDateTimeLabel(value, timezone, locale) : readableValue(value, locale) }
   })
 }
