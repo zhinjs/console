@@ -161,8 +161,7 @@ export default function OnboardingPage() {
   const progress = buildOnboardingSteps(state, {
     sandboxVisited,
     sandboxMessaged,
-    // Without any list the Host's counter is out of reach, so opening the Sandbox counts.
-    sandboxMessageCount: channelsRead.state === 'failed' && onlineChannelCount === undefined ? null : sandboxMessageCount,
+    sandboxMessageCount,
     sandboxInstalled,
     aiConfigured,
     aiRead: canReadAi ? unresolvedRead(aiRead) : undefined,

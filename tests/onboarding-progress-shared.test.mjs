@@ -198,7 +198,7 @@ test('model: channel step needs a real channel online once the list is known; sa
   assert.equal(onboardingModel.buildOnboardingSteps(skipped, { onlineChannelCount: 0 }).steps[2].skipped, true)
 })
 
-test('a failed account list falls back to the opened-Sandbox flag on both cards', async () => {
+test('without an account list both cards fall back to the opened-Sandbox flag; on the page a failed read does not count', async () => {
   const storage = () => {
     const value = memoryStorage()
     value.setItem(onboardingModel.SANDBOX_VISITED_STORAGE_KEY, '1')
@@ -210,9 +210,20 @@ test('a failed account list falls back to the opened-Sandbox flag on both cards'
   }))
   assert.equal(dashboard.done[0], true)
   const page = await withWindow(storage(), () => onboardingPageProgress([], sandboxOnlyHostState(), async () => {
-    throw new Error('endpoint.list failed')
+    throw rpcError('Unknown RPC type: endpoint.list', { httpStatus: 400 })
   }))
   assert.equal(page.done[0], true)
+  await withWindow(storage(), () => onboardingPageProgress([], sandboxOnlyHostState(), async () => {
+    throw rpcError('boom', { httpStatus: 500 })
+  }, async runtime => {
+    await settle(runtime)
+    assert.deepEqual(look(runtime).badges, ['状态未知', '可选', '状态未知'])
+    // Installing a channel here does not answer the read: its error and retry stay.
+    nodes(runtime.value).find(n => n.type === 'adapter-install').props.onAdapterReady(['@zhin.js/adapter-qq'])
+    runtime.render()
+    assert.deepEqual(look(runtime).badges, ['状态未知', '可选', '1 个渠道在线'])
+    assert.equal(look(runtime).state.kind, 'error')
+  }))
   const loading = await withWindow(storage(), () => dashboardProgress([], sandboxOnlyHostState(), { endpointsLoaded: false }))
   assert.equal(loading.done[0], false, 'still loading: wait for the Host counter')
 })
@@ -402,4 +413,20 @@ test('reads: a missing feature is null, a failure rejects with its cause', async
   await assert.rejects(read('<html>login</html>', 200), error => onboardingReads.onboardingReadFailure(error).noAnswer)
   assert.equal(onboardingReads.onboardingReadUnavailable(rpcError('HTTP 401', { httpStatus: 401 })), false)
   assert.equal(onboardingReads.onboardingReadUnavailable(rpcError('x', { httpStatus: 403 })), true)
+  // The text of a server error does not make it a missing feature or permission.
+  await assert.rejects(read({ success: false, error: 'permission denied, open /data' }, 500))
+  assert.equal(onboardingReads.onboardingReadUnavailable(rpcError('not supported', { httpStatus: 502 })), false)
+})
+
+test('reads: a Host that never answers is a timed-out read, not an endless one', async t => {
+  const limit = new AbortController()
+  t.mock.method(AbortSignal, 'timeout', () => limit.signal)
+  const hang = (path, { signal }) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)))
+  const pending = onboardingReads.readOnboardingAi(hang, '/x', new AbortController().signal)
+  limit.abort(new DOMException('timed out', 'TimeoutError'))
+  await assert.rejects(pending, error => {
+    assert.equal(error.details.transport, 'timeout')
+    assert.deepEqual(onboardingReads.onboardingReadFailure(error), { kind: 'error', noAnswer: true })
+    return true
+  })
 })

@@ -3,7 +3,7 @@
  * installed, no permission) is told apart from a read that failed: only the former may fall back to
  * the saved progress, the latter says nothing about what the user has done.
  */
-import { statusFromError } from '../../components/status-state-model.mjs'
+import { serverCodeOf, statusFromError } from '../../components/status-state-model.mjs'
 import { readFailureKind } from '../../utils/read-error.mjs'
 import { classifyAgentAvailability } from '../ai-hub-model.mjs'
 
@@ -14,6 +14,8 @@ export const ONBOARDING_READ_TIMEOUT_MS = 10_000
 export function onboardingReadUnavailable(error) {
   const status = Number(error?.details?.httpStatus)
   if (status === 404 || status === 405 || status === 501) return true
+  // A server error is a failure whatever its text says; only an explicit code means「not offered」.
+  if (status >= 500) return serverCodeOf(error) === 'unsupported' || serverCodeOf(error) === 'not_installed'
   // An ended session (401) is `error` here, not `forbidden`.
   return ['unsupported', 'not-installed', 'forbidden'].includes(readFailureKind(error))
 }
